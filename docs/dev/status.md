@@ -1,6 +1,19 @@
-# Status Snapshot (May 6, 2026)
+# Status Snapshot (November 11, 2026)
 
 ## Current work
+
+### November 2026: review fixes (unreleased, branch `fix/review-2026-11`)
+
+- Full review of the mod against Darktide 1.13.4. Findings, what landed, the debug-log line to
+  look for per fix, and per-ID status: `docs/dev/review-2026-11.md`.
+- Largest change: combat abilities activate only through `ability_queue.lua`. The engine inlines
+  `can_activate_ability` into the generated bot selector, so the condition replacement and the
+  `BtBotActivateAbilityAction.enter` hook were dead for every ability except the Veteran ones,
+  which bypassed every BetterBots gate. Both are deleted.
+- `patch-check` now derives its hook anchors from the mod's hook calls and pins the vanilla
+  Veteran `stance_pressed` input the new activation path relies on.
+- Not validated in game. The branch stays unmerged until a cold-boot SoloPlay run confirms the
+  tracker's checks.
 
 ### Darktide 1.13 compatibility (v1.2.4)
 

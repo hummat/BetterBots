@@ -65,7 +65,6 @@ describe("poxburster", function()
 		local saved_script_unit
 		local saved_position_lookup
 		local saved_vector3
-		local captured_hook_safe
 		local debug_logs
 
 		before_each(function()
@@ -73,7 +72,6 @@ describe("poxburster", function()
 			saved_position_lookup = rawget(_G, "POSITION_LOOKUP")
 			saved_vector3 = rawget(_G, "Vector3")
 			debug_logs = {}
-			captured_hook_safe = nil
 
 			_G.Vector3 = {
 				distance = distance,
@@ -100,10 +98,7 @@ describe("poxburster", function()
 
 			Poxburster.init({
 				mod = {
-					hook_safe = function(_self, _target, method_name, callback)
-						assert.equals("_update_target_enemy", method_name)
-						captured_hook_safe = callback
-					end,
+					hook_safe = function() end,
 					hook = function() end,
 				},
 				debug_log = function(key, fixed_t, message, _interval, level)
@@ -130,24 +125,17 @@ describe("poxburster", function()
 		end)
 
 		local function run_hook_with_target(slot_name)
-			Poxburster.install_bot_perception_hooks({
-				_update_target_enemy = function() end,
-			})
-			assert.is_not_nil(captured_hook_safe)
-
 			local perception_component = {
 				target_enemy_distance = 3,
 				target_enemy_type = "special",
 			}
 			perception_component[slot_name] = "poxburster"
 
-			captured_hook_safe(
+			Poxburster.post_update_target_enemy(
 				nil,
 				"bot_unit",
 				{ x = 0, y = 0, z = 0 },
 				perception_component,
-				nil,
-				nil,
 				{ valid_human_units = { "human" } }
 			)
 
@@ -566,18 +554,14 @@ describe("poxburster", function()
 		end)
 
 		describe("perception hook", function()
-			local captured_hook_safe
 			local debug_logs
 
 			before_each(function()
 				debug_logs = {}
-				captured_hook_safe = nil
 
 				Poxburster.init({
 					mod = {
-						hook_safe = function(_self, _target, _method_name, callback)
-							captured_hook_safe = callback
-						end,
+						hook_safe = function() end,
 						hook = function() end,
 					},
 					debug_log = function(key, _fixed_t, message, _interval, level)
@@ -590,10 +574,6 @@ describe("poxburster", function()
 						return 42
 					end,
 				})
-
-				Poxburster.install_bot_perception_hooks({
-					_update_target_enemy = function() end,
-				})
 			end)
 
 			it("does not suppress target_enemy when poxburster is in push range", function()
@@ -604,13 +584,11 @@ describe("poxburster", function()
 
 				local perception =
 					{ target_enemy = "poxburster", target_enemy_distance = 2, target_enemy_type = "special" }
-				captured_hook_safe(
+				Poxburster.post_update_target_enemy(
 					nil,
 					"bot_unit",
 					{ x = 0, y = 0, z = 0 },
 					perception,
-					nil,
-					nil,
 					{ valid_human_units = { "human" } }
 				)
 
@@ -626,13 +604,11 @@ describe("poxburster", function()
 
 				local perception =
 					{ target_enemy = "poxburster", target_enemy_distance = 4, target_enemy_type = "special" }
-				captured_hook_safe(
+				Poxburster.post_update_target_enemy(
 					nil,
 					"bot_unit",
 					{ x = 0, y = 0, z = 0 },
 					perception,
-					nil,
-					nil,
 					{ valid_human_units = { "human" } }
 				)
 
@@ -694,13 +670,11 @@ describe("poxburster", function()
 					{ target_enemy = "poxburster", target_enemy_distance = 4, target_enemy_type = "ranged" }
 
 				local ok, err = pcall(
-					captured_hook_safe,
+					Poxburster.post_update_target_enemy,
 					perception_extension,
 					"bot_unit",
 					{ x = 0, y = 0, z = 0 },
 					perception,
-					nil,
-					nil,
 					{
 						valid_human_units = { "human" },
 						ai_target_units = { "poxburster", "horde_enemy" },
@@ -741,13 +715,11 @@ describe("poxburster", function()
 					urgent_target_enemy = "poxburster",
 					priority_target_enemy = "poxburster",
 				}
-				captured_hook_safe(
+				Poxburster.post_update_target_enemy(
 					nil,
 					"bot_unit",
 					{ x = 0, y = 0, z = 0 },
 					perception,
-					nil,
-					nil,
 					{ valid_human_units = { "human" } }
 				)
 

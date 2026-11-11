@@ -679,12 +679,23 @@ describe("settings", function()
 			Settings.init(mock_mod({ enable_charges = false }))
 
 			assert.is_false(Settings.is_combat_template_enabled("zealot_dash"))
-			assert.is_false(Settings.is_combat_template_enabled("zealot_targeted_dash"))
-			assert.is_false(Settings.is_combat_template_enabled("zealot_targeted_dash_improved"))
-			assert.is_false(Settings.is_combat_template_enabled("zealot_targeted_dash_improved_double"))
 			assert.is_false(Settings.is_combat_template_enabled("ogryn_charge"))
-			assert.is_false(Settings.is_combat_template_enabled("ogryn_charge_increased_distance"))
 			assert.is_false(Settings.is_combat_template_enabled("adamant_charge"))
+		end)
+
+		it("gates talent variant charges through their shared template", function()
+			Settings.init(mock_mod({ enable_charges = false }))
+
+			local function equipped(ability_name)
+				return { _equipped_abilities = { combat_ability = { name = ability_name } } }
+			end
+
+			assert.is_false(
+				Settings.is_combat_template_enabled("zealot_dash", equipped("zealot_targeted_dash_improved_double"))
+			)
+			assert.is_false(
+				Settings.is_combat_template_enabled("ogryn_charge", equipped("ogryn_charge_increased_distance"))
+			)
 		end)
 
 		it("disables shout templates when enable_shouts is off", function()

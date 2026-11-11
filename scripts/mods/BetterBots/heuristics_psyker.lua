@@ -29,21 +29,18 @@ local PSYKER_SHOUT_THRESHOLDS = {
 		surrounded = 2,
 		low_toughness = 0.30,
 		priority_dist = 30,
-		block_low_value_toughness = 0.35,
 	},
 	balanced = {
 		high_peril = 0.75,
 		surrounded = 3,
 		low_toughness = 0.20,
 		priority_dist = 20,
-		block_low_value_toughness = 0.50,
 	},
 	conservative = {
 		high_peril = 0.85,
 		surrounded = 4,
 		low_toughness = 0.12,
 		priority_dist = 15,
-		block_low_value_toughness = 0.65,
 	},
 }
 
@@ -113,14 +110,6 @@ local function _can_activate_psyker_shout(context, thresholds)
 	end
 	if preserve_peril and context.peril_pct and context.peril_pct >= thresholds.high_peril then
 		return false, "psyker_shout_hold_preserve_peril"
-	end
-	if
-		context.peril_pct
-		and context.peril_pct < 0.30
-		and context.num_nearby < thresholds.surrounded
-		and context.toughness_pct > thresholds.block_low_value_toughness
-	then
-		return false, "psyker_shout_block_low_value"
 	end
 
 	return false, "psyker_shout_hold"

@@ -10,6 +10,8 @@ local _behavior_profile_override
 -- and referenced by M._CATEGORY_TABLES below so introspection stays possible.
 -- Runtime gating happens through combat_ability_identity.category_setting_id,
 -- not a reverse lookup on these tables.
+-- Keyed by ability template name (combat_ability_action.template_name), never by
+-- equipped ability name: talent variants such as zealot_targeted_dash share a template.
 local CATEGORY_STANCES = {
 	-- veteran_combat_ability is NOT here — semantic resolver maps it to stance or shout
 	psyker_overcharge_stance = true,
@@ -21,11 +23,7 @@ local CATEGORY_STANCES = {
 
 local CATEGORY_CHARGES = {
 	zealot_dash = true,
-	zealot_targeted_dash = true,
-	zealot_targeted_dash_improved = true,
-	zealot_targeted_dash_improved_double = true,
 	ogryn_charge = true,
-	ogryn_charge_increased_distance = true,
 	adamant_charge = true,
 }
 

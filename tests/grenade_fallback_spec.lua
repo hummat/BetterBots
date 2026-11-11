@@ -910,19 +910,30 @@ describe("grenade_fallback", function()
 			assert.same({
 				mode = "ballistic",
 				speed = 75,
+				speed_source = "fixed",
 				gravity = 17.5,
 				offset_right = 0,
 				offset_forward = 0.2,
 				offset_up = 0,
-			}, GrenadeAim.resolve_grenade_projectile_data(unit, "zealot_throwing_knives", 0))
+			}, GrenadeAim.resolve_grenade_projectile_data(unit, "zealot_throwing_knives", nil))
 		end)
 
 		it("solves from the first-person launch point at the engine's charged release speed", function()
 			-- Engine-shaped `grenade` locomotion throw config
-			-- (grenade_projectile_locomotion_templates.lua:7-61).
+			-- (grenade_projectile_locomotion_templates.lua:7-61) and the aim action's
+			-- release chain (grenade_weapon_template_generator.lua:298-322).
 			local item = "content/items/weapons/player/grenade_frag"
 			GrenadeAim.prime_weapon_templates({
 				frag_grenade = {
+					name = "frag_grenade",
+					actions = {
+						action_aim = {
+							kind = "aim_projectile",
+							allowed_chain_actions = {
+								aim_released = { action_name = "action_throw_grenade", chain_time = 0.1 },
+							},
+						},
+					},
 					projectile_template = {
 						item_name = item,
 						locomotion_template = {
@@ -1064,13 +1075,15 @@ describe("grenade_fallback", function()
 			_G.POSITION_LOOKUP.enemy_1 = target
 			_component_state_by_name.first_person = { position = eye }
 
-			local projectile_data = GrenadeAim.resolve_grenade_projectile_data(unit, "veteran_frag_grenade", 0.3)
+			local projectile_data =
+				GrenadeAim.resolve_grenade_projectile_data(unit, "veteran_frag_grenade", "aim_released")
 			local rotation = GrenadeAim.solve_ballistic_rotation(unit, "enemy_1", projectile_data)
 
 			-- Replay the engine throw: first-person position plus the forward offset
 			-- applied twice, launched along the look direction at the charged speed
 			-- (action_throw_grenade.lua:96-113, aim_projectile.lua:7-31).
-			local speed = 15 + (30 - 15) * (0.3 / 0.5)
+			-- The release chains 0.1 s into the aim: lerp(15, 30, 0.1 / 0.5).
+			local speed = 15 + (30 - 15) * (0.1 / 0.5)
 			local launch = eye + rotate(rotation, vec(0, 2, 0))
 			local direction = rotate(rotation, vec(0, 1, 0))
 			local flight_t = length(vec(target.x - launch.x, target.y - launch.y, 0))
@@ -1085,10 +1098,135 @@ describe("grenade_fallback", function()
 			rawset(_G, "Quaternion", saved_quaternion)
 			rawset(_G, "require", saved_require)
 
+			assert.equals("modelled", projectile_data.speed_source)
+			assert.near(0.1, projectile_data.hold_s, 1e-9)
 			assert.near(speed, projectile_data.speed, 1e-9)
 			assert.near(1.6, trajectory_calls[1].from.z, 1e-9)
 			assert.near(speed, trajectory_calls[#trajectory_calls].speed, 1e-9)
 			assert.is_true(length(landing - target) <= 0.1)
+		end)
+
+		describe("live aim speed", function()
+			local item = "content/items/weapons/player/grenade_frag"
+
+			before_each(function()
+				-- Shape of grenade_weapon_template_generator.lua:279-345.
+				GrenadeAim.prime_weapon_templates({
+					frag_grenade = {
+						name = "frag_grenade",
+						actions = {
+							action_wield = { kind = "wield" },
+							action_aim = {
+								kind = "aim_projectile",
+								allowed_chain_actions = {
+									aim_released = { action_name = "action_throw_grenade", chain_time = 0.1 },
+								},
+							},
+							action_throw_grenade = { kind = "throw_grenade" },
+							action_unwield_to_previous = { kind = "unwield_to_previous" },
+						},
+						projectile_template = {
+							item_name = item,
+							locomotion_template = {
+								integrator_parameters = { gravity = 12.5 },
+								trajectory_parameters = {
+									throw = {
+										offset_forward = 1,
+										speed_charge_duration = 0.5,
+										speed_initial = 15,
+										speed_maximal = 30,
+									},
+								},
+							},
+						},
+					},
+				})
+				GrenadeAim.wire({
+					equipped_grenade_ability = function()
+						return mock_ability_extension, { name = "veteran_frag_grenade", inventory_item_name = item }
+					end,
+				})
+				-- weapon_action and action_aim_projectile fields:
+				-- player_unit_data_component_config.lua:800-815,883-889.
+				_component_state_by_name.weapon_action = {
+					template_name = "frag_grenade",
+					slot_name = "slot_grenade_ability",
+					current_action_name = "action_aim",
+					previous_action_name = "action_wield",
+				}
+				_component_state_by_name.action_aim_projectile = { speed = 27 }
+			end)
+
+			it("uses the engine's live aim speed while the aim action runs", function()
+				local projectile_data =
+					GrenadeAim.resolve_grenade_projectile_data(unit, "veteran_frag_grenade", "aim_released")
+
+				assert.equals(27, projectile_data.speed)
+				assert.equals("live", projectile_data.speed_source)
+			end)
+
+			it("keeps the live aim speed during the throw that chained from the aim", function()
+				_component_state_by_name.weapon_action.current_action_name = "action_throw_grenade"
+				_component_state_by_name.weapon_action.previous_action_name = "action_aim"
+
+				local projectile_data =
+					GrenadeAim.resolve_grenade_projectile_data(unit, "veteran_frag_grenade", "aim_released")
+
+				assert.equals(27, projectile_data.speed)
+				assert.equals("live", projectile_data.speed_source)
+			end)
+
+			it("ignores a stale aim speed when the aim action is not running", function()
+				_component_state_by_name.weapon_action.current_action_name = "action_wield"
+				_component_state_by_name.weapon_action.previous_action_name = "action_unwield_to_previous"
+
+				local projectile_data =
+					GrenadeAim.resolve_grenade_projectile_data(unit, "veteran_frag_grenade", "aim_released")
+
+				assert.equals("modelled", projectile_data.speed_source)
+				assert.near(15 + (30 - 15) * (0.1 / 0.5), projectile_data.speed, 1e-9)
+			end)
+
+			it("ignores the aim speed when the weapon action is on another slot", function()
+				_component_state_by_name.weapon_action.slot_name = "slot_secondary"
+
+				local projectile_data =
+					GrenadeAim.resolve_grenade_projectile_data(unit, "veteran_frag_grenade", "aim_released")
+
+				assert.equals("modelled", projectile_data.speed_source)
+			end)
+
+			it("re-aims with the live speed after the release is queued and logs the source", function()
+				_debug_enabled_result = true
+				local solved_speeds = {}
+				GrenadeFallback.wire({
+					build_context = function()
+						return { num_nearby = 3, target_enemy = "enemy_1" }
+					end,
+					evaluate_grenade_heuristic = function()
+						return true, "grenade_frag_horde"
+					end,
+					equipped_grenade_ability = function()
+						return mock_ability_extension, { name = "veteran_frag_grenade", inventory_item_name = item }
+					end,
+					solve_ballistic_rotation = function(_unit, _aim_unit, projectile_data)
+						solved_speeds[#solved_speeds + 1] = projectile_data.speed
+						return { yaw = 1, pitch = 2 }
+					end,
+				})
+				-- The engine is still in action_wield while the bot works through its stages.
+				_component_state_by_name.weapon_action.current_action_name = "action_wield"
+				advance_to_stage("wait_unwield")
+				assert.equals("wait_unwield", _grenade_state_by_unit[unit].stage)
+
+				_component_state_by_name.weapon_action.current_action_name = "action_aim"
+				solved_speeds = {}
+				_mock_time = _mock_time + 0.05
+				GrenadeFallback.try_queue(unit, blackboard)
+
+				assert.same({ 27 }, solved_speeds)
+				assert.truthy(find_debug_log("grenade aim ballistic for veteran_frag_grenade (speed=27.0 live)"))
+			end)
 		end)
 	end)
 
@@ -1673,9 +1811,11 @@ describe("grenade_fallback", function()
 			end,
 			solve_ballistic_rotation = function(_unit, _aim_unit, projectile_data)
 				assert.equals("ballistic", projectile_data.mode)
-				-- Frag holds aim for 0.3 s: lerp(15, 30, 0.3 / 0.5) (aim_projectile.lua:27-30);
-				-- the forward offset lands twice (action_throw_grenade.lua:99,103).
-				assert.near(24, projectile_data.speed, 1e-9)
+				-- Without a weapon template there is no aim release chain to model, so the
+				-- hold is 0 and the speed is speed_initial (aim_projectile.lua:24-31); the
+				-- forward offset lands twice (action_throw_grenade.lua:99,103).
+				assert.equals("modelled", projectile_data.speed_source)
+				assert.equals(15, projectile_data.speed)
 				assert.equals(2, projectile_data.offset_forward)
 				assert.equals(12.5, projectile_data.gravity)
 				return mock_rotation

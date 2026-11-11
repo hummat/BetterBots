@@ -39,7 +39,6 @@ local _anti_armor_ranged_policy
 local _close_range_ranged_policy
 local _immediate_melee_pressure_distance
 local _warned_errors = {}
-local BOT_PERCEPTION_PATCH_SENTINEL = "__bb_target_type_hysteresis_installed"
 local INVENTORY_SWITCH_PATCH_SENTINEL = "__bb_target_type_hysteresis_inventory_switch_installed"
 
 local function _load_runtime_deps()
@@ -656,72 +655,6 @@ local function _log_close_range_ranged_skip(unit, stabilized, t)
 			.. ")",
 		nil,
 		"debug"
-	)
-end
-
--- Kept for unit tests: installs a standalone hook that calls post_update_target_enemy.
--- Production registration lives in BetterBots.lua's consolidated _update_target_enemy hook
--- (DMF dedupes hook registrations by (mod, obj, method), so per-feature install functions
--- would silently discard all but the first).
-function M.install_bot_perception_hooks(BotPerceptionExtension)
-	if not BotPerceptionExtension or rawget(BotPerceptionExtension, BOT_PERCEPTION_PATCH_SENTINEL) == M then
-		return
-	end
-
-	local original = BotPerceptionExtension._update_target_enemy
-	if type(original) ~= "function" then
-		return
-	end
-
-	BotPerceptionExtension[BOT_PERCEPTION_PATCH_SENTINEL] = M
-
-	_mod:hook(
-		BotPerceptionExtension,
-		"_update_target_enemy",
-		function(
-			func,
-			self,
-			self_unit,
-			self_position,
-			perception_component,
-			behavior_component,
-			enemies_in_proximity,
-			side,
-			bot_group,
-			dt,
-			t
-		)
-			local pre_state = {
-				target_enemy = perception_component.target_enemy,
-				target_enemy_type = perception_component.target_enemy_type,
-				target_enemy_reevaluation_t = perception_component.target_enemy_reevaluation_t,
-			}
-			func(
-				self,
-				self_unit,
-				self_position,
-				perception_component,
-				behavior_component,
-				enemies_in_proximity,
-				side,
-				bot_group,
-				dt,
-				t
-			)
-			M.post_update_target_enemy(
-				self,
-				pre_state,
-				self_unit,
-				self_position,
-				perception_component,
-				behavior_component,
-				enemies_in_proximity,
-				side,
-				bot_group,
-				dt,
-				t
-			)
-		end
 	)
 end
 

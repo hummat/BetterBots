@@ -8,7 +8,6 @@ local POXBURSTER_SUPPRESS_DIST = 5
 local POXBURSTER_HUMAN_SUPPRESS_DIST = 8
 local POXBURSTER_PUSH_DIST = 3
 local POXBURSTER_BREED_NAME = "chaos_poxwalker_bomber"
-local POXBURSTER_BOT_PERCEPTION_PATCH_SENTINEL = "__bb_poxburster_installed"
 local POXBURSTER_MELEE_PATCH_SENTINEL = "__bb_poxburster_melee_installed"
 
 local _mod
@@ -290,8 +289,7 @@ end
 -- Close-range suppression: after target selection runs, if the chosen target
 -- is a poxburster within detonation range, retarget the bot onto the best other
 -- enemy so it neither chases/shoots the poxburster at point-blank range nor goes
--- idle. Called by the consolidated _update_target_enemy hook in BetterBots.lua;
--- see install_bot_perception_hooks for rationale.
+-- idle. Called by the consolidated _update_target_enemy hook in BetterBots.lua.
 function M.post_update_target_enemy(self, self_unit, self_position, perception_component, side)
 	if _is_enabled and not _is_enabled() then
 		return
@@ -319,29 +317,6 @@ function M.post_update_target_enemy(self, self_unit, self_position, perception_c
 	if perf_t0 then
 		_perf.finish("poxburster.update_target_enemy", perf_t0)
 	end
-end
-
--- Kept for unit tests; production registration lives in BetterBots.lua.
--- DMF dedupes hook registrations by (mod, obj, method).
-function M.install_bot_perception_hooks(BotPerceptionExtension)
-	if not BotPerceptionExtension or rawget(BotPerceptionExtension, POXBURSTER_BOT_PERCEPTION_PATCH_SENTINEL) == M then
-		return
-	end
-
-	local original = BotPerceptionExtension and BotPerceptionExtension._update_target_enemy
-	if type(original) ~= "function" then
-		return
-	end
-
-	BotPerceptionExtension[POXBURSTER_BOT_PERCEPTION_PATCH_SENTINEL] = M
-
-	_mod:hook_safe(
-		BotPerceptionExtension,
-		"_update_target_enemy",
-		function(self, self_unit, self_position, perception_component, _behavior_component, _enemies_in_proximity, side)
-			M.post_update_target_enemy(self, self_unit, self_position, perception_component, side)
-		end
-	)
 end
 
 -- Called from the consolidated bt_bot_melee_action hook_require in BetterBots.lua (#67).

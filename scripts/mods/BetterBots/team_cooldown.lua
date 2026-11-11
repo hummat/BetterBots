@@ -7,6 +7,7 @@
 -- charges, no regeneration) are excluded — different coordination model.
 -- Stances (self-buffs) are excluded — each bot benefits independently.
 
+-- Keyed by combat_ability_identity semantic key (ability template name or veteran split key).
 local CATEGORY_MAP = {
 	-- taunt
 	ogryn_taunt_shout = "taunt",
@@ -16,11 +17,7 @@ local CATEGORY_MAP = {
 	veteran_combat_ability_shout = "aoe_shout",
 	-- dash
 	zealot_dash = "dash",
-	zealot_targeted_dash = "dash",
-	zealot_targeted_dash_improved = "dash",
-	zealot_targeted_dash_improved_double = "dash",
 	ogryn_charge = "dash",
-	ogryn_charge_increased_distance = "dash",
 	adamant_charge = "dash",
 }
 

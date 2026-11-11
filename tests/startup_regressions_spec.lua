@@ -541,9 +541,7 @@ local function make_bootstrap_harness(module_overrides)
 	})
 	modules.TargetSelection = make_runtime_module("TargetSelection", install_calls)
 	modules.Poxburster = make_runtime_module("Poxburster", install_calls, {
-		install_bot_perception_hooks = function(target)
-			record_install("Poxburster", "install_bot_perception_hooks", target)
-		end,
+		post_update_target_enemy = function() end,
 		install_melee_hooks = function(target)
 			record_install("Poxburster", "install_melee_hooks", target)
 		end,
@@ -624,6 +622,7 @@ local function make_bootstrap_harness(module_overrides)
 		override_behavior_profile = function()
 			return nil
 		end,
+		reset = function() end,
 	})
 	modules.MulePickup = make_runtime_module("MulePickup", install_calls, {
 		install_bot_group_hooks = function(target)
@@ -661,9 +660,7 @@ local function make_bootstrap_harness(module_overrides)
 		end,
 	})
 	modules.TargetTypeHysteresis = make_runtime_module("TargetTypeHysteresis", install_calls, {
-		install_bot_perception_hooks = function(target)
-			record_install("TargetTypeHysteresis", "install_bot_perception_hooks", target)
-		end,
+		post_update_target_enemy = function() end,
 	})
 	modules.WeakspotAim = make_runtime_module("WeakspotAim", install_calls, {})
 	modules.ChargeNavValidation = make_runtime_module("ChargeNavValidation", install_calls, {
@@ -1766,6 +1763,224 @@ describe("startup regressions", function()
 
 		assert.equals(1, count_hooks(harness1.hook_registrations, perception_ext, "_update_target_enemy", "hook"))
 		assert.equals(1, count_hooks(harness2.hook_registrations, perception_ext, "_update_target_enemy", "hook"))
+	end)
+
+	describe("_update_target_enemy dispatcher", function()
+		local PERCEPTION_PATH = "scripts/extension_systems/perception/bot_perception_extension"
+		local SELF_POSITION = { x = 1, y = 2, z = 3 }
+		local BEHAVIOR_COMPONENT = { melee_gestalt = "linesman" }
+		local ENEMIES_IN_PROXIMITY = { "enemy_1" }
+		local SIDE = { ai_target_units = { "enemy_1" } }
+		local BOT_GROUP = { name = "bot_group" }
+
+		-- Stands in for vanilla, which writes the new target into perception_component
+		-- and returns nothing (bot_perception_extension.lua:154-211).
+		local function make_perception_ext(on_original)
+			return {
+				_update_target_enemy = function(
+					_self,
+					_self_unit,
+					_self_position,
+					perception_component,
+					_behavior_component,
+					_enemies_in_proximity,
+					_side,
+					_bot_group,
+					_dt,
+					t
+				)
+					if on_original then
+						on_original()
+					end
+					perception_component.target_enemy = "new_target"
+					perception_component.target_enemy_type = "ranged"
+					perception_component.target_enemy_reevaluation_t = t + 0.3
+				end,
+			}
+		end
+
+		local function make_perception_component()
+			return {
+				target_enemy = "old_target",
+				target_enemy_type = "melee",
+				target_enemy_reevaluation_t = 4,
+			}
+		end
+
+		local function run_dispatch(overrides, on_original)
+			local harness = make_bootstrap_harness(overrides)
+			harness:load()
+			local perception_ext = make_perception_ext(on_original)
+			harness:invoke_hook_require(PERCEPTION_PATH, perception_ext)
+
+			local perception_component = make_perception_component()
+			local result_count = select(
+				"#",
+				perception_ext:_update_target_enemy(
+					"bot_1",
+					SELF_POSITION,
+					perception_component,
+					BEHAVIOR_COMPONENT,
+					ENEMIES_IN_PROXIMITY,
+					SIDE,
+					BOT_GROUP,
+					0.1,
+					5
+				)
+			)
+
+			return {
+				harness = harness,
+				perception_ext = perception_ext,
+				perception_component = perception_component,
+				result_count = result_count,
+			}
+		end
+
+		it("captures the perception pre-state before the original _update_target_enemy runs", function()
+			local seen_pre_state
+			local run = run_dispatch({
+				TargetTypeHysteresis = {
+					post_update_target_enemy = function(_self, pre_state)
+						seen_pre_state = pre_state
+					end,
+				},
+			})
+
+			assert.same(make_perception_component(), seen_pre_state)
+			assert.equals("new_target", run.perception_component.target_enemy)
+		end)
+
+		it("hands each perception post-processor its arguments in order after the original", function()
+			local calls = {}
+			local function record(name)
+				return function(...)
+					calls[#calls + 1] = { name = name, n = select("#", ...), args = { ... } }
+				end
+			end
+			local run = run_dispatch({
+				TargetTypeHysteresis = { post_update_target_enemy = record("hysteresis") },
+				Poxburster = { post_update_target_enemy = record("poxburster") },
+			}, function()
+				calls[#calls + 1] = { name = "original" }
+			end)
+
+			assert.same({ "original", "hysteresis", "poxburster" }, { calls[1].name, calls[2].name, calls[3].name })
+
+			local hysteresis = calls[2]
+			assert.equals(11, hysteresis.n)
+			assert.equals(run.perception_ext, hysteresis.args[1])
+			assert.equals("old_target", hysteresis.args[2].target_enemy)
+			assert.equals("bot_1", hysteresis.args[3])
+			assert.equals(SELF_POSITION, hysteresis.args[4])
+			assert.equals(run.perception_component, hysteresis.args[5])
+			assert.equals(BEHAVIOR_COMPONENT, hysteresis.args[6])
+			assert.equals(ENEMIES_IN_PROXIMITY, hysteresis.args[7])
+			assert.equals(SIDE, hysteresis.args[8])
+			assert.equals(BOT_GROUP, hysteresis.args[9])
+			assert.equals(0.1, hysteresis.args[10])
+			assert.equals(5, hysteresis.args[11])
+
+			local poxburster = calls[3]
+			assert.equals(5, poxburster.n)
+			assert.equals(run.perception_ext, poxburster.args[1])
+			assert.equals("bot_1", poxburster.args[2])
+			assert.equals(SELF_POSITION, poxburster.args[3])
+			assert.equals(run.perception_component, poxburster.args[4])
+			assert.equals(SIDE, poxburster.args[5])
+		end)
+
+		it("still runs poxburster and keeps the original's result when hysteresis throws", function()
+			local poxburster_seen_target
+			local run = run_dispatch({
+				TargetTypeHysteresis = {
+					post_update_target_enemy = function()
+						error("hysteresis boom")
+					end,
+				},
+				Poxburster = {
+					post_update_target_enemy = function(_self, _self_unit, _self_position, perception_component)
+						poxburster_seen_target = perception_component.target_enemy
+					end,
+				},
+			})
+
+			assert.equals("new_target", poxburster_seen_target)
+			assert.equals("new_target", run.perception_component.target_enemy)
+			assert.equals("ranged", run.perception_component.target_enemy_type)
+			assert.equals(0, run.result_count)
+			assert.is_truthy(find_echo(run.harness.echoes, "hysteresis boom"))
+		end)
+
+		it("keeps the original and hysteresis results when poxburster throws", function()
+			local run = run_dispatch({
+				TargetTypeHysteresis = {
+					post_update_target_enemy = function(...)
+						local perception_component = select(5, ...)
+						perception_component.target_enemy_type = "melee"
+					end,
+				},
+				Poxburster = {
+					post_update_target_enemy = function()
+						error("poxburster boom")
+					end,
+				},
+			})
+
+			assert.equals("new_target", run.perception_component.target_enemy)
+			assert.equals("melee", run.perception_component.target_enemy_type)
+			assert.equals(0, run.result_count)
+			assert.is_truthy(find_echo(run.harness.echoes, "poxburster boom"))
+		end)
+	end)
+
+	it("re-resolves the auto human timing profile from each mission's difficulty", function()
+		local function reaction_times_per_mission(profile)
+			local RealSettings = dofile("scripts/mods/BetterBots/settings.lua")
+			local RealHumanLikeness = dofile("scripts/mods/BetterBots/human_likeness.lua")
+			local harness = make_bootstrap_harness({
+				__settings = { human_timing_profile = profile },
+				Settings = { resolve_human_timing_config = RealSettings.resolve_human_timing_config },
+				HumanLikeness = {
+					init = RealHumanLikeness.init,
+					patch_bot_settings = RealHumanLikeness.patch_bot_settings,
+				},
+			})
+			RealSettings.init({ mod = harness.mod, combat_ability_identity = {} })
+			local mod = harness:load()
+
+			local bot_settings = { opportunity_target_reaction_times = { normal = { min = 10, max = 20 } } }
+			harness:invoke_hook_require("scripts/settings/bot/bot_settings", bot_settings)
+			local normal = bot_settings.opportunity_target_reaction_times.normal
+
+			local results = {}
+			local saved_managers = rawget(_G, "Managers")
+			local ok, err = pcall(function()
+				for _, challenge in ipairs({ 1, 5 }) do
+					-- DifficultyManager:get_challenge (difficulty_manager.lua:68), created
+					-- before GameplayStateRun (gameplay_init_step_managers.lua:99).
+					rawset(_G, "Managers", {
+						state = {
+							difficulty = {
+								get_challenge = function()
+									return challenge
+								end,
+							},
+						},
+					})
+					mod.on_game_state_changed("enter", "GameplayStateRun")
+					results[#results + 1] = { min = normal.min, max = normal.max }
+					mod.on_game_state_changed("exit", "GameplayStateRun")
+				end
+			end)
+			rawset(_G, "Managers", saved_managers)
+			assert.is_true(ok, tostring(err))
+
+			return results
+		end
+
+		assert.same({ { min = 3, max = 6 }, { min = 1, max = 3 } }, reaction_times_per_mission("auto"))
+		assert.same({ { min = 3, max = 6 }, { min = 3, max = 6 } }, reaction_times_per_mission("slow"))
 	end)
 
 	it("reinstalls _refresh_destination hooks after a hot reload (file re-execution)", function()

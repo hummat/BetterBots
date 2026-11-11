@@ -26,6 +26,7 @@ local VETERAN_CLASS_TAG_TO_SEMANTIC_KEY = {
 	squad_leader = "veteran_combat_ability_shout",
 }
 
+-- Keyed by semantic key: the ability template name, or the veteran split key.
 local CATEGORY_SETTING_BY_SEMANTIC_KEY = {
 	veteran_combat_ability_stance = "enable_stances",
 	veteran_combat_ability_shout = "enable_shouts",
@@ -35,11 +36,7 @@ local CATEGORY_SETTING_BY_SEMANTIC_KEY = {
 	broker_focus = "enable_stances",
 	broker_punk_rage = "enable_stances",
 	zealot_dash = "enable_charges",
-	zealot_targeted_dash = "enable_charges",
-	zealot_targeted_dash_improved = "enable_charges",
-	zealot_targeted_dash_improved_double = "enable_charges",
 	ogryn_charge = "enable_charges",
-	ogryn_charge_increased_distance = "enable_charges",
 	adamant_charge = "enable_charges",
 	psyker_shout = "enable_shouts",
 	ogryn_taunt_shout = "enable_shouts",
@@ -58,17 +55,14 @@ local REVIVE_DEFENSIVE_BY_SEMANTIC_KEY = {
 	veteran_combat_ability_shout = true,
 }
 
+-- Keyed by semantic key: the ability template name, or the veteran split key.
 local TEAM_COOLDOWN_CATEGORY_BY_SEMANTIC_KEY = {
 	ogryn_taunt_shout = "taunt",
 	adamant_shout = "taunt",
 	psyker_shout = "aoe_shout",
 	veteran_combat_ability_shout = "aoe_shout",
 	zealot_dash = "dash",
-	zealot_targeted_dash = "dash",
-	zealot_targeted_dash_improved = "dash",
-	zealot_targeted_dash_improved_double = "dash",
 	ogryn_charge = "dash",
-	ogryn_charge_increased_distance = "dash",
 	adamant_charge = "dash",
 }
 

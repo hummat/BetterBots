@@ -69,7 +69,7 @@ describe("heuristics", function()
 		end)
 	end)
 
-	-- zealot_dash (covers all zealot_targeted_dash variants too)
+	-- zealot_dash
 	describe("zealot_dash", function()
 		local T = "zealot_dash"
 
@@ -256,25 +256,6 @@ describe("heuristics", function()
 			)
 			assert.is_false(ok)
 			assert.matches("too_close", rule)
-		end)
-
-		it("shares logic with targeted dash variants", function()
-			for _, variant in ipairs({
-				"zealot_targeted_dash",
-				"zealot_targeted_dash_improved",
-				"zealot_targeted_dash_improved_double",
-			}) do
-				local ok, rule = evaluate(
-					variant,
-					ctx({
-						target_enemy = "unit",
-						target_enemy_distance = 10,
-						target_is_elite_special = true,
-					})
-				)
-				assert.is_true(ok, variant .. " should activate")
-				assert.matches("zealot_dash", rule)
-			end
 		end)
 	end)
 
@@ -469,7 +450,7 @@ describe("heuristics", function()
 			assert.matches("low_toughness", rule)
 		end)
 
-		it("blocks low-value use", function()
+		it("holds low-value use", function()
 			local ok, rule = evaluate(
 				T,
 				ctx({
@@ -479,7 +460,7 @@ describe("heuristics", function()
 				})
 			)
 			assert.is_false(ok)
-			assert.matches("low_value", rule)
+			assert.equals("psyker_shout_hold", rule)
 		end)
 	end)
 
@@ -851,7 +832,7 @@ describe("heuristics", function()
 			assert.matches("horde_control", rule)
 		end)
 
-		it("blocks low-value use", function()
+		it("holds low-value use", function()
 			local ok, rule = evaluate(
 				T,
 				ctx({
@@ -861,7 +842,7 @@ describe("heuristics", function()
 				})
 			)
 			assert.is_false(ok)
-			assert.matches("low_value", rule)
+			assert.equals("ogryn_taunt_hold", rule)
 		end)
 	end)
 
@@ -1130,10 +1111,10 @@ describe("heuristics", function()
 			assert.matches("monster_pressure", rule)
 		end)
 
-		it("blocks in safe state", function()
+		it("holds in safe state", function()
 			local ok, rule = evaluate(T, ctx({ toughness_pct = 0.80, num_nearby = 1 }))
 			assert.is_false(ok)
-			assert.matches("safe_state", rule)
+			assert.equals("adamant_stance_hold", rule)
 		end)
 	end)
 
@@ -1403,7 +1384,7 @@ describe("heuristics", function()
 					voc_opts()
 				)
 				assert.is_false(ok)
-				assert.matches("voc_block_safe_state", rule)
+				assert.equals("veteran_voc_hold", rule)
 			end)
 
 			it("activates for knocked-down ally aid during a lull", function()
@@ -1422,7 +1403,7 @@ describe("heuristics", function()
 				assert.matches("voc_ally_aid", rule)
 			end)
 
-			it("blocks ally aid when too far", function()
+			it("holds ally aid when too far", function()
 				local ok, rule = evaluate(
 					T,
 					ctx({
@@ -1434,13 +1415,13 @@ describe("heuristics", function()
 					voc_opts()
 				)
 				assert.is_false(ok)
-				assert.matches("voc_block_safe_state", rule)
+				assert.equals("veteran_voc_hold", rule)
 			end)
 
-			it("blocks in safe state", function()
+			it("holds in safe state", function()
 				local ok, rule = evaluate(T, ctx({ toughness_pct = 0.90, num_nearby = 1 }), voc_opts())
 				assert.is_false(ok)
-				assert.matches("voc_block_safe_state", rule)
+				assert.equals("veteran_voc_hold", rule)
 			end)
 
 			it("activates in hazard with nearby enemies", function()
@@ -2004,7 +1985,7 @@ describe("heuristics", function()
 					})
 				)
 				assert.is_false(ok)
-				assert.matches("low_value", rule)
+				assert.equals("ogryn_taunt_hold", rule)
 			end)
 		end)
 

@@ -1004,6 +1004,9 @@ function mod.on_game_state_changed(status, state)
 		BotProfiles.reset()
 		ComWheelResponse.reset()
 		TeamCooldown.reset()
+		-- The auto timing profile follows mission difficulty, which only exists once
+		-- the mission's managers are up, so the load-time patch can be stale.
+		HumanLikeness.patch_bot_settings(_bot_settings)
 		for key in pairs(_fallback_queue_dumped_by_key) do
 			_fallback_queue_dumped_by_key[key] = nil
 		end

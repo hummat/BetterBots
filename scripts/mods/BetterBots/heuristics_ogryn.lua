@@ -75,24 +75,18 @@ local OGRYN_TAUNT_THRESHOLDS = {
 		horde_toughness = 0.20,
 		horde_health = 0.15,
 		high_threat_cr = 3.0,
-		block_low_value_enemies = 3,
-		block_low_value_cr = 2.5,
 	},
 	balanced = {
 		horde_nearby = 3,
 		horde_toughness = 0.35,
 		horde_health = 0.25,
 		high_threat_cr = 4.0,
-		block_low_value_enemies = 2,
-		block_low_value_cr = 1.5,
 	},
 	conservative = {
 		horde_nearby = 4,
 		horde_toughness = 0.50,
 		horde_health = 0.35,
 		high_threat_cr = 5.0,
-		block_low_value_enemies = 1,
-		block_low_value_cr = 1.0,
 	},
 }
 
@@ -119,12 +113,6 @@ local function _can_activate_ogryn_taunt(context, thresholds)
 		and context.toughness_pct > 0.30
 	then
 		return true, "ogryn_taunt_high_threat"
-	end
-	if
-		context.num_nearby <= thresholds.block_low_value_enemies
-		and context.challenge_rating_sum < thresholds.block_low_value_cr
-	then
-		return false, "ogryn_taunt_block_low_value"
 	end
 
 	return false, "ogryn_taunt_hold"
@@ -275,13 +263,11 @@ return {
 	end,
 	template_heuristics = {
 		ogryn_charge = _can_activate_ogryn_charge,
-		ogryn_charge_increased_distance = _can_activate_ogryn_charge,
 		ogryn_taunt_shout = _can_activate_ogryn_taunt,
 		ogryn_gunlugger_stance = _can_activate_ogryn_gunlugger,
 	},
 	heuristic_thresholds = {
 		ogryn_charge = OGRYN_CHARGE_THRESHOLDS,
-		ogryn_charge_increased_distance = OGRYN_CHARGE_THRESHOLDS,
 		ogryn_taunt_shout = OGRYN_TAUNT_THRESHOLDS,
 		ogryn_gunlugger_stance = OGRYN_GUNLUGGER_THRESHOLDS,
 	},

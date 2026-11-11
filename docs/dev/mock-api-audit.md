@@ -65,6 +65,18 @@ Current status:
 | `GroupSystem` | `GroupSystem` | `_bot_groups` | `scripts/extension_systems/group/group_system.lua:53` | **Yes** — only set inside `if is_server then` | Nil on dedicated-server clients; guard before access |
 | `GroupSystem` | `GroupSystem` | `_is_server` | Inherited from `ExtensionSystemBase` | Both | |
 
+## Audited engine globals and managers
+
+Native engine APIs have no Lua definition in the decompiled source, so the proof is a vanilla call site
+that shows the argument and return order.
+
+| Global | Mocked API | Decompiled proof | Notes |
+|---|---|---|---|
+| `GwNavQueries` | `raycast(nav_world, from, to, traverse_logic)` returns `success, position` | `scripts/extension_systems/group/bot_group.lua:814-824` | On failure `position` is the navmesh boundary hit. Charge-nav wall check |
+| `PhysicsWorld` | `raycast(physics_world, from, direction, length, "closest", ...)` returns `hit, position, distance, normal, actor` | `scripts/extension_systems/behavior/nodes/actions/bt_chaos_hound_leap_action.lua:315` | Charge-nav wall check, mule pickup line of sight |
+| `World`, `Unit` | `World.physics_world(Unit.world(unit))` | `scripts/extension_systems/character_state_machine/character_states/utilities/hang_ledge.lua:126-127` | Charge-nav wall check |
+| `Managers.state.difficulty` | `get_challenge()` | `scripts/managers/difficulty/difficulty_manager.lua:68` | Created in `gameplay_init_step_managers.lua`; nil outside a mission. Human timing `auto` profile |
+
 ## Rules
 
 - Add new shared builders to `tests/test_helper.lua` before spreading a new extension family across specs.

@@ -85,25 +85,15 @@ local function run_hooked_selection(opts)
 	local enabled = opts.is_enabled
 	local bot_perception_extension = {
 		_threat_units = opts.threat_units or {},
-		_update_target_enemy = function(
-			_self,
-			_self_unit,
-			_self_position,
-			perception_component,
-			_behavior_component,
-			_enemies_in_proximity,
-			_side,
-			_bot_group,
-			_dt,
-			t
-		)
-			perception_component.target_enemy = opts.vanilla_target_enemy or "target_1"
-			perception_component.target_enemy_distance = opts.vanilla_target_enemy_distance or 2
-			perception_component.target_enemy_type = opts.vanilla_target_type or "ranged"
-			perception_component.target_enemy_reevaluation_t = opts.vanilla_reevaluation_t or t
-			perception_component.incoming_projectile = opts.vanilla_incoming_projectile
-		end,
 	}
+	-- Stands in for vanilla BotPerceptionExtension._update_target_enemy.
+	local function vanilla_update_target_enemy(perception_component, t)
+		perception_component.target_enemy = opts.vanilla_target_enemy or "target_1"
+		perception_component.target_enemy_distance = opts.vanilla_target_enemy_distance or 2
+		perception_component.target_enemy_type = opts.vanilla_target_type or "ranged"
+		perception_component.target_enemy_reevaluation_t = opts.vanilla_reevaluation_t or t
+		perception_component.incoming_projectile = opts.vanilla_incoming_projectile
+	end
 
 	rawset(_G, "require", function(path)
 		if path == "scripts/utilities/bot_target_selection" then
@@ -209,12 +199,6 @@ local function run_hooked_selection(opts)
 	RuntimeHysteresis.init({
 		mod = {
 			hook_require = function() end,
-			hook = function(_, target, method_name, handler)
-				local original = assert(target[method_name], "missing hook target method")
-				target[method_name] = function(...)
-					return handler(original, ...)
-				end
-			end,
 			hook_safe = function() end,
 			warning = function(_, message)
 				warnings[#warnings + 1] = message
@@ -263,8 +247,6 @@ local function run_hooked_selection(opts)
 		end,
 	})
 
-	RuntimeHysteresis.install_bot_perception_hooks(bot_perception_extension)
-
 	local perception_component = {
 		target_enemy = opts.previous_target_enemy,
 		target_enemy_type = opts.previous_target_type or "melee",
@@ -278,11 +260,27 @@ local function run_hooked_selection(opts)
 			ai_target_units = { "target_1" },
 		}
 
+	local t = opts.t or 1
 	for _ = 1, invoke_count do
-		bot_perception_extension:_update_target_enemy("bot_1", { x = 0, y = 0, z = 0 }, perception_component, {
-			melee_gestalt = "linesman",
-			ranged_gestalt = "killshot",
-		}, {}, side, {}, 0, opts.t or 1)
+		local pre_state = {
+			target_enemy = perception_component.target_enemy,
+			target_enemy_type = perception_component.target_enemy_type,
+			target_enemy_reevaluation_t = perception_component.target_enemy_reevaluation_t,
+		}
+		vanilla_update_target_enemy(perception_component, t)
+		RuntimeHysteresis.post_update_target_enemy(
+			bot_perception_extension,
+			pre_state,
+			"bot_1",
+			{ x = 0, y = 0, z = 0 },
+			perception_component,
+			{ melee_gestalt = "linesman", ranged_gestalt = "killshot" },
+			{},
+			side,
+			{},
+			0,
+			t
+		)
 	end
 
 	rawset(_G, "require", saved_require)
@@ -1269,291 +1267,6 @@ describe("target_type_hysteresis", function()
 		assert.is_truthy(
 			find_debug_log(result.debug_logs, "type flip melee -> ranged (policy re-check on kept target)")
 		)
-	end)
-
-	it("eagerly patches an already-loaded BotPerceptionExtension", function()
-		local RuntimeHysteresis = dofile("scripts/mods/BetterBots/target_type_hysteresis.lua")
-		local saved_require = require
-		local bot_perception_extension = {
-			_threat_units = {},
-			_update_target_enemy = function(
-				_self,
-				_self_unit,
-				_self_position,
-				perception_component,
-				_behavior_component,
-				_enemies_in_proximity,
-				_side,
-				_bot_group,
-				_dt,
-				t
-			)
-				perception_component.target_enemy = "target_1"
-				perception_component.target_enemy_distance = 2
-				perception_component.target_enemy_type = "ranged"
-				perception_component.target_enemy_reevaluation_t = t
-			end,
-		}
-
-		with_global_overrides({
-			require = function(path)
-				if path == "scripts/extension_systems/perception/bot_perception_extension" then
-					return bot_perception_extension
-				end
-
-				if path == "scripts/utilities/bot_target_selection" then
-					return {
-						opportunity_weight = function()
-							return 0
-						end,
-						priority_weight = function()
-							return 0
-						end,
-						monster_weight = function()
-							return 0
-						end,
-						invulnerable_weight = function()
-							return 0
-						end,
-						current_target_weight = function()
-							return 0
-						end,
-						gestalt_weight = function()
-							return 0
-						end,
-						slot_weight = function()
-							return 10
-						end,
-						melee_distance_weight = function()
-							return 0
-						end,
-						ranged_distance_weight = function()
-							return 10.4
-						end,
-						line_of_sight_weight = function()
-							return 0
-						end,
-					}
-				end
-
-				if path == "scripts/utilities/breed" then
-					return {
-						is_player = function()
-							return false
-						end,
-					}
-				end
-
-				return saved_require(path)
-			end,
-			ScriptUnit = {
-				has_extension = function(unit, system_name)
-					if unit == "target_1" and system_name == "unit_data_system" then
-						return test_helper.make_minion_unit_data_extension({
-							name = "renegade_gunner",
-							not_bot_target = false,
-						})
-					end
-				end,
-			},
-			Vector3 = {
-				distance_squared = function()
-					return 4
-				end,
-			},
-			POSITION_LOOKUP = {
-				target_1 = { x = 1, y = 0, z = 0 },
-			},
-			HEALTH_ALIVE = {
-				target_1 = true,
-			},
-		}, function()
-			RuntimeHysteresis.init({
-				mod = {
-					hook_require = function() end,
-					hook = function(_, target, method_name, handler)
-						local original = assert(target[method_name], "missing hook target method")
-						target[method_name] = function(...)
-							return handler(original, ...)
-						end
-					end,
-					hook_safe = function() end,
-					warning = function() end,
-				},
-				debug_log = function() end,
-				debug_enabled = function()
-					return false
-				end,
-				fixed_time = function()
-					return 1
-				end,
-				is_enabled = function()
-					return true
-				end,
-			})
-
-			RuntimeHysteresis.install_bot_perception_hooks(bot_perception_extension)
-
-			local perception_component = {
-				target_enemy = nil,
-				target_enemy_type = "melee",
-				target_enemy_reevaluation_t = 0,
-				target_ally = nil,
-			}
-
-			bot_perception_extension:_update_target_enemy("bot_1", { x = 0, y = 0, z = 0 }, perception_component, {
-				melee_gestalt = "linesman",
-				ranged_gestalt = "killshot",
-			}, {}, {
-				aggroed_minion_target_units = { target_1 = true },
-				ai_target_units = { "target_1" },
-			}, {}, 0, 1)
-
-			assert.equals("melee", perception_component.target_enemy_type)
-		end)
-	end)
-
-	it("hooks BotPerceptionExtension._update_target_enemy for post-process stabilization", function()
-		local RuntimeHysteresis = dofile("scripts/mods/BetterBots/target_type_hysteresis.lua")
-		local saved_require = require
-		local bot_perception_extension = {
-			_update_target_enemy = function(
-				_self,
-				_self_unit,
-				_self_position,
-				perception_component,
-				_behavior_component,
-				_enemies_in_proximity,
-				_side,
-				_bot_group,
-				_dt,
-				t
-			)
-				perception_component.target_enemy = "target_1"
-				perception_component.target_enemy_distance = 2
-				perception_component.target_enemy_type = "ranged"
-				perception_component.target_enemy_reevaluation_t = t
-			end,
-		}
-
-		with_global_overrides({
-			require = function(path)
-				if path == "scripts/utilities/bot_target_selection" then
-					return {
-						opportunity_weight = function()
-							return 0
-						end,
-						priority_weight = function()
-							return 0
-						end,
-						monster_weight = function()
-							return 0
-						end,
-						invulnerable_weight = function()
-							return 0
-						end,
-						current_target_weight = function()
-							return 0
-						end,
-						gestalt_weight = function()
-							return 0
-						end,
-						slot_weight = function()
-							return 10
-						end,
-						melee_distance_weight = function()
-							return 0
-						end,
-						ranged_distance_weight = function()
-							return 10.4
-						end,
-						line_of_sight_weight = function()
-							return 0
-						end,
-					}
-				end
-
-				if path == "scripts/utilities/breed" then
-					return {
-						is_player = function()
-							return false
-						end,
-					}
-				end
-
-				return saved_require(path)
-			end,
-			ScriptUnit = {
-				has_extension = function(unit, system_name)
-					if unit == "target_1" and system_name == "unit_data_system" then
-						return test_helper.make_minion_unit_data_extension({
-							name = "renegade_gunner",
-							not_bot_target = false,
-						})
-					end
-				end,
-			},
-			Vector3 = {
-				distance_squared = function()
-					return 4
-				end,
-			},
-			POSITION_LOOKUP = {
-				target_1 = { x = 1, y = 0, z = 0 },
-			},
-			HEALTH_ALIVE = {
-				target_1 = true,
-			},
-		}, function()
-			RuntimeHysteresis.init({
-				mod = {
-					hook_require = function() end,
-					hook = function(_, target, method_name, handler)
-						local original = assert(target[method_name], "missing hook target method")
-						target[method_name] = function(...)
-							return handler(original, ...)
-						end
-					end,
-					hook_safe = function() end,
-					warning = function() end,
-				},
-				debug_log = function() end,
-				debug_enabled = function()
-					return false
-				end,
-				fixed_time = function()
-					return 1
-				end,
-				is_enabled = function()
-					return true
-				end,
-				perf = {
-					begin = function()
-						return 1
-					end,
-					finish = function() end,
-				},
-			})
-
-			RuntimeHysteresis.install_bot_perception_hooks(bot_perception_extension)
-
-			local perception_component = {
-				target_enemy = nil,
-				target_enemy_type = "melee",
-				target_enemy_reevaluation_t = 0,
-				target_ally = nil,
-			}
-
-			bot_perception_extension:_update_target_enemy("bot_1", { x = 0, y = 0, z = 0 }, perception_component, {
-				melee_gestalt = "linesman",
-				ranged_gestalt = "killshot",
-			}, {}, {
-				aggroed_minion_target_units = { target_1 = true },
-				ai_target_units = { "target_1" },
-			}, {}, 0, 1)
-
-			assert.equals("melee", perception_component.target_enemy_type)
-		end)
 	end)
 
 	it("warns once when post-process scoring fails and leaves the vanilla result intact", function()

@@ -149,6 +149,12 @@ describe("team_cooldown", function()
 			assert.is_true(TeamCooldown.is_suppressed(unit_b, "zealot_dash", 13.9))
 			assert.is_false(TeamCooldown.is_suppressed(unit_b, "zealot_dash", 14.1))
 		end)
+
+		it("shares the dash window between zealot_dash and ogryn_charge", function()
+			TeamCooldown.record(unit_a, "zealot_dash", 10)
+			assert.is_true(TeamCooldown.is_suppressed(unit_b, "ogryn_charge", 13.9))
+			assert.is_false(TeamCooldown.is_suppressed(unit_b, "ogryn_charge", 14.1))
+		end)
 	end)
 
 	describe("structural invariants", function()
@@ -158,11 +164,7 @@ describe("team_cooldown", function()
 				"adamant_shout",
 				"psyker_shout",
 				"zealot_dash",
-				"zealot_targeted_dash",
-				"zealot_targeted_dash_improved",
-				"zealot_targeted_dash_improved_double",
 				"ogryn_charge",
-				"ogryn_charge_increased_distance",
 				"adamant_charge",
 			}
 

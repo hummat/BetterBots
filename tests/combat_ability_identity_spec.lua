@@ -97,6 +97,26 @@ describe("combat_ability_identity", function()
 		assert.is_nil(Identity.team_cooldown_category(stance))
 	end)
 
+	it("resolves talent variant charges by their shared template", function()
+		local function resolve_variant(template_name, ability_name)
+			return Identity.resolve(
+				nil,
+				{ _equipped_abilities = { combat_ability = { name = ability_name } } },
+				{ template_name = template_name }
+			)
+		end
+
+		local zealot = resolve_variant("zealot_dash", "zealot_targeted_dash_improved_double")
+		local ogryn = resolve_variant("ogryn_charge", "ogryn_charge_increased_distance")
+
+		assert.equals("zealot_dash", zealot.semantic_key)
+		assert.equals("enable_charges", Identity.category_setting_id(zealot))
+		assert.equals("dash", Identity.team_cooldown_category(zealot))
+		assert.equals("ogryn_charge", ogryn.semantic_key)
+		assert.equals("enable_charges", Identity.category_setting_id(ogryn))
+		assert.equals("dash", Identity.team_cooldown_category(ogryn))
+	end)
+
 	it("emits a deduped warning for unknown template names", function()
 		local debug_stub = make_debug_log_stub()
 		Identity.init({

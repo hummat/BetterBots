@@ -5,8 +5,6 @@ local ADAMANT_STANCE_THRESHOLDS = {
 		surrounded_toughness = 0.85,
 		elite_count = 1,
 		elite_toughness = 0.65,
-		block_safe_toughness = 0.55,
-		block_safe_max_enemies = 2,
 	},
 	balanced = {
 		low_toughness = 0.30,
@@ -14,8 +12,6 @@ local ADAMANT_STANCE_THRESHOLDS = {
 		surrounded_toughness = 0.70,
 		elite_count = 2,
 		elite_toughness = 0.50,
-		block_safe_toughness = 0.70,
-		block_safe_max_enemies = 1,
 	},
 	conservative = {
 		low_toughness = 0.20,
@@ -23,8 +19,6 @@ local ADAMANT_STANCE_THRESHOLDS = {
 		surrounded_toughness = 0.55,
 		elite_count = 3,
 		elite_toughness = 0.35,
-		block_safe_toughness = 0.80,
-		block_safe_max_enemies = 0,
 	},
 }
 
@@ -57,12 +51,6 @@ local function _can_activate_adamant_stance(context, thresholds)
 	end
 	if context.elite_count >= thresholds.elite_count and context.toughness_pct < thresholds.elite_toughness then
 		return true, "adamant_stance_elite_pressure"
-	end
-	if
-		context.toughness_pct > thresholds.block_safe_toughness
-		and context.num_nearby <= thresholds.block_safe_max_enemies
-	then
-		return false, "adamant_stance_block_safe_state"
 	end
 
 	return false, "adamant_stance_hold"

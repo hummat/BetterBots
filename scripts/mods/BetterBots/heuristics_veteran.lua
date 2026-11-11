@@ -20,8 +20,6 @@ local VETERAN_VOC_THRESHOLDS = {
 		low_toughness_nearby = 1,
 		critical_toughness = 0.40,
 		ally_aid_dist = 14,
-		block_safe_toughness = 0.70,
-		block_safe_max_enemies = 2,
 	},
 	balanced = {
 		surrounded = 3,
@@ -29,8 +27,6 @@ local VETERAN_VOC_THRESHOLDS = {
 		low_toughness_nearby = 2,
 		critical_toughness = 0.25,
 		ally_aid_dist = 9,
-		block_safe_toughness = 0.85,
-		block_safe_max_enemies = 1,
 	},
 	conservative = {
 		surrounded = 4,
@@ -38,8 +34,6 @@ local VETERAN_VOC_THRESHOLDS = {
 		low_toughness_nearby = 3,
 		critical_toughness = 0.15,
 		ally_aid_dist = 6,
-		block_safe_toughness = 0.95,
-		block_safe_max_enemies = 0,
 	},
 }
 
@@ -99,12 +93,6 @@ local function _can_activate_veteran_combat_ability(
 			and (context.target_ally_distance or math.huge) <= thresholds_voc.ally_aid_dist
 		then
 			return true, "veteran_voc_ally_aid"
-		end
-		if
-			context.toughness_pct > thresholds_voc.block_safe_toughness
-			and context.num_nearby <= thresholds_voc.block_safe_max_enemies
-		then
-			return false, "veteran_voc_block_safe_state"
 		end
 
 		return false, "veteran_voc_hold"

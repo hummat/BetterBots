@@ -511,6 +511,16 @@ local function try_queue(unit, blackboard)
 	end
 
 	if state.stage == "wait_unwield" then
+		-- The throw can still be ahead of us here; see GrenadeAim.hold_release_aim.
+		if
+			state.release_t
+			and state.release_input
+			and state.aim_unit
+			and not state.component
+			and _grenade_aim.throw_in_progress(unit)
+		then
+			_grenade_aim.hold_release_aim(unit, state, fixed_t)
+		end
 		_grenade_runtime.handle_wait_unwield(unit, state, fixed_t, unit_data_extension, wielded_slot, stage_t0)
 		return
 	end
