@@ -640,6 +640,93 @@ describe("poxburster", function()
 				assert.equals(math.huge, perception.target_enemy_distance)
 			end)
 
+			it("retargets the best non-poxburster enemy when suppressing the poxburster target", function()
+				_G.POSITION_LOOKUP = {
+					["poxburster"] = { x = 4, y = 0, z = 0 },
+					["horde_enemy"] = { x = 6, y = 0, z = 0 },
+					["human"] = { x = 50, y = 0, z = 0 },
+				}
+
+				local saved_managers = rawget(_G, "Managers")
+				rawset(_G, "Managers", {
+					time = {
+						time = function(_self, timer_name)
+							return timer_name == "gameplay" and 17 or nil
+						end,
+					},
+				})
+
+				local template_calls = {}
+				local perception_extension = {
+					_behavior_component = { melee_gestalt = "linesman", ranged_gestalt = "killshot" },
+					_breed = { name = "human" },
+					_threat_units = {},
+					_bot_group = {},
+					_target_selection_template = function(
+						_unit,
+						_unit_position,
+						_side,
+						perception_component,
+						_behavior_component,
+						_breed,
+						target_units,
+						t,
+						_threat_units,
+						_bot_group
+					)
+						local seen_units = {}
+						for i = 1, #target_units do
+							seen_units[i] = target_units[i]
+						end
+						template_calls[#template_calls + 1] = {
+							current_target_enemy = perception_component.target_enemy,
+							target_units = seen_units,
+							t = t,
+						}
+
+						perception_component.target_enemy = target_units[1]
+						perception_component.target_enemy_distance = 6
+						perception_component.target_enemy_type = "melee"
+						perception_component.target_enemy_reevaluation_t = t + 0.3
+					end,
+				}
+				local perception =
+					{ target_enemy = "poxburster", target_enemy_distance = 4, target_enemy_type = "ranged" }
+
+				local ok, err = pcall(
+					captured_hook_safe,
+					perception_extension,
+					"bot_unit",
+					{ x = 0, y = 0, z = 0 },
+					perception,
+					nil,
+					nil,
+					{
+						valid_human_units = { "human" },
+						ai_target_units = { "poxburster", "horde_enemy" },
+						aggroed_minion_target_units = { poxburster = true, horde_enemy = true },
+					}
+				)
+				rawset(_G, "Managers", saved_managers)
+				assert.is_true(ok, tostring(err))
+
+				assert.equals("horde_enemy", perception.target_enemy)
+				assert.equals(6, perception.target_enemy_distance)
+				assert.equals("melee", perception.target_enemy_type)
+				assert.equals(1, #template_calls)
+				assert.is_nil(template_calls[1].current_target_enemy)
+				assert.same({ "horde_enemy" }, template_calls[1].target_units)
+				assert.equals(17, template_calls[1].t)
+
+				local fallback_logged = false
+				for i = 1, #debug_logs do
+					if debug_logs[i].message:find("poxburster suppressed, retargeted melee", 1, true) then
+						fallback_logged = true
+					end
+				end
+				assert.is_true(fallback_logged)
+			end)
+
 			it("still suppresses secondary slots even when poxburster is in push range", function()
 				_G.POSITION_LOOKUP = {
 					["poxburster"] = { x = 2, y = 0, z = 0 },

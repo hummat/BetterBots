@@ -108,8 +108,12 @@ describe("companion_tag", function()
 	local function setup_full_env(opts)
 		opts = opts or {}
 		local companion_unit = opts.companion_unit or { name = "cyber_mastiff" }
-		local set_tag_mock = spy.new(function() end)
 		local existing_companion_tags = opts.existing_companion_tags or {}
+		-- Accepting fake: the server-side set_tag registers the new tag on the target
+		-- (smart_tag_system.lua:545-548), so unit_tag() reports it afterwards.
+		local set_tag_mock = spy.new(function(_, _template_name, _tagger_unit, target_unit)
+			existing_companion_tags[target_unit] = 1000
+		end)
 
 		_G.ScriptUnit.has_extension = function(unit, ext)
 			if unit == bot_unit and ext == "companion_spawner_system" then
@@ -910,6 +914,231 @@ describe("companion_tag", function()
 		current_time = 3.0
 		CompanionTag.update(bot_unit, blackboard)
 		assert.equals(2, call_count)
+	end)
+
+	it("records a failure and backs off when set_tag returns without creating a tag", function()
+		local elite = { name = "elite_unit" }
+		local set_tag_mock = spy.new(function() end)
+
+		setup_full_env({
+			breeds = {
+				[elite] = { name = "renegade_captain", tags = { elite = true } },
+			},
+		})
+
+		_G.Managers.state.extension.system = function(_, system_name)
+			if system_name == "smart_tag_system" then
+				return {
+					set_tag = set_tag_mock,
+					unit_tag = function()
+						return nil
+					end,
+				}
+			end
+			return nil
+		end
+
+		local blackboard = {
+			perception = {
+				priority_target_enemy = elite,
+			},
+		}
+
+		CompanionTag.update(bot_unit, blackboard)
+		assert.spy(set_tag_mock).was_called(1)
+		assert.is_false(CompanionTag.is_recent_command_target(elite, current_time))
+
+		current_time = 0.1
+		CompanionTag.update(bot_unit, blackboard)
+		assert.spy(set_tag_mock).was_called(1)
+
+		current_time = 2.1
+		CompanionTag.update(bot_unit, blackboard)
+		assert.spy(set_tag_mock).was_called(2)
+		assert.spy(mod_mock.warning).was_not_called()
+	end)
+
+	describe("engine view check before replacing a tag", function()
+		local elite, human_unit, tags, trigger_tag_interaction_mock, set_tag_mock
+		local vec_mt = {}
+		local function vec(x, y, z)
+			return setmetatable({ x = x, y = y, z = z }, vec_mt)
+		end
+		vec_mt.__sub = function(a, b)
+			return vec(a.x - b.x, a.y - b.y, a.z - b.z)
+		end
+
+		local function setup_view_env(bot_forward)
+			elite = { name = "elite_unit" }
+			human_unit = { name = "human_player" }
+			local positions = {
+				[bot_unit] = vec(0, 0, 0),
+				[elite] = vec(10, 0, 0),
+			}
+			tags = {
+				[elite] = { tagger = human_unit, template_name = "enemy_over_here" },
+			}
+
+			_G.Unit.get_data = function(unit, key)
+				if unit == elite and key == "smart_tag_target_type" then
+					return "breed"
+				end
+				return nil
+			end
+			_G.Unit.world_position = function(unit, node)
+				assert.equals(1, node)
+				return positions[unit]
+			end
+			_G.Vector3.flat = function(v)
+				return vec(v.x, v.y, 0)
+			end
+			_G.Vector3.length = function(v)
+				return math.sqrt(v.x * v.x + v.y * v.y + v.z * v.z)
+			end
+			_G.Vector3.normalize = function(v)
+				local length = math.sqrt(v.x * v.x + v.y * v.y + v.z * v.z)
+				return vec(v.x / length, v.y / length, v.z / length)
+			end
+			_G.Vector3.dot = function(a, b)
+				return a.x * b.x + a.y * b.y + a.z * b.z
+			end
+			_G.Quaternion = {
+				forward = function(rotation)
+					return rotation.forward
+				end,
+			}
+
+			_G.ScriptUnit.has_extension = function(unit, ext)
+				if unit == bot_unit and ext == "companion_spawner_system" then
+					return test_helper.make_companion_spawner_extension({
+						should_have_companion = true,
+						companion_units = { { name = "cyber_mastiff" } },
+					})
+				end
+				if unit == bot_unit and ext == "unit_data_system" then
+					return test_helper.make_player_unit_data_extension({
+						first_person = { rotation = { forward = bot_forward } },
+					})
+				end
+				if unit == elite and ext == "unit_data_system" then
+					return test_helper.make_minion_unit_data_extension({
+						name = "renegade_captain",
+						tags = { elite = true },
+					})
+				end
+				if unit == elite and ext == "smart_tag_system" then
+					return test_helper.make_smart_tag_extension(function()
+						return tags[elite] and 123 or nil
+					end)
+				end
+				if unit == elite and ext == "perception_system" then
+					return test_helper.make_minion_perception_extension({
+						has_line_of_sight = true,
+					})
+				end
+				return nil
+			end
+
+			set_tag_mock = spy.new(function() end)
+			-- Engine replace path for a can_override template (smart_tag_system.lua:341-355,
+			-- 284-288): cancel the existing tag, then set_tag, which applies the view check.
+			trigger_tag_interaction_mock = spy.new(function(_, _tag_id, interactor_unit, target_unit)
+				tags[target_unit] = nil
+				local to_target = positions[target_unit] - positions[interactor_unit]
+				local length = math.sqrt(to_target.x * to_target.x + to_target.y * to_target.y)
+				local dot = (bot_forward.x * to_target.x + bot_forward.y * to_target.y) / length
+				if dot >= 0.75 then
+					tags[target_unit] = { tagger = interactor_unit, template_name = "enemy_companion_target" }
+				end
+			end)
+
+			_G.Managers.state.extension.system = function(_, system_name)
+				if system_name == "smart_tag_system" then
+					return {
+						set_tag = set_tag_mock,
+						trigger_tag_interaction = trigger_tag_interaction_mock,
+						unit_tag_id = function(_, target_unit)
+							return tags[target_unit] and 123 or nil
+						end,
+						unit_tag = function(_, target_unit)
+							local tag = tags[target_unit]
+							if not tag then
+								return nil
+							end
+							return {
+								template = function()
+									return { name = tag.template_name }
+								end,
+								tagger_unit = function()
+									return tag.tagger
+								end,
+							}
+						end,
+					}
+				end
+				return nil
+			end
+		end
+
+		after_each(function()
+			_G.Quaternion = nil
+		end)
+
+		it("keeps a human tag and does not retry next frame when the bot is not facing the target", function()
+			reinit({ debug = true })
+			setup_view_env(vec(0, 1, 0))
+
+			local blackboard = {
+				perception = {
+					priority_target_enemy = elite,
+				},
+			}
+
+			CompanionTag.update(bot_unit, blackboard)
+
+			assert.spy(trigger_tag_interaction_mock).was_not_called()
+			assert.spy(set_tag_mock).was_not_called()
+			assert.is_table(tags[elite])
+			assert.equals(human_unit, tags[elite].tagger)
+			assert.equals("enemy_over_here", tags[elite].template_name)
+			assert.is_false(CompanionTag.is_recent_command_target(elite, current_time))
+			assert.spy(debug_log_mock).was_called_with(
+				"companion_tag_not_facing:" .. tostring(bot_unit),
+				0,
+				"bot 1 deferred companion tag on renegade_captain (not facing target; engine would reject)"
+			)
+
+			current_time = 0.1
+			CompanionTag.update(bot_unit, blackboard)
+
+			assert.spy(trigger_tag_interaction_mock).was_not_called()
+			assert.spy(set_tag_mock).was_not_called()
+			assert.equals(human_unit, tags[elite].tagger)
+		end)
+
+		it("replaces the human tag and records success when the bot faces the target", function()
+			setup_view_env(vec(1, 0, 0))
+
+			local blackboard = {
+				perception = {
+					priority_target_enemy = elite,
+				},
+			}
+
+			CompanionTag.update(bot_unit, blackboard)
+
+			assert.spy(trigger_tag_interaction_mock).was_called(1)
+			assert
+				.spy(trigger_tag_interaction_mock)
+				.was_called_with(match.is_table(), 123, match.is_ref(bot_unit), match.is_ref(elite), "companion_order")
+			assert.equals("enemy_companion_target", tags[elite].template_name)
+			assert.is_true(CompanionTag.is_recent_command_target(elite, current_time))
+
+			current_time = 0.1
+			CompanionTag.update(bot_unit, blackboard)
+
+			assert.spy(trigger_tag_interaction_mock).was_called(1)
+		end)
 	end)
 
 	-- ── Managers.state nil safety ─────────────────────────────────

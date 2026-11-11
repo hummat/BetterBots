@@ -47,6 +47,8 @@ describe("mule_pickup", function()
 	local has_line_of_sight
 	local require_pickup_tag
 	local tagged_pickups
+	local init_deps
+	local saved_physics_world_api
 
 	local function find_debug_log(fragment)
 		for i = 1, #debug_logs do
@@ -68,6 +70,7 @@ describe("mule_pickup", function()
 		saved_managers = rawget(_G, "Managers")
 		saved_vector3 = rawget(_G, "Vector3")
 		saved_position_lookup = rawget(_G, "POSITION_LOOKUP")
+		saved_physics_world_api = rawget(_G, "PhysicsWorld")
 		package.loaded["scripts/extension_systems/blackboard/utilities/blackboard"] = nil
 		package.preload["scripts/extension_systems/blackboard/utilities/blackboard"] = function()
 			return {
@@ -125,7 +128,7 @@ describe("mule_pickup", function()
 			end,
 		}
 
-		MulePickup.init({
+		init_deps = {
 			mod = fake_mod,
 			debug_enabled = function()
 				return true
@@ -185,7 +188,8 @@ describe("mule_pickup", function()
 			unit_is_alive = function(unit)
 				return not (unit and unit.deleted)
 			end,
-		})
+		}
+		MulePickup.init(init_deps)
 	end)
 
 	after_each(function()
@@ -195,6 +199,7 @@ describe("mule_pickup", function()
 		_G.Managers = saved_managers
 		_G.Vector3 = saved_vector3
 		_G.POSITION_LOOKUP = saved_position_lookup
+		_G.PhysicsWorld = saved_physics_world_api
 	end)
 
 	it("patches tome pickup metadata for vanilla mule flow", function()
@@ -870,6 +875,138 @@ describe("mule_pickup", function()
 		assert.is_false(changed)
 		assert.is_nil(pickup_component.mule_pickup)
 		assert.equals(math.huge, pickup_component.mule_pickup_distance)
+	end)
+
+	describe("default line of sight", function()
+		local vector_mt = {}
+		vector_mt.__index = vector_mt
+
+		local function vec(x, y, z)
+			return setmetatable({ x = x, y = y, z = z }, vector_mt)
+		end
+
+		vector_mt.__add = function(a, b)
+			return vec(a.x + b.x, a.y + b.y, a.z + b.z)
+		end
+		vector_mt.__sub = function(a, b)
+			return vec(a.x - b.x, a.y - b.y, a.z - b.z)
+		end
+		vector_mt.__mul = function(a, b)
+			if type(a) == "number" then
+				return vec(b.x * a, b.y * a, b.z * a)
+			end
+
+			return vec(a.x * b, a.y * b, a.z * b)
+		end
+
+		local function run_proactive_assignment(raycast, tome_position)
+			local tome_unit = { pickup_type = "tome" }
+			local bot_unit = "bot_1"
+			local physics_world = { name = "physics_world" }
+			local raycast_calls = 0
+			local pickup_component = {
+				mule_pickup = nil,
+				mule_pickup_distance = math.huge,
+			}
+			local bot_data = {
+				[bot_unit] = {
+					pickup_component = pickup_component,
+					pickup_orders = {},
+					behavior_component = {},
+					follow_position = vec(0, 0, 0),
+				},
+			}
+
+			_G.Vector3 = {
+				up = function()
+					return vec(0, 0, 1)
+				end,
+				length = function(v)
+					return math.sqrt(v.x * v.x + v.y * v.y + v.z * v.z)
+				end,
+				normalize = function(v)
+					local length = math.sqrt(v.x * v.x + v.y * v.y + v.z * v.z)
+					return vec(v.x / length, v.y / length, v.z / length)
+				end,
+				distance_squared = function(a, b)
+					local dx, dy, dz = a.x - b.x, a.y - b.y, a.z - b.z
+
+					return dx * dx + dy * dy + dz * dz
+				end,
+			}
+			_G.PhysicsWorld = {
+				raycast = function(world, ...)
+					raycast_calls = raycast_calls + 1
+					assert.equals(physics_world, world)
+
+					return raycast(...)
+				end,
+			}
+			_G.POSITION_LOOKUP = {
+				[bot_unit] = vec(1, 0, 0),
+				[tome_unit] = tome_position,
+			}
+			init_deps.has_line_of_sight = nil
+			MulePickup.init(init_deps)
+			MulePickup.set_physics_world(physics_world)
+			live_bot_groups = {
+				side_a = {
+					_available_mule_pickups = {
+						slot_pocketable = {
+							[tome_unit] = 20,
+						},
+						slot_pocketable_small = {},
+					},
+					data = function()
+						return bot_data
+					end,
+				},
+			}
+
+			local changed = MulePickup.sync_live_bot_groups()
+
+			return changed, pickup_component, raycast_calls, tome_unit
+		end
+
+		it("rejects a proactive mule pickup when the raycast hits a static", function()
+			local changed, pickup_component, raycast_calls = run_proactive_assignment(function()
+				return true
+			end, vec(4, 0, 0))
+
+			assert.is_false(changed)
+			assert.is_nil(pickup_component.mule_pickup)
+			assert.equals(1, raycast_calls)
+		end)
+
+		it("assigns a proactive mule pickup when the raycast is clear", function()
+			local changed, pickup_component, raycast_calls, tome_unit = run_proactive_assignment(function()
+				return false
+			end, vec(4, 0, 0))
+
+			assert.is_true(changed)
+			assert.equals(tome_unit, pickup_component.mule_pickup)
+			assert.equals(1, raycast_calls)
+		end)
+
+		it("fails open when the raycast errors", function()
+			local changed, pickup_component, raycast_calls, tome_unit = run_proactive_assignment(function()
+				error("raycast failed")
+			end, vec(4, 0, 0))
+
+			assert.is_true(changed)
+			assert.equals(tome_unit, pickup_component.mule_pickup)
+			assert.equals(1, raycast_calls)
+		end)
+
+		it("does not raycast a pickup outside the mule pickup distance limit", function()
+			local changed, pickup_component, raycast_calls = run_proactive_assignment(function()
+				return false
+			end, vec(25, 0, 0))
+
+			assert.is_false(changed)
+			assert.is_nil(pickup_component.mule_pickup)
+			assert.equals(0, raycast_calls)
+		end)
 	end)
 
 	it("clears live pocketable mule pickups when policy rejects them", function()

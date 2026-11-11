@@ -2051,6 +2051,19 @@ describe("heuristics", function()
 				assert.is_true(ok)
 				assert.matches("protect_interactor", rule)
 			end)
+
+			it("holds with an interactor present and zero nearby enemies", function()
+				local ok, rule = eval_item(
+					"zealot_relic",
+					ctx({
+						ally_interacting = true,
+						allies_in_coherency = 1,
+						num_nearby = 0,
+					})
+				)
+				assert.is_false(ok)
+				assert.matches("hold", rule)
+			end)
 		end)
 
 		describe("drone", function()
@@ -2570,6 +2583,81 @@ describe("heuristics", function()
 			)
 			assert.is_false(result)
 			assert.matches("priority_melee_pressure", rule)
+		end)
+
+		it("holds krak grenades against non-armored targets even with elites nearby", function()
+			local result, rule = Heuristics.evaluate_grenade_heuristic(
+				"veteran_krak_grenade",
+				helper.make_context({
+					num_nearby = 2,
+					elite_count = 1,
+					special_count = 1,
+					target_enemy = "hound",
+					target_breed_name = "chaos_hound",
+					target_is_elite_special = true,
+					target_is_special = true,
+					target_enemy_distance = 9,
+				})
+			)
+			assert.is_false(result)
+			assert.matches("hold", rule)
+		end)
+
+		it("holds rock and missile below their minimum distance even with elites nearby", function()
+			local cases = {
+				{ template = "ogryn_grenade_friend_rock", distance = 5 },
+				{ template = "broker_missile_launcher", distance = 7 },
+			}
+
+			for _, case in ipairs(cases) do
+				local result, rule = Heuristics.evaluate_grenade_heuristic(
+					case.template,
+					helper.make_context({
+						num_nearby = 2,
+						elite_count = 1,
+						target_enemy = "gunner",
+						target_is_elite_special = true,
+						target_enemy_distance = case.distance,
+					})
+				)
+				assert.is_false(result, case.template)
+				assert.matches("hold", rule)
+			end
+		end)
+
+		it("holds the priority pack rule under crowd pressure", function()
+			local result, rule = Heuristics.evaluate_grenade_heuristic(
+				"ogryn_grenade_friend_rock",
+				helper.make_context({
+					num_nearby = 4,
+					elite_count = 1,
+					target_enemy = "poxwalker",
+					target_enemy_distance = 10,
+				})
+			)
+			assert.is_false(result)
+			assert.matches("priority_melee_pressure", rule)
+		end)
+
+		it("still fires the priority pack rule above the minimum distance", function()
+			local cases = {
+				{ template = "ogryn_grenade_friend_rock", distance = 7 },
+				{ template = "broker_missile_launcher", distance = 9 },
+			}
+
+			for _, case in ipairs(cases) do
+				local result, rule = Heuristics.evaluate_grenade_heuristic(
+					case.template,
+					helper.make_context({
+						num_nearby = 2,
+						elite_count = 1,
+						target_enemy = "poxwalker",
+						target_enemy_distance = case.distance,
+					})
+				)
+				assert.is_true(result, case.template)
+				assert.matches("priority_pack", rule)
+			end
 		end)
 
 		it("uses defensive smoke only under pressure", function()
@@ -3786,10 +3874,26 @@ describe("heuristics", function()
 		local game_object_ids
 		local game_object_fields
 		local unit_alive_lookup
+		local liquid_area_template_name
+		local liquid_area_source_side
+		local saved_liquid_area_templates
+		-- Mirrors in_liquid_buff_template_name from
+		-- settings/liquid_area/liquid_area_templates/minion_liquid_area_templates.lua:5-8,19-22,195-201
+		-- and player_liquid_area_templates.lua:5-9.
+		local LIQUID_AREA_TEMPLATES = {
+			cultist_flamer_liquid_paint = { in_liquid_buff_template_name = "cultist_flamer_in_fire_liquid" },
+			renegade_flamer_liquid_paint = { in_liquid_buff_template_name = "renegade_flamer_in_fire_liquid" },
+			cultist_grenadier_gas = { in_liquid_buff_template_name = "in_cultist_grenadier_gas" },
+			fire_grenade = { in_liquid_buff_template_name = "flame_grenade_liquid_area" },
+		}
 
 		before_each(function()
 			liquid_results_return_mode = "table"
 			liquid_area_system = nil
+			liquid_area_template_name = "cultist_grenadier_gas"
+			liquid_area_source_side = "villains"
+			saved_liquid_area_templates = package.loaded["scripts/settings/liquid_area/liquid_area_templates"]
+			package.loaded["scripts/settings/liquid_area/liquid_area_templates"] = LIQUID_AREA_TEMPLATES
 			side_system = nil
 			current_fixed_t = 42
 			captured_liquid_results = {}
@@ -3862,10 +3966,10 @@ describe("heuristics", function()
 					if position == "hazard_pos" then
 						results[1] = {
 							source_side_name = function()
-								return "enemy"
+								return liquid_area_source_side
 							end,
 							area_template_name = function()
-								return "cultist_grenadier_gas"
+								return liquid_area_template_name
 							end,
 						}
 
@@ -3898,6 +4002,7 @@ describe("heuristics", function()
 			_G.ALIVE = saved_alive
 			_G.Unit = saved_unit
 			_G.GameSession = nil
+			package.loaded["scripts/settings/liquid_area/liquid_area_templates"] = saved_liquid_area_templates
 		end)
 
 		it("marks context as hazardous when hostile liquid overlaps the bot position", function()
@@ -3938,6 +4043,26 @@ describe("heuristics", function()
 			assert.is_true(second_context.in_hazard)
 			assert.are.equal(2, #captured_liquid_results)
 			assert.are.equal(captured_liquid_results[1], captured_liquid_results[2])
+		end)
+
+		it("counts both flamer liquid paint templates as hazards for a villain source", function()
+			for _, template_name in ipairs({ "cultist_flamer_liquid_paint", "renegade_flamer_liquid_paint" }) do
+				liquid_area_template_name = template_name
+				current_fixed_t = current_fixed_t + 1
+
+				local context = Heuristics.build_context("hazard_bot", nil)
+
+				assert.is_true(context.in_hazard, template_name)
+			end
+		end)
+
+		it("does not count a hero-sourced liquid area as a hazard", function()
+			liquid_area_template_name = "fire_grenade"
+			liquid_area_source_side = "heroes"
+
+			local context = Heuristics.build_context("hazard_bot", nil)
+
+			assert.is_false(context.in_hazard)
 		end)
 
 		it("captures the live companion unit and positions in context", function()
@@ -4341,6 +4466,8 @@ describe("heuristics", function()
 				},
 			})
 			_G.ALIVE.ally_unit = true
+			_G.POSITION_LOOKUP.hazard_bot = { x = 0, y = 0, z = 0 }
+			_G.POSITION_LOOKUP.ally_unit = { x = 3, y = 0, z = 0 }
 			script_unit_extensions = {
 				ally_unit = {
 					unit_data_system = helper.make_player_unit_data_extension({
@@ -4367,6 +4494,8 @@ describe("heuristics", function()
 				},
 			})
 			unit_alive_lookup.ally_unit = true
+			_G.POSITION_LOOKUP.hazard_bot = { x = 0, y = 0, z = 0 }
+			_G.POSITION_LOOKUP.ally_unit = { x = 3, y = 0, z = 0 }
 			script_unit_extensions = {
 				ally_unit = {
 					unit_data_system = helper.make_player_unit_data_extension({
@@ -4393,6 +4522,8 @@ describe("heuristics", function()
 				},
 			})
 			_G.ALIVE.ally_unit = true
+			_G.POSITION_LOOKUP.hazard_bot = { x = 0, y = 0, z = 0 }
+			_G.POSITION_LOOKUP.ally_unit = { x = 3, y = 0, z = 0 }
 			script_unit_extensions = {
 				ally_unit = {
 					unit_data_system = helper.make_player_unit_data_extension({
@@ -4418,6 +4549,8 @@ describe("heuristics", function()
 				},
 			})
 			_G.ALIVE.ally_unit = true
+			_G.POSITION_LOOKUP.hazard_bot = { x = 0, y = 0, z = 0 }
+			_G.POSITION_LOOKUP.ally_unit = { x = 3, y = 0, z = 0 }
 			script_unit_extensions = {
 				ally_unit = {
 					unit_data_system = helper.make_player_unit_data_extension({
@@ -4520,7 +4653,7 @@ describe("heuristics", function()
 			_G.ALIVE.far_ally = true
 			_G.ALIVE.close_ally = true
 			_G.POSITION_LOOKUP.bot_unit = { x = 0, y = 0, z = 0 }
-			_G.POSITION_LOOKUP.far_ally = { x = 20, y = 0, z = 0 }
+			_G.POSITION_LOOKUP.far_ally = { x = 10, y = 0, z = 0 }
 			_G.POSITION_LOOKUP.close_ally = { x = 5, y = 0, z = 0 }
 			script_unit_extensions = {
 				far_ally = {
@@ -4541,6 +4674,72 @@ describe("heuristics", function()
 			assert.equals("close_ally", context.ally_interacting_unit)
 			assert.equals("shield", context.ally_interaction_profile)
 			assert.is_true(math.abs(context.ally_interacting_distance - 5) < 0.001)
+		end)
+
+		describe("interacting ally distance bound", function()
+			local function setup_interactor(distance)
+				side_system = helper.make_side_system_double({
+					side_by_unit = {
+						bot_unit = {
+							valid_player_units = { "bot_unit", "ally_unit" },
+						},
+					},
+				})
+				_G.ALIVE.ally_unit = true
+				_G.POSITION_LOOKUP.bot_unit = { x = 0, y = 0, z = 0 }
+				_G.POSITION_LOOKUP.ally_unit = { x = distance, y = 0, z = 0 }
+				script_unit_extensions = {
+					ally_unit = {
+						unit_data_system = helper.make_player_unit_data_extension({
+							character_state = { state_name = "walking" },
+							inventory = { wielded_slot = "slot_luggable" },
+						}),
+					},
+				}
+			end
+
+			it("ignores an interacting ally beyond the bound", function()
+				setup_interactor(13)
+
+				local context = Heuristics.build_context("bot_unit", nil)
+
+				assert.is_false(context.ally_interacting)
+				assert.is_nil(context.ally_interacting_unit)
+				assert.is_nil(context.ally_interacting_distance)
+			end)
+
+			it("ignores an interacting ally without a known position", function()
+				setup_interactor(3)
+				_G.POSITION_LOOKUP.ally_unit = nil
+
+				local context = Heuristics.build_context("bot_unit", nil)
+
+				assert.is_false(context.ally_interacting)
+			end)
+
+			it("holds zealot relic when the only interactor is beyond the bound", function()
+				setup_interactor(13)
+
+				local context = Heuristics.build_context("bot_unit", nil)
+				context.num_nearby = 1
+				context.allies_in_coherency = 1
+				local ok, rule = Heuristics.evaluate_item_heuristic("zealot_relic", context)
+
+				assert.is_false(ok)
+				assert.is_not.matches("protect_interactor", rule)
+			end)
+
+			it("fires zealot relic when the interactor is inside the bound with an enemy nearby", function()
+				setup_interactor(8)
+
+				local context = Heuristics.build_context("bot_unit", nil)
+				context.num_nearby = 1
+				context.allies_in_coherency = 1
+				local ok, rule = Heuristics.evaluate_item_heuristic("zealot_relic", context)
+
+				assert.is_true(ok)
+				assert.matches("protect_interactor", rule)
+			end)
 		end)
 
 		it("exposes empty talents + zero current_stacks for vanilla bots lacking extensions", function()

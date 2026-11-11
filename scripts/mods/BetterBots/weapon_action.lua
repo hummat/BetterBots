@@ -788,7 +788,29 @@ function M.register_hooks(deps)
 								or DEFAULT_WARP_WEAPON_PERIL_THRESHOLD
 							if warp and warp.current_percentage >= peril_threshold then
 								local tweaks = ude:read_component("weapon_tweak_templates")
-								if tweaks and tweaks.warp_charge_template_name ~= "none" then
+								local is_warp_weapon = tweaks and tweaks.warp_charge_template_name ~= "none"
+								-- An active BetterBots blitz sequence has already filtered this input
+								-- through should_block_weapon_action_input above, so it is the
+								-- sequence's own input. Brain Burst (psyker_smite.lua:651 sets
+								-- warp_charge_template) runs its own peril gate in the stage machine;
+								-- dropping its inputs here strands the bot in the blitz slot. Item
+								-- sequences hold non-warp templates and never reach this branch.
+								if is_warp_weapon and should_block_wield_input and should_block_wield_input(unit) then
+									if _debug_enabled() then
+										_debug_log(
+											"peril_block_sequence_bypass:"
+												.. tostring(action_input)
+												.. ":"
+												.. tostring(unit),
+											_fixed_time(),
+											"passed sequence input "
+												.. tostring(action_input)
+												.. " above peril threshold (peril="
+												.. string.format("%.0f%%", warp.current_percentage * 100)
+												.. ")"
+										)
+									end
+								elseif is_warp_weapon then
 									if _debug_enabled() then
 										_debug_log(
 											"peril_block:" .. tostring(action_input),

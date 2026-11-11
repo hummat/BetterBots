@@ -579,6 +579,9 @@ local function make_bootstrap_harness(module_overrides)
 		should_lock_weapon_switch = function()
 			return false
 		end,
+		is_sequence_active = function()
+			return false
+		end,
 		should_block_wield_input = function()
 			return false
 		end,
@@ -1187,11 +1190,7 @@ describe("startup regressions", function()
 		assert.equals(harness.modules.ItemFallback.can_use_item_fallback, debug_wire.refs.can_use_item_fallback)
 
 		local condition_wire = find_named_call(harness.wire_calls, "ConditionPatch")
-		assert.equals(harness.modules.Heuristics, condition_wire.refs.Heuristics)
-		assert.equals(harness.modules.MetaData, condition_wire.refs.MetaData)
 		assert.equals(harness.modules.Debug, condition_wire.refs.Debug)
-		assert.equals(harness.modules.TeamCooldown, condition_wire.refs.TeamCooldown)
-		assert.equals(harness.modules.CombatAbilityIdentity, condition_wire.refs.combat_ability_identity)
 		assert.equals(harness.modules.Settings.bot_ranged_ammo_threshold, condition_wire.refs.bot_ranged_ammo_threshold)
 
 		local ability_wire = find_named_call(harness.wire_calls, "AbilityQueue")
@@ -1225,6 +1224,7 @@ describe("startup regressions", function()
 		assert.equals(harness.modules.EventLog, revive_wire.refs.EventLog)
 		assert.equals(harness.modules.Debug, revive_wire.refs.Debug)
 		assert.equals(harness.modules.Settings.is_combat_template_enabled, revive_wire.refs.is_combat_template_enabled)
+		assert.equals(harness.modules.GrenadeFallback.is_sequence_active, revive_wire.refs.is_grenade_sequence_active)
 
 		local grenade_wire = find_named_call(harness.wire_calls, "GrenadeFallback")
 		assert.equals(harness.modules.Heuristics.build_context, grenade_wire.refs.build_context)
@@ -1388,7 +1388,6 @@ describe("startup regressions", function()
 			"scripts/extension_systems/ability/actions/action_character_state_change",
 			"scripts/extension_systems/ability/player_unit_ability_extension",
 			"scripts/extension_systems/behavior/bot_behavior_extension",
-			"scripts/extension_systems/behavior/nodes/actions/bot/bt_bot_activate_ability_action",
 			"scripts/extension_systems/behavior/nodes/actions/bot/bt_bot_melee_action",
 			"scripts/extension_systems/behavior/nodes/bt_random_utility_node",
 			"scripts/extension_systems/group/bot_group",
@@ -1640,119 +1639,6 @@ describe("startup regressions", function()
 		assert.equals(0.1, forwarded[1].time_in_action)
 	end)
 
-	it("blocks BtBotActivateAbilityAction.enter when charge nav validation fails", function()
-		local harness = make_bootstrap_harness()
-		harness:load()
-
-		local validated = {}
-		local emitted_events = {}
-		harness.modules.ChargeNavValidation.should_validate = function(template_name)
-			return template_name == "zealot_dash"
-		end
-		harness.modules.ChargeNavValidation.should_emit_block_event = function(reason)
-			return reason ~= "cached_ray_blocked"
-		end
-		local validate_calls = 0
-		harness.modules.ChargeNavValidation.validate = function(unit, template_name, source)
-			validate_calls = validate_calls + 1
-			validated[#validated + 1] = {
-				unit = unit,
-				template_name = template_name,
-				source = source,
-			}
-			return false, validate_calls == 1 and "ray_blocked" or "cached_ray_blocked"
-		end
-		harness.modules.EventLog.is_enabled = function()
-			return true
-		end
-		harness.modules.EventLog.emit = function(event)
-			emitted_events[#emitted_events + 1] = event
-		end
-
-		local called = 0
-		local action = {
-			enter = function()
-				called = called + 1
-			end,
-		}
-		local unit_data_extension = test_helper.make_player_unit_data_extension({
-			combat_ability_action = { template_name = "zealot_dash" },
-		})
-		local input_extension = test_helper.make_player_input_extension()
-
-		_G.ScriptUnit = test_helper.make_script_unit_mock({
-			bot_unit = {
-				unit_data_system = unit_data_extension,
-				input_system = input_extension,
-			},
-		})
-
-		harness:invoke_hook_require(
-			"scripts/extension_systems/behavior/nodes/actions/bot/bt_bot_activate_ability_action",
-			action
-		)
-		action:enter("bot_unit", nil, {}, {}, { ability_component_name = "combat_ability_action" }, 10)
-		action:enter("bot_unit", nil, {}, {}, { ability_component_name = "combat_ability_action" }, 10.1)
-
-		assert.equals(0, called)
-		assert.same({
-			{
-				unit = "bot_unit",
-				template_name = "zealot_dash",
-				source = "bt_enter",
-			},
-			{
-				unit = "bot_unit",
-				template_name = "zealot_dash",
-				source = "bt_enter",
-			},
-		}, validated)
-		assert.same({
-			{
-				t = 0,
-				event = "blocked",
-				bot = 1,
-				ability = "unknown",
-				template = "zealot_dash",
-				source = "bt_enter",
-				reason = "ray_blocked",
-			},
-		}, emitted_events)
-	end)
-
-	it("blocks BtBotActivateAbilityAction.enter while a grenade sequence is active", function()
-		local harness = make_bootstrap_harness()
-		harness:load()
-
-		harness.modules.GrenadeFallback.should_block_wield_input = function(unit)
-			return unit == "bot_unit", "ogryn_grenade_friend_rock"
-		end
-
-		local called = 0
-		local action = {
-			enter = function()
-				called = called + 1
-			end,
-		}
-		local unit_data_extension = test_helper.make_player_unit_data_extension({
-			combat_ability_action = { template_name = "ogryn_gunlugger_stance" },
-		})
-
-		_G.ScriptUnit = test_helper.make_script_unit_mock({
-			bot_unit = {
-				unit_data_system = unit_data_extension,
-			},
-		})
-
-		harness:invoke_hook_require(
-			"scripts/extension_systems/behavior/nodes/actions/bot/bt_bot_activate_ability_action",
-			action
-		)
-		action:enter("bot_unit", nil, {}, {}, { ability_component_name = "combat_ability_action" }, 10)
-
-		assert.equals(0, called)
-	end)
-
 	it("defers grenade fallback after a template combat ability was queued", function()
 		local harness = make_bootstrap_harness()
 		harness:load()
@@ -1762,7 +1648,18 @@ describe("startup regressions", function()
 		local fallback_state_by_unit = ability_init.deps.fallback_state_by_unit
 		fallback_state_by_unit.bot_unit = { active = true }
 
-		assert.is_true(grenade_wire.refs.is_combat_ability_active("bot_unit"))
+		-- The active branch names the equipped ability through ScriptUnit.
+		local saved_script_unit = rawget(_G, "ScriptUnit")
+		rawset(_G, "ScriptUnit", {
+			has_extension = function()
+				return nil
+			end,
+		})
+		local active, ability_name = grenade_wire.refs.is_combat_ability_active("bot_unit")
+		rawset(_G, "ScriptUnit", saved_script_unit)
+
+		assert.is_true(active)
+		assert.equals("unknown", ability_name)
 	end)
 
 	it("defers grenade fallback while an item ability waits for its wield", function()
@@ -1782,128 +1679,6 @@ describe("startup regressions", function()
 
 		assert.is_true(active)
 		assert.equals("zealot_relic", ability_name)
-	end)
-
-	it("defers grenade fallback immediately after BT combat ability entry", function()
-		local fixed_t = 10
-		local harness = make_bootstrap_harness({
-			__fixed_frame = {
-				get_latest_fixed_time = function()
-					return fixed_t
-				end,
-			},
-		})
-		harness:load()
-		local saved_managers = rawget(_G, "Managers")
-		rawset(_G, "Managers", {
-			state = {
-				extension = {
-					latest_fixed_t = true,
-				},
-			},
-		})
-
-		local action = {
-			enter = function() end,
-		}
-		local unit_data_extension = test_helper.make_player_unit_data_extension({
-			combat_ability_action = { template_name = "ogryn_gunlugger_stance" },
-		})
-		_G.ScriptUnit = test_helper.make_script_unit_mock({
-			bot_unit = {
-				unit_data_system = unit_data_extension,
-			},
-		})
-
-		harness:invoke_hook_require(
-			"scripts/extension_systems/behavior/nodes/actions/bot/bt_bot_activate_ability_action",
-			action
-		)
-		action:enter("bot_unit", nil, {}, {}, { ability_component_name = "combat_ability_action" }, 10)
-
-		local grenade_wire = find_named_call(harness.wire_calls, "GrenadeFallback")
-		local immediate_active = grenade_wire.refs.is_combat_ability_active("bot_unit")
-
-		fixed_t = 0
-		local active_after_clock_reset = grenade_wire.refs.is_combat_ability_active("bot_unit")
-		rawset(_G, "Managers", saved_managers)
-
-		assert.is_true(immediate_active)
-		assert.is_false(active_after_clock_reset)
-	end)
-
-	it("does not mutate rescue aim before bt_enter charge validation blocks the action", function()
-		local harness = make_bootstrap_harness()
-		harness:load()
-
-		local ally_pos = { x = 12, y = -3, z = 0 }
-		local call_order = {}
-		local validated = {}
-		local condition_init = find_named_call(harness.init_calls, "ConditionPatch")
-		local rescue_intent = condition_init and condition_init.deps and condition_init.deps.rescue_intent
-
-		assert.is_not_nil(rescue_intent, "ConditionPatch rescue_intent dep was not wired")
-
-		harness.modules.ChargeNavValidation.should_validate = function(template_name)
-			return template_name == "ogryn_charge"
-		end
-		harness.modules.ChargeNavValidation.validate = function(unit, template_name, source, opts)
-			call_order[#call_order + 1] = "validate"
-			validated[#validated + 1] = {
-				unit = unit,
-				template_name = template_name,
-				source = source,
-				target_position = opts and opts.target_position or nil,
-			}
-			return false, "ray_blocked"
-		end
-
-		local action = {
-			enter = function()
-				call_order[#call_order + 1] = "enter"
-			end,
-		}
-		local unit_data_extension = test_helper.make_player_unit_data_extension({
-			combat_ability_action = { template_name = "ogryn_charge" },
-		})
-		local bot_unit_input = test_helper.make_bot_unit_input({
-			set_aiming = function()
-				call_order[#call_order + 1] = "set_aiming"
-			end,
-			set_aim_position = function()
-				call_order[#call_order + 1] = "set_aim_position"
-			end,
-		})
-		local input_extension = test_helper.make_player_input_extension({
-			bot_unit_input = bot_unit_input,
-		})
-
-		_G.POSITION_LOOKUP = {
-			ally_unit = ally_pos,
-		}
-		_G.ScriptUnit = test_helper.make_script_unit_mock({
-			bot_unit = {
-				unit_data_system = unit_data_extension,
-				input_system = input_extension,
-			},
-		})
-		rescue_intent["bot_unit"] = "ally_unit"
-
-		harness:invoke_hook_require(
-			"scripts/extension_systems/behavior/nodes/actions/bot/bt_bot_activate_ability_action",
-			action
-		)
-		action:enter("bot_unit", nil, { perception = {} }, {}, { ability_component_name = "combat_ability_action" }, 10)
-
-		assert.same({ "validate" }, call_order)
-		assert.same({
-			{
-				unit = "bot_unit",
-				template_name = "ogryn_charge",
-				source = "bt_enter",
-				target_position = ally_pos,
-			},
-		}, validated)
 	end)
 
 	it("installs behavior hooks once and dispatches update/init through extracted modules", function()

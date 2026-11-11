@@ -24,8 +24,8 @@ BetterBots removes a hardcoded whitelist in the Darktide bot behavior tree that 
 A five-line mental model:
 
 1. At mod load, [`meta_data.lua`](scripts/mods/BetterBots/meta_data.lua) + [`melee_meta_data.lua`](scripts/mods/BetterBots/melee_meta_data.lua) + [`ranged_meta_data.lua`](scripts/mods/BetterBots/ranged_meta_data.lua) inject `ability_meta_data` / `attack_meta_data` entries the engine expects.
-2. At runtime, [`condition_patch.lua`](scripts/mods/BetterBots/condition_patch.lua) patches the BT condition evaluators so ability nodes reach the bot instead of being short-circuited by the vanilla whitelist.
-3. When a BT condition fires, per-class heuristics in [`heuristics_*.lua`](scripts/mods/BetterBots/) decide whether this specific ability should trigger, given the current context (enemy count, threat, peril, allies, talents, etc.).
+2. At runtime, [`ability_queue.lua`](scripts/mods/BetterBots/ability_queue.lua) queues combat ability inputs from the bot update tick. The vanilla ability node never fires for these abilities: the generated bot selector inlines the whitelist, so patching the BT condition has no effect.
+3. Before an input is queued, per-class heuristics in [`heuristics_*.lua`](scripts/mods/BetterBots/) decide whether this specific ability should trigger, given the current context (enemy count, threat, peril, allies, talents, etc.).
 4. If the BT can't handle it directly (Tier 3 items, grenades, shotgun specials), a state-machine fallback drives the engine-facing inputs: [`item_fallback.lua`](scripts/mods/BetterBots/item_fallback.lua), [`grenade_fallback.lua`](scripts/mods/BetterBots/grenade_fallback.lua), [`ranged_special_action.lua`](scripts/mods/BetterBots/ranged_special_action.lua).
 5. Cross-cutting policies (sprint, pinging, pickups, healing deferral, engagement leash, com-wheel response) hook BotBehaviorExtension through [`update_dispatcher.lua`](scripts/mods/BetterBots/update_dispatcher.lua).
 
@@ -195,7 +195,7 @@ bb-log                            # Log analysis CLI (use first, not raw grep)
 scripts/mods/BetterBots/          # Mod source
   BetterBots.lua                  #   Orchestrator: init, module wiring, BT hooks
   bootstrap.lua                   #   Module loading, initialization, and cross-module wiring
-  condition_patch.lua             #   BT condition evaluation + vent hysteresis + DH suppression
+  condition_patch.lua             #   BT condition wrappers: melee range, ranged ammo gate, wrong-slot, vent hysteresis
   ability_queue.lua               #   Fallback combat ability activation (Tier 1/2)
   charge_tracker.lua              #   consume_ability_usage_cost dispatch, team cooldown, fallback completion
   combat_ability_identity.lua     #   Semantic ability identity (shout vs stance, etc.)

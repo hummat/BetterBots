@@ -479,7 +479,7 @@ describe("hazard_avoidance diagnostics", function()
 		assert.equals(0, #logs)
 	end)
 
-	it("does not cancel movement when endpoint projection fails", function()
+	it("cancels a dodge when the endpoint has no navmesh within the drop check", function()
 		local logs = {}
 		local unit = { slot = "bot_1" }
 		_G.POSITION_LOOKUP[unit] = vector(0, 0, 0)
@@ -509,6 +509,8 @@ describe("hazard_avoidance diagnostics", function()
 
 		init_module(logs, {
 			nav_queries = {
+				-- NavQueries.ray_can_go returns (nil, start, nil) when the endpoint
+				-- has no navmesh within the above/below window (nav_queries.lua:91-103).
 				ray_can_go = function()
 					return nil, vector(0, 0, 0), nil
 				end,
@@ -518,6 +520,50 @@ describe("hazard_avoidance diagnostics", function()
 
 		assert.equals(0, instance._move.x)
 		assert.equals(1, instance._move.y)
+		assert.is_false(instance._dodge)
+		assert.equals("ledge_no_mesh", instance._bb_movement_safety_blocked)
+		assert.equals(1, #logs)
+		assert.is_truthy(logs[1]:find("reason=ledge_no_mesh", 1, true))
+	end)
+
+	it("keeps a dodge whose endpoint projects onto level navmesh", function()
+		local logs = {}
+		local unit = { slot = "bot_1" }
+		_G.POSITION_LOOKUP[unit] = vector(0, 0, 0)
+		_G.Quaternion = {
+			right = function()
+				return vector(1, 0, 0)
+			end,
+			forward = function()
+				return vector(0, 1, 0)
+			end,
+		}
+		_G.Vector3 = function(x, y, z)
+			return vector(x, y, z)
+		end
+		local instance = {
+			_betterbots_player_unit = unit,
+			_dodge = true,
+			_bb_movement_safety_blocked = "ledge_no_mesh",
+			_move = { x = 0, y = 1 },
+			_first_person_component = {
+				rotation = "rotation",
+			},
+			_navigation_extension = {
+				_nav_world = "nav",
+				_traverse_logic = "traverse",
+			},
+		}
+
+		init_module(logs, {
+			nav_queries = {
+				ray_can_go = function()
+					return true, vector(0, 0, 0), vector(0, 1.75, 0)
+				end,
+			},
+		})
+		HazardAvoidance.on_bot_input_movement_updated(instance, unit)
+
 		assert.is_true(instance._dodge)
 		assert.is_nil(instance._bb_movement_safety_blocked)
 		assert.equals(0, #logs)

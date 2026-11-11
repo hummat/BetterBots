@@ -582,6 +582,24 @@ local function _target_unit_by_tag_id(smart_tag_system, tag_id)
 	return target_ok and target_unit or nil
 end
 
+-- After trigger_tag_interaction the target keeps a tag owned by the interactor
+-- only when they placed or replaced it; their own cancelable tag is removed
+-- (smart_tag_system.lua:366-369) and someone else's tag only gets a reply.
+local function _target_tagged_by(smart_tag_system, target_unit, tagger_unit)
+	if not (smart_tag_system and target_unit and smart_tag_system.unit_tag) then
+		return false
+	end
+
+	local ok, tag = pcall(smart_tag_system.unit_tag, smart_tag_system, target_unit)
+	if not ok or not tag or not tag.tagger_unit then
+		return false
+	end
+
+	local tagger_ok, current_tagger_unit = pcall(tag.tagger_unit, tag)
+
+	return tagger_ok and current_tagger_unit ~= nil and current_tagger_unit == tagger_unit
+end
+
 function M.init(deps)
 	_mod = deps.mod
 	_debug_log = deps.debug_log
@@ -749,6 +767,19 @@ function M.register_hooks()
 					local result = _call_with_set_tag_dispatch_suppressed(function()
 						return func(self, tag_id, interactor_unit, target_unit, optional_alternate)
 					end)
+
+					if not _target_tagged_by(self, dispatch_target_unit, interactor_unit) then
+						_log_hook_skip(
+							"trigger_tag_interaction",
+							interactor_unit,
+							dispatch_target_unit,
+							optional_alternate,
+							"tag_not_owned_by_interactor",
+							nil
+						)
+
+						return result
+					end
 
 					_dispatch_from_hook(
 						interactor_unit,

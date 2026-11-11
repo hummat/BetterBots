@@ -242,6 +242,7 @@ describe("animation_guard", function()
 		local function bot_self()
 			return {
 				_unit = "bot_unit",
+				_first_person_unit = "bot_fp_unit",
 				_player = {
 					is_human_controlled = function()
 						return false
@@ -339,5 +340,95 @@ describe("animation_guard", function()
 				end, human_self, "airtime_bwd")
 			end)
 		end)
+
+		-- ActionBase.trigger_anim_event routes the Gunlugger stance's
+		-- `mid_reload_finished` through the multi-variable writers, which call
+		-- Unit.animation_event on `_first_person_unit` (1p) or `_unit` (3p).
+		local function with_state_machine_events(present_events, fn)
+			local queried = {}
+			local animation_events = {}
+			_G.Unit = {
+				has_animation_event = function(unit, event_name)
+					queried[#queried + 1] = { unit = unit, event_name = event_name }
+					return present_events[event_name] == true
+				end,
+				animation_event = function(unit, event_name)
+					animation_events[#animation_events + 1] = { unit = unit, event_name = event_name }
+					return 1
+				end,
+			}
+
+			fn(queried, animation_events)
+		end
+
+		local function engine_writer(unit_field, forwarded)
+			return function(self, event_name, ...)
+				if forwarded then
+					forwarded.self = self
+					forwarded.n = select("#", ...)
+					forwarded.args = { ... }
+				end
+				_G.Unit.animation_event(self[unit_field], event_name)
+			end
+		end
+
+		for _, case in ipairs({
+			{ method = "anim_event_with_variable_floats", unit_field = "_unit", unit = "bot_unit" },
+			{ method = "anim_event_with_variable_floats_1p", unit_field = "_first_person_unit", unit = "bot_fp_unit" },
+		}) do
+			it("skips a bot " .. case.method .. " whose event the state machine lacks", function()
+				local handler, warnings = setup(case.method)
+				assert.is_function(handler)
+
+				with_state_machine_events({}, function(queried, animation_events)
+					assert.has_no.errors(function()
+						handler(
+							engine_writer(case.unit_field),
+							bot_self(),
+							"mid_reload_finished",
+							"attack_speed",
+							1,
+							"action_time_offset",
+							0
+						)
+					end)
+
+					assert.equals(0, #animation_events)
+					assert.equals(1, #queried)
+					assert.equals(case.unit, queried[1].unit)
+					assert.equals("mid_reload_finished", queried[1].event_name)
+					assert.equals(1, #warnings)
+					assert.is_truthy(warnings[1]:find(case.method .. " 'mid_reload_finished'", 1, true))
+				end)
+			end)
+
+			it("calls a bot " .. case.method .. " with a present event through unchanged", function()
+				local handler, warnings = setup(case.method)
+
+				with_state_machine_events({ mid_reload_finished = true }, function(_, animation_events)
+					local forwarded = {}
+					local self_arg = bot_self()
+					handler(
+						engine_writer(case.unit_field, forwarded),
+						self_arg,
+						"mid_reload_finished",
+						"attack_speed",
+						1.25,
+						"action_time_offset",
+						0,
+						"charge_level",
+						0.5
+					)
+
+					assert.equals(1, #animation_events)
+					assert.equals(case.unit, animation_events[1].unit)
+					assert.equals("mid_reload_finished", animation_events[1].event_name)
+					assert.equals(self_arg, forwarded.self)
+					assert.equals(6, forwarded.n)
+					assert.same({ "attack_speed", 1.25, "action_time_offset", 0, "charge_level", 0.5 }, forwarded.args)
+					assert.equals(0, #warnings)
+				end)
+			end)
+		end
 	end)
 end)

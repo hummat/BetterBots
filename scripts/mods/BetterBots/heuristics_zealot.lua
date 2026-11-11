@@ -195,7 +195,7 @@ local function _can_activate_zealot_relic(context, thresholds)
 	if context.num_nearby >= 5 and context.toughness_pct < 0.30 then
 		return false, "zealot_relic_block_overwhelmed"
 	end
-	if context.ally_interacting and context.allies_in_coherency >= 1 then
+	if context.ally_interacting and context.allies_in_coherency >= 1 and context.num_nearby >= 1 then
 		return true, "zealot_relic_protect_interactor"
 	end
 	if

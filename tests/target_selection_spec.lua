@@ -6,6 +6,7 @@ describe("TargetSelection", function()
 	local _mod
 	local original_slot_weight
 	local original_line_of_sight_weight
+	local original_opportunity_weight
 	local game_object_ids
 	local game_object_fields
 
@@ -114,6 +115,9 @@ describe("TargetSelection", function()
 		end
 		original_line_of_sight_weight = function()
 			return 1
+		end
+		original_opportunity_weight = function(_unit, _target_unit, _target_breed, _t)
+			return 0, false
 		end
 
 		-- Mock Ammo
@@ -287,12 +291,12 @@ describe("TargetSelection", function()
 		local unit = { has_ammo = true }
 		local breed = { tags = { elite = true }, name = "chaos_hound" }
 
-		_mod.handlers.slot_weight(original_slot_weight, unit, target_unit, 100, breed, nil)
-		_mod.handlers.slot_weight(original_slot_weight, unit, target_unit, 100, breed, nil)
+		_mod.handlers.opportunity_weight(original_opportunity_weight, unit, target_unit, breed, 0)
+		_mod.handlers.opportunity_weight(original_opportunity_weight, unit, target_unit, breed, 0)
 		assert.are.equal(1, smart_tag_calls)
 
 		fixed_t = 1
-		_mod.handlers.slot_weight(original_slot_weight, unit, target_unit, 100, breed, nil)
+		_mod.handlers.opportunity_weight(original_opportunity_weight, unit, target_unit, breed, 1)
 		assert.are.equal(2, smart_tag_calls)
 	end)
 
@@ -396,7 +400,7 @@ describe("TargetSelection", function()
 		assert.is_true(TargetSelection.has_human_player_tag(target_unit))
 	end)
 
-	it("boosts score when target is tagged by a human player", function()
+	it("adds the player-tag bonus to opportunity_weight for a human-tagged enemy", function()
 		local target_unit = {}
 		_G.Managers = {
 			state = {
@@ -411,12 +415,37 @@ describe("TargetSelection", function()
 		}
 
 		local unit = { has_ammo = true }
-		local breed = { tags = { elite = true }, name = "chaos_hound" }
-		local score = _mod.handlers.slot_weight(original_slot_weight, unit, target_unit, 100, breed, nil)
-		assert.are.equal(8, score) -- 5 + 3
+		local breed = { tags = { special = true }, name = "renegade_sniper" }
+		local weight, is_opportunity_target = _mod.handlers.opportunity_weight(function()
+			return 1, true
+		end, unit, target_unit, breed, 0)
+		assert.are.equal(4, weight) -- 1 + 3
+		assert.is_true(is_opportunity_target)
 	end)
 
-	it("does not boost score when vanilla slot_weight is zero", function()
+	it("boosts a human-tagged enemy not slotted on the bot once across common and melee weights", function()
+		local target_unit = {}
+		_G.Managers.state.extension.system = function(_self, name)
+			if name == "smart_tag_system" then
+				return make_smart_tag_system(target_unit, true)
+			end
+		end
+
+		local unit = { has_ammo = true }
+		local breed = { tags = { elite = true }, name = "renegade_gunner" }
+		local slot_score = _mod.handlers.slot_weight(function()
+			return 0
+		end, unit, target_unit, 100, breed, nil)
+		local opportunity_score, is_opportunity_target =
+			_mod.handlers.opportunity_weight(original_opportunity_weight, unit, target_unit, breed, 0)
+
+		assert.are.equal(0, slot_score)
+		assert.are.equal(3, opportunity_score)
+		assert.is_false(is_opportunity_target)
+		assert.are.equal(3, slot_score + opportunity_score)
+	end)
+
+	it("does not add the player-tag bonus to slot_weight", function()
 		local target_unit = {}
 		_G.Managers.state.extension.system = function(_self, name)
 			if name == "smart_tag_system" then
@@ -426,10 +455,8 @@ describe("TargetSelection", function()
 
 		local unit = { has_ammo = true }
 		local breed = { tags = { elite = true }, name = "chaos_hound" }
-		local score = _mod.handlers.slot_weight(function()
-			return 0
-		end, unit, target_unit, 100, breed, nil)
-		assert.are.equal(0, score)
+		local score = _mod.handlers.slot_weight(original_slot_weight, unit, target_unit, 100, breed, nil)
+		assert.are.equal(5, score)
 	end)
 
 	it("does not boost score when target is tagged by a bot (not human)", function()
@@ -442,16 +469,36 @@ describe("TargetSelection", function()
 
 		local unit = { has_ammo = true }
 		local breed = { tags = { elite = true }, name = "chaos_hound" }
-		local score = _mod.handlers.slot_weight(original_slot_weight, unit, target_unit, 100, breed, nil)
-		assert.are.equal(5, score)
+		local score = _mod.handlers.opportunity_weight(original_opportunity_weight, unit, target_unit, breed, 0)
+		assert.are.equal(0, score)
 	end)
 
 	it("does not boost score when target has no tag", function()
 		local target_unit = {}
 		local unit = { has_ammo = true }
 		local breed = { tags = { elite = true }, name = "chaos_hound" }
-		local score = _mod.handlers.slot_weight(original_slot_weight, unit, target_unit, 100, breed, nil)
-		assert.are.equal(5, score)
+		local score = _mod.handlers.opportunity_weight(original_opportunity_weight, unit, target_unit, breed, 0)
+		assert.are.equal(0, score)
+	end)
+
+	it("does not boost a human-tagged enemy pinned by a friendly companion", function()
+		local target_unit = {}
+		local attacker_unit = {
+			_breed = { breed_type = "companion" },
+		}
+		_G.BLACKBOARDS[target_unit] = {
+			disable = { is_disabled = true, type = "pounced", attacker_unit = attacker_unit },
+		}
+		_G.Managers.state.extension.system = function(_self, name)
+			if name == "smart_tag_system" then
+				return make_smart_tag_system(target_unit, true)
+			end
+		end
+
+		local unit = { has_ammo = true }
+		local breed = { tags = { elite = true }, name = "renegade_captain" }
+		local score = _mod.handlers.opportunity_weight(original_opportunity_weight, unit, target_unit, breed, 0)
+		assert.are.equal(0, score)
 	end)
 
 	it("does not boost score for a human-tagged dormant daemonhost when avoidance is enabled", function()
@@ -485,8 +532,8 @@ describe("TargetSelection", function()
 
 		local unit = { has_ammo = true }
 		local breed = { tags = { monster = true }, name = "chaos_daemonhost" }
-		local score = _mod.handlers.slot_weight(original_slot_weight, unit, target_unit, 100, breed, nil)
-		assert.are.equal(5, score)
+		local score = _mod.handlers.opportunity_weight(original_opportunity_weight, unit, target_unit, breed, 0)
+		assert.are.equal(0, score)
 	end)
 
 	it("still boosts score for a human-tagged aggroed daemonhost when avoidance is enabled", function()
@@ -520,8 +567,8 @@ describe("TargetSelection", function()
 
 		local unit = { has_ammo = true }
 		local breed = { tags = { monster = true }, name = "chaos_daemonhost" }
-		local score = _mod.handlers.slot_weight(original_slot_weight, unit, target_unit, 100, breed, nil)
-		assert.are.equal(8, score)
+		local score = _mod.handlers.opportunity_weight(original_opportunity_weight, unit, target_unit, breed, 0)
+		assert.are.equal(3, score)
 	end)
 
 	it("does not boost score for a waking daemonhost stage even if aggro_state already flipped", function()
@@ -557,8 +604,8 @@ describe("TargetSelection", function()
 
 		local unit = { has_ammo = true }
 		local breed = { tags = { monster = true }, name = "chaos_daemonhost" }
-		local score = _mod.handlers.slot_weight(original_slot_weight, unit, target_unit, 100, breed, nil)
-		assert.are.equal(5, score)
+		local score = _mod.handlers.opportunity_weight(original_opportunity_weight, unit, target_unit, breed, 0)
+		assert.are.equal(0, score)
 	end)
 
 	it("does not boost score when smart_tag_system is unavailable", function()
@@ -568,15 +615,15 @@ describe("TargetSelection", function()
 		local target_unit = {}
 		local unit = { has_ammo = true }
 		local breed = { tags = { elite = true }, name = "chaos_hound" }
-		local score = _mod.handlers.slot_weight(original_slot_weight, unit, target_unit, 100, breed, nil)
-		assert.are.equal(5, score)
+		local score = _mod.handlers.opportunity_weight(original_opportunity_weight, unit, target_unit, breed, 0)
+		assert.are.equal(0, score)
 	end)
 
 	it("does not boost score when target_unit is nil", function()
 		local unit = { has_ammo = true }
 		local breed = { tags = {}, name = "cultist" }
-		local score = _mod.handlers.slot_weight(original_slot_weight, unit, nil, 100, breed, nil)
-		assert.are.equal(5, score)
+		local score = _mod.handlers.opportunity_weight(original_opportunity_weight, unit, nil, breed, 0)
+		assert.are.equal(0, score)
 	end)
 
 	-- #81: settings wiring tests
@@ -606,8 +653,8 @@ describe("TargetSelection", function()
 
 			local unit = { has_ammo = true }
 			local breed = { tags = { elite = true }, name = "chaos_hound" }
-			local score = _mod.handlers.slot_weight(original_slot_weight, unit, target_unit, 100, breed, nil)
-			assert.are.equal(5, score) -- no boost when bonus=0
+			local score = _mod.handlers.opportunity_weight(original_opportunity_weight, unit, target_unit, breed, 0)
+			assert.are.equal(0, score) -- no boost when bonus=0
 		end)
 
 		it("disables special chase penalty when special_chase_penalty_range=0", function()

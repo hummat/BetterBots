@@ -3,8 +3,10 @@ local _debug_log
 local _debug_enabled
 local _patch_version
 
--- Tier 2 templates exist but are missing ability_meta_data.
--- This metadata is consumed by BtBotActivateAbilityAction.
+-- Tier 2 templates exist but are missing ability_meta_data. Injecting it
+-- cannot activate a vanilla BT branch: the generated bot selector
+-- (bt_bot_selector_node.lua) only passes zealot_relic and
+-- veteran_combat_ability. ability_queue reads it through resolve().
 local TIER2_META_DATA = {
 	zealot_invisibility = {
 		activation = {
@@ -76,8 +78,12 @@ local TIER2_META_DATA = {
 	},
 }
 
--- Veteran templates ship with stance_pressed metadata, but runtime validation
--- for bot input expects combat_ability_pressed/combat_ability_released.
+-- Veteran templates ship with stance_pressed metadata, which is not a start
+-- input of their ability actions, so bots need combat_ability_pressed /
+-- combat_ability_released. These stay mod-owned: writing them onto the engine
+-- template would make the vanilla generated BT branch for
+-- veteran_combat_ability live (bt_bot_selector_node.lua, elite/special
+-- target only), bypassing every BetterBots gate.
 local META_DATA_OVERRIDES = {
 	veteran_combat_ability = {
 		activation = {
@@ -105,7 +111,6 @@ local function inject(AbilityTemplates)
 	end
 
 	local injected_count = 0
-	local overridden_count = 0
 
 	for template_name, meta_data in pairs(TIER2_META_DATA) do
 		local template = rawget(AbilityTemplates, template_name)
@@ -114,33 +119,6 @@ local function inject(AbilityTemplates)
 			injected_count = injected_count + 1
 			if _debug_enabled() then
 				_debug_log("meta_data_injected:" .. template_name, 0, "injected meta_data for " .. template_name)
-			end
-		end
-	end
-
-	for template_name, meta_data in pairs(META_DATA_OVERRIDES) do
-		local template = rawget(AbilityTemplates, template_name)
-		local current_input = template
-			and template.ability_meta_data
-			and template.ability_meta_data.activation
-			and template.ability_meta_data.activation.action_input
-		local target_input = meta_data.activation.action_input
-
-		if template and current_input ~= target_input then
-			template.ability_meta_data = meta_data
-			overridden_count = overridden_count + 1
-			if _debug_enabled() then
-				_debug_log(
-					"meta_data_patched:" .. template_name,
-					0,
-					"patched meta_data for "
-						.. template_name
-						.. " (action_input="
-						.. tostring(current_input)
-						.. " -> "
-						.. tostring(target_input)
-						.. ")"
-				)
 			end
 		end
 	end
@@ -154,13 +132,22 @@ local function inject(AbilityTemplates)
 				.. _patch_version
 				.. ", injected="
 				.. tostring(injected_count)
-				.. ", overridden="
-				.. tostring(overridden_count)
 				.. ")",
 			nil,
 			"info"
 		)
 	end
+end
+
+-- Activation metadata BetterBots queues for a template: the mod-owned override
+-- when one exists, else whatever the (possibly Tier 2 injected) template has.
+local function resolve(template_name, ability_template)
+	local override = template_name and META_DATA_OVERRIDES[template_name]
+	if override then
+		return override
+	end
+
+	return ability_template and ability_template.ability_meta_data
 end
 
 return {
@@ -171,4 +158,5 @@ return {
 		_patch_version = deps.META_PATCH_VERSION
 	end,
 	inject = inject,
+	resolve = resolve,
 }

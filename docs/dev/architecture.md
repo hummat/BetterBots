@@ -10,19 +10,19 @@ This mod targets bot ability activation in three paths:
 
 ## Vanilla bot ability flow
 
-1. `bot_behavior_tree.lua` runs `activate_combat_ability`.
-2. `bt_bot_conditions.can_activate_ability` hard-gates most templates.
-3. `BtBotActivateAbilityAction` queues bot input for ability templates only.
+1. `bot_behavior_tree.lua` runs `activate_combat_ability`, but `behavior_trees.lua` replaces the bot tree root with the generated `BtBotSelectorNode` (`bt_bot_selector_node.lua`).
+2. That generated selector inlines the `can_activate_ability` whitelist: only `veteran_combat_ability` (and the non-existent template name `zealot_relic`) can pass. Patching `bt_bot_conditions.can_activate_ability` has no effect on it.
+3. `BtBotActivateAbilityAction` queues bot input for ability templates only. Vanilla Veteran metadata names `stance_pressed`, which is not a start input of the Veteran actions, so the whitelisted branch does not fire either.
 4. If `combat_ability_action.template_name == "none"`, vanilla exits early.
 
 ## Mod behavior
 
 `scripts/mods/BetterBots/BetterBots.lua` coordinates hook registration and runtime lifecycle; `bootstrap.lua` loads modules, initializes dependencies, and wires cross-module references.
 
-1. Injects missing `ability_meta_data` for Tier 2 templates (via `meta_data.lua`, installed through `mod:hook_require_now` on `AbilityTemplates`).
-2. Overrides selected template metadata (`veteran_*`) to use bot-valid inputs.
-3. Replaces `can_activate_ability` on both `bt_bot_conditions` and `bt_conditions` so templates with valid metadata can pass (via `condition_patch.lua`).
-4. Adds a fallback in `BotBehaviorExtension:update` (via `update_dispatcher.lua` coordinating `ability_queue.lua` for Tier 1/2 and `grenade_fallback.lua` for grenade/blitz paths):
+1. Injects missing `ability_meta_data` for Tier 2 templates (via `meta_data.lua`, installed through `mod:hook_require_now` on `AbilityTemplates`). The generated selector cannot pass these templates, so injection only feeds `ability_queue.lua`.
+2. Keeps mod-owned metadata for `veteran_*` templates with bot-valid inputs; `MetaData.resolve()` returns it and the engine template stays vanilla, so the generated BT branch keeps its invalid input and never fires.
+3. Does not replace `can_activate_ability`: every combat ability activates through `ability_queue.lua`, which owns all gates (interaction, suppression, category settings, input validity, heuristics, team cooldown, charge-nav validation, engagement leash).
+4. Drives activation from `BotBehaviorExtension:update` (via `update_dispatcher.lua` coordinating `ability_queue.lua` for Tier 1/2 and `grenade_fallback.lua` for grenade/blitz paths):
    - per-frame order is stable: perf sync → session-start event → ability queue → grenade fallback → ping/companion updates → event-log flush → snapshot emit
    - template fallback: queue ability action input directly on `combat_ability_action`
    - item fallback: queue explicit `weapon_action` sequence (slot switch via shared `wield` input with raw input `combat_ability_pressed`, the request `BtBotInventorySwitchAction` queues since 1.13.0, then cast follow-ups + unwind); item grenades switch the same way with `grenade_ability_pressed`
@@ -58,7 +58,7 @@ This mod targets bot ability activation in three paths:
     - **Semantic combat-ability gate**: shared templates resolve through `combat_ability_identity.lua`; Veteran shout routes to `enable_shouts`, Veteran stance/base/unknown falls back to `enable_stances` for settings compatibility, while engine metadata/input validation remains keyed by template name
     - **Feature gates**: optional bot behaviors (sprint, pinging, special_penalty, poxburster, melee_improvements, ranged_improvements, team_cooldown) gated via `is_feature_enabled(feature_name)` → `FEATURE_GATES` map → `mod:get(setting_id)`. `melee_improvements` covers both armor/horde attack selection and supported melee weapon specials; `ranged_improvements` covers ADS/charged-fire improvements plus supported shotgun special-shell preloads, rippergun bayonet rewrites, and direct ranged-bash/pistol-whip rewrites. Disabling all gates + all categories reverts to vanilla bot behavior.
     - **Bot compensation settings**: `bot_survivability_profile` defaults to `auto`, which preserves vanilla `BotSpawning.get_bot_config_identifier()` difficulty scaling. Fixed `medium`/`high` profiles return those vanilla config identifiers directly. `none` preserves difficulty-based bot profile selection but suppresses the medium/high bot stat buff during spawn. `enable_bot_incoming_damage_reduction` defaults to true; disabling it temporarily clears `bot_power_level_modifier` on `minion_attack.lua` ranged/melee calls so bot targets take the unscaled player-target damage.
-    - **BT enter gate**: the generated BT selector (`bt_bot_selector_node.lua`) inlines condition logic, bypassing the `condition_patch` gate. `BtBotActivateAbilityAction.enter` hook provides a last-resort gate for both combat and grenade abilities.
+    - **No BT enter gate**: the generated BT selector (`bt_bot_selector_node.lua`) inlines condition logic, so BetterBots does not route combat abilities through the BT node at all; `ability_queue.lua` is the only activation path and carries every gate.
     - **DI pattern**: `init(deps)` receives `{ mod = mod }` from `BetterBots.lua`; all `mod:get()` calls are deferred to runtime so leaf modules can be unit-tested without a live DMF instance
     - Settings are reactive without restart: all gates call `mod:get()` on each evaluation, reading the current DMF setting value directly rather than caching
 11a. Bot profile replacement (#45, via `bot_profiles.lua` + `bot_profile_templates.lua`):
@@ -75,7 +75,7 @@ This mod targets bot ability activation in three paths:
     - buffered with periodic flush (15s or 500 events); survives hot-reload via load-time recovery
 13. Revive/interaction protection (#20):
     - blocks ability activation when `blackboard.behavior.current_interaction_unit ~= nil`
-    - applied in both BT condition hook and fallback path (after in-progress state machines)
+    - applied in the `ability_queue.lua` path (after in-progress state machines), for both template and item abilities
 13a. Rescue priority (#108, via `revive_ability.lua`):
     - hook `BotBehaviorExtension._verify_target_ally_aid_destination` (post-process): before BT evaluation and movement refresh, detects rescue-critical allies on the bot side and assigns the nearest available bot, with a short per-target owner lease so close bots do not churn the assignment every frame; if the current owner drifts more than 3m worse than another available bot, ownership is released so the closer bot can take over
     - direct interaction rescues use the vanilla ally-aid seam: `perception.target_ally`, `target_ally_needs_aid`, `target_ally_need_type` (`knocked_down`, `netted`, `ledge`, `hogtied`), `behavior.revive_with_urgent_target = true`, `perception.force_aid = true`, and `follow.needs_destination_refresh = true`; stale combat targets are cleared while the rescue assignment is active so the generated tree does not fall back into ordinary priority-target combat before reaching the ally
@@ -242,7 +242,7 @@ This mod targets bot ability activation in three paths:
     - shared validator runs only after a charge/dash heuristic already wants to fire; it is not part of `build_context()` and does not add per-frame GwNav queries
     - validates the launch endpoint the lunge will actually use: explicit ally aim for rescue charges, current targeted-dash enemy position for zealot dash variants, and `BotNavigationExtension:destination()` only as the fallback for directional charges
     - rejects launch endpoints inside the dormant daemonhost keepout zone before the GwNav ray query (`charge_nav=daemonhost_target_near`)
-    - wired into both `BtBotActivateAbilityAction.enter` and `ability_queue.lua`; both paths validate before mutating rescue aim, so a blocked charge does not leave `BotUnitInput` stuck on the ally position
+    - wired into `ability_queue.lua`, which validates before mutating rescue aim, so a blocked charge does not leave `BotUnitInput` stuck on the ally position
     - caches same-destination failures per bot for 0.5s; a refreshed destination bypasses the cache immediately, preventing repeated queries against an unchanged bad path while still allowing prompt retries after follow-path refresh
     - exposed through the `enable_charge_nav_validation` setting so users have a kill switch if Fatshark changes BotNavigationExtension or GwNav behavior before BetterBots catches up
 32. Human-likeness Tier A tuning (#44, via `human_likeness.lua` + queue/leash integration):
@@ -265,7 +265,7 @@ This mod targets bot ability activation in three paths:
     - logs the chosen branch/leaf, current utility scores, target type/distance, ally distance, and current weapon so close-range hesitation can be distinguished between utility choice (`follow` vs `combat`) and downstream action execution (`shoot`/`fight_melee`)
 35. Shared rule tables (`shared_rules.lua`):
     - single source of truth for `DAEMONHOST_BREED_NAMES` and `RESCUE_CHARGE_RULES`
-    - consumed by `condition_patch.lua`, `ability_queue.lua`, and `sprint.lua` to prevent cross-module drift
+    - consumed by `ability_queue.lua` and `sprint.lua` to prevent cross-module drift
 36. Default class-diverse bot profiles (#45/#63, via `bot_profiles.lua`):
     - hook `BotSynchronizerHost.add_bot`: resolve per-slot class setting → swap archetype, weapons, talents, cosmetics, blessings/perks
     - hook `BotPlayer.set_profile` (#65): block lossy network-sync overwrite for BetterBots-resolved profiles (`_bb_resolved` sentinel). Tags profiles with `is_local_profile = true` to bypass 1.11+ `validate_talent_layouts` in `unit_templates.lua`
@@ -279,7 +279,7 @@ This mod targets bot ability activation in three paths:
     - 3 categories: `taunt` (8s window), `aoe_shout` (6s), `dash` (4s) — roughly half the ability cooldown
     - stances and grenades excluded: stances are self-buffs (independent benefit), grenades are consumable charges (no regeneration)
     - emergency overrides bypass suppression: `psyker_shout_high_peril`, `zealot_stealth_emergency`, `ogryn_charge_escape`, any `_ally_aid` rule
-    - gated by `enable_team_cooldown`; recording happens in the `consume_ability_usage_cost` hook and suppression runs in both `condition_patch._can_activate_ability` and `ability_queue.lua`
+    - gated by `enable_team_cooldown`; recording happens in the `consume_ability_usage_cost` hook and suppression runs in `ability_queue.lua`
     - reset on game state change (hot-reload safe)
 
 ## DMF module loading pattern
@@ -338,7 +338,7 @@ end
 return orig_function(self, unit, args)
 ```
 
-This rule applies when the injected logic is *optional enhancement* and the original is *essential gameplay* (revive, rescue, revive-related interactions, perils-of-the-warp achievement guard). Hooks where the injected logic *is* the primary behavior (for example `condition_patch._can_activate_ability` replacing the whitelist) do not need this wrapper — there is no original to protect.
+This rule applies when the injected logic is *optional enhancement* and the original is *essential gameplay* (revive, rescue, revive-related interactions, perils-of-the-warp achievement guard). Hooks where the injected logic *is* the primary behavior (for example the `condition_patch.lua` daemonhost wrappers that decide whether the melee/ranged condition may run) do not need this wrapper.
 
 ## Where behavior gates belong: three parallel ability paths
 
@@ -346,11 +346,11 @@ When adding a "don't fire X under condition Y" rule, identify which path the act
 
 | Path | Driven by | Condition layer for new gates |
 |---|---|---|
-| Template-based combat ability (Tier 1/2) | BT `activate_combat_ability` node → `bt_bot_conditions.can_activate_ability` | `condition_patch._can_activate_ability` (BT condition replacement) and `ability_queue.lua` (fallback) |
+| Template-based combat ability (Tier 1/2) | `ability_queue.lua` from the `BotBehaviorExtension.update` dispatcher (the generated BT ability node cannot pass these templates) | `ability_queue.lua` |
 | BT melee / ranged actions | `BtBotMeleeAction`, `BtBotShootAction` | BT condition wrappers (`conditions.bot_in_melee_range`, `conditions.has_target_and_ammo_greater_than`) |
 | Grenade / blitz (Tier 3b) | `grenade_fallback.lua` state machine, **bypasses BT ability node** | Per-template heuristic in `heuristics.lua` / `heuristics_grenade.lua` |
 
-A wrapper on `bt_bot_conditions.can_activate_ability` does **not** cover melee/ranged BT actions, and neither covers `grenade_fallback`. The 2026-04-11 daemonhost-suppression bug landed because the v0.6.0 fix wrapped melee/ranged BT conditions only — `psyker_smite` then fired on a dormant daemonhost via `grenade_fallback` → heuristic → approve, with zero suppression log lines in the entire session.
+A gate in `ability_queue.lua` does **not** cover melee/ranged BT actions, and neither covers `grenade_fallback`. The 2026-04-11 daemonhost-suppression bug landed because the v0.6.0 fix wrapped melee/ranged BT conditions only — `psyker_smite` then fired on a dormant daemonhost via `grenade_fallback` → heuristic → approve, with zero suppression log lines in the entire session.
 
 Practical guidance:
 
@@ -438,8 +438,7 @@ For v1.0.0 release decisions, BetterBots now treats perf as a mission-end benchm
 |---|---|---|
 | `build_context()` | ~1 iteration over proximity list + coherency allies | Cached per unit per `fixed_t` — runs once per bot per frame regardless of how many call sites invoke it |
 | Heuristic evaluation | ~20 arithmetic comparisons | Pure comparisons on pre-built context table, no allocations, no engine calls |
-| `_can_activate_ability` (BT condition) | 1 `require` (cached) + `build_context` + heuristic | Only fires when BT priority selector reaches the ability node — usually short-circuited by higher-priority nodes |
-| `_fallback_try_queue_combat_ability` (update hook) | Same as above + state machine checks | Most frames exit early (cooldown not ready, retry timer, `can_use_ability("combat_ability") == false`, or state guard) |
+| `_fallback_try_queue_combat_ability` (update hook) | 1 `require` (cached) + `build_context` + heuristic + state machine checks | Most frames exit early (cooldown not ready, retry timer, `can_use_ability("combat_ability") == false`, or state guard) |
 | `grenade_fallback.try_queue` idle path | Grenade/blitz availability + context + heuristic | Negative idle decisions are cadence-limited to 0.15s per bot so "no throw now" does not rebuild context every fixed frame; active throw stages still update every tick. |
 | Event logging (`emit`) | 1 table append per event | Buffered; flush to disk every 15s or 500 events. Off by default. |
 | Debug logging (`_debug_log`) | 1 string concat for key + 1 table lookup | Message body only built when debug enabled, but key argument is always evaluated |
@@ -448,9 +447,8 @@ For v1.0.0 release decisions, BetterBots now treats perf as a mission-end benchm
 - `ability_queue`, `grenade_fallback`, `ping_system`, `event_log_flush`, `event_log_snapshot`, `event_log_session_start`
 - Breakdown-only child tags: `ability_queue.item_fallback`, `ability_queue.template_setup`, `ability_queue.input_validation`, `ability_queue.decision`, `ability_queue.queue`
 - Breakdown-only child tags: `grenade_fallback.build_context`, `grenade_fallback.heuristic`, `grenade_fallback.profile_resolution`, `grenade_fallback.launch`, `grenade_fallback.stage_machine`
-- `condition_patch.can_activate_ability`
 - `sprint.update_movement`
-- `target_selection.slot_weight`, `target_selection.monster_weight`
+- `target_selection.slot_weight`, `target_selection.opportunity_weight`, `target_selection.monster_weight`
 - `weapon_action.may_fire`, `weapon_action.bot_queue_action_input`, `weapon_action.wield_slot`
 - `healing_deferral.health_stations`, `healing_deferral.health_deployables`
 - `poxburster.update_target_enemy`
@@ -494,7 +492,7 @@ When implementing these issues, verify the change doesn't add per-frame engine c
 ## Key constraints
 
 - Template path still depends on valid `ability_meta_data.activation.action_input`.
-- Some vanilla templates ship metadata that does not match their action-input graph (for example Veteran `stance_pressed` vs actual `combat_ability_pressed`/`combat_ability_released`), so metadata overrides are required.
+- Some vanilla templates ship metadata that does not match their action-input graph (for example Veteran `stance_pressed` vs actual `combat_ability_pressed`/`combat_ability_released`), so `meta_data.lua` keeps mod-owned overrides that `MetaData.resolve()` serves to `ability_queue.lua` without writing them onto the engine template.
 - Item path is profile-based: it inspects weapon-template `action_inputs`, picks a compatible sequence profile, and runs one shared stage machine.
 - Unsupported item templates are skipped with explicit debug logs.
 

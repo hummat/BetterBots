@@ -8,6 +8,7 @@ local _recorded_inputs = {}
 local _suppressed = false
 local _suppressed_reason = nil
 local _combat_template_enabled = true
+local _grenade_sequence_active = false
 local _hook_require_callbacks = {}
 local _hook_safe_calls = {}
 local _hook_calls = {}
@@ -198,6 +199,7 @@ local function init_module(opts)
 	_suppressed = false
 	_suppressed_reason = nil
 	_combat_template_enabled = true
+	_grenade_sequence_active = false
 	_fixed_t = 100
 	_bot_actions = opts and opts.bot_actions
 		or {
@@ -258,11 +260,14 @@ local function init_module(opts)
 	}
 
 	ReviveAbility.wire({
-		MetaData = mock_meta_data,
+		MetaData = opts and opts.meta_data or mock_meta_data,
 		EventLog = mock_event_log,
 		Debug = mock_debug,
 		is_combat_template_enabled = function()
 			return _combat_template_enabled
+		end,
+		is_grenade_sequence_active = function()
+			return _grenade_sequence_active, _grenade_sequence_active and "frag_grenade" or nil
 		end,
 	})
 end
@@ -409,6 +414,57 @@ describe("revive_ability", function()
 			assert.equals("stance_pressed", _recorded_inputs[1].input)
 		end)
 
+		it("resolves veteran activation input through MetaData.resolve", function()
+			_ability_templates.veteran_combat_ability = {
+				ability_meta_data = {
+					activation = { action_input = "stance_pressed" },
+				},
+			}
+			local resolved_meta_data = {
+				activation = { action_input = "combat_ability_pressed", min_hold_time = 0.075 },
+				wait_action = { action_input = "combat_ability_released" },
+			}
+			local resolved_names = {}
+			init_module({
+				meta_data = {
+					inject = function() end,
+					resolve = function(template_name, ability_template)
+						resolved_names[#resolved_names + 1] = template_name
+						if template_name == "veteran_combat_ability" then
+							return resolved_meta_data
+						end
+						return ability_template.ability_meta_data
+					end,
+				},
+			})
+			setup_unit(unit, "veteran_combat_ability", true, 1, nil, {
+				combat_ability_name = "veteran_combat_ability_shout",
+			})
+
+			local result = ReviveAbility.try_pre_revive(unit, blackboard, { interaction_type = "revive" })
+
+			assert.is_true(result)
+			assert.same({ "veteran_combat_ability" }, resolved_names)
+			assert.equals(1, #_recorded_inputs)
+			assert.equals("combat_ability_pressed", _recorded_inputs[1].input)
+			assert.equals("combat_ability_released", _fallback_state[unit].wait_action_input)
+		end)
+
+		it("falls back to the template ability_meta_data when MetaData.resolve is absent", function()
+			_ability_templates.zealot_invisibility = {
+				ability_meta_data = {
+					activation = { action_input = "stance_pressed" },
+				},
+			}
+			init_module({ meta_data = { inject = function() end } })
+			setup_unit(unit, "zealot_invisibility")
+
+			local result = ReviveAbility.try_pre_revive(unit, blackboard, { interaction_type = "revive" })
+
+			assert.is_true(result)
+			assert.equals("stance_pressed", _recorded_inputs[1].input)
+		end)
+
 		describe("rejection guards", function()
 			before_each(function()
 				_ability_templates.ogryn_taunt_shout = {
@@ -445,6 +501,26 @@ describe("revive_ability", function()
 				setup_unit(unit, "ogryn_taunt_shout")
 				local result = ReviveAbility.try_pre_revive(unit, blackboard, { interaction_type = "revive" })
 				assert.is_false(result)
+			end)
+
+			it("rejects while a grenade or blitz sequence is active", function()
+				_grenade_sequence_active = true
+				setup_unit(unit, "ogryn_taunt_shout")
+				local result = ReviveAbility.try_pre_revive(unit, blackboard, { interaction_type = "revive" })
+				assert.is_false(result)
+				assert.equals(0, #_recorded_inputs)
+				assert.is_nil(_fallback_state[unit])
+			end)
+
+			it("rejects while a combat ability activation is already active", function()
+				local existing_state = { active = true, hold_until = 99, wait_action_input = "other_released" }
+				_fallback_state[unit] = existing_state
+				setup_unit(unit, "ogryn_taunt_shout")
+				local result = ReviveAbility.try_pre_revive(unit, blackboard, { interaction_type = "revive" })
+				assert.is_false(result)
+				assert.equals(0, #_recorded_inputs)
+				assert.equals(99, existing_state.hold_until)
+				assert.equals("other_released", existing_state.wait_action_input)
 			end)
 
 			it("rejects non-whitelisted ability (charge)", function()
@@ -1086,6 +1162,57 @@ describe("revive_ability", function()
 			assert.is_false(ReviveAbility.apply_human_revive_priority(first_self, first_bot))
 			assert.is_nil(first_self._perception_component.target_ally)
 			assert.is_false(first_self._behavior_component.revive_with_urgent_target)
+		end)
+
+		it("keeps reviving a downed bot when a downed human is covered by a nearer bot", function()
+			local bot_a = make_unit("bot_a")
+			local bot_b = make_unit("bot_b")
+			local downed_bot = make_unit("bot_downed")
+			local human = make_unit("human_1")
+			setup_human_unit(downed_bot, "knocked_down")
+			local human_components = setup_human_unit(human, "walking")
+			_G.POSITION_LOOKUP[bot_a] = vec(0)
+			_G.POSITION_LOOKUP[downed_bot] = vec(2)
+			_G.POSITION_LOOKUP[bot_b] = vec(9)
+			_G.POSITION_LOOKUP[human] = vec(10)
+			_debug_on = true
+
+			local side = {
+				valid_human_units = { human },
+				valid_player_units = { bot_a, bot_b, downed_bot, human },
+			}
+			local bot_data = {
+				[bot_a] = {},
+				[bot_b] = {},
+				[downed_bot] = {},
+			}
+			local a_self = make_priority_self(bot_a, side, bot_data)
+			local b_self = make_priority_self(bot_b, side, bot_data)
+
+			assert.is_true(ReviveAbility.apply_human_revive_priority(a_self, bot_a))
+			assert.equals(downed_bot, a_self._perception_component.target_ally)
+			-- The engine points interaction_unit at target_ally on destination refresh
+			-- (bot_behavior_extension.lua:686).
+			a_self._behavior_component.interaction_unit = downed_bot
+
+			_fixed_t = 101
+			human_components.character_state.state_name = "knocked_down"
+
+			assert.is_true(ReviveAbility.apply_human_revive_priority(a_self, bot_a))
+			assert.equals(downed_bot, a_self._perception_component.target_ally)
+			assert.equals(downed_bot, a_self._behavior_component.interaction_unit)
+			assert.is_true(a_self._perception_component.target_ally_needs_aid)
+
+			assert.is_true(ReviveAbility.apply_human_revive_priority(b_self, bot_b))
+			assert.equals(human, b_self._perception_component.target_ally)
+
+			local covered_logged = false
+			for i = 1, #_debug_logs do
+				if _debug_logs[i].key == "rescue_candidate_covered:" .. tostring(human) .. ":" .. tostring(bot_a) then
+					covered_logged = true
+				end
+			end
+			assert.is_true(covered_logged)
 		end)
 
 		it("still prioritizes a downed human over bot or enemy targets when another human is active", function()

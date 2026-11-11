@@ -247,7 +247,7 @@ All condition functions receive `(unit, blackboard, scratchpad, condition_args, 
 
 #### `can_activate_ability` (lines 59-100) -- THE WHITELIST
 
-The central gate for bot ability activation. This is the condition BetterBots replaces.
+The central gate for bot ability activation in the source table. The generated bot root selector (`bt_bot_selector_node.lua:507-649`) inlines the same logic instead of calling this function, so BetterBots leaves it alone and activates abilities from `ability_queue.lua`.
 
 Vanilla logic:
 1. If `ability_component_name == scratchpad.ability_component_name`, return `true` (ability already running).
@@ -430,7 +430,7 @@ This file creates the master condition lookup table used by the BT evaluation sy
 
 The `BtRandomUtilityNode` uses this merged `BtConditions` table to look up conditions by name. The generated `BtBotSelectorNode` inlines conditions directly and does not use this lookup.
 
-**Implication for BetterBots:** The mod patches `can_activate_ability` in both `bt_bot_conditions` (the source table) and `bt_conditions` (the merged table) to ensure coverage regardless of which path evaluates the condition.
+**Implication for BetterBots:** Wrapping a condition in `bt_bot_conditions` / `bt_conditions` only affects nodes that look it up by name (`BtSelectorNode`, `BtRandomUtilityNode`). The ability nodes sit directly under the generated root selector, so BetterBots does not patch `can_activate_ability`; `condition_patch.lua` wraps only `bot_in_melee_range`, `has_target_and_ammo_greater_than`, `wrong_slot_for_target_type` and `should_vent_overheat`.
 
 ---
 
@@ -705,27 +705,21 @@ Only one hook: `store_owner_velocities` for companion dog. No bot hooks.
 
 **Source:** `scripts/mods/BetterBots/BetterBots.lua`
 
-### Hook 1: Condition replacement (lines 1227-1259)
+### Hook 1: Name-looked-up condition wrappers (`condition_patch.lua`)
 
-**Target:** `bt_bot_conditions.can_activate_ability` AND `bt_conditions.can_activate_ability`
+**Target:** `bot_in_melee_range`, `has_target_and_ammo_greater_than`, `wrong_slot_for_target_type` and `should_vent_overheat` on both `bt_bot_conditions` and `bt_conditions`.
 
-**What changed:** Removes the whitelist (`else return false` at vanilla line 98). The replacement:
-1. Keeps the `zealot_relic` and `veteran_combat_ability` special-case heuristics.
-2. For all other templates with valid `ability_meta_data`: uses `enemies_in_proximity() > 0` as the trigger.
-3. Injects `TIER2_META_DATA` for templates that lack `ability_meta_data` (zealot_invisibility, zealot_dash, ogryn_charge, ogryn_taunt_shout, psyker_shout, adamant_shout, adamant_charge).
-4. Overrides `META_DATA_OVERRIDES` for veteran templates that ship with wrong action_input names.
+`can_activate_ability` is not patched: the generated root selector inlines it, so a replacement would never run. The vanilla whitelist stays in place and only lets `veteran_combat_ability` through, and that branch does not fire because the vanilla Veteran metadata names the invalid input `stance_pressed`.
 
-### Hook 2: Ability meta_data injection (lines 1223-1225)
+### Hook 2: Ability meta_data injection (`meta_data.lua`)
 
 **Target:** `scripts/settings/ability/ability_templates/ability_templates` (via `hook_require`)
 
-Injects `ability_meta_data` tables into templates that exist but lack them. This is what makes Tier 2 abilities work.
+Injects `ability_meta_data` tables into templates that exist but lack them. `ability_queue.lua` reads metadata through `MetaData.resolve()`, which returns the mod-owned Veteran override (`combat_ability_pressed` / `combat_ability_released`) without writing it onto the engine template.
 
-### Hook 3: Debug logging on enter (lines 1261-1288)
+### Hook 3: (removed) BT ability node entry
 
-**Target:** `BtBotActivateAbilityAction.enter` (via `hook_safe`)
-
-Logs when a bot enters the ability activation node.
+BetterBots no longer hooks `BtBotActivateAbilityAction.enter`; no BetterBots-gated ability reaches that node.
 
 ### Hook 4: Charge consumption tracking (lines 1290-1327)
 
@@ -751,11 +745,11 @@ Blocks weapon wield inputs while the bot is in an active ability or mid-item-seq
 
 Guards against nil `account_id` crash when bots trigger psyker perils kills.
 
-### Hook 8: Fallback ability queuing (lines 1437-1446)
+### Hook 8: Ability queuing (`ability_queue.lua`)
 
-**Target:** `BotBehaviorExtension.update` (via `hook_safe`)
+**Target:** `BotBehaviorExtension.update` (via `hook_safe`, dispatched by `update_dispatcher.lua`)
 
-Runs `_fallback_try_queue_combat_ability(unit)` after every brain update. This is the Tier 3 item-ability fallback system that handles abilities with no `ability_template` field (zealot_relic, psyker_force_field, etc.) by directly wielding the combat ability slot and driving weapon action inputs.
+Runs `ability_queue.try_queue(unit, blackboard)` after every brain update. This is the only combat-ability activation path: template abilities (Tier 1/2) queue their resolved `action_input` on `combat_ability_action`, and item abilities with `template_name = "none"` (zealot_relic, psyker_force_field, etc.) wield the combat ability slot and drive weapon action inputs. Interaction, suppression, category, input-validity, heuristic and team-cooldown gates all live here.
 
 ---
 
@@ -763,9 +757,7 @@ Runs `_fallback_try_queue_combat_ability(unit)` after every brain update. This i
 
 ### Per-career threat heuristics
 
-**Where:** The `_can_activate_ability` replacement in BetterBots (line 317-333) uses a generic `enemies_in_proximity() > 0` trigger for non-whitelisted abilities. Future work (GitHub #2) should add per-template heuristics similar to the existing `_can_activate_zealot_relic` and `_can_activate_veteran_ranger_ability`.
-
-**Approach:** Add entries to a `TRIGGER_HEURISTICS` table keyed by template name. Each entry would be a function that receives the standard condition arguments and returns `true`/`false`. The generic fallback would remain for templates without a custom heuristic.
+**Where:** Per-template heuristics live in `heuristics_*.lua` and are evaluated by `ability_queue.lua` through `Heuristics.resolve_decision()`. Unknown templates fall back to `enemies_in_proximity() > 0`.
 
 ### Cooldown management
 

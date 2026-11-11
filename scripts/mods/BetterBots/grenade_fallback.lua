@@ -709,10 +709,12 @@ local function try_queue(unit, blackboard)
 		return
 	end
 
-	-- Pre-flight: don't enter the state machine without a target for aimed throws.
-	-- Wielding auto-fire templates (zealot knives) triggers the throw immediately,
-	-- so aborting after wield is too late — the charge is already consumed.
-	if aim_input then
+	-- Pre-flight: don't enter the state machine without a visible target for aimed
+	-- throws or for item templates that fire on the wield request itself. Zealot
+	-- knives throw from the current weapon on `wield` with no target finder
+	-- (base_template_settings.lua:163-222), so aborting after wield is too late —
+	-- the charge is already consumed.
+	if aim_input or not component then
 		local aim_unit = _grenade_aim.resolve_aim_unit(context, grenade_name)
 		if not aim_unit then
 			_grenade_runtime.finish_child_perf("grenade_fallback.profile_resolution", profile_t0)
@@ -945,6 +947,9 @@ return {
 	record_charge_event = record_charge_event,
 	prime_weapon_templates = function(WeaponTemplates)
 		return _grenade_aim.prime_weapon_templates(WeaponTemplates)
+	end,
+	is_sequence_active = function(unit)
+		return _grenade_runtime.is_sequence_active(unit)
 	end,
 	should_block_wield_input = function(unit, raw_input)
 		return _grenade_runtime.should_block_wield_input(unit, raw_input)

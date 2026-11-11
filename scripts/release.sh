@@ -36,9 +36,17 @@ require_cmd() {
   fi
 }
 
+# The package ZIP is built from the working tree, so untracked files count as
+# dirty too: they would ship in the ZIP without being in the tagged commit.
 require_clean_git() {
-  if ! git diff --quiet || ! git diff --cached --quiet; then
-    echo "Working tree is dirty. Commit or stash changes before releasing." >&2
+  local status
+  if ! status="$(git status --porcelain --untracked-files=all)"; then
+    echo "Cannot read git status; refusing to release." >&2
+    exit 2
+  fi
+  if [[ -n "$status" ]]; then
+    echo "Working tree is dirty (tracked, staged or untracked changes). Commit, stash or remove them before releasing." >&2
+    printf '%s\n' "$status" >&2
     exit 2
   fi
 }
@@ -76,8 +84,15 @@ fi
 echo "Building package..."
 make package
 
-if git rev-parse "$TAG" >/dev/null 2>&1; then
-  echo "Tag already exists locally: $TAG"
+if git rev-parse -q --verify "refs/tags/$TAG" >/dev/null; then
+  tag_commit="$(git rev-parse "refs/tags/$TAG^{commit}")"
+  head_commit="$(git rev-parse HEAD)"
+  if [[ "$tag_commit" != "$head_commit" ]]; then
+    echo "Tag $TAG already exists locally but points at $tag_commit, not HEAD ($head_commit)." >&2
+    echo "Delete the stale tag (git tag -d $TAG) or check out the tagged commit, then re-run." >&2
+    exit 2
+  fi
+  echo "Tag already exists locally at HEAD: $TAG"
 else
   git tag -a "$TAG" -m "$TAG"
 fi

@@ -438,9 +438,32 @@ local function _format_duration(duration)
 	return string.format("%.2fs", duration)
 end
 
-local function _open_reachable_health_station_interaction(unit, behavior_component, station_unit)
+local function _open_reachable_health_station_interaction(unit, behavior_component, perception_component, station_unit)
 	if not (unit and behavior_component and station_unit) then
 		return false
+	end
+
+	-- Vanilla revive/rescue conditions require interaction_unit == target_ally, and
+	-- BotBehaviorExtension._refresh_destination only assigns it when the ally needs aid
+	-- other than "in_need_of_attention_look" (bot_behavior_extension.lua:684-707,
+	-- bt_bot_conditions.lua:199-264). Never pre-empt that with the station.
+	if perception_component and perception_component.target_ally_needs_aid then
+		local target_ally = perception_component.target_ally
+		if
+			perception_component.target_ally_need_type ~= "in_need_of_attention_look"
+			or (target_ally ~= nil and behavior_component.interaction_unit == target_ally)
+		then
+			if _debug_enabled and _debug_enabled() then
+				_debug_log(
+					"healing_station_interact_ally_aid:" .. tostring(unit),
+					_fixed_time and _fixed_time() or 0,
+					"health station interaction skipped: ally needs aid ("
+						.. tostring(perception_component.target_ally_need_type)
+						.. ")"
+				)
+			end
+			return false
+		end
 	end
 
 	local health_station_extension = _health_station_extension(station_unit)
@@ -867,8 +890,12 @@ function M.install_behavior_ext_hooks(BotBehaviorExtension)
 
 		health_station_component.needs_health = true
 		health_station_component.needs_health_queue_number = 1
-		local interaction_opened =
-			_open_reachable_health_station_interaction(unit, self._behavior_component, target_level_unit)
+		local interaction_opened = _open_reachable_health_station_interaction(
+			unit,
+			self._behavior_component,
+			perception_component,
+			target_level_unit
+		)
 		if
 			(station_was_tagged or explicit_station_order)
 			and not interaction_opened

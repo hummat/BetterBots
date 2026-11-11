@@ -90,6 +90,9 @@ local function _calculate_common_score(unit, target_unit, target_breed, t, bot_g
 	local monster_weight = BotTargetSelection.monster_weight(unit, target_unit, target_breed, t)
 	score = score + monster_weight
 
+	local invulnerable_weight = BotTargetSelection.invulnerable_weight(target_unit)
+	score = score + invulnerable_weight
+
 	local current_target_weight = BotTargetSelection.current_target_weight(target_unit, current_target_enemy)
 	score = score + current_target_weight
 
@@ -257,6 +260,12 @@ local function _calculate_score(
 		+ _calculate_melee_score(unit, target_unit, melee_gestalt, target_breed, target_distance_sq, target_ally)
 	local ranged_score = common_score
 		+ _calculate_ranged_score(unit, target_unit, ranged_gestalt, target_breed, target_distance_sq, threat_units)
+
+	-- invulnerable_weight is -math.huge (utilities/bot_target_selection.lua:150); type policies
+	-- must not lift such a target back into contention (or turn its score into NaN).
+	if common_score == -math.huge then
+		return melee_score, ranged_score, nil, nil
+	end
 
 	local policy = nil
 	local weapon_template
@@ -736,43 +745,75 @@ function M.post_update_target_enemy(
 		return
 	end
 
+	-- Vanilla _update_incoming_projectile (bot_perception_extension.lua:221-227) retargets
+	-- onto an incoming projectile after target selection so the bot shoots it down.
+	local vanilla_target_enemy = perception_component.target_enemy
+	if vanilla_target_enemy ~= nil and vanilla_target_enemy == perception_component.incoming_projectile then
+		return
+	end
+
 	local previous_target_enemy = pre_state.target_enemy
 	previous_target_enemy = HEALTH_ALIVE[previous_target_enemy] and previous_target_enemy or nil
 	local previous_target_type = pre_state.target_enemy_type
 	local previous_reevaluation_t = pre_state.target_enemy_reevaluation_t
 
-	if
-		previous_target_type
+	local steady = previous_target_type
 		and perception_component.target_enemy_type == previous_target_type
 		and previous_target_enemy
-		and perception_component.target_enemy == previous_target_enemy
-	then
+		and vanilla_target_enemy == previous_target_enemy
+
+	-- Vanilla kept (target, type). Its own type pick ignores the anti-armor and close-range
+	-- policies, so re-check them for the kept target, but only on vanilla's full-reevaluation
+	-- frames (bot_target_selection_template.lua:30) to keep the cost at that 0.3 s cadence.
+	if steady and not (previous_reevaluation_t and t > previous_reevaluation_t) then
 		return
 	end
 
 	local perf_t0 = _perf and _perf.begin() or nil
 	local ok, err = pcall(function()
-		local reevaluation_view = {
-			target_enemy = previous_target_enemy,
-			target_enemy_type = previous_target_type,
-			target_enemy_reevaluation_t = previous_reevaluation_t,
-			target_ally = perception_component.target_ally,
-		}
-		local stabilized = _collect_stabilized_choice(
-			self_unit,
-			self_position,
-			side,
-			reevaluation_view,
-			behavior_component,
-			side.ai_target_units or {},
-			t,
-			self._threat_units,
-			bot_group,
-			previous_target_enemy
-		)
+		local stabilized
+		if steady then
+			-- The template just set target_enemy_reevaluation_t = t + 0.3
+			-- (bot_target_selection_template.lua:89), so this scores only the kept target.
+			stabilized = _collect_stabilized_choice(
+				self_unit,
+				self_position,
+				side,
+				perception_component,
+				behavior_component,
+				side.ai_target_units or {},
+				t,
+				self._threat_units,
+				bot_group,
+				previous_target_enemy
+			)
 
-		if not stabilized then
-			return
+			if not stabilized or stabilized.target_enemy_type == previous_target_type then
+				return
+			end
+		else
+			local reevaluation_view = {
+				target_enemy = previous_target_enemy,
+				target_enemy_type = previous_target_type,
+				target_enemy_reevaluation_t = previous_reevaluation_t,
+				target_ally = perception_component.target_ally,
+			}
+			stabilized = _collect_stabilized_choice(
+				self_unit,
+				self_position,
+				side,
+				reevaluation_view,
+				behavior_component,
+				side.ai_target_units or {},
+				t,
+				self._threat_units,
+				bot_group,
+				previous_target_enemy
+			)
+
+			if not stabilized then
+				return
+			end
 		end
 
 		perception_component.target_enemy = stabilized.target_enemy
@@ -783,7 +824,11 @@ function M.post_update_target_enemy(
 			_debug_log(
 				"target_type_flip:" .. tostring(self_unit),
 				_fixed_time and _fixed_time() or t or 0,
-				"type flip " .. tostring(previous_target_type) .. " -> " .. tostring(stabilized.target_enemy_type),
+				"type flip "
+					.. tostring(previous_target_type)
+					.. " -> "
+					.. tostring(stabilized.target_enemy_type)
+					.. (steady and " (policy re-check on kept target)" or ""),
 				nil,
 				"debug"
 			)

@@ -60,7 +60,7 @@ tail -f "$LOG_DIR/$LATEST" | rg --line-buffered "BetterBots|\\[MOD\\]\\[BetterBo
 - `BetterBots DEBUG: logging enabled (level=<debug|trace>)` (`startup:logging`; only appears when debug logs are set to `Debug` or `Trace`)
 - `BetterBots DEBUG: fixed_time unavailable during bootstrap; using 0 until extension manager is ready` (one-shot bootstrap breadcrumb from `_fixed_time()`; expected only before `Managers.state.extension.latest_fixed_t` is live)
 - `BetterBots DEBUG: settings: preset=..., sprint_dist=..., chase_range=..., tag_bonus=..., horde_bias=..., smart_targeting=..., dh_avoidance=...` (`startup:settings`; concise startup summary, intentionally not a full config dump)
-- `patched <bt_bot_conditions|bt_conditions>.can_activate_ability (version=<N>)` (startup patch confirmation for the condition hooks)
+- `patched <bt_bot_conditions|bt_conditions> (version=<N>)` (startup confirmation for the condition wrappers: melee range, ranged ammo gate, wrong slot, vent)
 - `ability template metadata patch installed (version=<N>, injected=<N>, overridden=<N>)` (startup debug/info confirmation that the ability template metadata patch ran)
 - `installed consolidated bt_bot_melee_action hooks (melee_attack_choice, poxburster, engagement_leash)` (startup debug/info confirmation that the shared melee hook installer ran)
 - `BetterBots: hook_require_now installer failed for <path>: <err>` (startup warning followed by rethrow; a hook installer failed during cached replay or normal hook dispatch)
@@ -72,8 +72,6 @@ tail -f "$LOG_DIR/$LATEST" | rg --line-buffered "BetterBots|\\[MOD\\]\\[BetterBo
 - `blocked lossy network-sync profile overwrite` (issue `#65` guard fired; the first lossy `BotPlayer.set_profile` sync was dropped on purpose)
 - `allowed profile update (no _bb_resolved sentinel)` (the `BotPlayer.set_profile` hook passed through because the one-shot sentinel was absent or already consumed)
 - `preserving external profile for bot slot <N> (character_id=<id>)` (BetterBots yielded to a real Tertium/SoloPlay profile instead of overwriting it; direct validation signal for `#68`)
-- `decision ... -> true` (BT condition path activation — includes `hazard=<true|false>` in the debug line)
-- `enter ability node ...`
 - `fallback queued ...` (template fallback queued)
 - `fallback held ...` (heuristic withheld ability — only logged when `num_nearby > 0`)
 - `fallback blocked ...` (template fallback rejected)
@@ -242,12 +240,12 @@ The following were removed/throttled to reduce chat spam during testing:
   failure reason is still emitted, but `cached_<reason>` repeats are console-
   throttled only and do not enter `betterbots_events_*.jsonl`
 
-**Observability impact:** Idle-state bot decisions (no enemies nearby) are completely invisible in new logs. `bb-log summary` `held_idle` counter will show 0 for runs after this change. This is acceptable for combat-focused heuristic tuning but means idle behavior issues won't appear in logs. Re-enable by reverting the guards in `debug.lua:log_ability_decision` and `BetterBots.lua:_fallback_try_queue_combat_ability` if needed.
+**Observability impact:** Idle-state bot decisions (no enemies nearby) are completely invisible in new logs. `bb-log summary` `held_idle` counter will show 0 for runs after this change. This is acceptable for combat-focused heuristic tuning but means idle behavior issues won't appear in logs. Re-enable by reverting the `num_nearby > 0` guard on the `fallback held` log in `ability_queue.lua` if needed.
 
 ## Interpreting failures
 
-- `decision -> true` without `charge consumed`:
-  - condition passed, but activation pipeline failed later.
+- `fallback queued` without `charge consumed`:
+  - the input was queued, but the activation pipeline failed later.
 - repeated `fallback skipped ... template_name=none`:
   - bot is on item-based combat ability path.
 - repeated `fallback item blocked ... unsupported weapon template`:

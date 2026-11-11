@@ -25,6 +25,12 @@ local SHIELD_INTERACTION_TYPES = {
 	servo_skull_activator = true,
 }
 
+-- Interactors farther than this are ignored. Matches the charge-suppression
+-- radius the dash/charge heuristics already use for ally_interacting_distance.
+local ALLY_INTERACTING_MAX_DISTANCE = 12
+local ALLY_INTERACTING_MAX_DISTANCE_SQ = ALLY_INTERACTING_MAX_DISTANCE * ALLY_INTERACTING_MAX_DISTANCE
+local LIQUID_AREA_TEMPLATES_PATH = "scripts/settings/liquid_area/liquid_area_templates"
+
 -- Per-frame shared cache of interacting allies on a given side. The
 -- read_component walk over valid_player_units is identical for every bot
 -- sharing a side within a fixed_t tick, so scan once and let each bot pick
@@ -144,14 +150,10 @@ local function _scan_interacting_allies(side, fixed_t)
 
 	return _interacting_units, _interacting_profiles, _interacting_types
 end
-local HAZARD_TEMPLATE_TOKENS = {
-	fire = true,
-	gas = true,
-	toxic = true,
-	corrupt = true,
-	slime = true,
-}
 
+-- A liquid area harms or debuffs units standing in it only through its
+-- template's in_liquid_buff_template_name
+-- (extension_systems/liquid_area/liquid_area_extension.lua:54,858-918).
 local function _is_hazardous_liquid_area(liquid_area)
 	if not liquid_area then
 		return false
@@ -167,13 +169,9 @@ local function _is_hazardous_liquid_area(liquid_area)
 		return source_side_name ~= nil
 	end
 
-	for token, _ in pairs(HAZARD_TEMPLATE_TOKENS) do
-		if string.find(area_template_name, token, 1, true) then
-			return true
-		end
-	end
+	local template = require(LIQUID_AREA_TEMPLATES_PATH)[area_template_name]
 
-	return false
+	return template ~= nil and template.in_liquid_buff_template_name ~= nil
 end
 
 local function _position_in_hostile_hazard(position)
@@ -758,12 +756,27 @@ local function build_context(unit, blackboard)
 						dist_sq = dx * dx + dy * dy + dz * dz
 					end
 
-					if not context.ally_interacting or dist_sq < best_distance_sq then
+					if dist_sq > ALLY_INTERACTING_MAX_DISTANCE_SQ then
+						if _debug_enabled and _debug_enabled() then
+							_debug_log(
+								"interaction_scan_out_of_range:" .. tostring(unit),
+								fixed_t,
+								"ignored interacting ally "
+									.. tostring(ally_unit)
+									.. " ("
+									.. tostring(interacting_types[i])
+									.. ") beyond "
+									.. ALLY_INTERACTING_MAX_DISTANCE
+									.. "m",
+								5
+							)
+						end
+					elseif dist_sq < best_distance_sq then
 						best_distance_sq = dist_sq
 						context.ally_interacting = true
 						context.ally_interaction_type = interacting_types[i]
 						context.ally_interacting_unit = ally_unit
-						context.ally_interacting_distance = dist_sq < math.huge and math.sqrt(dist_sq) or nil
+						context.ally_interacting_distance = math.sqrt(dist_sq)
 						context.ally_interaction_profile = interacting_profiles[i]
 					end
 				end

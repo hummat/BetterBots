@@ -138,16 +138,119 @@ local function _is_poxburster_in_push_range(unit, self_position)
 	return Vector3.distance(self_position, pos) < POXBURSTER_PUSH_DIST
 end
 
-local function _try_suppress_target(perception_component, field_name, log_suffix, self_position, side, self_unit)
-	local suppress, reason = _suppress_reason_for_target(perception_component[field_name], self_position, side)
+-- Scratch list for _select_fallback_target; emptied after every use so it never pins units.
+local _fallback_target_units = {}
+
+-- Clearing target_enemy alone strands the bot: vanilla fully reevaluates whenever there is
+-- no current target (bot_target_selection_template.lua:30), re-picks the poxburster (tagged
+-- special, so it earns opportunity weight) and no combat node runs without a target
+-- (bt_bot_conditions.lua:327-357). Re-run the bot's own selection template without the
+-- suppressed unit instead. Returns the new target_enemy (may be nil).
+local function _select_fallback_target(
+	perception_extension,
+	self_unit,
+	self_position,
+	perception_component,
+	side,
+	excluded_unit
+)
+	local template = perception_extension and perception_extension._target_selection_template
+	local target_units = side and side.ai_target_units
+	local time_manager = Managers and Managers.time
+	if not (template and target_units and time_manager) then
+		return nil
+	end
+
+	local count = 0
+	for i = 1, #target_units do
+		local unit = target_units[i]
+		if unit ~= excluded_unit then
+			count = count + 1
+			_fallback_target_units[count] = unit
+		end
+	end
+
+	-- Same clock the perception update receives (gameplay_state_run.lua:90,101;
+	-- extension_system_holder.lua:133-149).
+	local t = time_manager:time("gameplay")
+	perception_component.target_enemy = nil
+	local ok, err = pcall(
+		template,
+		self_unit,
+		self_position,
+		side,
+		perception_component,
+		perception_extension._behavior_component,
+		perception_extension._breed,
+		_fallback_target_units,
+		t,
+		perception_extension._threat_units,
+		perception_extension._bot_group,
+		nil
+	)
+
+	for i = count, 1, -1 do
+		_fallback_target_units[i] = nil
+	end
+
+	if not ok then
+		perception_component.target_enemy = nil
+		error(err, 0)
+	end
+
+	return perception_component.target_enemy
+end
+
+local function _try_suppress_target(
+	perception_component,
+	field_name,
+	log_suffix,
+	self_position,
+	side,
+	self_unit,
+	perception_extension
+)
+	local suppressed_unit = perception_component[field_name]
+	local suppress, reason = _suppress_reason_for_target(suppressed_unit, self_position, side)
 	if not suppress then
 		return
 	end
 
 	perception_component[field_name] = nil
 	if field_name == "target_enemy" then
-		perception_component.target_enemy_distance = math.huge
-		perception_component.target_enemy_type = "none"
+		local fallback = _select_fallback_target(
+			perception_extension,
+			self_unit,
+			self_position,
+			perception_component,
+			side,
+			suppressed_unit
+		)
+
+		if
+			fallback
+			and (
+				_is_poxburster_in_push_range(fallback, self_position)
+				or not _suppress_reason_for_target(fallback, self_position, side)
+			)
+		then
+			if _debug_enabled() then
+				_debug_log(
+					"poxburster_fallback:" .. tostring(self_unit),
+					_fixed_time(),
+					"poxburster suppressed, retargeted "
+						.. tostring(perception_component.target_enemy_type)
+						.. " at "
+						.. string.format("%.2f", perception_component.target_enemy_distance or 0),
+					2,
+					"debug"
+				)
+			end
+		else
+			perception_component.target_enemy = nil
+			perception_component.target_enemy_distance = math.huge
+			perception_component.target_enemy_type = "none"
+		end
 	end
 
 	if _debug_enabled() and not _pox_suppress_logged[self_unit] then
@@ -185,10 +288,11 @@ function M.register_hooks()
 end
 
 -- Close-range suppression: after target selection runs, if the chosen target
--- is a poxburster within detonation range, clear it so bots don't chase or
--- shoot at point-blank distance. Called by the consolidated _update_target_enemy
--- hook in BetterBots.lua — see install_bot_perception_hooks for rationale.
-function M.post_update_target_enemy(_self, self_unit, self_position, perception_component, side)
+-- is a poxburster within detonation range, retarget the bot onto the best other
+-- enemy so it neither chases/shoots the poxburster at point-blank range nor goes
+-- idle. Called by the consolidated _update_target_enemy hook in BetterBots.lua;
+-- see install_bot_perception_hooks for rationale.
+function M.post_update_target_enemy(self, self_unit, self_position, perception_component, side)
 	if _is_enabled and not _is_enabled() then
 		return
 	end
@@ -199,7 +303,7 @@ function M.post_update_target_enemy(_self, self_unit, self_position, perception_
 	-- so the bot enters melee and pushes instead of ignoring
 	local in_push_range = _is_poxburster_in_push_range(perception_component.target_enemy, self_position)
 	if not in_push_range then
-		_try_suppress_target(perception_component, "target_enemy", "", self_position, side, self_unit)
+		_try_suppress_target(perception_component, "target_enemy", "", self_position, side, self_unit, self)
 	elseif _debug_enabled() then
 		_debug_log(
 			"poxburster_push_range:" .. tostring(self_unit),

@@ -1022,6 +1022,14 @@ describe("smart_tag_orders", function()
 		local smart_tag_class = {
 			set_tag = function() end,
 			set_contextual_unit_tag = function() end,
+			unit_tag = function(_, tagged_unit)
+				assert.equals(target_unit, tagged_unit)
+				return {
+					tagger_unit = function()
+						return human_unit
+					end,
+				}
+			end,
 			trigger_tag_interaction = function(_self, tag_id, interactor_unit, tagged_unit, alternate)
 				return {
 					tag_id = tag_id,
@@ -1046,6 +1054,66 @@ describe("smart_tag_orders", function()
 		}, result)
 		assert.equals(1, #pickup_orders)
 		assert.equals(bot_one, pickup_orders[1].bot_unit)
+	end)
+
+	it("does not dispatch or record permission when trigger_tag_interaction cancels the human's own tag", function()
+		target_unit.pickup_type = "syringe_corruption_pocketable"
+		pickup_defs.syringe_corruption_pocketable = {
+			slot_name = "slot_pocketable_small",
+		}
+		players_by_unit[human_unit] = {
+			is_human_controlled = function()
+				return true
+			end,
+		}
+		players_by_unit[bot_one] = {
+			is_human_controlled = function()
+				return false
+			end,
+		}
+		inventories_by_unit[bot_one] = { slot_pocketable_small = "not_equipped" }
+		side_units = { human_unit, bot_one }
+		_G.ALIVE[bot_one] = true
+		_G.POSITION_LOOKUP[target_unit] = { x = 10, y = 0, z = 0 }
+		_G.POSITION_LOOKUP[bot_one] = { x = 8, y = 0, z = 0 }
+
+		SmartTagOrders.register_hooks()
+
+		local callback = hook_require_callbacks["scripts/extension_systems/smart_tag/smart_tag_system"]
+		local tag_owner = human_unit
+		local smart_tag_class = {
+			set_tag = function() end,
+			set_contextual_unit_tag = function() end,
+			unit_tag = function()
+				if not tag_owner then
+					return nil
+				end
+
+				return {
+					tagger_unit = function()
+						return tag_owner
+					end,
+				}
+			end,
+			trigger_tag_interaction = function()
+				tag_owner = nil
+				return "cancelled"
+			end,
+		}
+
+		callback(smart_tag_class)
+
+		local handler = assert(hook_handler("trigger_tag_interaction"))
+		local result =
+			handler(smart_tag_class.trigger_tag_interaction, smart_tag_class, 77, human_unit, target_unit, nil)
+
+		assert.equals("cancelled", result)
+		assert.equals(0, #pickup_orders)
+		assert.is_false(SmartTagOrders.pickup_recently_tagged(target_unit))
+
+		local log = find_debug_log("smart-tag pickup hook skipped")
+		assert.is_truthy(log)
+		assert.is_truthy(log.message:find("reason=tag_not_owned_by_interactor", 1, true))
 	end)
 
 	it("routes direct set_tag pickup tags through pickup orders", function()
@@ -1170,6 +1238,14 @@ describe("smart_tag_orders", function()
 				return {
 					target_unit = function()
 						return target_unit
+					end,
+				}
+			end,
+			unit_tag = function(_, tagged_unit)
+				assert.equals(target_unit, tagged_unit)
+				return {
+					tagger_unit = function()
+						return human_unit
 					end,
 				}
 			end,

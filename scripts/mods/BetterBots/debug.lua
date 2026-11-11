@@ -313,38 +313,6 @@ local function _log_combat_utility(unit, blackboard, t, self_node, leaf_node, ev
 	)
 end
 
-local function log_ability_decision(ability_template_name, fixed_t, can_activate, rule, context)
-	if not can_activate then
-		return
-	end
-
-	if _debug_enabled() then
-		_debug_log(
-			"decision:" .. ability_template_name,
-			fixed_t,
-			"decision "
-				.. ability_template_name
-				.. " -> true (rule="
-				.. tostring(rule)
-				.. ", nearby="
-				.. tostring(context.num_nearby)
-				.. ", challenge="
-				.. string.format("%.2f", context.challenge_rating_sum or 0)
-				.. ", hp="
-				.. fmt_percent(context.health_pct)
-				.. ", tough="
-				.. fmt_percent(context.toughness_pct)
-				.. ", peril="
-				.. fmt_percent(context.peril_pct)
-				.. ", hazard="
-				.. tostring(context.in_hazard == true)
-				.. ", target_dist="
-				.. fmt_percent(context.target_enemy_distance)
-				.. ")"
-		)
-	end
-end
-
 local function register_commands()
 	_mod:command("bb_state", "Show each bot's current ability, cooldown, and fallback state", function()
 		local bots, error_message = _collect_alive_bots()
@@ -667,7 +635,6 @@ M = {
 	end,
 	register_commands = register_commands,
 	install_combat_utility_diagnostics = install_combat_utility_diagnostics,
-	log_ability_decision = log_ability_decision,
 	context_snapshot = context_snapshot,
 	fallback_state_snapshot = fallback_state_snapshot,
 	fmt_percent = fmt_percent,

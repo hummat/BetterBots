@@ -212,7 +212,7 @@ rg "Script Error|Lua Stack" "$LATEST"
 
 **Common mistakes:**
 - Do **not** grep `_debug_log` throttle keys like `target_type_flip:<unit>` or `human_likeness_patch`. `_debug_log` prints only the human-readable message, not the key.
-- Do **not** grep for `"decision:"` — that pattern doesn't exist in the log. The `"-> true"` pattern does appear in debug decision lines (e.g. `decision veteran_combat_ability -> true (rule=...)`). For activation evidence, prefer `"fallback queued"` / `"charge consumed"` which are unambiguous.
+- Do **not** grep for `"decision:"` or `"-> true"`: neither pattern exists in the log. For activation evidence, use `"fallback queued"` / `"charge consumed"`.
 
 ## Current BetterBots debug pattern
 

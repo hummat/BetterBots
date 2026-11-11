@@ -580,15 +580,10 @@ function M.load_and_init(ctx)
 		debug_log = ctx.debug_log,
 		debug_enabled = ctx.debug_enabled,
 		fixed_time = ctx.fixed_time,
-		is_suppressed = ctx.is_suppressed,
-		equipped_combat_ability_name = ctx.equipped_combat_ability_name,
 		patched_bt_bot_conditions = ctx.patched_bt_bot_conditions,
 		patched_bt_conditions = ctx.patched_bt_conditions,
-		rescue_intent = ctx.rescue_intent,
 		wrap_engine_field = ctx.wrap_engine_field,
-		DEBUG_SKIP_RELIC_LOG_INTERVAL_S = ctx.DEBUG_SKIP_RELIC_LOG_INTERVAL_S,
 		CONDITIONS_PATCH_VERSION = ctx.CONDITIONS_PATCH_VERSION,
-		perf = Perf,
 		shared_rules = SharedRules,
 		is_daemonhost_avoidance_enabled = function()
 			return Settings.is_feature_enabled("daemonhost_avoidance")
@@ -794,7 +789,7 @@ function M.load_and_init(ctx)
 
 			return GrenadeFallback.should_lock_weapon_switch(unit)
 		end,
-		is_grenade_sequence_active = GrenadeFallback.should_block_wield_input,
+		is_grenade_sequence_active = GrenadeFallback.is_sequence_active,
 	})
 
 	Debug.wire({
@@ -805,17 +800,8 @@ function M.load_and_init(ctx)
 	})
 
 	ConditionPatch.wire({
-		Heuristics = Heuristics,
-		MetaData = MetaData,
 		Debug = Debug,
-		EventLog = EventLog,
-		is_combat_template_enabled = Settings.is_combat_template_enabled,
 		bot_ranged_ammo_threshold = Settings.bot_ranged_ammo_threshold,
-		TeamCooldown = TeamCooldown,
-		combat_ability_identity = CombatAbilityIdentity,
-		is_team_cooldown_enabled = function()
-			return Settings.is_feature_enabled("team_cooldown")
-		end,
 	})
 
 	AbilityQueue.wire({
@@ -830,7 +816,7 @@ function M.load_and_init(ctx)
 		CombatAbilityIdentity = CombatAbilityIdentity,
 		HumanLikeness = HumanLikeness,
 		is_combat_template_enabled = Settings.is_combat_template_enabled,
-		is_grenade_sequence_active = GrenadeFallback.should_block_wield_input,
+		is_grenade_sequence_active = GrenadeFallback.is_sequence_active,
 		is_team_cooldown_enabled = function()
 			return Settings.is_feature_enabled("team_cooldown")
 		end,

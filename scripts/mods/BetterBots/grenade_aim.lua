@@ -18,6 +18,14 @@ local _missing_los_method_warned
 
 local BALLISTIC_GRAVITY_EPSILON = 0.5
 local ACCEPTABLE_ACCURACY = 0.1
+-- ActionThrowGrenade._spawn_projectile takes the position that
+-- get_spawn_parameters_from_current_aim already offset and passes it through
+-- AimProjectile.aim_parameters again, so the throw offset lands twice
+-- (action_throw_grenade.lua:99,103; aim_projectile.lua:11-13,92-97).
+local THROW_OFFSET_APPLICATIONS = 2
+-- The launch offset turns with the solved pitch; re-solve until the angle settles.
+local LAUNCH_SOLVE_PASSES = 3
+local LAUNCH_ANGLE_EPSILON = 0.001
 
 local EXCLUDED_FLAT_GRENADE_NAMES = {
 	adamant_shock_mine = true,
@@ -95,7 +103,26 @@ local function projectile_template_by_item_name(inventory_item_name)
 	return _projectile_template_by_inventory_item_name[inventory_item_name]
 end
 
-function M.resolve_grenade_projectile_data(unit, grenade_name)
+-- Release speed of an aim/throw config after `hold_s` seconds in the aim action
+-- (aim_projectile.lua:14-31). Every player grenade throw config has
+-- rotation_charge_duration = 0 and zero rotation offsets
+-- (grenade_projectile_locomotion_templates.lua), so the launch direction is the
+-- look direction and the pitch-scaled speed boost (aim_projectile.lua:45-63)
+-- never applies.
+local function throw_launch_speed(throw_parameters, hold_s)
+	local speed_initial = throw_parameters.speed_initial
+	local speed_maximal = math.max(throw_parameters.speed_maximal, speed_initial)
+	local speed_charge_duration = throw_parameters.speed_charge_duration
+	if not speed_charge_duration or speed_charge_duration <= 0 then
+		return speed_maximal
+	end
+
+	local alpha = math.min(math.max(hold_s / speed_charge_duration, 0), 1)
+	return speed_initial + (speed_maximal - speed_initial) * alpha
+end
+
+-- hold_s: seconds the bot holds the aim input before releasing (0 for quick throws).
+function M.resolve_grenade_projectile_data(unit, grenade_name, hold_s)
 	if EXCLUDED_FLAT_GRENADE_NAMES[grenade_name] then
 		return {
 			mode = "flat",
@@ -130,9 +157,25 @@ function M.resolve_grenade_projectile_data(unit, grenade_name)
 	local trajectory_parameters = locomotion_template and locomotion_template.trajectory_parameters
 	local throw_parameters = trajectory_parameters and trajectory_parameters.throw
 	local spawn_parameters = locomotion_template and locomotion_template.spawn_projectile_parameters
-	local speed = throw_parameters and (throw_parameters.speed_maximal or throw_parameters.speed_initial)
-		or spawn_parameters and spawn_parameters.initial_speed
 	local gravity = integrator_parameters and integrator_parameters.gravity
+	local speed, offset_right, offset_forward, offset_up
+	if throw_parameters and throw_parameters.speed_initial and throw_parameters.speed_maximal then
+		-- Aim/throw path: action_aim_projectile.lua:41-60 charges the speed while the
+		-- aim is held; action_throw_grenade.lua:96-113 spawns from the first-person
+		-- position plus the throw offset.
+		speed = throw_launch_speed(throw_parameters, hold_s or 0)
+		offset_right = THROW_OFFSET_APPLICATIONS * (throw_parameters.offset_right or 0)
+		offset_forward = THROW_OFFSET_APPLICATIONS * (throw_parameters.offset_forward or 0)
+		offset_up = THROW_OFFSET_APPLICATIONS * (throw_parameters.offset_up or 0)
+	elseif spawn_parameters and spawn_parameters.initial_speed then
+		-- Quick-throw path: action_spawn_projectile.lua:498-518,605 spawns from the
+		-- first-person position plus spawn_offset at a fixed initial_speed.
+		speed = spawn_parameters.initial_speed
+		local spawn_offset = spawn_parameters.spawn_offset and spawn_parameters.spawn_offset:unbox()
+		if spawn_offset then
+			offset_right, offset_forward, offset_up = spawn_offset.x, spawn_offset.y, spawn_offset.z
+		end
+	end
 
 	if not speed then
 		return {
@@ -152,6 +195,9 @@ function M.resolve_grenade_projectile_data(unit, grenade_name)
 		mode = "ballistic",
 		speed = speed,
 		gravity = gravity,
+		offset_right = offset_right or 0,
+		offset_forward = offset_forward or 0,
+		offset_up = offset_up or 0,
 	}
 end
 
@@ -179,33 +225,58 @@ function M.solve_ballistic_rotation(unit, aim_unit, projectile_data)
 		_Trajectory = require("scripts/utilities/trajectory")
 	end
 
-	local unit_position = POSITION_LOOKUP and POSITION_LOOKUP[unit]
+	-- Player throws spawn from the first-person (eye) position, not the unit root
+	-- (action_throw_grenade.lua:96-99, action_spawn_projectile.lua:498-510).
+	local unit_data_extension = ScriptUnit.has_extension(unit, "unit_data_system")
+	local first_person_component = unit_data_extension and unit_data_extension:read_component("first_person")
+	local eye_position = first_person_component and first_person_component.position
+	if not eye_position then
+		return nil, "first_person_missing"
+	end
 	local target_position = POSITION_LOOKUP and POSITION_LOOKUP[aim_unit]
-	if not unit_position or not target_position then
+	if not target_position then
 		return nil, "position_lookup_missing"
 	end
 
-	local velocity = target_velocity(aim_unit)
-	local angle, solved_target_position = _Trajectory.angle_to_hit_moving_target(
-		unit_position,
-		target_position,
-		projectile_data.speed,
-		velocity,
-		projectile_data.gravity,
-		ACCEPTABLE_ACCURACY,
-		false
-	)
-	if not angle then
-		return nil, "trajectory_solver_failed"
-	end
-
-	local delta_flat = Vector3.flat(solved_target_position - unit_position)
+	local delta_flat = Vector3.flat(target_position - eye_position)
 	if Vector3.length_squared(delta_flat) < 0.001 then
 		return nil, "degenerate_direction"
 	end
-	local flat_direction = Vector3.normalize(delta_flat)
-	local look_rotation = Quaternion.look(flat_direction, Vector3.up())
-	return Quaternion.multiply(look_rotation, Quaternion(Vector3.right(), angle))
+
+	local velocity = target_velocity(aim_unit)
+	local local_offset =
+		Vector3(projectile_data.offset_right or 0, projectile_data.offset_forward or 0, projectile_data.offset_up or 0)
+	local rotation = Quaternion.look(Vector3.normalize(delta_flat), Vector3.up())
+	local previous_angle
+	for _ = 1, LAUNCH_SOLVE_PASSES do
+		-- aim_projectile.lua:11-13 rotates the local throw offset by the look rotation.
+		local launch_position = eye_position + Quaternion.rotate(rotation, local_offset)
+		local angle, solved_target_position = _Trajectory.angle_to_hit_moving_target(
+			launch_position,
+			target_position,
+			projectile_data.speed,
+			velocity,
+			projectile_data.gravity,
+			ACCEPTABLE_ACCURACY,
+			false
+		)
+		if not angle then
+			return nil, "trajectory_solver_failed"
+		end
+
+		local solved_flat = Vector3.flat(solved_target_position - launch_position)
+		if Vector3.length_squared(solved_flat) < 0.001 then
+			return nil, "degenerate_direction"
+		end
+		local look_rotation = Quaternion.look(Vector3.normalize(solved_flat), Vector3.up())
+		rotation = Quaternion.multiply(look_rotation, Quaternion(Vector3.right(), angle))
+		if previous_angle and math.abs(angle - previous_angle) < LAUNCH_ANGLE_EPSILON then
+			break
+		end
+		previous_angle = angle
+	end
+
+	return rotation
 end
 
 local function target_breed(unit)
@@ -311,7 +382,7 @@ function M.has_line_of_sight(unit, aim_unit)
 	return true
 end
 
-function M.set_bot_aim(unit, aim_unit, grenade_name)
+function M.set_bot_aim(unit, aim_unit, grenade_name, hold_s)
 	if not aim_unit then
 		return false, nil, "no_target_unit"
 	end
@@ -334,7 +405,8 @@ function M.set_bot_aim(unit, aim_unit, grenade_name)
 		return false, nil, "bot_input_missing"
 	end
 
-	local projectile_data = _resolve_grenade_projectile_data and _resolve_grenade_projectile_data(unit, grenade_name)
+	local projectile_data = _resolve_grenade_projectile_data
+			and _resolve_grenade_projectile_data(unit, grenade_name, hold_s)
 		or nil
 	if projectile_data and projectile_data.mode == "ballistic" then
 		local wanted_rotation, reason = _solve_ballistic_rotation(unit, aim_unit, projectile_data)
@@ -342,7 +414,7 @@ function M.set_bot_aim(unit, aim_unit, grenade_name)
 			bot_unit_input:set_aiming(true, false, true)
 			bot_unit_input:set_aim_rotation(wanted_rotation)
 
-			return true, "ballistic", nil
+			return true, "ballistic", nil, projectile_data.speed
 		end
 
 		local aim_position = POSITION_LOOKUP[aim_unit]
@@ -440,7 +512,10 @@ function M.refresh_bot_aim(unit, state, context, fixed_t)
 		return false
 	end
 
-	local aim_ok, aim_mode, aim_reason = M.set_bot_aim(unit, state.aim_unit, state.grenade_name)
+	-- Aim templates release `throw_delay` after the aim input; templates without a
+	-- release input fire uncharged.
+	local hold_s = state.release_input and state.throw_delay or 0
+	local aim_ok, aim_mode, aim_reason, launch_speed = M.set_bot_aim(unit, state.aim_unit, state.grenade_name, hold_s)
 	if aim_ok then
 		if _debug_enabled() then
 			if aim_mode == "ballistic" then
@@ -449,6 +524,7 @@ function M.refresh_bot_aim(unit, state, context, fixed_t)
 					fixed_t,
 					"grenade aim ballistic for "
 						.. tostring(state.grenade_name)
+						.. string.format(" (speed=%.1f, hold=%.2fs)", launch_speed or 0, hold_s)
 						.. M.aim_target_log_suffix(unit, state.aim_unit)
 				)
 			else

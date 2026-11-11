@@ -593,8 +593,20 @@ local function resolve_profile(profile)
 	for k, v in pairs(resolved.bot_gestalts or {}) do
 		profile.bot_gestalts[k] = v
 	end
-	profile.loadout_item_ids = profile.loadout_item_ids or {}
-	profile.loadout_item_data = profile.loadout_item_data or {}
+	-- ProfileUtils.get_bot_profile (utilities/profile_utils.lua:596-604) only
+	-- shallow-copies the cached profile from settings/bot_character_profiles.lua,
+	-- so these nested tables belong to the engine cache. Copy them before writing,
+	-- or later bots reusing the same identifier inherit this bot's gear.
+	local item_ids = {}
+	for k, v in pairs(profile.loadout_item_ids or {}) do
+		item_ids[k] = v
+	end
+	profile.loadout_item_ids = item_ids
+	local item_data_by_slot = {}
+	for k, v in pairs(profile.loadout_item_data or {}) do
+		item_data_by_slot[k] = v
+	end
+	profile.loadout_item_data = item_data_by_slot
 	profile.visual_loadout = profile.visual_loadout or {}
 
 	for slot_name, item in pairs(resolved.loadout or {}) do

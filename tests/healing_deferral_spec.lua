@@ -1328,6 +1328,73 @@ describe("healing_deferral", function()
 			assert.is_truthy(find_debug_log("health station interaction opened"))
 		end)
 
+		it("does not take over interaction_unit while a downed ally is the bot's aid target", function()
+			local can_interact_calls = 0
+			local bot_position = {
+				x = 1,
+				y = 2,
+				z = 0,
+			}
+			local destination = {
+				value = nil,
+				store = function(self, value)
+					self.value = value
+				end,
+			}
+			local station_unit = install_hook_fixture({
+				debug_enabled = true,
+				bot_health_pct = 0.50,
+				human_health_pct = 0.95,
+				charge_amount = 2,
+				require_station_tag = true,
+				bot_position = bot_position,
+				interactor_extensions = {
+					bot1 = test_helper.make_interactor_extension({
+						can_interact = function()
+							can_interact_calls = can_interact_calls + 1
+							return true
+						end,
+					}),
+				},
+				health_station_recently_tagged = function()
+					return false
+				end,
+			})
+			local reserved, reason = HealingDeferral.reserve_tagged_health_station("bot1", station_unit)
+			assert.is_true(reserved, reason)
+			local self = {
+				_health_station_component = {
+					needs_health = false,
+					needs_health_queue_number = 0,
+				},
+				_follow_component = {
+					needs_destination_refresh = false,
+				},
+				_behavior_component = {
+					interaction_unit = "human1",
+					target_level_unit_destination = destination,
+				},
+				_perception_component = {
+					target_ally = "human1",
+					target_ally_needs_aid = true,
+					target_ally_need_type = "knocked_down",
+					target_level_unit = nil,
+					target_level_unit_distance = math.huge,
+				},
+				_side = {
+					valid_human_units = { "human1" },
+				},
+			}
+
+			update_health_stations_hook(self, "bot1")
+
+			assert.equals("human1", self._behavior_component.interaction_unit)
+			assert.is_nil(destination.value)
+			assert.equals(0, can_interact_calls)
+			assert.is_truthy(find_debug_log("health station interaction skipped: ally needs aid (knocked_down)"))
+			assert.is_nil(find_debug_log("health station interaction opened"))
+		end)
+
 		it(
 			"keeps refreshing the health-station destination when can_interact is true but the bot is too far away",
 			function()

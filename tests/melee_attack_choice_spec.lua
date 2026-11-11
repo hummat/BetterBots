@@ -140,7 +140,19 @@ local function init_defend_suppression(MeleeAttackChoice, target_armor, opts)
 	return debug_logs
 end
 
-local function defend_scratchpad(num_attackers, num_nearby)
+-- Breed shapes mirror the engine tag tables in
+-- settings/breed/breeds/chaos/chaos_poxwalker_breed.lua:59 and
+-- settings/breed/breeds/chaos/chaos_ogryn_executor_breed.lua:71.
+local POXWALKER_BREED = {
+	name = "chaos_poxwalker",
+	tags = { horde = true, melee = true, minion = true },
+}
+local CRUSHER_BREED = {
+	name = "chaos_ogryn_executor",
+	tags = { elite = true, melee = true, ogryn = true },
+}
+
+local function defend_scratchpad(num_attackers, num_nearby, proximity_enemies)
 	return {
 		num_enemies_in_proximity = num_nearby or num_attackers,
 		weapon_template = { name = "ogryn_club_p1_m1" },
@@ -149,7 +161,28 @@ local function defend_scratchpad(num_attackers, num_nearby)
 				return num_attackers
 			end,
 		},
+		perception_extension = test_helper.make_bot_perception_extension({ enemies = proximity_enemies or {} }),
 	}
+end
+
+-- Mirrors BtBotMeleeAction._is_attacking_me(self, self_unit, enemy_unit)
+-- (bt_bot_melee_action.lua:583) with a fixed set of attacking enemy units.
+local function attacking_self_node(attacking_units)
+	return {
+		_is_attacking_me = function(_, _, enemy_unit)
+			return attacking_units[enemy_unit] == true
+		end,
+	}
+end
+
+local function install_enemy_breeds(breeds_by_unit)
+	local extension_map = {}
+	for enemy_unit, breed in pairs(breeds_by_unit) do
+		extension_map[enemy_unit] = {
+			unit_data_system = test_helper.make_minion_unit_data_extension(breed),
+		}
+	end
+	_G.ScriptUnit = test_helper.make_script_unit_mock(extension_map)
 end
 
 describe("melee_attack_choice", function()
@@ -493,26 +526,57 @@ describe("melee_attack_choice", function()
 			local debug_logs = init_defend_suppression(MeleeAttackChoice, SUPER_ARMOR, {
 				debug_enabled = true,
 			})
+			install_enemy_breeds({ poxwalker_unit = POXWALKER_BREED })
 
-			local self_node = {
-				_is_attacking_me = function()
-					return false
-				end,
-			}
-			local target_breed = {
-				name = "chaos_ogryn_executor",
-				tags = { elite = true },
-			}
-			local scratchpad = defend_scratchpad(2, 2)
+			local self_node = attacking_self_node({ poxwalker_unit = true })
+			local scratchpad = defend_scratchpad(1, 2, { "target_unit", "poxwalker_unit" })
 
-			local suppress =
-				MeleeAttackChoice.should_suppress_defend(self_node, "bot_unit", "target_unit", scratchpad, target_breed)
+			local suppress = MeleeAttackChoice.should_suppress_defend(
+				self_node,
+				"bot_unit",
+				"target_unit",
+				scratchpad,
+				CRUSHER_BREED
+			)
 
 			assert.is_true(suppress)
 			assert.equals(1, #debug_logs)
 			assert.matches("melee defend suppressed for attack commit", debug_logs[1].message, 1, true)
 		end
 	)
+
+	it("does not suppress vanilla defend when a second elite is swinging at the bot", function()
+		local MeleeAttackChoice = load_module()
+		local debug_logs = init_defend_suppression(MeleeAttackChoice, SUPER_ARMOR, {
+			debug_enabled = true,
+		})
+		install_enemy_breeds({ crusher_b = CRUSHER_BREED })
+
+		local self_node = attacking_self_node({ crusher_b = true })
+		local scratchpad = defend_scratchpad(1, 2, { "crusher_a", "crusher_b" })
+
+		local suppress =
+			MeleeAttackChoice.should_suppress_defend(self_node, "bot_unit", "crusher_a", scratchpad, CRUSHER_BREED)
+
+		assert.is_false(suppress)
+		assert.equals(1, #debug_logs)
+		assert.equals("melee_defend_kept_threat:bot_unit", debug_logs[1].key)
+		assert.matches("attacker=chaos_ogryn_executor", debug_logs[1].message, 1, true)
+	end)
+
+	it("does not suppress vanilla defend when the counted attacker is not in the proximity list", function()
+		local MeleeAttackChoice = load_module()
+		init_defend_suppression(MeleeAttackChoice, SUPER_ARMOR)
+		install_enemy_breeds({})
+
+		local self_node = attacking_self_node({})
+		local scratchpad = defend_scratchpad(1, 1, { "target_unit" })
+
+		local suppress =
+			MeleeAttackChoice.should_suppress_defend(self_node, "bot_unit", "target_unit", scratchpad, CRUSHER_BREED)
+
+		assert.is_false(suppress)
+	end)
 
 	it("does not suppress vanilla defend when the current high-value target is actively attacking the bot", function()
 		local MeleeAttackChoice = load_module()

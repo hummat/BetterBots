@@ -11,8 +11,8 @@ local DEBUG_SETTING_ID = "enable_debug_logs"
 local DEBUG_LOG_INTERVAL_S = 2
 local DEBUG_SKIP_RELIC_LOG_INTERVAL_S = 20
 local EVENT_LOG_SETTING_ID = "enable_event_log"
-local META_PATCH_VERSION = "2026-03-04-tier2-v3"
-local CONDITIONS_PATCH_VERSION = "2026-03-05-conditions-v4"
+local META_PATCH_VERSION = "2026-11-11-tier2-v4"
+local CONDITIONS_PATCH_VERSION = "2026-11-11-conditions-v5"
 local _last_debug_log_t_by_key = {}
 local _patched_bt_bot_conditions = setmetatable({}, { __mode = "k" })
 local _patched_bt_conditions = setmetatable({}, { __mode = "k" })
@@ -34,8 +34,6 @@ local _super_armor_breed_flag_by_name = {}
 local _log_level = 0
 local _bot_settings
 local PERF_SETTING_ID = "enable_perf_timing"
-local COMBAT_ACTIVATION_PENDING_S = 0.25
-local _recent_bt_combat_activation_t_by_unit = setmetatable({}, { __mode = "k" })
 local Settings
 local Sprint
 local TIMING_SETTING_IDS = {
@@ -126,10 +124,6 @@ local function _wrap_engine_field(target, key, make_wrapper)
 
 	return original
 end
-
--- Rescue aim (#10): when a charge/dash activates for ally rescue, store the
--- ally unit so the enter hook can aim the bot toward it before the lunge fires.
-local _rescue_intent = setmetatable({}, { __mode = "k" })
 
 local ARMOR_TYPES = ArmorSettings.types
 local ARMOR_TYPE_SUPER_ARMOR = ARMOR_TYPES and ARMOR_TYPES.super_armor
@@ -371,7 +365,6 @@ local Modules = Bootstrap.load_and_init({
 	last_snapshot_t_by_unit = _last_snapshot_t_by_unit,
 	super_armor_breed_flag_by_name = _super_armor_breed_flag_by_name,
 	gestalt_injected_units = _gestalt_injected_units,
-	rescue_intent = _rescue_intent,
 	pristine_engine_value = _pristine_engine_value,
 	wrap_engine_field = _wrap_engine_field,
 	ARMOR_TYPES = ARMOR_TYPES,
@@ -405,7 +398,7 @@ local PocketablePickup, SmartTagOrders, BotProfiles =
 	Modules.PocketablePickup, Modules.SmartTagOrders, Modules.BotProfiles
 local BotCompensation, HumanLikeness = Modules.BotCompensation, Modules.HumanLikeness
 local TargetTypeHysteresis = Modules.TargetTypeHysteresis
-local WeakspotAim, ChargeNavValidation = Modules.WeakspotAim, Modules.ChargeNavValidation
+local WeakspotAim = Modules.WeakspotAim
 local EngagementLeash, ReviveAbility = Modules.EngagementLeash, Modules.ReviveAbility
 
 local function _patch_human_likeness_bot_settings(BotSettings)
@@ -430,6 +423,7 @@ ReviveAbility.wire({
 	EventLog = EventLog,
 	Debug = Debug,
 	is_combat_template_enabled = Settings.is_combat_template_enabled,
+	is_grenade_sequence_active = GrenadeFallback.is_sequence_active,
 })
 
 GrenadeFallback.wire({
@@ -452,15 +446,6 @@ GrenadeFallback.wire({
 		-- between queueing the item wield and the slot switch landing.
 		if fallback_state and fallback_state.item_stage == "waiting_wield" then
 			return true, fallback_state.item_ability_name
-		end
-
-		local queued_t = _recent_bt_combat_activation_t_by_unit[unit]
-		if queued_t then
-			local elapsed = _fixed_time() - queued_t
-			if elapsed >= 0 and elapsed <= COMBAT_ACTIVATION_PENDING_S then
-				return true, _equipped_combat_ability_name(unit)
-			end
-			_recent_bt_combat_activation_t_by_unit[unit] = nil
 		end
 
 		return false
@@ -741,8 +726,8 @@ end
 
 mod:hook_require_now(BT_BOT_MELEE_ACTION_PATH, _install_bt_bot_melee_action_hooks)
 
--- Hooks that remain in main: template injection, sprint, BT enter,
--- charge consume, state change retry, ADS gestalt, update tick.
+-- Hooks that remain in main: template injection, sprint, charge consume,
+-- state change retry, ADS gestalt, update tick.
 
 local ABILITY_TEMPLATES_PATH = "scripts/settings/ability/ability_templates/ability_templates"
 local function _install_ability_template_patches(AbilityTemplates)
@@ -801,194 +786,6 @@ end)
 mod:hook_require_now("scripts/extension_systems/hazard_prop/hazard_prop_extension", function(HazardPropExtension)
 	Modules.HazardAvoidance.install_hazard_prop_hooks(HazardPropExtension)
 end)
-
--- BT activate ability enter hook: category gate (#6), rescue aim (#10), event logging
-local BT_ACTIVATE_ABILITY_ACTION_SENTINEL = "__bb_bt_activate_ability_action_installed"
-mod:hook_require_now(
-	"scripts/extension_systems/behavior/nodes/actions/bot/bt_bot_activate_ability_action",
-	function(BtBotActivateAbilityAction)
-		if
-			not BtBotActivateAbilityAction
-			or rawget(BtBotActivateAbilityAction, BT_ACTIVATE_ABILITY_ACTION_SENTINEL) == LOAD_TOKEN
-		then
-			return
-		end
-
-		BtBotActivateAbilityAction[BT_ACTIVATE_ABILITY_ACTION_SENTINEL] = LOAD_TOKEN
-		mod:hook(
-			BtBotActivateAbilityAction,
-			"enter",
-			function(func, self, unit, breed, blackboard, scratchpad, action_data, t)
-				-- Rescue aim (#10): aim the bot toward the disabled ally before
-				-- the original enter() reads first_person_component.rotation for
-				-- the lunge direction.
-				local ally_unit = _rescue_intent[unit]
-				local rescue_ally_position
-				if ally_unit then
-					_rescue_intent[unit] = nil
-					local ally_pos = POSITION_LOOKUP and POSITION_LOOKUP[ally_unit]
-					if ally_pos then
-						rescue_ally_position = ally_pos
-					end
-				end
-
-				-- Category gate: block abilities disabled by settings (#6).
-				-- The generated BT selector (bt_bot_selector_node.lua, vanilla engine file)
-				-- inlines condition logic, bypassing our condition_patch gate. This enter
-				-- hook is the last check before the ability action starts.
-				-- NOTE: skipping func() means the BT node's enter() never initializes
-				-- scratchpad. If the BT framework still calls run() after a no-op enter(),
-				-- uninitialised scratchpad fields could cause nil-access errors. Verified
-				-- safe in v0.8.0 testing — the BT selector re-evaluates conditions each
-				-- frame, so a blocked node is not re-entered. If future Fatshark BT
-				-- changes break this assumption, add a scratchpad sentinel here.
-				local gate_comp_name = action_data and action_data.ability_component_name
-				if gate_comp_name then
-					local gate_unit_data = ScriptUnit.has_extension(unit, "unit_data_system")
-					local gate_comp = gate_unit_data and gate_unit_data:read_component(gate_comp_name)
-					local gate_template = gate_comp and gate_comp.template_name
-					local is_grenade = string.find(gate_comp_name, "grenade", 1, true) ~= nil
-					if gate_template and gate_template ~= "none" then
-						local enabled = is_grenade and Settings.is_grenade_enabled(gate_template)
-							or not is_grenade
-								and Settings.is_combat_template_enabled(
-									gate_template,
-									ScriptUnit.has_extension(unit, "ability_system")
-								)
-						if not enabled then
-							_debug_log(
-								"bt_enter_blocked:" .. gate_template .. ":" .. tostring(unit),
-								_fixed_time(),
-								"BT enter blocked " .. gate_template .. " (disabled by mod setting)",
-								nil,
-								"info"
-							)
-							return
-						end
-					end
-					if not is_grenade then
-						local grenade_active, grenade_name = GrenadeFallback.should_block_wield_input(unit)
-						if grenade_active then
-							if _debug_enabled() then
-								_debug_log(
-									"bt_enter_grenade_active:" .. tostring(gate_template) .. ":" .. tostring(unit),
-									_fixed_time(),
-									"BT enter blocked "
-										.. tostring(gate_template)
-										.. " (grenade sequence active for "
-										.. tostring(grenade_name)
-										.. ")"
-								)
-							end
-							return
-						end
-					end
-					if gate_template and ChargeNavValidation.should_validate(gate_template) then
-						local nav_ok, nav_reason = ChargeNavValidation.validate(unit, gate_template, "bt_enter", {
-							blackboard = blackboard,
-							target_position = rescue_ally_position,
-						})
-						if not nav_ok then
-							local should_emit_block_event = not ChargeNavValidation.should_emit_block_event
-								or ChargeNavValidation.should_emit_block_event(nav_reason)
-							if should_emit_block_event and EventLog.is_enabled() then
-								EventLog.emit({
-									t = _fixed_time(),
-									event = "blocked",
-									bot = Debug.bot_slot_for_unit(unit),
-									ability = _equipped_combat_ability_name(unit),
-									template = gate_template,
-									source = "bt_enter",
-									reason = nav_reason,
-								})
-							end
-							return
-						end
-					end
-				end
-
-				if rescue_ally_position then
-					local input_ext = ScriptUnit.has_extension(unit, "input_system")
-					local bot_input = input_ext and input_ext.bot_unit_input and input_ext:bot_unit_input()
-					if bot_input then
-						bot_input:set_aiming(true)
-						bot_input:set_aim_position(rescue_ally_position)
-						_debug_log(
-							"rescue_aim:" .. tostring(unit),
-							_fixed_time(),
-							"rescue aim: directed charge toward disabled ally"
-						)
-					end
-				end
-
-				func(self, unit, breed, blackboard, scratchpad, action_data, t)
-				if gate_comp_name == "combat_ability_action" then
-					-- Grenade fallback runs after the vanilla BT update. Preserve a
-					-- short reservation until the action-input parser consumes this
-					-- just-queued activation on a later fixed frame.
-					_recent_bt_combat_activation_t_by_unit[unit] = _fixed_time()
-				end
-
-				-- Engagement leash (#47): record movement ability for post-charge grace
-				if unit then
-					local el_unit_data = ScriptUnit.has_extension(unit, "unit_data_system")
-					local el_comp = el_unit_data
-						and action_data
-						and action_data.ability_component_name
-						and el_unit_data:read_component(action_data.ability_component_name)
-					local el_template = el_comp and el_comp.template_name
-					if el_template and EngagementLeash.is_movement_ability(el_template) then
-						EngagementLeash.record_charge(unit, _fixed_time())
-					end
-				end
-
-				local ability_component_name = action_data and action_data.ability_component_name or "?"
-				local activation_data = scratchpad and scratchpad.activation_data
-				local action_input = activation_data and activation_data.action_input or "?"
-				local fixed_t = _fixed_time()
-
-				if _debug_enabled() then
-					_debug_log(
-						"enter:"
-							.. tostring(ability_component_name)
-							.. ":"
-							.. tostring(action_input)
-							.. ":"
-							.. tostring(unit),
-						fixed_t,
-						"enter ability node component="
-							.. tostring(ability_component_name)
-							.. " action_input="
-							.. tostring(action_input)
-					)
-				end
-
-				if EventLog.is_enabled() and unit then
-					local state = _fallback_state_by_unit[unit]
-					if not state then
-						state = {}
-						_fallback_state_by_unit[unit] = state
-					end
-					local attempt_id = EventLog.next_attempt_id()
-					state.attempt_id = attempt_id
-					local unit_data_ext = ScriptUnit.has_extension(unit, "unit_data_system")
-					local ability_comp = unit_data_ext and unit_data_ext:read_component(ability_component_name)
-					local template_name = ability_comp and ability_comp.template_name or "?"
-					EventLog.emit({
-						t = fixed_t,
-						event = "queued",
-						bot = Debug.bot_slot_for_unit(unit),
-						ability = _equipped_combat_ability_name(unit),
-						template = template_name,
-						input = action_input,
-						source = "bt",
-						attempt_id = attempt_id,
-					})
-				end
-			end
-		)
-	end
-)
 
 -- Charge consume tracking + VFX suppression (#42). Consolidated: both modules hook this path (#67).
 local PLAYER_ABILITY_DISPATCHER_SENTINEL = "__bb_player_ability_dispatcher_installed"

@@ -490,7 +490,12 @@ _default_has_line_of_sight = function(unit, pickup_unit)
 		PICKUP_LOS_FILTER
 	)
 
-	return ok and not hit or true
+	-- A failed raycast call fails open; any static hit between bot and pickup blocks.
+	if not ok then
+		return true
+	end
+
+	return not hit
 end
 
 local function _has_any_pickup_order(pickup_orders, available_mule_pickups)
@@ -624,17 +629,16 @@ local function _assign_proactive_mule_pickups(bot_group, bot_data)
 
 				for _, available_pickups in pairs(available_mule_pickups) do
 					for pickup_unit in pairs(available_pickups) do
-						local pickup_allowed = not assigned_pickups[pickup_unit]
-							and _pickup_allowed_for_bot(unit, pickup_unit, bot_group, data)
-							and _has_line_of_sight(unit, pickup_unit)
-						if pickup_allowed then
-							local pickup_position = position_lookup[pickup_unit]
-							local follow_distance_sq = _distance_squared(follow_position, pickup_position)
+						local pickup_position = position_lookup[pickup_unit]
+						local follow_distance_sq = _distance_squared(follow_position, pickup_position)
+						-- Distance gates run before the raycast so out-of-range pickups never cost one.
+						if follow_distance_sq < MULE_PICKUP_MAX_DISTANCE_SQ and not assigned_pickups[pickup_unit] then
 							local bot_distance_sq = _distance_squared(bot_position, pickup_position)
 
 							if
-								follow_distance_sq < MULE_PICKUP_MAX_DISTANCE_SQ
-								and bot_distance_sq < best_pickup_distance_sq
+								bot_distance_sq < best_pickup_distance_sq
+								and _pickup_allowed_for_bot(unit, pickup_unit, bot_group, data)
+								and _has_line_of_sight(unit, pickup_unit)
 							then
 								best_pickup = pickup_unit
 								best_pickup_distance_sq = bot_distance_sq

@@ -3182,6 +3182,72 @@ describe("weapon_action", function()
 		assert.is_truthy(find_debug_log("blocked shoot_pressed"))
 	end)
 
+	it("passes active blitz sequence inputs above a low warp peril threshold", function()
+		local forwarded = {}
+		local PlayerUnitActionInputExtension = {
+			extensions_ready = function() end,
+			bot_queue_action_input = function(_self, _id, action_input)
+				forwarded[#forwarded + 1] = action_input
+				return 1
+			end,
+		}
+		local bot_unit = "bot_1"
+		local sequence_active = true
+
+		reset({
+			mod = make_hooking_mod({
+				["scripts/extension_systems/action_input/player_unit_action_input_extension"] = PlayerUnitActionInputExtension,
+			}),
+			warp_weapon_peril_threshold = function()
+				return 0.5
+			end,
+		})
+
+		_extensions[bot_unit] = {
+			unit_data_system = test_helper.make_player_unit_data_extension({
+				weapon_tweak_templates = { warp_charge_template_name = "psyker_smite" },
+				warp_charge = { current_percentage = 0.7 },
+			}),
+		}
+
+		WeaponAction.register_hooks({
+			should_lock_weapon_switch = function()
+				return false
+			end,
+			should_block_wield_input = function()
+				if sequence_active then
+					return true, "psyker_smite"
+				end
+				return false
+			end,
+			should_block_weapon_action_input = function(_unit, action_input)
+				if sequence_active and action_input ~= "charge_power_sticky" then
+					return true, "psyker_smite", "wait_aim"
+				end
+				return false
+			end,
+			observe_queued_weapon_action = function() end,
+		})
+
+		local result = PlayerUnitActionInputExtension.bot_queue_action_input({
+			_betterbots_player_unit = bot_unit,
+		}, "weapon_action", "charge_power_sticky", nil)
+
+		assert.equals(1, result)
+		assert.same({ "charge_power_sticky" }, forwarded)
+		assert.is_truthy(find_debug_log("passed sequence input charge_power_sticky above peril threshold"))
+		assert.is_falsy(find_debug_log("blocked charge_power_sticky"))
+
+		sequence_active = false
+		result = PlayerUnitActionInputExtension.bot_queue_action_input({
+			_betterbots_player_unit = bot_unit,
+		}, "weapon_action", "charge_power_sticky", nil)
+
+		assert.is_nil(result)
+		assert.same({ "charge_power_sticky" }, forwarded)
+		assert.is_truthy(find_debug_log("blocked charge_power_sticky"))
+	end)
+
 	it("skips ADS for close-range hipfire families when the target is near", function()
 		local saved_require = require
 		local BtBotShootAction = {

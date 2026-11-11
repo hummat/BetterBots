@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What This Is
 
-A Darktide Mod Framework (DMF) mod that makes bots use their combat abilities in Solo Play. The game has a complete bot ability activation system (behavior tree node + condition guard + action input queue), but Fatshark hardcoded a whitelist in `bt_bot_conditions.can_activate_ability` that only allows two abilities. This mod removes that gate and injects missing metadata so the existing infrastructure handles the rest.
+A Darktide Mod Framework (DMF) mod that makes bots use their combat abilities in Solo Play. The game has a complete bot ability activation system (behavior tree node + condition guard + action input queue), but Fatshark hardcoded a whitelist that only allows two abilities, and the generated bot root selector (`bt_bot_selector_node.lua`) inlines that check, so it cannot be patched. This mod therefore decides and queues ability inputs itself (`ability_queue.lua` → `bot_queue_action_input`), using the templates' metadata plus mod-owned metadata for templates that lack or misdeclare it.
 
 **Scope — critical:** BetterBots is client-side and only affects bots in locally-hosted sessions. SoloPlay missions are identified by `get_mod("SoloPlay").is_soloplay()` or `Managers.multiplayer_session:host_type() == "singleplay"`/`"singleplay_backend_session"`; `game_mode_settings.host_singleplay = true` is only a fallback and is false in some real SoloPlay mission logs. Darktide uses Fatshark dedicated servers for all public and matched play, so this mod has zero effect on bots there. In practice, the Solo Play mod is the only context where BetterBots runs. When answering "does the mod work in [Havoc / public / matched / Penances / X]" questions, the answer is **no** unless X is locally hosted — verify against the local singleplayer host type before investigating engine capabilities. Do not pattern-match from Vermintide 2's P2P/listen-server model; Darktide's architecture is different.
 
@@ -211,28 +211,28 @@ Rules:
 
 ```
 BotBehaviorExtension.update()
-  → AiBrain → BT evaluates priority selector
-    → can_activate_ability condition (bt_bot_conditions.lua)
+  → AiBrain → generated root selector (bt_bot_selector_node.lua) evaluates priority children
+    → inlined can_activate_ability whitelist (only veteran_combat_ability; zealot_relic is not a template name)
       → BtBotActivateAbilityAction.enter/run()
         → action_input_extension:bot_queue_action_input(component, action_input, raw_input)
           → ActionInputParser drains queue next frame → ability fires
 ```
 
-The BT already has nodes for `activate_combat_ability` and `activate_grenade_ability`. The ability system (`PlayerUnitAbilityExtension`) has zero `is_human_controlled` gates — once input is queued, abilities process identically for bots and humans.
+The BT already has nodes for `activate_combat_ability` and `activate_grenade_ability`, but the root selector is generated code that inlines its conditions, so replacing `bt_bot_conditions.can_activate_ability` has no effect. Vanilla Veteran metadata ships `action_input = "stance_pressed"`, which is not a start input of the Veteran ability actions, so even the whitelisted Veteran branch never fires. The ability system (`PlayerUnitAbilityExtension`) has zero `is_human_controlled` gates — once input is queued, abilities process identically for bots and humans.
 
 ### What this mod does
 
-1. **Tier 1 (whitelist removal):** Templates that already have `ability_meta_data` — just need the `else return false` removed. These work end-to-end with no other changes.
+1. **Tier 1 (existing metadata):** Templates that already ship a usable `ability_meta_data`. `ability_queue.lua` queues their declared input. Veteran templates are the exception: their vanilla input is invalid, so `meta_data.lua` keeps a mod-owned override that `MetaData.resolve()` returns instead (the engine template stays untouched).
 2. **Tier 2 (meta_data injection):** Templates that exist but lack `ability_meta_data`. We inject it at load time (same pattern Tertium4Or5 uses for `attack_meta_data`).
-3. **Condition hook:** Replaces `bt_bot_conditions.can_activate_ability` with 18 per-template heuristics split across `heuristics_context.lua`, career-specific `heuristics_*.lua` modules, and `heuristics_grenade.lua`, with `heuristics.lua` as the thin public dispatcher. Each ability has specific activate/block conditions based on health, toughness, peril, enemy composition, distance, and ally state. Unknown templates fall back to `enemies_in_proximity() > 0`.
+3. **Activation path:** `ability_queue.lua` runs every bot frame and gates each attempt on interaction, suppression, category settings, input validity, 18 per-template heuristics split across `heuristics_context.lua`, career-specific `heuristics_*.lua` modules, and `heuristics_grenade.lua` (with `heuristics.lua` as the thin public dispatcher), and team cooldown. Each ability has specific activate/block conditions based on health, toughness, peril, enemy composition, distance, and ally state. Unknown templates fall back to `enemies_in_proximity() > 0`. `condition_patch.lua` only wraps the BT conditions the engine still looks up by name (`bot_in_melee_range`, `has_target_and_ammo_greater_than`, `wrong_slot_for_target_type`, `should_vent_overheat`).
 
 ### Ability tiers
 
 | Tier | Status | Examples | What's needed |
 |------|--------|----------|---------------|
-| 1 | Validated | Veteran Stance/Stealth, Psyker Stance, Ogryn Gunlugger, Arbites Stance | Whitelist removal only |
-| 1 | Untested (Hive Scum DLC) | Broker Focus/Rage | Whitelist removal only — Hive Scum DLC not owned |
-| 2 | Validated | Zealot Dash/Invisibility, Ogryn Charge/Taunt, Psyker Shout, Arbites Charge | Meta_data injection + whitelist removal |
+| 1 | Validated | Veteran Stance/Stealth, Psyker Stance, Ogryn Gunlugger, Arbites Stance | Queued by `ability_queue.lua` (Veteran via mod-owned metadata) |
+| 1 | Untested (Hive Scum DLC) | Broker Focus/Rage | Queued by `ability_queue.lua` — Hive Scum DLC not owned |
+| 2 | Validated | Zealot Dash/Invisibility, Ogryn Charge/Taunt, Psyker Shout, Arbites Charge | Meta_data injection + `ability_queue.lua` |
 | 3 | Validated | Zealot Relic, Psyker Force Field, Arbites Drone | Item-based fallback (wield/use/unwield sequence). Drone crash guard for #50 validated in a 2026-03-13 Arbites stress run. |
 | 3 | Blocked (Hive Scum DLC) | Hive Scum Stimm Field | Item-based, Hive Scum DLC not owned |
 | 3 | Validated | Standard grenades, Psyker Smite/Assail/Chain Lightning, knives, whistle, mines | Grenade/blitz fallback + per-grenade heuristics |
@@ -275,7 +275,8 @@ Do not jump to web search first for Darktide mechanics or patch-impact questions
 - Method pattern: `Class.method = function (self, ...) ... end`
 
 **Key files for bot abilities:**
-- `scripts/extension_systems/behavior/utilities/conditions/bt_bot_conditions.lua` — the whitelist (lines 59-100)
+- `scripts/extension_systems/behavior/utilities/conditions/bt_bot_conditions.lua` — the whitelist source (lines 59-100); not consulted by the bot root selector
+- `scripts/extension_systems/behavior/nodes/generated/bt_bot_selector_node.lua` — generated bot root selector that inlines the whitelist (lines 507-649)
 - `scripts/extension_systems/behavior/nodes/actions/bot/bt_bot_activate_ability_action.lua` — BT leaf that queues ability input
 - `scripts/settings/breed/breed_actions/bot_actions.lua` — action_data for BT nodes
 - `scripts/extension_systems/ability/player_unit_ability_extension.lua` — ability system internals

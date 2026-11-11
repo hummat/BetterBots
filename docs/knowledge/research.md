@@ -90,8 +90,7 @@ end
 
 ## Log analysis patterns
 - **DO** grep for: `fallback queued`, `fallback held`, `fallback blocked`, `charge consumed`, `fallback item`
-- **DO NOT** grep for: `decision:`, `activate.*true` — these patterns don't exist in the log format
-- `-> true` DOES appear in debug decision lines (e.g. `decision veteran_combat_ability -> true (rule=...)`)
+- **DO NOT** grep for: `decision:`, `activate.*true`, `-> true`. These patterns don't exist in the log format
 - Combat activity filter: `rg "BetterBots DEBUG:" <log> | grep -v "nearby=0\|patch\|logging\|loaded\|metadata\|GameplayState\|condition"`
 - Activations only: `rg "fallback queued|charge consumed" <log>`
 - See `docs/dev/debugging.md` for full grep recipes and log pattern reference

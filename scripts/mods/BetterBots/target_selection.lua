@@ -279,34 +279,7 @@ function M.register_hooks()
 							)
 						end
 					end
-				-- Issue #48: Boost score for player-tagged enemies
-				elseif score > 0 and _has_human_player_tag_cached(target_unit, fixed_t) then
-					if _is_dormant_daemonhost_target(target_unit, target_breed) then
-						if _debug_enabled() then
-							_debug_log(
-								"target_sel_tag_boost_skip:" .. tostring(target_unit) .. ":" .. tostring(unit),
-								_fixed_time(),
-								"skipped player-tag boost for "
-									.. tostring(target_breed.name)
-									.. " (reason: dormant_daemonhost)"
-							)
-						end
-						goto after_tag_boost
-					end
-
-					local tag_bonus = _player_tag_bonus and _player_tag_bonus() or 3
-					if tag_bonus > 0 then
-						score = score + tag_bonus
-						if _debug_enabled() then
-							_debug_log(
-								"target_sel_tag_boost:" .. tostring(target_unit) .. ":" .. tostring(unit),
-								_fixed_time(),
-								"boosting score for player-tagged " .. tostring(target_breed.name) .. " +" .. tag_bonus
-							)
-						end
-					end
 				end
-				::after_tag_boost::
 
 				-- Issue #19: Stop chasing distant specials for melee
 				-- Cache chase_range_sq per frame to avoid per-target settings reads.
@@ -348,6 +321,55 @@ function M.register_hooks()
 				return score
 			end
 		)
+
+		-- Issue #48: opportunity_weight feeds the common score added to both the
+		-- melee and ranged scores (bot_target_selection_template.lua:126-137).
+		-- slot_weight is melee-only and 0 unless the enemy's slot targets this bot
+		-- or its ally (utilities/bot_target_selection.lua:19-41), so a pinged
+		-- distant shooter would never get the bonus there.
+		_mod:hook(BotTargetSelection, "opportunity_weight", function(func, unit, target_unit, target_breed, t)
+			local perf_t0 = _perf and _perf.begin()
+			local weight, is_opportunity_target = func(unit, target_unit, target_breed, t)
+			local fixed_t = _fixed_time()
+
+			if
+				target_unit
+				and not _is_friendly_companion_pin_cached(target_unit, fixed_t)
+				and _has_human_player_tag_cached(target_unit, fixed_t)
+			then
+				if _is_dormant_daemonhost_target(target_unit, target_breed) then
+					if _debug_enabled() then
+						_debug_log(
+							"target_sel_tag_boost_skip:" .. tostring(target_unit) .. ":" .. tostring(unit),
+							_fixed_time(),
+							"skipped player-tag boost for "
+								.. tostring(target_breed and target_breed.name)
+								.. " (reason: dormant_daemonhost)"
+						)
+					end
+				else
+					local tag_bonus = _player_tag_bonus and _player_tag_bonus() or 3
+					if tag_bonus > 0 then
+						weight = weight + tag_bonus
+						if _debug_enabled() then
+							_debug_log(
+								"target_sel_tag_boost:" .. tostring(target_unit) .. ":" .. tostring(unit),
+								_fixed_time(),
+								"boosting score for player-tagged "
+									.. tostring(target_breed and target_breed.name)
+									.. " +"
+									.. tag_bonus
+							)
+						end
+					end
+				end
+			end
+
+			if perf_t0 then
+				_perf.finish("target_selection.opportunity_weight", perf_t0)
+			end
+			return weight, is_opportunity_target
+		end)
 
 		_mod:hook(BotTargetSelection, "line_of_sight_weight", function(func, unit, target_unit)
 			local perf_t0 = _perf and _perf.begin()

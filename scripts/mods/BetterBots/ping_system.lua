@@ -230,6 +230,8 @@ function M.update(unit, blackboard)
 	local target_unit
 	local reason
 	local target_distance_sq
+	local target_tag_extension
+	local target_prev_tag_id
 
 	for i = 1, #PING_SLOTS do
 		local slot_name = PING_SLOTS[i]
@@ -278,6 +280,8 @@ function M.update(unit, blackboard)
 					target_unit = candidate
 					reason = focus_target_override and (slot_name .. "_focus_target_override") or slot_name
 					target_distance_sq = _distance_sq_between_units(unit, candidate)
+					target_tag_extension = target_extension
+					target_prev_tag_id = already_tagged
 					break
 				else
 					_log_skip_once(unit, fixed_t, "no_los", candidate)
@@ -315,8 +319,14 @@ function M.update(unit, blackboard)
 	-- Use the contextual tag logic (which naturally resolves to "enemy_over_here")
 	-- Wrap in pcall to prevent crash loops if the engine call fails.
 	local success, err = pcall(smart_tag_system.set_contextual_unit_tag, smart_tag_system, unit, target_unit)
+	-- A clean return is not acceptance: the server-side set_tag drops breed tags with only a
+	-- Log.warning when the tagger is not looking at the target (_tagger_is_looking_at_target,
+	-- extension_systems/smart_tag/smart_tag_system.lua:62-104,270-272). An accepted tag is
+	-- registered on the target extension (_create_tag_locally, :545-548) under a fresh id.
+	local new_tag_id = success and target_tag_extension:tag_id() or nil
+	local rejected = success and not (new_tag_id and new_tag_id ~= target_prev_tag_id)
 
-	if success then
+	if success and not rejected then
 		_last_tagged_by_bot[unit] = {
 			target = target_unit,
 			distance_sq = target_distance_sq,
@@ -325,7 +335,7 @@ function M.update(unit, blackboard)
 		_last_skip_log_key_by_bot[unit] = nil
 	else
 		_last_ping_failure_t_by_bot[unit] = fixed_t
-		if not _ping_call_failed_warned and _mod and _mod.warning then
+		if not success and not _ping_call_failed_warned and _mod and _mod.warning then
 			_ping_call_failed_warned = true
 			_mod:warning("BetterBots: bot ping call failed (" .. tostring(err) .. "). Pinging may be impaired.")
 		end
@@ -335,11 +345,22 @@ function M.update(unit, blackboard)
 		local bot_slot = _bot_slot_for_unit and _bot_slot_for_unit(unit) or "unknown"
 		local target_name = _target_name(target_unit)
 
-		if success then
+		if success and not rejected then
 			_debug_log(
 				"ping_system:" .. tostring(unit),
 				fixed_t,
 				string.format("bot %s pinged %s (reason: %s)", tostring(bot_slot), target_name, reason)
+			)
+		elseif rejected then
+			_debug_log(
+				"ping_system_rejected:" .. tostring(unit),
+				fixed_t,
+				string.format(
+					"bot %s ping for %s rejected by engine (no tag created, reason: %s)",
+					tostring(bot_slot),
+					target_name,
+					reason
+				)
 			)
 		else
 			_debug_log(

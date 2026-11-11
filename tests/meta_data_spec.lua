@@ -96,35 +96,25 @@ describe("meta_data", function()
 			assert.equals(existing, templates.zealot_dash.ability_meta_data)
 		end)
 
-		it("overrides veteran meta_data when action_input differs", function()
+		it("leaves vanilla veteran meta_data on the engine template", function()
+			local vanilla_meta = {
+				activation = { action_input = "stance_pressed" },
+			}
 			local templates = {
-				veteran_combat_ability = {
-					ability_meta_data = {
-						activation = { action_input = "stance_pressed" },
-					},
+				veteran_combat_ability = { ability_meta_data = vanilla_meta },
+				veteran_stealth_combat_ability = {
+					ability_meta_data = { activation = { action_input = "stance_pressed" } },
 				},
 			}
 
 			MetaData.inject(templates)
 
+			assert.equals(vanilla_meta, templates.veteran_combat_ability.ability_meta_data)
+			assert.equals("stance_pressed", templates.veteran_combat_ability.ability_meta_data.activation.action_input)
 			assert.equals(
-				"combat_ability_pressed",
-				templates.veteran_combat_ability.ability_meta_data.activation.action_input
+				"stance_pressed",
+				templates.veteran_stealth_combat_ability.ability_meta_data.activation.action_input
 			)
-		end)
-
-		it("skips veteran override when action_input already correct", function()
-			local correct_meta = {
-				activation = { action_input = "combat_ability_pressed", min_hold_time = 0.075 },
-				wait_action = { action_input = "combat_ability_released" },
-			}
-			local templates = {
-				veteran_combat_ability = { ability_meta_data = correct_meta },
-			}
-
-			MetaData.inject(templates)
-
-			assert.equals(correct_meta, templates.veteran_combat_ability.ability_meta_data)
 		end)
 
 		it("is idempotent for the same table", function()
@@ -153,6 +143,44 @@ describe("meta_data", function()
 			assert.has_no.errors(function()
 				MetaData.inject(templates)
 			end)
+		end)
+	end)
+
+	describe("resolve", function()
+		it("returns the mod-owned veteran override instead of the vanilla template meta_data", function()
+			local templates = {
+				veteran_combat_ability = {
+					ability_meta_data = { activation = { action_input = "stance_pressed" } },
+				},
+				veteran_stealth_combat_ability = {
+					ability_meta_data = { activation = { action_input = "stance_pressed" } },
+				},
+			}
+			MetaData.inject(templates)
+
+			local veteran = MetaData.resolve("veteran_combat_ability", templates.veteran_combat_ability)
+			local stealth = MetaData.resolve("veteran_stealth_combat_ability", templates.veteran_stealth_combat_ability)
+
+			assert.equals("combat_ability_pressed", veteran.activation.action_input)
+			assert.equals(0.075, veteran.activation.min_hold_time)
+			assert.equals("combat_ability_released", veteran.wait_action.action_input)
+			assert.equals("combat_ability_pressed", stealth.activation.action_input)
+			assert.equals("stance_pressed", templates.veteran_combat_ability.ability_meta_data.activation.action_input)
+		end)
+
+		it("returns the template meta_data for templates without an override", function()
+			local templates = { zealot_dash = {} }
+			MetaData.inject(templates)
+
+			assert.equals(
+				templates.zealot_dash.ability_meta_data,
+				MetaData.resolve("zealot_dash", templates.zealot_dash)
+			)
+			assert.equals("aim_pressed", MetaData.resolve("zealot_dash", templates.zealot_dash).activation.action_input)
+		end)
+
+		it("returns nil when the template is missing and has no override", function()
+			assert.is_nil(MetaData.resolve("some_unknown_ability", nil))
 		end)
 	end)
 end)

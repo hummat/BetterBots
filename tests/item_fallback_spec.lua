@@ -414,6 +414,128 @@ describe("item_fallback", function()
 		assert.is_false(ItemFallback.should_lock_weapon_switch(unit))
 	end)
 
+	it("releases the force-field sequence lock in every stage once the charge is confirmed", function()
+		_inventory_component.wielded_slot = "slot_combat_ability"
+		local stages = {
+			"waiting_wield",
+			"waiting_start",
+			"waiting_followup",
+			"waiting_unwield",
+			"waiting_charge_confirmation",
+		}
+
+		for i = 1, #stages do
+			_last_charge_event_by_unit[unit] = nil
+			_fallback_state_by_unit[unit] = {
+				item_stage = stages[i],
+				item_ability_name = "psyker_force_field",
+				item_attempt_t = _mock_time,
+				item_unwield_input = "unwield_to_previous",
+			}
+
+			local locked_before_charge, _, reason = ItemFallback.should_lock_weapon_switch(unit)
+			assert.is_true(locked_before_charge, stages[i])
+			assert.equals("sequence", reason)
+
+			_last_charge_event_by_unit[unit] = { ability_name = "psyker_force_field", fixed_t = _mock_time + 0.05 }
+			assert.is_false(ItemFallback.should_lock_weapon_switch(unit), stages[i])
+		end
+	end)
+
+	it("does not queue its own unwield after the engine exits a confirmed force-field cast", function()
+		-- action_place_force_field has unwield_slot = true and total_time = 0.6
+		-- (force_field_weapon_template_generator.lua:207-217); the engine wields the previous
+		-- slot well inside the 1.6 s unwield wait.
+		local state = {}
+		_fallback_state_by_unit[unit] = state
+		local combat_ability = make_item_ability("psyker_force_field")
+
+		install_force_field_templates()
+		_inventory_component.wielded_slot = "slot_combat_ability"
+		_weapon_action_component.template_name = "psyker_force_field"
+
+		local function tick(dt)
+			_mock_time = _mock_time + dt
+			ItemFallback.try_queue_item(
+				unit,
+				mock_unit_data_extension,
+				mock_ability_extension,
+				state,
+				_mock_time,
+				combat_ability,
+				{}
+			)
+		end
+
+		tick(0)
+		tick(0.01)
+		tick(0.1)
+		assert.equals("waiting_followup", state.item_stage)
+		tick(0.4)
+		assert.equals("waiting_unwield", state.item_stage)
+		assert.is_true(ItemFallback.should_lock_weapon_switch(unit))
+
+		_last_charge_event_by_unit[unit] = { ability_name = "psyker_force_field", fixed_t = _mock_time + 0.05 }
+		tick(0.1)
+		assert.equals("waiting_unwield", state.item_stage)
+		assert.is_false(ItemFallback.should_lock_weapon_switch(unit))
+
+		_inventory_component.wielded_slot = "slot_primary"
+		_weapon_action_component.template_name = "dummy_primary"
+		tick(2)
+		assert.equals("waiting_charge_confirmation", state.item_stage)
+		for i = 1, #_queued_inputs do
+			assert.not_equals("unwield_to_previous", _queued_inputs[i].input)
+		end
+
+		tick(0.01)
+		assert.is_nil(state.item_stage)
+		assert.equals(1, state.item_profile_index_by_key["psyker_force_field:psyker_force_field"])
+	end)
+
+	it("treats an engine exit before the followup as success once the charge is confirmed", function()
+		local state = {}
+		_fallback_state_by_unit[unit] = state
+		local combat_ability = make_item_ability("psyker_force_field")
+
+		install_force_field_templates()
+		_inventory_component.wielded_slot = "slot_combat_ability"
+		_weapon_action_component.template_name = "psyker_force_field"
+
+		local function tick(dt)
+			_mock_time = _mock_time + dt
+			ItemFallback.try_queue_item(
+				unit,
+				mock_unit_data_extension,
+				mock_ability_extension,
+				state,
+				_mock_time,
+				combat_ability,
+				{}
+			)
+		end
+
+		tick(0)
+		tick(0.01)
+		tick(0.1)
+		assert.equals("waiting_followup", state.item_stage)
+		local queued_before_exit = #_queued_inputs
+
+		_last_charge_event_by_unit[unit] = { ability_name = "psyker_force_field", fixed_t = _mock_time + 0.01 }
+		_inventory_component.wielded_slot = "slot_primary"
+		_weapon_action_component.template_name = "dummy_primary"
+		tick(0.05)
+
+		assert.equals("waiting_charge_confirmation", state.item_stage)
+		assert.equals(queued_before_exit, #_queued_inputs)
+		assert.equals(1, state.item_profile_index_by_key["psyker_force_field:psyker_force_field"])
+		assert.is_not_nil(find_log("left combat-ability slot after charge consume"))
+
+		tick(0.01)
+		assert.is_nil(state.item_stage)
+		assert.equals(1, state.item_profile_index_by_key["psyker_force_field:psyker_force_field"])
+	end)
+
 	it("schedule_retry resets active stage and keeps the earliest retry time", function()
 		_fallback_state_by_unit[unit] = {
 			item_stage = "waiting_start",

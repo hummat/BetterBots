@@ -663,7 +663,7 @@ describe("bot_profiles", function()
 			assert.is_nil(resolved._bb_resolved)
 		end)
 
-		it("preserves the curated UI/profile contract subtree during in-place bot profile resolution", function()
+		it("keeps the UI/profile contract subtree and leaves the cached profile tables untouched", function()
 			local saved_require = require
 
 			local ok, err = pcall(function()
@@ -726,6 +726,29 @@ describe("bot_profiles", function()
 
 				_mock_settings.bot_slot_1_profile = "zealot"
 
+				-- Stand-in for bot_profiles_cached[...]: ProfileUtils.get_bot_profile only
+				-- shallow-copies the cached profile, so the nested tables are shared.
+				local cached_profile = {
+					loadout_item_ids = {
+						slot_body_face = "vanilla_face_id",
+						slot_body_hair = "vanilla_hair_id",
+						slot_gear_head = "vanilla_head_id",
+					},
+					loadout_item_data = {
+						slot_body_face = { id = "vanilla_face_id" },
+						slot_body_hair = { id = "vanilla_hair_id" },
+						slot_gear_head = { id = "vanilla_head_id" },
+					},
+				}
+				local cached_ids_before = {}
+				for k, v in pairs(cached_profile.loadout_item_ids) do
+					cached_ids_before[k] = v
+				end
+				local cached_data_before = {}
+				for k, v in pairs(cached_profile.loadout_item_data) do
+					cached_data_before[k] = v
+				end
+
 				local profile = {
 					archetype = "veteran",
 					name_list_id = "veteran_names",
@@ -744,16 +767,8 @@ describe("bot_profiles", function()
 						slot_body_hair = { id = "vanilla_hair_loadout" },
 						slot_gear_head = { id = "vanilla_head_loadout" },
 					},
-					loadout_item_ids = {
-						slot_body_face = "vanilla_face_id",
-						slot_body_hair = "vanilla_hair_id",
-						slot_gear_head = "vanilla_head_id",
-					},
-					loadout_item_data = {
-						slot_body_face = { id = "vanilla_face_id" },
-						slot_body_hair = { id = "vanilla_hair_id" },
-						slot_gear_head = { id = "vanilla_head_id" },
-					},
+					loadout_item_ids = cached_profile.loadout_item_ids,
+					loadout_item_data = cached_profile.loadout_item_data,
 					bot_gestalts = {
 						melee = "linesman",
 						ranged = "killshot",
@@ -771,14 +786,16 @@ describe("bot_profiles", function()
 					resolved.visual_loadout == profile.visual_loadout,
 					"visual_loadout table must be preserved"
 				)
-				assert.is_true(
-					resolved.loadout_item_ids == profile.loadout_item_ids,
-					"loadout_item_ids table must be preserved"
-				)
-				assert.is_true(
-					resolved.loadout_item_data == profile.loadout_item_data,
-					"loadout_item_data table must be preserved"
-				)
+				assert.same(cached_ids_before, cached_profile.loadout_item_ids)
+				assert.same(cached_data_before, cached_profile.loadout_item_data)
+				for k, v in pairs(cached_data_before) do
+					assert.is_true(cached_profile.loadout_item_data[k] == v)
+				end
+				assert.is_nil(cached_profile.loadout_item_ids.slot_primary)
+				assert.is_nil(cached_profile.loadout_item_data.slot_primary)
+				assert.is_not_nil(resolved.loadout_item_ids.slot_primary, "replacement primary id must be applied")
+				assert.is_not_nil(resolved.loadout_item_data.slot_primary, "replacement primary data must be applied")
+				assert.is_not_nil(resolved.loadout_item_ids.slot_secondary, "replacement secondary id must be applied")
 				assert.is_not_nil(resolved.loadout.slot_body_face, "face slot must still exist for the UI contract")
 				assert.is_not_nil(resolved.loadout.slot_body_hair, "hair slot must still exist for the UI contract")
 				assert.is_not_nil(resolved.loadout.slot_gear_head, "head slot must still exist for the UI contract")

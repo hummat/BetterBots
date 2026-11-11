@@ -15,7 +15,6 @@ local _is_near_daemonhost_result = false
 local _is_position_near_daemonhost_result = false
 local _saved_globals = {}
 local SharedRules
-local CombatAbilityIdentity
 local ConditionPatch
 
 local _alive = {}
@@ -180,7 +179,6 @@ describe("condition_patch", function()
 		end)
 
 		SharedRules = dofile("scripts/mods/BetterBots/shared_rules.lua")
-		CombatAbilityIdentity = dofile("scripts/mods/BetterBots/combat_ability_identity.lua")
 		ConditionPatch = dofile("scripts/mods/BetterBots/condition_patch.lua")
 
 		rawset(_G, "require", _saved_globals.require)
@@ -207,35 +205,15 @@ describe("condition_patch", function()
 			is_position_near_daemonhost = function()
 				return _is_position_near_daemonhost_result
 			end,
-			is_suppressed = function()
-				return false
-			end,
-			equipped_combat_ability_name = function()
-				return "none"
-			end,
 			patched_bt_bot_conditions = {},
 			patched_bt_conditions = {},
-			rescue_intent = {},
-			DEBUG_SKIP_RELIC_LOG_INTERVAL_S = 5,
 			CONDITIONS_PATCH_VERSION = "test",
 		})
 
 		ConditionPatch.wire({
-			Heuristics = {
-				resolve_decision = function()
-					return false
-				end,
-			},
-			MetaData = { inject = function() end },
 			Debug = {
-				log_ability_decision = function() end,
 				bot_slot_for_unit = function()
 					return 1
-				end,
-			},
-			EventLog = {
-				is_enabled = function()
-					return false
 				end,
 			},
 		})
@@ -271,72 +249,17 @@ describe("condition_patch", function()
 			is_position_near_daemonhost = function()
 				return _is_position_near_daemonhost_result
 			end,
-			is_suppressed = function()
-				return false
-			end,
-			equipped_combat_ability_name = function()
-				return "none"
-			end,
 			patched_bt_bot_conditions = {},
 			patched_bt_conditions = {},
-			rescue_intent = {},
-			DEBUG_SKIP_RELIC_LOG_INTERVAL_S = 5,
 			CONDITIONS_PATCH_VERSION = "test",
 		})
 		ConditionPatch.wire({
-			Heuristics = {
-				resolve_decision = function()
-					return false
-				end,
-			},
-			MetaData = { inject = function() end },
 			Debug = {
-				log_ability_decision = function() end,
 				bot_slot_for_unit = function()
 					return 1
 				end,
 			},
-			EventLog = {
-				is_enabled = function()
-					return false
-				end,
-			},
 		})
-	end)
-
-	describe("_action_input_is_bot_queueable", function()
-		it("accepts parser-level ability inputs even when action validation rejects them", function()
-			local action_input_extension = test_helper.make_player_action_input_extension({
-				action_input_parsers = {
-					combat_ability_action = {
-						_ACTION_INPUT_SEQUENCE_CONFIGS = {
-							veteran_combat_ability = {
-								stance_pressed = {
-									buffer_time = 0.5,
-								},
-							},
-						},
-					},
-				},
-			})
-			local ability_extension = test_helper.make_player_ability_extension({
-				action_input_is_currently_valid = function()
-					return false
-				end,
-			})
-
-			assert.is_true(
-				ConditionPatch._action_input_is_bot_queueable(
-					action_input_extension,
-					ability_extension,
-					"combat_ability_action",
-					"veteran_combat_ability",
-					"stance_pressed",
-					nil,
-					0
-				)
-			)
-		end)
 	end)
 
 	describe("_is_dormant_daemonhost_target", function()
@@ -448,9 +371,6 @@ describe("condition_patch", function()
 					melee_called = true
 					return true
 				end,
-				can_activate_ability = function()
-					return false
-				end,
 			}
 
 			ConditionPatch._install_condition_patch(conditions, {}, "test")
@@ -473,9 +393,6 @@ describe("condition_patch", function()
 					ranged_called = true
 					return true
 				end,
-				can_activate_ability = function()
-					return false
-				end,
 			}
 
 			ConditionPatch._install_condition_patch(conditions, {}, "test_target_near_dh")
@@ -495,9 +412,6 @@ describe("condition_patch", function()
 				bot_in_melee_range = function()
 					orig_called = true
 					return true
-				end,
-				can_activate_ability = function()
-					return false
 				end,
 			}
 
@@ -522,9 +436,6 @@ describe("condition_patch", function()
 				bot_in_melee_range = function()
 					return true
 				end,
-				can_activate_ability = function()
-					return false
-				end,
 			}
 
 			ConditionPatch._install_condition_patch(conditions, {}, "test_stage_log")
@@ -547,9 +458,6 @@ describe("condition_patch", function()
 				bot_in_melee_range = function()
 					orig_called = true
 					return true
-				end,
-				can_activate_ability = function()
-					return false
 				end,
 			}
 
@@ -576,9 +484,6 @@ describe("condition_patch", function()
 					orig_called = true
 					return true
 				end,
-				can_activate_ability = function()
-					return false
-				end,
 			}
 
 			ConditionPatch._install_condition_patch(conditions, {}, "test_other_unit")
@@ -602,16 +507,8 @@ describe("condition_patch", function()
 				is_near_daemonhost = function()
 					return true
 				end,
-				is_suppressed = function()
-					return false
-				end,
-				equipped_combat_ability_name = function()
-					return "none"
-				end,
 				patched_bt_bot_conditions = {},
 				patched_bt_conditions = {},
-				rescue_intent = {},
-				DEBUG_SKIP_RELIC_LOG_INTERVAL_S = 5,
 				CONDITIONS_PATCH_VERSION = "test",
 				is_daemonhost_avoidance_enabled = function()
 					return false
@@ -627,9 +524,6 @@ describe("condition_patch", function()
 				bot_in_melee_range = function()
 					orig_called = true
 					return true
-				end,
-				can_activate_ability = function()
-					return false
 				end,
 			}
 
@@ -659,16 +553,8 @@ describe("condition_patch", function()
 				is_near_daemonhost = function()
 					return _is_near_daemonhost_result
 				end,
-				is_suppressed = function()
-					return false
-				end,
-				equipped_combat_ability_name = function()
-					return "none"
-				end,
 				patched_bt_bot_conditions = {},
 				patched_bt_conditions = {},
-				rescue_intent = {},
-				DEBUG_SKIP_RELIC_LOG_INTERVAL_S = 5,
 				CONDITIONS_PATCH_VERSION = "test",
 			})
 		end)
@@ -684,9 +570,6 @@ describe("condition_patch", function()
 				has_target_and_ammo_greater_than = function()
 					orig_called = true
 					return true
-				end,
-				can_activate_ability = function()
-					return false
 				end,
 			}
 
@@ -710,9 +593,6 @@ describe("condition_patch", function()
 					orig_called = true
 					return true
 				end,
-				can_activate_ability = function()
-					return false
-				end,
 			}
 
 			ConditionPatch._install_condition_patch(conditions, {}, "test")
@@ -734,28 +614,13 @@ describe("condition_patch", function()
 					seen_ammo_percentage = condition_args.ammo_percentage
 					return true
 				end,
-				can_activate_ability = function()
-					return false
-				end,
 			}
 			local condition_args = { ammo_percentage = 0.5 }
 
 			ConditionPatch.wire({
-				Heuristics = {
-					resolve_decision = function()
-						return false
-					end,
-				},
-				MetaData = { inject = function() end },
 				Debug = {
-					log_ability_decision = function() end,
 					bot_slot_for_unit = function()
 						return 1
-					end,
-				},
-				EventLog = {
-					is_enabled = function()
-						return false
 					end,
 				},
 				bot_ranged_ammo_threshold = function()
@@ -781,9 +646,6 @@ describe("condition_patch", function()
 					seen_ammo_percentage = condition_args.ammo_percentage
 					return true
 				end,
-				can_activate_ability = function()
-					return false
-				end,
 			}
 			local condition_args = { ammo_percentage = 0 }
 
@@ -806,9 +668,6 @@ describe("condition_patch", function()
 					seen_ammo_percentage = condition_args.ammo_percentage
 					return true
 				end,
-				can_activate_ability = function()
-					return false
-				end,
 			}
 			local condition_args = { ammo_percentage = 0.4 }
 
@@ -817,73 +676,6 @@ describe("condition_patch", function()
 			local result = conditions.has_target_and_ammo_greater_than("bot1", bb, {}, condition_args, {}, false)
 			assert.is_true(result)
 			assert.equals(0.4, seen_ammo_percentage)
-		end)
-
-		it("returns false without throwing when unit_data_system extension is absent", function()
-			local unit = "stale_bot"
-			-- No extensions registered for this unit — has_extension returns nil
-			local bb = { behavior = {}, perception = { target_enemy = nil } }
-			local conditions = {
-				can_activate_ability = function()
-					return false
-				end,
-			}
-
-			ConditionPatch._install_condition_patch(conditions, {}, "test")
-
-			local ok, result = pcall(
-				conditions.can_activate_ability,
-				unit,
-				bb,
-				{}, -- scratchpad (ability_component_name absent → won't match action_data's)
-				{},
-				{ ability_component_name = "combat_ability_action" },
-				false
-			)
-			assert.is_true(ok, "can_activate_ability threw: " .. tostring(result))
-			assert.is_false(result)
-		end)
-
-		it("daemonhost suppression interrupts a running combat ability BT node", function()
-			ConditionPatch.init({
-				shared_rules = SharedRules,
-				mod = { echo = function() end, hook_require = function() end },
-				debug_log = function() end,
-				debug_enabled = function()
-					return false
-				end,
-				fixed_time = function()
-					return 10
-				end,
-				is_near_daemonhost = function()
-					return true
-				end,
-				is_suppressed = function()
-					return true, "daemonhost_nearby"
-				end,
-				equipped_combat_ability_name = function()
-					return "veteran_combat_ability_shout"
-				end,
-				patched_bt_bot_conditions = {},
-				patched_bt_conditions = {},
-				rescue_intent = {},
-				DEBUG_SKIP_RELIC_LOG_INTERVAL_S = 5,
-				CONDITIONS_PATCH_VERSION = "test",
-			})
-
-			local ok, result = pcall(
-				ConditionPatch.can_activate_ability,
-				{},
-				"bot1",
-				{ behavior = {}, perception = {} },
-				{ ability_component_name = "combat_ability_action" },
-				{},
-				{ ability_component_name = "combat_ability_action" },
-				true
-			)
-
-			assert.is_true(ok, "can_activate_ability threw: " .. tostring(result))
-			assert.is_false(result)
 		end)
 
 		it("logs when BetterBots overrides the vanilla ranged ammo threshold", function()
@@ -897,28 +689,13 @@ describe("condition_patch", function()
 				has_target_and_ammo_greater_than = function()
 					return true
 				end,
-				can_activate_ability = function()
-					return false
-				end,
 			}
 			local condition_args = { ammo_percentage = 0.5 }
 
 			ConditionPatch.wire({
-				Heuristics = {
-					resolve_decision = function()
-						return false
-					end,
-				},
-				MetaData = { inject = function() end },
 				Debug = {
-					log_ability_decision = function() end,
 					bot_slot_for_unit = function()
 						return 1
-					end,
-				},
-				EventLog = {
-					is_enabled = function()
-						return false
 					end,
 				},
 				bot_ranged_ammo_threshold = function()
@@ -952,27 +729,12 @@ describe("condition_patch", function()
 					orig_called = true
 					return true
 				end,
-				can_activate_ability = function()
-					return false
-				end,
 			}
 
 			ConditionPatch.wire({
-				Heuristics = {
-					resolve_decision = function()
-						return false
-					end,
-				},
-				MetaData = { inject = function() end },
 				Debug = {
-					log_ability_decision = function() end,
 					bot_slot_for_unit = function()
 						return 4
-					end,
-				},
-				EventLog = {
-					is_enabled = function()
-						return false
 					end,
 				},
 			})
@@ -1010,9 +772,6 @@ describe("condition_patch", function()
 			local conditions = {
 				wrong_slot_for_target_type = function()
 					return true
-				end,
-				can_activate_ability = function()
-					return false
 				end,
 			}
 
@@ -1069,9 +828,6 @@ describe("condition_patch", function()
 				wrong_slot_for_target_type = function()
 					return true
 				end,
-				can_activate_ability = function()
-					return false
-				end,
 			}
 
 			ConditionPatch._install_condition_patch(conditions, {}, "test_debounce_elite")
@@ -1105,418 +861,22 @@ describe("condition_patch", function()
 			assert.is_true(result)
 		end)
 
-		it("blocks ability activation when team cooldown suppression is active", function()
-			local unit = "bot1"
-			_extensions[unit] = {
-				unit_data_system = test_helper.make_player_unit_data_extension({
-					combat_ability_action = { template_name = "ogryn_taunt_shout" },
-				}),
-				ability_system = test_helper.make_player_ability_extension({
-					action_input_is_currently_valid = function()
-						return true
-					end,
-				}),
-				action_input_system = test_helper.make_player_action_input_extension({
-					action_input_parsers = {
-						combat_ability_action = {
-							_ACTION_INPUT_SEQUENCE_CONFIGS = {
-								ogryn_taunt_shout = {
-									shout_pressed = {
-										buffer_time = 0.5,
-									},
-								},
-							},
-						},
-					},
-				}),
+		it("leaves the engine can_activate_ability untouched", function()
+			-- The generated bot selector inlines can_activate_ability
+			-- (bt_bot_selector_node.lua:507-649), so a replacement could never run.
+			local vanilla_can_activate_ability = function()
+				return false
+			end
+			local conditions = {
+				can_activate_ability = vanilla_can_activate_ability,
+				bot_in_melee_range = function()
+					return true
+				end,
 			}
 
-			ConditionPatch.wire({
-				Heuristics = {
-					resolve_decision = function()
-						return true, "ogryn_taunt_surrounded", {}
-					end,
-				},
-				MetaData = { inject = function() end },
-				Debug = {
-					log_ability_decision = function() end,
-					bot_slot_for_unit = function()
-						return 1
-					end,
-				},
-				EventLog = {
-					is_enabled = function()
-						return false
-					end,
-				},
-				TeamCooldown = {
-					is_suppressed = function()
-						return true, "team_cd:taunt"
-					end,
-				},
-			})
+			ConditionPatch._install_condition_patch(conditions, {}, "test")
 
-			local ability_templates = {
-				ogryn_taunt_shout = {
-					ability_meta_data = {
-						activation = {
-							action_input = "shout_pressed",
-						},
-					},
-				},
-			}
-			local orig_require = require
-			rawset(_G, "require", function(path)
-				if path == "scripts/settings/ability/ability_templates/ability_templates" then
-					return ability_templates
-				end
-
-				return orig_require(path)
-			end)
-
-			local ok, result = pcall(
-				ConditionPatch.can_activate_ability,
-				{},
-				unit,
-				{ behavior = {}, perception = {} },
-				{},
-				{},
-				{ ability_component_name = "combat_ability_action" },
-				false
-			)
-
-			rawset(_G, "require", orig_require)
-
-			assert.is_true(ok, "can_activate_ability threw: " .. tostring(result))
-			assert.is_false(result)
-		end)
-
-		it("logs daemonhost stage and aggro_state when allowing ability activation", function()
-			_debug_enabled_result = true
-			local unit = "bot1"
-			local daemonhost = "dh_allowed"
-			setup_breed(daemonhost, "chaos_daemonhost")
-			setup_daemonhost_state(daemonhost, {
-				aggro_state = "aggroed",
-				stage = 6,
-			})
-			_extensions[unit] = {
-				unit_data_system = test_helper.make_player_unit_data_extension({
-					combat_ability_action = { template_name = "ogryn_taunt_shout" },
-				}),
-				ability_system = test_helper.make_player_ability_extension({
-					action_input_is_currently_valid = function()
-						return true
-					end,
-				}),
-				action_input_system = test_helper.make_player_action_input_extension({
-					action_input_parsers = {
-						combat_ability_action = {
-							_ACTION_INPUT_SEQUENCE_CONFIGS = {
-								ogryn_taunt_shout = {
-									shout_pressed = {
-										buffer_time = 0.5,
-									},
-								},
-							},
-						},
-					},
-				}),
-			}
-
-			ConditionPatch.wire({
-				Heuristics = {
-					resolve_decision = function()
-						return true,
-							"ogryn_taunt_monster_fight",
-							{
-								target_enemy = daemonhost,
-								target_breed_name = "chaos_daemonhost",
-								target_is_monster = true,
-								target_is_dormant_daemonhost = false,
-								target_daemonhost_aggro_state = "aggroed",
-								target_daemonhost_stage = 6,
-							}
-					end,
-				},
-				MetaData = { inject = function() end },
-				Debug = {
-					log_ability_decision = function() end,
-					bot_slot_for_unit = function()
-						return 1
-					end,
-				},
-				EventLog = {
-					is_enabled = function()
-						return false
-					end,
-				},
-			})
-
-			local ability_templates = {
-				ogryn_taunt_shout = {
-					ability_meta_data = {
-						activation = {
-							action_input = "shout_pressed",
-						},
-					},
-				},
-			}
-			local orig_require = require
-			rawset(_G, "require", function(path)
-				if path == "scripts/settings/ability/ability_templates/ability_templates" then
-					return ability_templates
-				end
-
-				return orig_require(path)
-			end)
-
-			local ok, result = pcall(
-				ConditionPatch.can_activate_ability,
-				{},
-				unit,
-				{ behavior = {}, perception = { target_enemy = daemonhost } },
-				{},
-				{},
-				{ ability_component_name = "combat_ability_action" },
-				false
-			)
-
-			rawset(_G, "require", orig_require)
-
-			assert.is_true(ok, "can_activate_ability threw: " .. tostring(result))
-			assert.is_true(result)
-			assert.is_truthy(find_debug_log("ability allowed against daemonhost"))
-			assert.is_truthy(find_debug_log("rule=ogryn_taunt_monster_fight"))
-			assert.is_truthy(find_debug_log("stage=6"))
-			assert.is_truthy(find_debug_log("aggro_state=aggroed"))
-		end)
-
-		it("passes the veteran shout semantic key into the team cooldown lookup", function()
-			-- Regression for #14 / c7c9954: team cooldown family lookups must use
-			-- identity.semantic_key (veteran_combat_ability_shout), not the raw
-			-- engine template_name (veteran_combat_ability) — otherwise Veteran
-			-- shout bots never match the aoe_shout category map.
-			local unit = "vet_bot"
-			_extensions[unit] = {
-				unit_data_system = test_helper.make_player_unit_data_extension({
-					combat_ability_action = { template_name = "veteran_combat_ability" },
-				}),
-				ability_system = test_helper.make_player_ability_extension({
-					action_input_is_currently_valid = function()
-						return true
-					end,
-					_equipped_abilities = {
-						combat_ability = {
-							name = "veteran_combat_ability_shout",
-							ability_template_tweak_data = { class_tag = "squad_leader" },
-						},
-					},
-				}),
-				action_input_system = test_helper.make_player_action_input_extension({
-					action_input_parsers = {
-						combat_ability_action = {
-							_ACTION_INPUT_SEQUENCE_CONFIGS = {
-								veteran_combat_ability = {
-									combat_ability_pressed = {
-										buffer_time = 0.5,
-									},
-								},
-							},
-						},
-					},
-				}),
-			}
-
-			local recorded_team_key
-			ConditionPatch.wire({
-				Heuristics = {
-					resolve_decision = function()
-						return true, "veteran_voc_surrounded", {}
-					end,
-				},
-				MetaData = { inject = function() end },
-				Debug = {
-					log_ability_decision = function() end,
-					bot_slot_for_unit = function()
-						return 1
-					end,
-				},
-				EventLog = {
-					is_enabled = function()
-						return false
-					end,
-				},
-				TeamCooldown = {
-					is_suppressed = function(_u, team_key, _t, _rule)
-						recorded_team_key = team_key
-						return false
-					end,
-				},
-				combat_ability_identity = CombatAbilityIdentity,
-			})
-
-			local ability_templates = {
-				veteran_combat_ability = {
-					ability_meta_data = {
-						activation = {
-							action_input = "combat_ability_pressed",
-						},
-					},
-				},
-			}
-			local orig_require = require
-			rawset(_G, "require", function(path)
-				if path == "scripts/settings/ability/ability_templates/ability_templates" then
-					return ability_templates
-				end
-
-				return orig_require(path)
-			end)
-
-			local ok, result = pcall(
-				ConditionPatch.can_activate_ability,
-				{},
-				unit,
-				{ behavior = {}, perception = {} },
-				{},
-				{},
-				{ ability_component_name = "combat_ability_action" },
-				false
-			)
-
-			rawset(_G, "require", orig_require)
-
-			-- Restore the module-level base wiring so later tests in this spec
-			-- don't inherit the CombatAbilityIdentity and stub dependencies
-			-- injected above.
-			ConditionPatch.wire({
-				Heuristics = {
-					resolve_decision = function()
-						return false
-					end,
-				},
-				MetaData = { inject = function() end },
-				Debug = {
-					log_ability_decision = function() end,
-					bot_slot_for_unit = function()
-						return 1
-					end,
-				},
-				EventLog = {
-					is_enabled = function()
-						return false
-					end,
-				},
-			})
-
-			assert.is_true(ok, "can_activate_ability threw: " .. tostring(result))
-			assert.equals("veteran_combat_ability_shout", recorded_team_key)
-			assert.is_true(result)
-		end)
-
-		it("loads and injects ability templates only once across repeated BT checks", function()
-			local unit = "bt_bot"
-			_extensions[unit] = {
-				unit_data_system = test_helper.make_player_unit_data_extension({
-					combat_ability_action = { template_name = "ogryn_taunt_shout" },
-				}),
-				ability_system = test_helper.make_player_ability_extension({
-					action_input_is_currently_valid = function()
-						return true
-					end,
-				}),
-				action_input_system = test_helper.make_player_action_input_extension({
-					action_input_parsers = {
-						combat_ability_action = {
-							_ACTION_INPUT_SEQUENCE_CONFIGS = {
-								ogryn_taunt_shout = {
-									shout_pressed = {
-										buffer_time = 0.5,
-									},
-								},
-							},
-						},
-					},
-				}),
-			}
-
-			local inject_calls = 0
-			ConditionPatch.wire({
-				Heuristics = {
-					resolve_decision = function()
-						return false, "hold", {}
-					end,
-				},
-				MetaData = {
-					inject = function()
-						inject_calls = inject_calls + 1
-					end,
-				},
-				Debug = {
-					log_ability_decision = function() end,
-					bot_slot_for_unit = function()
-						return 1
-					end,
-				},
-				EventLog = {
-					is_enabled = function()
-						return false
-					end,
-				},
-			})
-
-			local ability_templates = {
-				ogryn_taunt_shout = {
-					ability_meta_data = {
-						activation = {
-							action_input = "shout_pressed",
-						},
-					},
-				},
-			}
-			local require_calls = 0
-			local orig_require = require
-			rawset(_G, "require", function(path)
-				if path == "scripts/settings/ability/ability_templates/ability_templates" then
-					require_calls = require_calls + 1
-					return ability_templates
-				end
-
-				return orig_require(path)
-			end)
-
-			local blackboard = { behavior = {}, perception = {} }
-			local action_data = { ability_component_name = "combat_ability_action" }
-			local ok_first, first_result = pcall(
-				ConditionPatch.can_activate_ability,
-				{},
-				unit,
-				blackboard,
-				{},
-				{},
-				action_data,
-				false
-			)
-			local ok_second, second_result = pcall(
-				ConditionPatch.can_activate_ability,
-				{},
-				unit,
-				blackboard,
-				{},
-				{},
-				action_data,
-				false
-			)
-
-			rawset(_G, "require", orig_require)
-
-			assert.is_true(ok_first, "first can_activate_ability threw: " .. tostring(first_result))
-			assert.is_true(ok_second, "second can_activate_ability threw: " .. tostring(second_result))
-			assert.is_false(first_result)
-			assert.is_false(second_result)
-			assert.equals(1, require_calls)
-			assert.equals(1, inject_calls)
+			assert.equals(vanilla_can_activate_ability, conditions.can_activate_ability)
 		end)
 	end)
 
@@ -1541,9 +901,6 @@ describe("condition_patch", function()
 		local function install_conditions()
 			local conditions = {
 				should_vent_overheat = function()
-					return false
-				end,
-				can_activate_ability = function()
 					return false
 				end,
 			}
@@ -1620,9 +977,6 @@ describe("condition_patch", function()
 				bot_in_melee_range = function()
 					return true
 				end,
-				can_activate_ability = function()
-					return false
-				end,
 			}
 
 			-- Condition tables are patched by direct field replacement, which
@@ -1647,38 +1001,18 @@ describe("condition_patch", function()
 					is_position_near_daemonhost = function()
 						return false
 					end,
-					is_suppressed = function()
-						return false
-					end,
-					equipped_combat_ability_name = function()
-						return "none"
-					end,
 					is_daemonhost_avoidance_enabled = function()
 						avoidance_checks = avoidance_checks + 1
 						return true
 					end,
 					patched_bt_bot_conditions = {},
 					patched_bt_conditions = {},
-					rescue_intent = {},
-					DEBUG_SKIP_RELIC_LOG_INTERVAL_S = 5,
 					CONDITIONS_PATCH_VERSION = "test",
 				})
 				Reloaded.wire({
-					Heuristics = {
-						resolve_decision = function()
-							return false
-						end,
-					},
-					MetaData = { inject = function() end },
 					Debug = {
-						log_ability_decision = function() end,
 						bot_slot_for_unit = function()
 							return 1
-						end,
-					},
-					EventLog = {
-						is_enabled = function()
-							return false
 						end,
 					},
 				})

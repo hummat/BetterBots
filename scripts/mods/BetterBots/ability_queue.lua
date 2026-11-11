@@ -1,6 +1,8 @@
--- Ability queue: fallback combat ability activation that runs every
--- BotBehaviorExtension.update tick. Handles Tier 1/2 template-based
--- abilities and delegates to ItemFallback for Tier 3 item-based abilities.
+-- Ability queue: the only BetterBots combat ability activation path. Runs every
+-- BotBehaviorExtension.update tick. Handles Tier 1/2 template-based abilities
+-- (including Veteran, whose vanilla BT branch stays dead because the mod never
+-- writes a valid action_input onto the engine template) and delegates to
+-- ItemFallback for Tier 3 item-based abilities.
 local _mod
 local _debug_log
 local _debug_enabled
@@ -118,6 +120,35 @@ local function _fallback_try_queue_combat_ability(unit, blackboard)
 
 		local ability_extension, combat_ability = _equipped_combat_ability(unit)
 		if ability_extension then
+			-- Interaction and suppression gates only block starting a new item
+			-- attempt; an in-progress sequence must keep advancing so its stages
+			-- can finish and clean up the wielded slot.
+			if not state.item_stage and not (state.next_try_t and fixed_t < state.next_try_t) then
+				local behavior = blackboard and blackboard.behavior
+				if behavior and behavior.current_interaction_unit ~= nil then
+					if _debug_enabled() then
+						_debug_log(
+							"fallback_item_interacting:" .. tostring(unit),
+							fixed_t,
+							"fallback item blocked (bot is interacting)"
+						)
+					end
+					return
+				end
+
+				local suppressed, suppress_reason = _is_suppressed(unit)
+				if suppressed then
+					if _debug_enabled() then
+						_debug_log(
+							"fallback_item_suppress:" .. tostring(suppress_reason) .. ":" .. tostring(unit),
+							fixed_t,
+							"fallback item suppressed (" .. tostring(suppress_reason) .. ")"
+						)
+					end
+					return
+				end
+			end
+
 			local item_t0 = _perf and _perf.begin() or nil
 			_ItemFallback.try_queue_item(
 				unit,
@@ -166,7 +197,7 @@ local function _fallback_try_queue_combat_ability(unit, blackboard)
 		return
 	end
 
-	local ability_meta_data = ability_template and ability_template.ability_meta_data
+	local ability_meta_data = _MetaData.resolve(ability_template_name, ability_template)
 	if not ability_meta_data then
 		_finish_child_perf("ability_queue.template_setup", setup_t0)
 		if _debug_enabled() then
@@ -179,7 +210,7 @@ local function _fallback_try_queue_combat_ability(unit, blackboard)
 		return
 	end
 
-	local activation_data = ability_meta_data and ability_meta_data.activation
+	local activation_data = ability_meta_data.activation
 	if not activation_data then
 		_finish_child_perf("ability_queue.template_setup", setup_t0)
 		if _debug_enabled() then
@@ -371,11 +402,8 @@ local function _fallback_try_queue_combat_ability(unit, blackboard)
 	end
 
 	local queue_t0 = _perf and _perf.begin() or nil
-	-- Team cooldown staggering (#14): suppress this fallback queue if another
-	-- bot in the same ability category fired recently. The BT condition path
-	-- (condition_patch.lua) does the same check, but virtually all solo-play
-	-- activations come through this fallback path, so without this guard the
-	-- staggering never fires in real gameplay.
+	-- Team cooldown staggering (#14): suppress this queue if another bot in the
+	-- same ability category fired recently.
 	if _TeamCooldown and (not _is_team_cooldown_enabled or _is_team_cooldown_enabled()) then
 		local identity = _CombatAbilityIdentity
 				and _CombatAbilityIdentity.resolve(unit, ability_extension, ability_component)
@@ -417,8 +445,7 @@ local function _fallback_try_queue_combat_ability(unit, blackboard)
 		end
 	end
 
-	-- Rescue aim (#10): for fallback-queued charges, apply aim correction
-	-- here since the BtBotActivateAbilityAction.enter hook won't fire.
+	-- Rescue aim (#10): point a rescue charge at the disabled ally before queueing it.
 	local rescue_ally_position
 	if rule and RESCUE_CHARGE_RULES[rule] then
 		local perception = blackboard and blackboard.perception

@@ -204,14 +204,11 @@ function M.resolve_stop_followup_peril_pct(state)
 	return threshold
 end
 
--- raw_input is only passed by the bot_queue_action_input guard; the grenade's own
--- slot-switch request during the `wield` stage must get through it.
-function M.should_block_wield_input(unit, raw_input)
+-- "A grenade/blitz sequence is running" for callers that hold their own
+-- abilities back meanwhile (ability_queue, item_fallback, revive_ability).
+function M.is_sequence_active(unit)
 	local state = _grenade_state_by_unit[unit]
 	if not state or not state.stage then
-		return false
-	end
-	if state.stage == "wield" and not state.component and raw_input == M.GRENADE_WIELD_RAW_INPUT then
 		return false
 	end
 	if state.stage == "wait_unwield" and state.allow_external_wield_cleanup then
@@ -227,6 +224,25 @@ function M.should_block_wield_input(unit, raw_input)
 		return false
 	end
 	return true, state.grenade_name or "grenade_ability"
+end
+
+-- raw_input is only passed by the bot_queue_action_input guard; the grenade's own
+-- slot-switch request during the `wield` stage must get through it.
+function M.should_block_wield_input(unit, raw_input)
+	local state = _grenade_state_by_unit[unit]
+	if not state or not state.stage then
+		return false
+	end
+	-- Component-driven sequences (Arbites whistle) run on grenade_ability_action
+	-- and never wield a slot (adamant_whistle.lua:38-61), so a weapon switch
+	-- cannot disturb them.
+	if state.component then
+		return false
+	end
+	if state.stage == "wield" and raw_input == M.GRENADE_WIELD_RAW_INPUT then
+		return false
+	end
+	return M.is_sequence_active(unit)
 end
 
 function M.should_lock_weapon_switch(unit)
@@ -327,6 +343,11 @@ end
 function M.should_block_weapon_action_input(unit, action_input)
 	local state = _grenade_state_by_unit[unit]
 	if not state or not state.stage or action_input == "wield" then
+		return false
+	end
+	-- Component-driven sequences queue their inputs on grenade_ability_action;
+	-- weapon_action inputs never belong to them and cannot interrupt them.
+	if state.component then
 		return false
 	end
 

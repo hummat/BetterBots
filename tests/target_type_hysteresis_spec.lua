@@ -101,6 +101,7 @@ local function run_hooked_selection(opts)
 			perception_component.target_enemy_distance = opts.vanilla_target_enemy_distance or 2
 			perception_component.target_enemy_type = opts.vanilla_target_type or "ranged"
 			perception_component.target_enemy_reevaluation_t = opts.vanilla_reevaluation_t or t
+			perception_component.incoming_projectile = opts.vanilla_incoming_projectile
 		end,
 	}
 
@@ -114,6 +115,9 @@ local function run_hooked_selection(opts)
 					return 0
 				end,
 				monster_weight = bot_selection.monster_weight or function()
+					return 0
+				end,
+				invulnerable_weight = bot_selection.invulnerable_weight or function()
 					return 0
 				end,
 				current_target_weight = bot_selection.current_target_weight or function()
@@ -179,6 +183,11 @@ local function run_hooked_selection(opts)
 					not_bot_target = false,
 				})
 			end
+
+			local extra_breed = opts.extra_target_breeds and opts.extra_target_breeds[unit]
+			if extra_breed and system_name == "unit_data_system" then
+				return test_helper.make_minion_unit_data_extension(extra_breed)
+			end
 		end,
 	}
 	_G.Vector3 = {
@@ -192,6 +201,10 @@ local function run_hooked_selection(opts)
 	_G.HEALTH_ALIVE = {
 		target_1 = opts.target_alive ~= false,
 	}
+	for unit in pairs(opts.extra_target_breeds or {}) do
+		_G.POSITION_LOOKUP[unit] = { x = 2, y = 0, z = 0 }
+		_G.HEALTH_ALIVE[unit] = true
+	end
 
 	RuntimeHysteresis.init({
 		mod = {
@@ -1171,6 +1184,93 @@ describe("target_type_hysteresis", function()
 		end
 	end)
 
+	it("does not re-lock an invulnerable target that vanilla just moved off", function()
+		local result = run_hooked_selection({
+			t = 1,
+			previous_target_enemy = "target_1",
+			previous_target_type = "melee",
+			previous_reevaluation_t = 0,
+			vanilla_target_enemy = "target_2",
+			vanilla_target_type = "melee",
+			target_breed = { name = "chaos_spawn", not_bot_target = false, tags = { monster = true } },
+			extra_target_breeds = {
+				target_2 = { name = "renegade_gunner", not_bot_target = false },
+			},
+			side = {
+				aggroed_minion_target_units = { target_1 = true, target_2 = true },
+				ai_target_units = { "target_1", "target_2" },
+			},
+			bot_selection = {
+				monster_weight = function(_unit, target_unit)
+					return target_unit == "target_1" and 2 or 0
+				end,
+				invulnerable_weight = function(target_unit)
+					return target_unit == "target_1" and -math.huge or 0
+				end,
+			},
+		})
+
+		assert.equals("target_2", result.perception_component.target_enemy)
+		assert.equals("melee", result.perception_component.target_enemy_type)
+		assert.equals(0, #result.warnings)
+	end)
+
+	it("leaves target, distance and type untouched when vanilla retargets onto an incoming projectile", function()
+		local result = run_hooked_selection({
+			t = 1,
+			previous_target_enemy = "target_1",
+			previous_target_type = "ranged",
+			previous_reevaluation_t = 0,
+			vanilla_target_enemy = "projectile_1",
+			vanilla_incoming_projectile = "projectile_1",
+			vanilla_target_enemy_distance = 3,
+			vanilla_target_type = "melee",
+		})
+
+		assert.equals("projectile_1", result.perception_component.target_enemy)
+		assert.equals(3, result.perception_component.target_enemy_distance)
+		assert.equals("melee", result.perception_component.target_enemy_type)
+		assert.equals(0, #result.perf_tags)
+	end)
+
+	it("re-applies the anti-armor ranged policy to a target vanilla kept on its reevaluation frame", function()
+		local result = run_hooked_selection({
+			t = 1,
+			debug_enabled = true,
+			previous_target_enemy = "target_1",
+			previous_target_type = "melee",
+			previous_reevaluation_t = 0,
+			vanilla_target_enemy = "target_1",
+			vanilla_target_type = "melee",
+			target_distance_sq = 144,
+			target_breed = { name = "renegade_executor", not_bot_target = false, tags = { elite = true } },
+			bot_secondary_weapon_template = { name = "bolter_p1_m2", keywords = { "ranged", "bolter", "p1" } },
+			anti_armor_ranged_policy = RangedMetaData.anti_armor_ranged_policy,
+			bot_selection = {
+				gestalt_weight = function(gestalt, breed)
+					if gestalt == "killshot" and breed.name == "renegade_executor" then
+						return -5
+					end
+
+					return 5
+				end,
+				ranged_distance_weight = function()
+					return 1
+				end,
+				line_of_sight_weight = function()
+					return 1
+				end,
+			},
+		})
+
+		assert.equals("target_1", result.perception_component.target_enemy)
+		assert.equals("ranged", result.perception_component.target_enemy_type)
+		assert.equals(12, result.perception_component.target_enemy_distance)
+		assert.is_truthy(
+			find_debug_log(result.debug_logs, "type flip melee -> ranged (policy re-check on kept target)")
+		)
+	end)
+
 	it("eagerly patches an already-loaded BotPerceptionExtension", function()
 		local RuntimeHysteresis = dofile("scripts/mods/BetterBots/target_type_hysteresis.lua")
 		local saved_require = require
@@ -1210,6 +1310,9 @@ describe("target_type_hysteresis", function()
 							return 0
 						end,
 						monster_weight = function()
+							return 0
+						end,
+						invulnerable_weight = function()
 							return 0
 						end,
 						current_target_weight = function()
@@ -1344,6 +1447,9 @@ describe("target_type_hysteresis", function()
 							return 0
 						end,
 						monster_weight = function()
+							return 0
+						end,
+						invulnerable_weight = function()
 							return 0
 						end,
 						current_target_weight = function()

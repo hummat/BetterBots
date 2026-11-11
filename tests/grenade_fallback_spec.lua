@@ -826,6 +826,33 @@ describe("grenade_fallback", function()
 			assert.is_false(GrenadeFallback.should_block_weapon_action_input(unit, "shoot_heavy_hold_release"))
 			assert.is_true(GrenadeFallback.should_block_weapon_action_input(unit, "charge_release"))
 		end)
+
+		it(
+			"does not block weapon actions or weapon switches during the whistle's ability-component sequence",
+			function()
+				GrenadeFallback.wire({
+					build_context = function()
+						return { target_enemy = "enemy_1", num_nearby = 3 }
+					end,
+					evaluate_grenade_heuristic = function()
+						return true, "grenade_generic"
+					end,
+					equipped_grenade_ability = function()
+						return mock_ability_extension, { name = "adamant_whistle" }
+					end,
+				})
+
+				GrenadeFallback.try_queue(unit, blackboard)
+				assert.equals("wait_throw", _grenade_state_by_unit[unit].stage)
+				assert.equals("grenade_ability_action", _grenade_state_by_unit[unit].component)
+
+				assert.is_false(GrenadeFallback.should_block_weapon_action_input(unit, "start_attack"))
+				assert.is_false(GrenadeFallback.should_block_weapon_action_input(unit, "block"))
+				assert.is_false(GrenadeFallback.should_block_wield_input(unit, "wield_1"))
+				-- Other BetterBots abilities still wait for the whistle sequence.
+				assert.is_true(GrenadeFallback.is_sequence_active(unit))
+			end
+		)
 	end)
 
 	describe("should_block_wield_input", function()
@@ -848,6 +875,9 @@ describe("grenade_fallback", function()
 	describe("grenade projectile data", function()
 		it("resolves the item from inventory_item_reference (1.13 Zealot knives, Broker quick flash)", function()
 			local item = "content/items/weapons/player/zealot_throwing_knives"
+			-- Engine-shaped zealot_throwing_knife_projectile locomotion
+			-- (grenade_projectile_locomotion_templates.lua:343-372); spawn_offset is a
+			-- Vector3Box (action_spawn_projectile.lua:512 unboxes it).
 			GrenadeAim.prime_weapon_templates({
 				zealot_throwing_knives = {
 					actions = {
@@ -855,8 +885,16 @@ describe("grenade_fallback", function()
 							projectile_template = {
 								item_name = item,
 								locomotion_template = {
-									integrator_parameters = { gravity = 6 },
-									trajectory_parameters = { throw = { speed_maximal = 40 } },
+									integrator_parameters = { gravity = 17.5 },
+									trajectory_parameters = { spawn = {} },
+									spawn_projectile_parameters = {
+										initial_speed = 75,
+										spawn_offset = {
+											unbox = function()
+												return { x = 0, y = 0.2, z = 0 }
+											end,
+										},
+									},
 								},
 							},
 						},
@@ -869,10 +907,188 @@ describe("grenade_fallback", function()
 				end,
 			})
 
-			assert.same(
-				{ mode = "ballistic", speed = 40, gravity = 6 },
-				GrenadeAim.resolve_grenade_projectile_data(unit, "zealot_throwing_knives")
+			assert.same({
+				mode = "ballistic",
+				speed = 75,
+				gravity = 17.5,
+				offset_right = 0,
+				offset_forward = 0.2,
+				offset_up = 0,
+			}, GrenadeAim.resolve_grenade_projectile_data(unit, "zealot_throwing_knives", 0))
+		end)
+
+		it("solves from the first-person launch point at the engine's charged release speed", function()
+			-- Engine-shaped `grenade` locomotion throw config
+			-- (grenade_projectile_locomotion_templates.lua:7-61).
+			local item = "content/items/weapons/player/grenade_frag"
+			GrenadeAim.prime_weapon_templates({
+				frag_grenade = {
+					projectile_template = {
+						item_name = item,
+						locomotion_template = {
+							integrator_parameters = { gravity = 12.5 },
+							trajectory_parameters = {
+								throw = {
+									offset_forward = 1,
+									offset_right = 0,
+									speed_charge_duration = 0.5,
+									speed_initial = 15,
+									speed_maximal = 30,
+								},
+							},
+						},
+					},
+				},
+			})
+			GrenadeAim.wire({
+				equipped_grenade_ability = function()
+					return mock_ability_extension, { name = "veteran_frag_grenade", inventory_item_name = item }
+				end,
+			})
+
+			local saved_vector3 = rawget(_G, "Vector3")
+			local saved_quaternion = rawget(_G, "Quaternion")
+			local saved_require = rawget(_G, "require")
+			local atan2 = math.atan2 or math.atan
+
+			local vec_mt = {}
+			local function vec(x, y, z)
+				return setmetatable({ x = x, y = y, z = z }, vec_mt)
+			end
+			vec_mt.__add = function(a, b)
+				return vec(a.x + b.x, a.y + b.y, a.z + b.z)
+			end
+			vec_mt.__sub = function(a, b)
+				return vec(a.x - b.x, a.y - b.y, a.z - b.z)
+			end
+			local function length(v)
+				return math.sqrt(v.x * v.x + v.y * v.y + v.z * v.z)
+			end
+			-- Stingray axes: x right, y forward, z up (aim_projectile.lua:11).
+			rawset(
+				_G,
+				"Vector3",
+				setmetatable({
+					zero = function()
+						return vec(0, 0, 0)
+					end,
+					up = function()
+						return vec(0, 0, 1)
+					end,
+					right = function()
+						return vec(1, 0, 0)
+					end,
+					flat = function(v)
+						return vec(v.x, v.y, 0)
+					end,
+					length_squared = function(v)
+						return v.x * v.x + v.y * v.y + v.z * v.z
+					end,
+					normalize = function(v)
+						local l = length(v)
+						return vec(v.x / l, v.y / l, v.z / l)
+					end,
+				}, {
+					__call = function(_, x, y, z)
+						return vec(x, y, z)
+					end,
+				})
 			)
+
+			local function quat(x, y, z, w)
+				return { x = x, y = y, z = z, w = w }
+			end
+			local function axis_angle(axis, angle)
+				local s = math.sin(angle * 0.5)
+				return quat(axis.x * s, axis.y * s, axis.z * s, math.cos(angle * 0.5))
+			end
+			local function multiply(a, b)
+				return quat(
+					a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y,
+					a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x,
+					a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w,
+					a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z
+				)
+			end
+			local function rotate(q, v)
+				local p = multiply(multiply(q, quat(v.x, v.y, v.z, 0)), quat(-q.x, -q.y, -q.z, q.w))
+				return vec(p.x, p.y, p.z)
+			end
+			rawset(
+				_G,
+				"Quaternion",
+				setmetatable({
+					multiply = multiply,
+					rotate = rotate,
+					look = function(direction)
+						-- Forward (+y) onto `direction`: yaw about +z, then pitch about local +x.
+						local yaw = atan2(-direction.x, direction.y)
+						local pitch = math.asin(direction.z / length(direction))
+						return multiply(axis_angle(vec(0, 0, 1), yaw), axis_angle(vec(1, 0, 0), pitch))
+					end,
+				}, {
+					__call = function(_, axis, angle)
+						return axis_angle(axis, angle)
+					end,
+				})
+			)
+
+			-- Stationary-target branch of Trajectory.angle_to_hit_moving_target
+			-- (trajectory.lua:41-67).
+			local trajectory_calls = {}
+			local mock_trajectory = {
+				angle_to_hit_moving_target = function(from, target, speed, _velocity, gravity, _accuracy, use_greatest)
+					trajectory_calls[#trajectory_calls + 1] = { from = from, speed = speed }
+					local flat_distance = length(vec(target.x - from.x, target.y - from.y, 0))
+					local height = target.z - from.z
+					local speed_sq = speed * speed
+					local root = math.sqrt(
+						speed_sq * speed_sq
+							- gravity * (gravity * flat_distance * flat_distance + 2 * height * speed_sq)
+					)
+					local angle1 = math.atan((speed_sq + root) / (gravity * flat_distance))
+					local angle2 = math.atan((speed_sq - root) / (gravity * flat_distance))
+					return use_greatest and math.max(angle1, angle2) or math.min(angle1, angle2), target
+				end,
+			}
+			rawset(_G, "require", function(path)
+				if path == "scripts/utilities/trajectory" then
+					return mock_trajectory
+				end
+				return saved_require(path)
+			end)
+
+			local eye = vec(0, 0, 1.6)
+			local target = vec(12, 5, 0)
+			_G.POSITION_LOOKUP[unit] = vec(0, 0, 0)
+			_G.POSITION_LOOKUP.enemy_1 = target
+			_component_state_by_name.first_person = { position = eye }
+
+			local projectile_data = GrenadeAim.resolve_grenade_projectile_data(unit, "veteran_frag_grenade", 0.3)
+			local rotation = GrenadeAim.solve_ballistic_rotation(unit, "enemy_1", projectile_data)
+
+			-- Replay the engine throw: first-person position plus the forward offset
+			-- applied twice, launched along the look direction at the charged speed
+			-- (action_throw_grenade.lua:96-113, aim_projectile.lua:7-31).
+			local speed = 15 + (30 - 15) * (0.3 / 0.5)
+			local launch = eye + rotate(rotation, vec(0, 2, 0))
+			local direction = rotate(rotation, vec(0, 1, 0))
+			local flight_t = length(vec(target.x - launch.x, target.y - launch.y, 0))
+				/ (speed * length(vec(direction.x, direction.y, 0)))
+			local landing = vec(
+				launch.x + direction.x * speed * flight_t,
+				launch.y + direction.y * speed * flight_t,
+				launch.z + direction.z * speed * flight_t - 0.5 * 12.5 * flight_t * flight_t
+			)
+
+			rawset(_G, "Vector3", saved_vector3)
+			rawset(_G, "Quaternion", saved_quaternion)
+			rawset(_G, "require", saved_require)
+
+			assert.near(speed, projectile_data.speed, 1e-9)
+			assert.near(1.6, trajectory_calls[1].from.z, 1e-9)
+			assert.near(speed, trajectory_calls[#trajectory_calls].speed, 1e-9)
+			assert.is_true(length(landing - target) <= 0.1)
 		end)
 	end)
 
@@ -1077,6 +1293,34 @@ describe("grenade_fallback", function()
 		assert.truthy(find_debug_log("target=enemy_1"))
 		assert.truthy(find_debug_log("target_alive=alive"))
 		assert.truthy(find_debug_log("target_breed=renegade_rifleman"))
+	end)
+
+	it("does not throw Zealot knives from the wield when the target has no line of sight", function()
+		_debug_enabled_result = true
+		_extensions.enemy_1 = {
+			perception_system = test_helper.make_minion_perception_extension({
+				has_line_of_sight_fn = function(_self, candidate_unit)
+					return candidate_unit ~= unit
+				end,
+			}),
+		}
+		GrenadeFallback.wire({
+			build_context = function()
+				return { target_enemy = "enemy_1", num_nearby = 3 }
+			end,
+			evaluate_grenade_heuristic = function()
+				return true, "grenade_generic"
+			end,
+			equipped_grenade_ability = function()
+				return mock_ability_extension, { name = "zealot_throwing_knives" }
+			end,
+		})
+
+		GrenadeFallback.try_queue(unit, blackboard)
+
+		assert.equals(0, #_recorded_inputs)
+		assert.is_nil(_grenade_state_by_unit[unit].stage)
+		assert.truthy(find_debug_log("grenade aim unavailable for zealot_throwing_knives (no_los)"))
 	end)
 
 	it("marks the grenade sequence active before queueing grenade_ability", function()
@@ -1389,7 +1633,13 @@ describe("grenade_fallback", function()
 								gravity = 12.5,
 							},
 							trajectory_parameters = {
+								-- Engine-shaped `grenade` throw config
+								-- (grenade_projectile_locomotion_templates.lua:9-24).
 								throw = {
+									offset_forward = 1,
+									offset_right = 0,
+									speed_charge_duration = 0.5,
+									speed_initial = 15,
 									speed_maximal = 30,
 								},
 							},
@@ -1423,7 +1673,10 @@ describe("grenade_fallback", function()
 			end,
 			solve_ballistic_rotation = function(_unit, _aim_unit, projectile_data)
 				assert.equals("ballistic", projectile_data.mode)
-				assert.equals(30, projectile_data.speed)
+				-- Frag holds aim for 0.3 s: lerp(15, 30, 0.3 / 0.5) (aim_projectile.lua:27-30);
+				-- the forward offset lands twice (action_throw_grenade.lua:99,103).
+				assert.near(24, projectile_data.speed, 1e-9)
+				assert.equals(2, projectile_data.offset_forward)
 				assert.equals(12.5, projectile_data.gravity)
 				return mock_rotation
 			end,
@@ -1619,6 +1872,9 @@ describe("grenade_fallback", function()
 		local saved_require = require
 
 		local vec_mt = {
+			__add = function(a, b)
+				return { x = a.x + b.x, y = a.y + b.y, z = a.z + b.z }
+			end,
 			__sub = function(a, b)
 				return { x = a.x - b.x, y = a.y - b.y, z = a.z - b.z }
 			end,
@@ -1629,8 +1885,11 @@ describe("grenade_fallback", function()
 
 		_G.POSITION_LOOKUP[unit] = vec(0, 0, 0)
 		_G.POSITION_LOOKUP.enemy_1 = vec(10, 0, 0)
+		-- The solver launches from the first-person position
+		-- (player_unit_data_component_config.lua:628-641).
+		_component_state_by_name.first_person = { position = vec(0, 0, 1.6) }
 
-		_G.Vector3 = {
+		_G.Vector3 = setmetatable({
 			zero = function()
 				return vec(0, 0, 0)
 			end,
@@ -1649,7 +1908,11 @@ describe("grenade_fallback", function()
 			length_squared = function(_v)
 				return 100
 			end,
-		}
+		}, {
+			__call = function(_, x, y, z)
+				return vec(x, y, z)
+			end,
+		})
 		local mock_rotation = { yaw = 5, pitch = 6 }
 		local mock_trajectory = {
 			angle_to_hit_moving_target = function()
@@ -1668,6 +1931,9 @@ describe("grenade_fallback", function()
 			end,
 			multiply = function()
 				return mock_rotation
+			end,
+			rotate = function()
+				return vec(0, 0, 0)
 			end,
 		}, {
 			__call = function()

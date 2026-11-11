@@ -40,8 +40,14 @@ end
 
 local SUPPRESSION_PATH = "scripts/utilities/attack/suppression"
 local SUPPRESSION_SENTINEL = "__bb_suppression_guard_installed"
+local AIM_NODE_NAME = "enemy_aim_target_03"
+-- Node 1 is a unit's root; the engine reads it this way throughout
+-- (e.g. components/explosive.lua:68).
+local ROOT_NODE_INDEX = 1
 local _logged_missing_node_by_attacker = setmetatable({}, { __mode = "k" })
 local _logged_missing_node_by_label = {}
+local _root_node_attacker
+local _engine_unit_node
 local unpack_results = unpack
 if table and table.unpack then -- luacheck: ignore 143
 	unpack_results = table.unpack -- luacheck: ignore 143
@@ -76,7 +82,7 @@ local function _log_dedup_state(attacking_unit)
 	return _logged_missing_node_by_label, tostring(attacking_unit)
 end
 
-local function _log_guard(attacking_unit, err)
+local function _log_guard(attacking_unit, label, detail)
 	if not (_debug_enabled and _debug_enabled() and _debug_log) then
 		return
 	end
@@ -91,14 +97,31 @@ local function _log_guard(attacking_unit, err)
 	_debug_log(
 		key,
 		_fixed_time and _fixed_time() or 0,
-		"guarded vanilla suppression missing-node crash (attacker="
-			.. tostring(attacking_unit)
-			.. ", err="
-			.. tostring(err)
-			.. ")",
+		label .. " (attacker=" .. tostring(attacking_unit) .. ", detail=" .. tostring(detail) .. ")",
 		nil,
 		"warning"
 	)
+end
+
+-- Stand-in for Unit.node while one area-suppression call runs for an attacker
+-- without the aim node: that lookup alone resolves to the root node, every
+-- other lookup goes to the engine function.
+local function _unit_node_with_root_fallback(unit, node_name)
+	if unit == _root_node_attacker and node_name == AIM_NODE_NAME then
+		return ROOT_NODE_INDEX
+	end
+
+	return _engine_unit_node(unit, node_name)
+end
+
+local function _attacker_lacks_aim_node(attacking_unit)
+	if attacking_unit == nil or _root_node_attacker ~= nil then
+		return false
+	end
+
+	local ok, has_node = pcall(Unit.has_node, attacking_unit, AIM_NODE_NAME)
+
+	return ok and has_node == false
 end
 
 local function _call_guarded(original, attacking_unit, ...)
@@ -110,13 +133,58 @@ local function _call_guarded(original, attacking_unit, ...)
 
 	local err = results[2]
 	if _is_guarded_missing_node_error(err) then
-		-- Vanilla has already applied suppression, aggro, and alert side effects here;
-		-- swallowing only skips the LOS-position bookkeeping write that crashed.
-		_log_guard(attacking_unit, err)
+		-- Direct suppression raises only after suppression, aggro and alert ran
+		-- for its single target (utilities/attack/suppression.lua:339), so
+		-- swallowing here loses just the LOS-position write.
+		_log_guard(attacking_unit, "guarded vanilla suppression missing-node crash", err)
 		return nil
 	end
 
 	error(err, 0)
+end
+
+local function _set_unit_node(node_fn)
+	Unit.node = node_fn
+end
+
+-- The area loop (utilities/attack/suppression.lua:128-152) hits the same raise
+-- on the first enemy it alerts, which would leave every later enemy without
+-- suppression, alert or cover release. The raise depends only on the attacker,
+-- so for an attacker without the node the aim-node lookup resolves to its root
+-- for the length of the call and the loop runs to the end. `Unit` is an engine
+-- global, so if it cannot take the swap this falls back to the swallow-and-log
+-- path, which also catches any leftover missing-node raise.
+local function _call_area_guarded(original, attacking_unit, ...)
+	if not _attacker_lacks_aim_node(attacking_unit) then
+		return _call_guarded(original, attacking_unit, attacking_unit, ...)
+	end
+
+	local engine_unit_node = Unit.node
+	if type(engine_unit_node) ~= "function" then
+		return _call_guarded(original, attacking_unit, attacking_unit, ...)
+	end
+
+	_engine_unit_node = engine_unit_node
+	_root_node_attacker = attacking_unit
+	if not pcall(_set_unit_node, _unit_node_with_root_fallback) then
+		_root_node_attacker = nil
+		_engine_unit_node = nil
+		return _call_guarded(original, attacking_unit, attacking_unit, ...)
+	end
+
+	_log_guard(attacking_unit, "area suppression attacker lacks aim node; using root node for LOS", AIM_NODE_NAME)
+
+	local results = { pcall(_call_guarded, original, attacking_unit, attacking_unit, ...) }
+
+	pcall(_set_unit_node, engine_unit_node)
+	_root_node_attacker = nil
+	_engine_unit_node = nil
+
+	if not results[1] then
+		error(results[2], 0)
+	end
+
+	return unpack_results(results, 2)
 end
 
 function M.init(deps)
@@ -149,7 +217,7 @@ function M.install(Suppression)
 
 	_wrap(Suppression, "apply_area_minion_suppression", function(original)
 		return function(attacking_unit, ...)
-			return _call_guarded(original, attacking_unit, attacking_unit, ...)
+			return _call_area_guarded(original, attacking_unit, ...)
 		end
 	end)
 end

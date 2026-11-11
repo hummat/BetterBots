@@ -203,15 +203,29 @@ local function _grenade_priority_target(context, rule_prefix, opts, preset)
 		or context.opportunity_target_enemy ~= nil
 		or context.urgent_target_enemy ~= nil
 
-	if has_priority_target and not opts.skip_priority_melee_pressure_block and context.num_nearby >= 4 then
+	-- elite/special/monster counts are aggroed enemies within 5 m of the bot
+	-- (extension_systems/perception/bot_perception_extension.lua:8-10,166-185),
+	-- so the pack fallback is subject to the same crowd and distance gates.
+	local has_priority_pack = not opts.require_priority_target
+		and ((context.elite_count or 0) + (context.special_count or 0) + (context.monster_count or 0)) >= 1
+
+	if
+		(has_priority_target or has_priority_pack)
+		and not opts.skip_priority_melee_pressure_block
+		and context.num_nearby >= 4
+	then
 		return false, rule_prefix .. "_block_priority_melee_pressure"
 	end
 
-	if has_priority_target and target_distance >= min_distance then
+	if target_distance < min_distance then
+		return false, rule_prefix .. "_hold"
+	end
+
+	if has_priority_target then
 		return true, rule_prefix .. "_priority_target"
 	end
 
-	if (context.elite_count + context.special_count + context.monster_count) >= 1 then
+	if has_priority_pack then
 		return true, rule_prefix .. "_priority_pack"
 	end
 
@@ -235,7 +249,12 @@ local function _grenade_krak(context, preset)
 		hard_target_context.target_is_elite_special = true
 	end
 
-	return _grenade_priority_target(hard_target_context, "grenade_krak", { min_distance = 4 }, preset)
+	return _grenade_priority_target(
+		hard_target_context,
+		"grenade_krak",
+		{ min_distance = 4, require_priority_target = true },
+		preset
+	)
 end
 
 local function _grenade_zealot_knives(context)

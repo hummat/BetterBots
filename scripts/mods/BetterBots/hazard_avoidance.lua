@@ -447,8 +447,14 @@ local function _unsafe_movement_endpoint(self, unit)
 
 	local ok, ray_can_go, projected_start, projected_end =
 		pcall(_NavQueries.ray_can_go, nav_world, position, endpoint, traverse_logic, NAV_CHECK_ABOVE, NAV_CHECK_BELOW)
-	if not ok or not projected_start or not projected_end then
+	if not ok or not projected_start then
 		return nil
+	end
+	-- NavQueries.ray_can_go (utilities/nav_queries.lua:91-103) returns no projected
+	-- end when no navmesh lies within NAV_CHECK_ABOVE/NAV_CHECK_BELOW of the endpoint:
+	-- a drop deeper than NAV_CHECK_BELOW, or a wall/step taller than NAV_CHECK_ABOVE.
+	if not projected_end then
+		return "ledge_no_mesh"
 	end
 	if not ray_can_go then
 		return "ledge_ray_blocked"

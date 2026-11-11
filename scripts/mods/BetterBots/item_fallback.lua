@@ -264,15 +264,14 @@ local function should_lock_weapon_switch(unit)
 		and staged_ability_name
 		and _item_profiles.should_lock_sequence(staged_ability_name)
 	then
-		-- Profiles without an unwield input (relic channel) leave the exit to the engine's
-		-- action_end -> wield_previous. Once the charge is spent the "active" lock above covers
-		-- the channel; holding the sequence lock longer redirects that exit back into the relic,
-		-- which re-channels on a remaining charge (Darktide 1.13 shortened the channel to 3.67 s).
-		if
-			state.item_stage == "waiting_unwield"
-			and not state.item_unwield_input
-			and _item_attempt_charge_confirmed(unit, state, staged_ability_name)
-		then
+		-- Once the charge is spent the engine owns the exit: relic action_end -> wield_previous,
+		-- force field place (unwield_slot, force_field_weapon_template_generator.lua:207-217 ->
+		-- action_place_base.lua:93-95) and drone release (action_end -> unwield_to_previous) all
+		-- go through PlayerUnitVisualLoadout.wield_slot. Holding the sequence lock past that point
+		-- redirects the exit back into the item, whose wield action re-queues its aim/channel
+		-- (relic re-channels on a remaining charge). The "active" lock above still covers the
+		-- relic channel.
+		if _item_attempt_charge_confirmed(unit, state, staged_ability_name) then
 			return false
 		end
 
@@ -618,6 +617,25 @@ local function try_queue_item(unit, unit_data_extension, ability_extension, stat
 
 	if state.item_stage == "waiting_followup" then
 		if wielded_slot ~= "slot_combat_ability" then
+			-- Instant force field places and exits within its 0.1 s total_time
+			-- (force_field_weapon_template_generator.lua:287-289), before the followup
+			-- delay elapses; a spent charge here is a successful cast.
+			if state.item_charge_confirmed then
+				if _debug_enabled() then
+					_debug_log(
+						"fallback_item_followup_engine_exit:" .. ability_name .. ":" .. tostring(unit),
+						fixed_t,
+						"fallback item "
+							.. ability_name
+							.. " left combat-ability slot after charge consume (slot="
+							.. tostring(wielded_slot)
+							.. ")"
+					)
+				end
+				_transition_to_charge_confirmation(state, fixed_t)
+				_emit_item_event("item_stage", unit, ability_name, state, fixed_t)
+				return
+			end
 			if _debug_enabled() then
 				_debug_log(
 					"fallback_item_followup_lost_wield:" .. ability_name,

@@ -23,6 +23,53 @@ local function with_unit_api(has_node, fn)
 	end
 end
 
+-- Mirrors the engine's per-unit node table: Unit.node raises the same
+-- UnitApi error as utilities/attack/suppression.lua:339 when a unit lacks it.
+local AIM_NODE_INDEX = 7
+local function with_engine_units(units_with_aim_node, fn)
+	local saved_unit = rawget(_G, "Unit")
+	local engine_node = function(unit, node_name)
+		if node_name == "enemy_aim_target_03" and units_with_aim_node[unit] then
+			return AIM_NODE_INDEX
+		end
+		error(MISSING_NODE_ERROR, 0)
+	end
+	rawset(_G, "Unit", {
+		has_node = function(unit, node_name)
+			return node_name == "enemy_aim_target_03" and units_with_aim_node[unit] == true
+		end,
+		node = engine_node,
+		world_position = function(unit, node_index)
+			return unit .. "@" .. tostring(node_index)
+		end,
+	})
+
+	local ok, err = pcall(fn, engine_node)
+	rawset(_G, "Unit", saved_unit)
+
+	if not ok then
+		error(err, 0)
+	end
+end
+
+-- Shape of Suppression.apply_area_minion_suppression's loop
+-- (utilities/attack/suppression.lua:128-152): suppress and alert, write the
+-- LOS position from the attacker's aim node, then release cover.
+local function make_area_suppression(enemies, record)
+	return function(attacking_unit)
+		for i = 1, #enemies do
+			local hit_unit = enemies[i]
+			record.suppressed[#record.suppressed + 1] = hit_unit
+			record.los[hit_unit] = Unit.world_position(attacking_unit, Unit.node(attacking_unit, "enemy_aim_target_03"))
+			record.cover_released[#record.cover_released + 1] = hit_unit
+		end
+	end
+end
+
+local function new_area_record()
+	return { suppressed = {}, los = {}, cover_released = {} }
+end
+
 -- Mirrors the production `wrap_engine_field` contract: wrap what we originally
 -- wrapped, leave anything a foreign mod installed in the chain.
 local function make_wrap_engine_field()
@@ -143,8 +190,8 @@ describe("suppression_guard", function()
 		end)
 	end)
 
-	it("rethrows unrelated area suppression errors", function()
-		with_unit_api(false, function()
+	it("rethrows unrelated area suppression errors and restores Unit.node", function()
+		with_engine_units({}, function(engine_node)
 			local debug_logs = {}
 			local Suppression = {
 				apply_suppression = function() end,
@@ -159,6 +206,89 @@ describe("suppression_guard", function()
 
 			assert.is_false(ok)
 			assert.matches("unexpected area failure", tostring(err), 1, true)
+			assert.equals(engine_node, Unit.node)
+			for i = 1, #debug_logs do
+				assert.is_nil(debug_logs[i].message:find("missing-node crash", 1, true))
+			end
+		end)
+	end)
+
+	it("keeps suppressing every enemy in the area when a player attacker lacks the enemy aim node", function()
+		with_engine_units({}, function(engine_node)
+			local debug_logs = {}
+			local record = new_area_record()
+			local Suppression = {
+				apply_suppression = function() end,
+				apply_area_minion_suppression = make_area_suppression({ "enemy_1", "enemy_2", "enemy_3" }, record),
+			}
+
+			init_guard(Suppression, debug_logs)
+
+			assert.has_no.errors(function()
+				Suppression.apply_area_minion_suppression("player_unit", {}, "from_position")
+			end)
+			assert.same({ "enemy_1", "enemy_2", "enemy_3" }, record.suppressed)
+			assert.same({ "enemy_1", "enemy_2", "enemy_3" }, record.cover_released)
+			assert.equals("player_unit@1", record.los.enemy_3)
+			assert.equals(engine_node, Unit.node)
+			assert.equals(1, #debug_logs)
+			assert.equals("suppression_guard:player_unit", debug_logs[1].key)
+			assert.matches("lacks aim node", debug_logs[1].message, 1, true)
+		end)
+	end)
+
+	it("falls back to the swallow path when Unit.node cannot be replaced", function()
+		with_engine_units({}, function(engine_node)
+			local engine_unit = rawget(_G, "Unit")
+			rawset(
+				_G,
+				"Unit",
+				setmetatable({}, {
+					__index = engine_unit,
+					__newindex = function()
+						error("Unit is read-only")
+					end,
+				})
+			)
+			local debug_logs = {}
+			local record = new_area_record()
+			local Suppression = {
+				apply_suppression = function() end,
+				apply_area_minion_suppression = make_area_suppression({ "enemy_1", "enemy_2" }, record),
+			}
+
+			init_guard(Suppression, debug_logs)
+
+			assert.has_no.errors(function()
+				Suppression.apply_area_minion_suppression("player_unit", {}, "from_position")
+			end)
+			assert.same({ "enemy_1" }, record.suppressed)
+			assert.equals(engine_node, Unit.node)
+			assert.equals(1, #debug_logs)
+			assert.matches("missing-node crash", debug_logs[1].message, 1, true)
+		end)
+	end)
+
+	it("leaves Unit.node alone for a minion attacker that has the enemy aim node", function()
+		with_engine_units({ daemonhost_unit = true }, function(engine_node)
+			local debug_logs = {}
+			local record = new_area_record()
+			local node_during_call
+			local area = make_area_suppression({ "enemy_1", "enemy_2" }, record)
+			local Suppression = {
+				apply_suppression = function() end,
+				apply_area_minion_suppression = function(attacking_unit)
+					node_during_call = Unit.node
+					return area(attacking_unit)
+				end,
+			}
+
+			init_guard(Suppression, debug_logs)
+			Suppression.apply_area_minion_suppression("daemonhost_unit", {}, "from_position")
+
+			assert.equals(engine_node, node_during_call)
+			assert.same({ "enemy_1", "enemy_2" }, record.suppressed)
+			assert.equals("daemonhost_unit@" .. AIM_NODE_INDEX, record.los.enemy_2)
 			assert.equals(0, #debug_logs)
 		end)
 	end)

@@ -810,6 +810,61 @@ local function _is_commit_defend_suppression_target(target_breed, target_armor)
 	return _is_high_health_target(target_breed)
 end
 
+-- An attacker whose breed cannot be read counts as high-threat so the block stays.
+local function _is_high_threat_attacker(breed)
+	if not breed or breed.is_boss then
+		return true
+	end
+
+	local tags = breed.tags
+	return tags ~= nil and (tags.elite or tags.special or tags.monster or tags.captain) == true
+end
+
+-- Vanilla _should_defend (bt_bot_melee_action.lua:388-396) blocks while any
+-- minion is mid-melee-attack on the bot (bt_melee_attack_action.lua:402,524).
+-- Committing to the target is only safe when every counted attacker is found
+-- in the bot's proximity list (bot_perception_extension.lua:99, the same list
+-- vanilla counts into num_enemies_in_proximity) and none of them is a breed
+-- whose swing must be blocked. Unidentified attackers keep the block.
+local function _other_attackers_allow_commit(self, unit, target_unit, scratchpad, attackers)
+	local perception_extension = scratchpad and scratchpad.perception_extension or nil
+	if not (perception_extension and perception_extension.enemies_in_proximity) then
+		return false
+	end
+
+	local enemies, num_enemies = perception_extension:enemies_in_proximity()
+	if not enemies then
+		return false
+	end
+
+	local identified = 0
+	for i = 1, num_enemies or 0 do
+		local enemy_unit = enemies[i]
+		if enemy_unit ~= target_unit and _target_is_attacking_me(self, unit, enemy_unit) then
+			local attacker_breed = _target_breed(enemy_unit)
+			if _is_high_threat_attacker(attacker_breed) then
+				if _debug_enabled and _debug_enabled() and _debug_log then
+					_debug_log(
+						"melee_defend_kept_threat:" .. tostring(unit),
+						_fixed_time(),
+						"melee defend kept for high-threat attacker (attacker="
+							.. tostring(attacker_breed and attacker_breed.name)
+							.. ", target="
+							.. tostring(target_unit)
+							.. ")"
+					)
+				end
+
+				return false
+			end
+
+			identified = identified + 1
+		end
+	end
+
+	return identified >= attackers
+end
+
 local function _log_defend_suppressed(unit, target_unit, scratchpad, target_breed, attackers, nearby)
 	if not (_debug_log and _debug_enabled and _debug_enabled()) then
 		return
@@ -871,6 +926,10 @@ local function should_suppress_defend(self, unit, target_unit, scratchpad, targe
 	end
 
 	if _target_is_attacking_me(self, unit, target_unit) then
+		return false
+	end
+
+	if not _other_attackers_allow_commit(self, unit, target_unit, scratchpad, attackers) then
 		return false
 	end
 

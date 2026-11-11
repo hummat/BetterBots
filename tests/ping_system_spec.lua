@@ -1037,6 +1037,81 @@ describe("ping_system", function()
 			.was_called_with("ping_system_skip:failure_backoff", 0.1, "bot 1 skipped pinging (reason: failure_backoff)")
 	end)
 
+	it("records a failure and backs off when the engine accepts the call but creates no tag", function()
+		reinit_with_debug(true)
+
+		local priority_target = { name = "priority" }
+		local blackboard = {
+			perception = {
+				priority_target_enemy = priority_target,
+			},
+		}
+
+		local tag_state = {}
+		local engine_accepts = false
+		local set_contextual_unit_tag_mock = spy.new(function(_, _user_unit, target_unit)
+			-- The server-side set_tag rejects a tag from a tagger that is not looking at
+			-- the target with only a Log.warning (smart_tag_system.lua:270-272).
+			if engine_accepts then
+				tag_state[target_unit] = 77
+			end
+		end)
+
+		_G.ScriptUnit.has_extension = function(unit, extension_name)
+			if extension_name == "smart_tag_system" then
+				return test_helper.make_smart_tag_extension(function()
+					return tag_state[unit]
+				end)
+			elseif extension_name == "perception_system" then
+				return test_helper.make_minion_perception_extension({
+					has_line_of_sight = true,
+				})
+			elseif extension_name == "unit_data_system" then
+				return test_helper.make_minion_unit_data_extension({
+					name = "renegade_grenadier",
+					tags = { elite = true },
+				})
+			end
+			return nil
+		end
+
+		_G.Managers.state.extension.system = function(_, system_name)
+			if system_name == "smart_tag_system" then
+				return { set_contextual_unit_tag = set_contextual_unit_tag_mock }
+			end
+			return nil
+		end
+
+		PingSystem.update(bot_unit, blackboard)
+		assert.spy(set_contextual_unit_tag_mock).was_called(1)
+		assert.spy(debug_log_mock).was_called_with(
+			"ping_system_rejected:" .. tostring(bot_unit),
+			0,
+			"bot 1 ping for renegade_grenadier rejected by engine (no tag created, reason: priority_target_enemy)"
+		)
+
+		current_time = 0.1
+		PingSystem.update(bot_unit, blackboard)
+		assert.spy(set_contextual_unit_tag_mock).was_called(1)
+
+		engine_accepts = true
+		current_time = 2.1
+		PingSystem.update(bot_unit, blackboard)
+		assert.spy(set_contextual_unit_tag_mock).was_called(2)
+		assert
+			.spy(debug_log_mock)
+			.was_called_with(
+				"ping_system:" .. tostring(bot_unit),
+				2.1,
+				"bot 1 pinged renegade_grenadier (reason: priority_target_enemy)"
+			)
+
+		current_time = 2.2
+		PingSystem.update(bot_unit, blackboard)
+		assert.spy(set_contextual_unit_tag_mock).was_called(2)
+		assert.spy(mod_mock.warning).was_not_called()
+	end)
+
 	it("warns once when smart_tag_system lookup fails", function()
 		local priority_target = { name = "priority" }
 		local blackboard = {
