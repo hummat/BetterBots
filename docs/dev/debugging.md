@@ -416,6 +416,33 @@ to be defined in some `action_inputs` table under `scripts/settings/` and raw in
 slot `wield_inputs` in `player_character_constants.lua`. Inputs built at runtime (profile
 lookups, string concatenation) are not checked.
 
+**Hooked engine method renamed, check green:** hook anchors were written by hand, so a hook
+without one only failed in game (DMF logs `trying to hook function or method that doesn't
+exist` and skips it). `engine_api_check.lua` now collects every `mod:hook*`, `_wrap` and
+`_wrap_engine_field` call and requires `Receiver.method = function` in the decompiled source,
+parent classes included. A receiver the script cannot resolve is an error: add it to
+`HOOK_ALIASES` (one local name standing for several engine modules), `HOOK_METHOD_LISTS`
+(method names from a literal list) or `HOOK_SKIPS` (helper forwarding its own arguments), each
+with a comment. A table entry that matches nothing is also an error.
+
+**Player-only member called on an enemy unit, check green:** the member check accepted any
+class in the system directory, so `read_component` on a minion's `unit_data_system` extension
+passed. A binding whose unit expression names an enemy (`ENEMY_UNIT_TOKENS`: `target`, `enemy`,
+`minion`, `attacker`, ...) must now use members that exist on a class that is neither `Player*`
+nor `Bot*`. Guarded accesses go in `ENEMY_MEMBER_ALLOWLIST` with the reason. The check picks
+the nearest binding of that name above the access and ignores function scope, so reusing one
+name for a bot and an enemy extension in the same file can misfire. Rename the local.
+
+**Binding inside a wrapped closure ignored:** `logical_lines` joined everything between the
+parentheses of `_wrap(t, "k", function(original) ... end)` into one statement, so only the
+first assignment in the closure counted as a binding. A line that opens a function body now
+ends its statement.
+
+**Inputs valid one by one but never together:** inputs listed in one profile table (fields and
+`*_inputs` lists) must all exist in a single engine template's `action_inputs` (plus the base
+template inputs). Nested tables such as the `meta_data.lua` activation and wait pairs are not
+grouped, and a group can pass through an unrelated template that happens to define all of it.
+
 **Visual-loadout anchor fails after a harmless lookup move:** engine 1.12.5
 (`0f0cb459`) resolves `weapon_template` before changing the wielded slot; the old
 anchor required the reverse order. BetterBots redirects the slot argument before

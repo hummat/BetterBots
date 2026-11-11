@@ -104,7 +104,7 @@ Multiple talent choices can map to the same ability template:
 |---|---|---|
 | `veteran_combat_ability_stance` (Volley Fire), `veteran_combat_ability_elite_and_special_outlines` (Exec Stance), `veteran_combat_ability_shout` (Voice of Command) | `veteran_combat_ability` | `combat_ability_identity.lua` resolves `veteran_combat_ability_stance` vs `veteran_combat_ability_shout`, then `_can_activate_veteran_combat_ability` applies the matching stance/shout rule |
 | `veteran_stealth_combat_ability` (Infiltrate) | `veteran_stealth_combat_ability` | `TEMPLATE_HEURISTICS` |
-| `zealot_dash`, `zealot_targeted_dash*` (Charge variants) | `zealot_dash` / `zealot_targeted_dash*` | `TEMPLATE_HEURISTICS` |
+| `zealot_dash` and its improved variants (player abilities `zealot_targeted_dash*`) | `zealot_dash` for every variant | `TEMPLATE_HEURISTICS` |
 | `zealot_invisibility` (Shroudfield) | `zealot_invisibility` | `TEMPLATE_HEURISTICS` |
 | `zealot_bolstering_prayer` (Chorus) | `zealot_relic` | `ITEM_HEURISTICS` |
 | `psyker_shout` (Venting Shriek) | `psyker_shout` | `TEMPLATE_HEURISTICS` |

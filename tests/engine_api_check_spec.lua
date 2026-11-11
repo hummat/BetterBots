@@ -262,4 +262,166 @@ describe("engine API usage check", function()
 			"found no wield_inputs in scripts/settings/player_character/player_character_constants.lua",
 		}, errors)
 	end)
+
+	it("flags inputs one profile lists together when no single template defines them all", function()
+		local engine_files = engine_tree()
+		engine_files["scripts/settings/equipment/weapon_templates/zoom_template.lua"] = table.concat({
+			"weapon_template.action_inputs = {",
+			"\tzoom = { buffer_time = 0 },",
+			"\tzoom_shoot = { buffer_time = 0 },",
+			"}",
+		}, "\n")
+
+		local errors = run({
+			["profiles.lua"] = table.concat({
+				"local PROFILES = {",
+				'\tmixed = { aim_input = "aim_drone", followup_input = "zoom_shoot" },',
+				'\taimed = { aim_input = "zoom", followup_input = "zoom_shoot", unwield_input = "wield" },',
+				'\tlisted = { required_inputs = { "channel", "zoom" } },',
+				"}",
+				'local drone_only = { aim_input = "aim_drone" }',
+				'local zoom_only = { aim_input = "zoom_shoot" }',
+			}, "\n"),
+		}, nil, engine_files)
+
+		local suffix = " are listed as one sequence, but no single template defines them all"
+		assert.same({
+			'scripts/mods/BetterBots/profiles.lua:2: action inputs "aim_drone", "zoom_shoot"' .. suffix,
+			'scripts/mods/BetterBots/profiles.lua:4: action inputs "channel", "zoom"' .. suffix,
+		}, errors)
+	end)
+
+	it("requires members used through enemy-unit bindings to exist on a non-player class", function()
+		local engine_files = engine_tree()
+		local perception_dir = "scripts/extension_systems/perception/"
+		engine_files[perception_dir .. "bot_perception_extension.lua"] = table.concat({
+			'local BotPerceptionExtension = class("BotPerceptionExtension")',
+			"BotPerceptionExtension.enemies_in_proximity = function (self)",
+			"end",
+		}, "\n")
+		engine_files[perception_dir .. "minion_perception_extension.lua"] = table.concat({
+			'local MinionPerceptionExtension = class("MinionPerceptionExtension")',
+			"MinionPerceptionExtension.has_line_of_sight = function (self, target_unit)",
+			"end",
+		}, "\n")
+
+		local errors = run({
+			["perception.lua"] = table.concat({
+				"local function scan(unit, target_unit)",
+				'\tlocal perception_extension = ScriptUnit.has_extension(unit, "perception_system")',
+				"\tlocal enemies = perception_extension:enemies_in_proximity()",
+				'\tlocal target_perception_extension = ScriptUnit.has_extension(target_unit, "perception_system")',
+				"\tlocal seen = target_perception_extension:has_line_of_sight(unit)",
+				"\treturn target_perception_extension:enemies_in_proximity()",
+				"end",
+				"local function rescan(target_unit)",
+				'\tlocal perception_extension = ScriptUnit.has_extension(target_unit, "perception_system")',
+				"\treturn perception_extension:enemies_in_proximity()",
+				"end",
+				"local function guarded(unit)",
+				"\treturn pcall(function()",
+				"\t\tlocal count = 0",
+				'\t\tlocal perception_extension = ScriptUnit.has_extension(unit, "perception_system")',
+				"\t\treturn count + perception_extension:enemies_in_proximity()",
+				"\tend)",
+				"end",
+			}, "\n"),
+		}, nil, engine_files)
+
+		local function enemy_error(line, name)
+			return string.format(
+				"scripts/mods/BetterBots/perception.lua:%d: %s.enemies_in_proximity exists only on player"
+					.. " perception_system classes, but %s holds the extension of enemy unit target_unit"
+					.. " (guarded? add it to ENEMY_MEMBER_ALLOWLIST in scripts/engine_api_check.lua)",
+				line,
+				name,
+				name
+			)
+		end
+		assert.same({
+			enemy_error(10, "perception_extension"),
+			enemy_error(6, "target_perception_extension"),
+		}, errors)
+	end)
+
+	it("flags hooks and wraps on missing engine methods and receivers it cannot resolve", function()
+		local engine_files = engine_tree()
+		engine_files["scripts/utilities/attack/suppression.lua"] = table.concat({
+			"local Suppression = {}",
+			"Suppression.apply_suppression = function (hit_unit, attacking_unit)",
+			"end",
+		}, "\n")
+
+		local errors = run({
+			["hooks.lua"] = table.concat({
+				'_mod:hook(PlayerUnitAbilityExtension, "can_use_ability", function(func, self) end)',
+				"mod:hook_safe(",
+				"\tPlayerUnitAbilityExtension,",
+				'\t"remaining_ability_cooldown",',
+				"\tfunction(self) end",
+				")",
+				'_mod:hook("PlayerUnitAbilityExtension", "remaining_ability_charges", function(func, self) end)',
+				'_mod:hook(self._target, "anything", function(func, self) end)',
+				'-- _mod:hook(PlayerUnitAbilityExtension, "commented_out", function(func, self) end)',
+			}, "\n"),
+			["suppression_guard.lua"] = table.concat({
+				"local function _wrap(target, key, make_wrapper)",
+				"\treturn _wrap_engine_field(target, key, make_wrapper)",
+				"end",
+				'_wrap(Suppression, "apply_suppression", function(original) return original end)',
+				'_wrap(Suppression, "apply_area_minion_suppression", function(original) return original end)',
+			}, "\n"),
+		}, nil, engine_files)
+
+		assert.same({
+			"scripts/mods/BetterBots/hooks.lua:2: hooked PlayerUnitAbilityExtension.remaining_ability_cooldown"
+				.. " is not defined in the decompiled source",
+			"scripts/mods/BetterBots/hooks.lua:8: cannot resolve hook receiver self._target to an engine table"
+				.. " (add it to HOOK_ALIASES or HOOK_SKIPS in scripts/engine_api_check.lua)",
+			"scripts/mods/BetterBots/suppression_guard.lua:5: hooked Suppression.apply_area_minion_suppression"
+				.. " is not defined in the decompiled source",
+		}, errors)
+	end)
+
+	it("resolves aliased receivers and listed hook methods against every engine module they stand for", function()
+		local engine_files = engine_tree()
+		local modules_dir = "scripts/extension_systems/weapon/actions/modules/"
+		engine_files[modules_dir .. "smart_target_targeting_action_module.lua"] = table.concat({
+			'local SmartTargetingActionModule = class("SmartTargetingActionModule")',
+			"SmartTargetingActionModule.fixed_update = function (self, dt, t)",
+			"end",
+		}, "\n")
+		engine_files[modules_dir .. "psyker_smite_targeting_action_module.lua"] = table.concat({
+			'local PsykerSmiteTargetingActionModule = class("PsykerSmiteTargetingActionModule")',
+			"PsykerSmiteTargetingActionModule.update = function (self, dt, t)",
+			"end",
+		}, "\n")
+		engine_files["scripts/utilities/minion_attack.lua"] = table.concat({
+			"local MinionAttack = {}",
+			"MinionAttack.sweep = function ()",
+			"end",
+		}, "\n")
+
+		local errors = run({
+			["smart_targeting.lua"] = '_mod:hook(TargetingActionModule, "fixed_update", function(func, self) end)\n',
+			["bot_compensation.lua"] = table.concat({
+				"local MINION_ATTACK_DAMAGE_HOOKS = {",
+				'\t{ method = "sweep", kind = "melee" },',
+				'\t{ method = "shoot_hit_scan", kind = "ranged" },',
+				"}",
+				"local function _install(MinionAttack, spec)",
+				"\t_mod:hook(MinionAttack, spec.method, function(func, ...) end)",
+				"end",
+			}, "\n"),
+		}, nil, engine_files)
+
+		assert.same({
+			"scripts/engine_api_check.lua: HOOK_ALIASES entry GameMode for bot_compensation.lua matches nothing"
+				.. " (remove it)",
+			"scripts/mods/BetterBots/bot_compensation.lua:6: hooked MinionAttack.shoot_hit_scan"
+				.. " is not defined in the decompiled source",
+			"scripts/mods/BetterBots/smart_targeting.lua:1: hooked TargetingActionModule.fixed_update"
+				.. " is not defined by scripts/extension_systems/weapon/actions/modules/psyker_smite_targeting_action_module",
+		}, errors)
+	end)
 end)

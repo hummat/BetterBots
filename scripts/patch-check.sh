@@ -196,9 +196,10 @@ check_engine_module_paths() {
 	rm -f "$tmp_file"
 }
 
-# Direct engine-extension calls and private-field reads in production code, and the
-# member allowlists of the audited mock builders in tests/test_helper.lua. Hook
-# anchors above only cover functions BetterBots wraps; this covers what it calls.
+# Direct engine-extension calls and private-field reads in production code, the
+# member allowlists of the audited mock builders in tests/test_helper.lua, queued
+# inputs, and the existence of every engine function BetterBots hooks or wraps.
+# Hand-written anchors below pin signatures, bodies, and other engine facts.
 check_engine_api_usage() {
 	local lua_bin output status line reported=0
 
@@ -388,20 +389,8 @@ check_anchor \
 	"state-change usage-cost consume"
 check_anchor \
 	"scripts/extension_systems/behavior/bot_behavior_extension.lua" \
-	"BotBehaviorExtension._init_blackboard_components = function" \
-	"behavior blackboard init hook"
-check_anchor \
-	"scripts/extension_systems/behavior/bot_behavior_extension.lua" \
-	"BotBehaviorExtension.update = function" \
-	"behavior update hook"
-check_anchor \
-	"scripts/extension_systems/behavior/bot_behavior_extension.lua" \
 	"self._player:is_human_controlled()" \
 	"behavior human-control gate"
-check_anchor \
-	"scripts/extension_systems/behavior/bot_behavior_extension.lua" \
-	"BotBehaviorExtension._refresh_destination = function" \
-	"behavior refresh-destination hook"
 check_anchor \
 	"scripts/extension_systems/side/side_system.lua" \
 	"self.side_by_unit = {}" \
@@ -450,10 +439,26 @@ check_anchor \
 	"scripts/extension_systems/behavior/utilities/conditions/bt_bot_conditions.lua" \
 	"ScriptUnit.extension(unit, \"interactor_system\")" \
 	"bot condition interactor extension"
-check_anchor \
-	"scripts/extension_systems/behavior/utilities/conditions/bt_bot_conditions.lua" \
-	"conditions.can_activate_ability = function" \
-	"bot condition gate"
+# BetterBots' ability queue is the only path that fires the Veteran combat ability.
+# Vanilla ability_meta_data asks the bot selector for "stance_pressed", which no
+# Veteran action starts, chains, or stops on, so action_input_is_currently_valid fails
+# and the generated veteran_combat_ability branch never runs. If Fatshark fixes the
+# input, vanilla bots fire the ability on their own and bypass every BetterBots gate.
+for veteran_template in veteran_combat_ability veteran_stealth_combat_ability; do
+	check_anchor_multiline \
+		"scripts/settings/ability/ability_templates/$veteran_template.lua" \
+		'ability_template\.ability_meta_data = \{\s+activation = \{\s+action_input = "stance_pressed",' \
+		"$veteran_template vanilla bot activation input stays stance_pressed (changed: vanilla bots fire it past BetterBots gates)"
+	check_anchor_count \
+		"scripts/settings/ability/ability_templates/$veteran_template.lua" \
+		"stance_pressed" \
+		1 \
+		"$veteran_template has no action input stance_pressed (added: vanilla bots fire it past BetterBots gates)"
+done
+check_anchor_multiline \
+	"scripts/extension_systems/behavior/nodes/generated/bt_bot_selector_node.lua" \
+	'local action_input, used_input = activation_data\.action_input[\s\S]*?local action_input_is_valid = ability_extension:action_input_is_currently_valid\(ability_component_name, action_input, used_input, fixed_t\)\s+if not action_input_is_valid then\s+condition_result = false[\s\S]*?if ability_template_name == "veteran_combat_ability" then' \
+	"bot selector rejects invalid activation inputs before its Veteran branch (removed: vanilla bots fire the Veteran ability past BetterBots gates)"
 check_anchor \
 	"scripts/extension_systems/behavior/utilities/conditions/bt_bot_conditions.lua" \
 	"conditions.should_vent_overheat = function" \
@@ -466,10 +471,6 @@ check_anchor \
 	"scripts/extension_systems/input/player_unit_input_extension.lua" \
 	"PlayerUnitInputExtension.bot_unit_input = function" \
 	"player input bot accessor"
-check_anchor \
-	"scripts/extension_systems/action_input/player_unit_action_input_extension.lua" \
-	"PlayerUnitActionInputExtension.bot_queue_action_input = function" \
-	"action input bot queue"
 check_anchor_multiline \
 	"scripts/extension_systems/animation/authoritative_player_unit_animation_extension.lua" \
 	'AuthoritativePlayerUnitAnimationExtension\.anim_event = function \(self, event_name\)\s+local unit = self\._unit\s+local event_index = Unit\.animation_event\(unit, event_name\)' \
@@ -543,22 +544,6 @@ check_anchor \
 	"scripts/extension_systems/input/bot_unit_input.lua" \
 	"BotUnitInput.set_aiming = function" \
 	"bot input aiming toggle"
-check_anchor \
-	"scripts/extension_systems/input/bot_unit_input.lua" \
-	"BotUnitInput._update_movement = function" \
-	"bot input movement hook"
-check_anchor \
-	"scripts/extension_systems/group/bot_group.lua" \
-	"BotGroup.aoe_threat_created = function" \
-	"bot group AoE threat hook"
-check_anchor \
-	"scripts/extension_systems/hazard_prop/hazard_prop_extension.lua" \
-	"HazardPropExtension.set_current_state = function" \
-	"hazard prop state hook"
-check_anchor \
-	"scripts/extension_systems/behavior/nodes/actions/bot/bt_bot_shoot_action.lua" \
-	"BtBotShootAction._set_new_aim_target = function" \
-	"bot shoot aim-target hook (#92)"
 check_anchor \
 	"scripts/managers/bot/bot_spawning.lua" \
 	"BotSpawning.get_bot_config_identifier = function ()" \
