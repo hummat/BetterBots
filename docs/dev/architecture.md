@@ -102,6 +102,7 @@ This mod targets bot ability activation in three paths:
     - hooks bot perception slots and emits contextual smart tags only for elites/specials/monsters with LOS
     - retains anti-spam behavior (`hold_last_tag`, failure backoff, companion-target carve-outs)
     - Focus Target veterans may override an existing enemy tag once so `enemy_over_here_veteran` can still proc on an already-tagged priority target; non-Focus-Target bots keep the normal `already_tagged` suppression
+    - defers to `companion_tag.lua` only for bots that command a companion (`CompanionTag.commands_companion`, wired into `PingSystem.init` by `bootstrap.lua`): a live companion on an `adamant` bot. Skitarii bots with a live servo-skull do not get the Arbites `enemy_companion_target` order and ping normally (#113)
 18. Animation variable guard (#50, via `animation_guard.lua`):
     - hook `AuthoritativePlayerUnitAnimationExtension.anim_event_with_variable_float`
     - for bot units only, degrades invalid animation variable IDs (`nil` / `4294967295`) or lookup failures to a plain `anim_event`, matching vanilla's multi-variable fallback instead of crashing the animation path

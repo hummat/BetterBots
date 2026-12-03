@@ -18,6 +18,11 @@ local _is_non_aggroed_daemonhost
 local TAG_FAILURE_BACKOFF_S = 2.0
 local MIN_TAG_HOLD_S = 2.0
 local TAG_TEMPLATE = "enemy_companion_target"
+-- enemy_companion_target is the Arbites dog order
+-- (settings/smart_tag/double_tag/adamant_double_tag_templates.lua:20-79). A Skitarii
+-- servo-skull is also a live companion, but its order is
+-- servo_skull_enemy_companion_target (cryptic_double_tag_settings.lua:4-38).
+local TAG_ARCHETYPE = "adamant"
 -- Engine view-check constants, extension_systems/smart_tag/smart_tag_system.lua:30-31.
 local VIEW_CHECK_MIN_DISTANCE = 3
 local VIEW_CHECK_MIN_DOT = 0.75
@@ -94,6 +99,29 @@ local function _has_live_companion(companion_ext)
 	end
 
 	return false
+end
+
+-- True when the bot has a live companion that takes enemy_companion_target orders.
+-- Second return: the archetype name when a live companion is rejected by archetype.
+-- PlayerUnitDataExtension.archetype_name (player_unit_data_extension.lua:815-820).
+local function _companion_command_state(unit)
+	local companion_ext = ScriptUnit.has_extension(unit, "companion_spawner_system")
+	if not _has_live_companion(companion_ext) then
+		return false, nil
+	end
+
+	local unit_data_extension = ScriptUnit.has_extension(unit, "unit_data_system")
+	local archetype_name = unit_data_extension and unit_data_extension:archetype_name()
+	if archetype_name ~= TAG_ARCHETYPE then
+		return false, archetype_name
+	end
+
+	return true, nil
+end
+
+-- Ping system defers its normal ping to this module only for bots it commands.
+function M.commands_companion(unit)
+	return (_companion_command_state(unit))
 end
 
 local function _is_dormant_daemonhost(target_unit)
@@ -266,14 +294,17 @@ function M.update(unit, blackboard)
 		return
 	end
 
-	-- Guard: bot must have companion_spawner_system (Arbites archetype)
-	local companion_ext = ScriptUnit.has_extension(unit, "companion_spawner_system")
-	if not companion_ext then
-		return
-	end
-
-	-- Guard: Arbites bot must currently have a live companion unit
-	if not _has_live_companion(companion_ext) then
+	-- Guard: an Arbites bot with a live companion unit. Other companion owners
+	-- (Skitarii servo-skull) are skipped: the dog order would misfire for them.
+	local commands_companion, rejected_archetype = _companion_command_state(unit)
+	if not commands_companion then
+		if rejected_archetype ~= nil and _debug_enabled() then
+			_debug_log(
+				"companion_tag:wrong_archetype:" .. _unit_label(unit),
+				_fixed_time(),
+				"companion tag skipped for archetype " .. tostring(rejected_archetype)
+			)
+		end
 		return
 	end
 

@@ -1,6 +1,16 @@
 local PingSystem = require("scripts.mods.BetterBots.ping_system")
 local test_helper = require("tests.test_helper")
 local SharedRules = dofile("scripts/mods/BetterBots/shared_rules.lua")
+local CompanionTag = require("scripts.mods.BetterBots.companion_tag")
+
+-- PlayerUnitDataExtension.archetype_name (player_unit_data_extension.lua:815-820).
+local function make_bot_unit_data(archetype_name)
+	return test_helper.make_player_unit_data_extension({}, {
+		archetype_name = function()
+			return archetype_name
+		end,
+	})
+end
 
 describe("ping_system", function()
 	local mod_mock, debug_log_mock, fixed_time_mock, bot_unit
@@ -22,6 +32,7 @@ describe("ping_system", function()
 			end,
 			has_recent_companion_target = opts.has_recent_companion_target,
 			shared_rules = SharedRules,
+			commands_companion = CompanionTag.commands_companion,
 		})
 	end
 
@@ -273,7 +284,9 @@ describe("ping_system", function()
 		local set_contextual_unit_tag_mock = spy.new(function() end)
 
 		_G.ScriptUnit.has_extension = function(unit, extension_name)
-			if unit == bot_unit and extension_name == "companion_spawner_system" then
+			if unit == bot_unit and extension_name == "unit_data_system" then
+				return make_bot_unit_data("adamant")
+			elseif unit == bot_unit and extension_name == "companion_spawner_system" then
 				return test_helper.make_companion_spawner_extension({
 					should_have_companion = true,
 					companion_units = { { name = "cyber_mastiff" } },
@@ -327,6 +340,50 @@ describe("ping_system", function()
 				return test_helper.make_companion_spawner_extension({
 					should_have_companion = true,
 					companion_units = { dead_companion },
+				})
+			elseif extension_name == "smart_tag_system" then
+				return test_helper.make_smart_tag_extension(nil)
+			elseif extension_name == "perception_system" then
+				return test_helper.make_minion_perception_extension({
+					has_line_of_sight = true,
+				})
+			elseif extension_name == "unit_data_system" then
+				return test_helper.make_minion_unit_data_extension({
+					name = "renegade_grenadier",
+					tags = { elite = true },
+				})
+			end
+			return nil
+		end
+
+		_G.Managers.state.extension.system = function(_, system_name)
+			if system_name == "smart_tag_system" then
+				return { set_contextual_unit_tag = set_contextual_unit_tag_mock }
+			end
+			return nil
+		end
+
+		PingSystem.update(bot_unit, blackboard)
+		assert.spy(set_contextual_unit_tag_mock).was_called(1)
+	end)
+
+	it("still normal-pings when a Skitarii bot has a live servo-skull", function()
+		local priority_target = { name = "priority" }
+		local blackboard = {
+			perception = {
+				priority_target_enemy = priority_target,
+			},
+		}
+
+		local set_contextual_unit_tag_mock = spy.new(function() end)
+
+		_G.ScriptUnit.has_extension = function(unit, extension_name)
+			if unit == bot_unit and extension_name == "unit_data_system" then
+				return make_bot_unit_data("cryptic")
+			elseif unit == bot_unit and extension_name == "companion_spawner_system" then
+				return test_helper.make_companion_spawner_extension({
+					should_have_companion = true,
+					companion_units = { { name = "servo_skull" } },
 				})
 			elseif extension_name == "smart_tag_system" then
 				return test_helper.make_smart_tag_extension(nil)
@@ -626,6 +683,7 @@ describe("ping_system", function()
 				return true
 			end,
 			shared_rules = SharedRules,
+			commands_companion = CompanionTag.commands_companion,
 		})
 
 		_G.ScriptUnit.has_extension = function(_unit, extension_name)
@@ -688,6 +746,7 @@ describe("ping_system", function()
 				return true
 			end,
 			shared_rules = SharedRules,
+			commands_companion = CompanionTag.commands_companion,
 		})
 
 		_G.ScriptUnit.has_extension = function(_unit, extension_name)
@@ -751,6 +810,7 @@ describe("ping_system", function()
 				return true
 			end,
 			shared_rules = SharedRules,
+			commands_companion = CompanionTag.commands_companion,
 		})
 
 		_G.ScriptUnit.has_extension = function(_unit, extension_name)

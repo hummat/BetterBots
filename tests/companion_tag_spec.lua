@@ -2,6 +2,15 @@ local CompanionTag = require("scripts.mods.BetterBots.companion_tag")
 local test_helper = require("tests.test_helper")
 local SharedRules = dofile("scripts/mods/BetterBots/shared_rules.lua")
 
+-- PlayerUnitDataExtension.archetype_name (player_unit_data_extension.lua:815-820).
+local function make_bot_unit_data(archetype_name, components)
+	return test_helper.make_player_unit_data_extension(components or {}, {
+		archetype_name = function()
+			return archetype_name
+		end,
+	})
+end
+
 describe("companion_tag", function()
 	local mod_mock, debug_log_mock, fixed_time_mock, bot_unit
 	local current_time = 0
@@ -95,6 +104,9 @@ describe("companion_tag", function()
 	-- Helper: set up a bot with companion_spawner_extension
 	local function setup_arbites_bot(has_companion)
 		_G.ScriptUnit.has_extension = function(unit, ext)
+			if unit == bot_unit and ext == "unit_data_system" then
+				return make_bot_unit_data("adamant")
+			end
 			if unit == bot_unit and ext == "companion_spawner_system" then
 				return test_helper.make_companion_spawner_extension({
 					should_have_companion = has_companion,
@@ -117,6 +129,9 @@ describe("companion_tag", function()
 		end)
 
 		_G.ScriptUnit.has_extension = function(unit, ext)
+			if unit == bot_unit and ext == "unit_data_system" then
+				return make_bot_unit_data(opts.archetype or "adamant")
+			end
 			if unit == bot_unit and ext == "companion_spawner_system" then
 				return test_helper.make_companion_spawner_extension({
 					should_have_companion = true,
@@ -197,6 +212,40 @@ describe("companion_tag", function()
 	it("does nothing when blackboard has no perception", function()
 		setup_arbites_bot(true)
 		CompanionTag.update(bot_unit, {})
+	end)
+
+	it("does not place the Arbites companion order for a Skitarii bot with a live servo-skull", function()
+		reinit({ debug = true })
+		local elite = { name = "elite_unit" }
+		local set_tag_mock = setup_full_env({
+			archetype = "cryptic",
+			companion_unit = { name = "servo_skull" },
+			breeds = {
+				[elite] = { name = "renegade_captain", tags = { elite = true } },
+			},
+		})
+
+		CompanionTag.update(bot_unit, {
+			perception = {
+				priority_target_enemy = elite,
+			},
+		})
+
+		assert.spy(set_tag_mock).was_not_called()
+		assert.is_false(CompanionTag.commands_companion(bot_unit))
+		assert.spy(debug_log_mock).was_called_with(
+			"companion_tag:wrong_archetype:" .. tostring(bot_unit),
+			current_time,
+			"companion tag skipped for archetype cryptic"
+		)
+	end)
+
+	it("reports that an Arbites bot with a live companion takes companion orders", function()
+		setup_arbites_bot(true)
+		assert.is_true(CompanionTag.commands_companion(bot_unit))
+
+		setup_arbites_bot(false)
+		assert.is_false(CompanionTag.commands_companion(bot_unit))
 	end)
 
 	it("does nothing when no taggable target in any slot", function()
@@ -346,6 +395,9 @@ describe("companion_tag", function()
 		})
 
 		_G.ScriptUnit.has_extension = function(unit, ext)
+			if (unit == bot_unit or unit == second_bot) and ext == "unit_data_system" then
+				return make_bot_unit_data("adamant")
+			end
 			if (unit == bot_unit or unit == second_bot) and ext == "companion_spawner_system" then
 				return test_helper.make_companion_spawner_extension({
 					should_have_companion = true,
@@ -699,6 +751,9 @@ describe("companion_tag", function()
 		local trigger_tag_interaction_mock = spy.new(function() end)
 
 		_G.ScriptUnit.has_extension = function(unit, ext)
+			if unit == bot_unit and ext == "unit_data_system" then
+				return make_bot_unit_data("adamant")
+			end
 			if unit == bot_unit and ext == "companion_spawner_system" then
 				return test_helper.make_companion_spawner_extension({
 					should_have_companion = true,
@@ -1020,7 +1075,7 @@ describe("companion_tag", function()
 					})
 				end
 				if unit == bot_unit and ext == "unit_data_system" then
-					return test_helper.make_player_unit_data_extension({
+					return make_bot_unit_data("adamant", {
 						first_person = { rotation = { forward = bot_forward } },
 					})
 				end
@@ -1152,6 +1207,9 @@ describe("companion_tag", function()
 		local elite = { name = "elite_unit" }
 
 		_G.ScriptUnit.has_extension = function(unit, ext)
+			if unit == bot_unit and ext == "unit_data_system" then
+				return make_bot_unit_data("adamant")
+			end
 			if unit == bot_unit and ext == "companion_spawner_system" then
 				return test_helper.make_companion_spawner_extension({
 					should_have_companion = true,
@@ -1203,6 +1261,9 @@ describe("companion_tag", function()
 		local elite = { name = "elite_unit" }
 
 		_G.ScriptUnit.has_extension = function(unit, ext)
+			if unit == bot_unit and ext == "unit_data_system" then
+				return make_bot_unit_data("adamant")
+			end
 			if unit == bot_unit and ext == "companion_spawner_system" then
 				return test_helper.make_companion_spawner_extension({
 					should_have_companion = true,

@@ -205,6 +205,7 @@ function M.make_player_unit_data_extension(components, overrides)
 
 	_apply_audited_overrides("make_player_unit_data_extension", ext, overrides, {
 		read_component = true,
+		archetype_name = true,
 		breed = true,
 		breed_name = true,
 		is_companion = true,

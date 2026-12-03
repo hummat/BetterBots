@@ -11,6 +11,7 @@ local _bot_slot_for_unit
 local _bot_targeting
 local _is_daemonhost_avoidance_enabled
 local _has_recent_companion_target
+local _commands_companion
 local _daemonhost_breed_names
 local _is_non_aggroed_daemonhost
 
@@ -40,6 +41,7 @@ function M.init(deps)
 	_bot_targeting = deps.bot_targeting
 	_is_daemonhost_avoidance_enabled = deps.is_daemonhost_avoidance_enabled
 	_has_recent_companion_target = deps.has_recent_companion_target
+	_commands_companion = deps.commands_companion
 	local shared_rules = deps.shared_rules
 	_daemonhost_breed_names = shared_rules and shared_rules.DAEMONHOST_BREED_NAMES or DAEMONHOST_BREED_NAMES
 	_is_non_aggroed_daemonhost = shared_rules and shared_rules.is_non_aggroed_daemonhost or nil
@@ -60,27 +62,6 @@ local function _is_elite_special_monster(unit)
 		return false
 	end
 	return not not (breed.tags.elite or breed.tags.special or breed.tags.monster)
-end
-
-local function _has_live_companion(companion_spawner_extension)
-	if not (companion_spawner_extension and companion_spawner_extension:should_have_companion()) then
-		return false
-	end
-
-	local companion_units = companion_spawner_extension.companion_units
-			and companion_spawner_extension:companion_units()
-		or nil
-	if not companion_units then
-		return false
-	end
-
-	for i = 1, #companion_units do
-		if Unit.alive(companion_units[i]) then
-			return true
-		end
-	end
-
-	return false
 end
 
 local function _is_dormant_daemonhost(target_unit)
@@ -226,8 +207,8 @@ function M.update(unit, blackboard)
 		return
 	end
 
-	local companion_spawner_extension = ScriptUnit.has_extension(unit, "companion_spawner_system")
-	local has_live_companion = _has_live_companion(companion_spawner_extension)
+	-- Bots whose companion takes tag orders leave elites to companion_tag.lua.
+	local defer_to_companion_tag = _commands_companion(unit)
 
 	local target_unit
 	local reason
@@ -244,7 +225,7 @@ function M.update(unit, blackboard)
 				goto continue
 			end
 
-			if has_live_companion then
+			if defer_to_companion_tag then
 				_log_skip_once(unit, fixed_t, "companion_tag", candidate)
 				return
 			end
