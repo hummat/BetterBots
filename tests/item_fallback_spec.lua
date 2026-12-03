@@ -466,6 +466,71 @@ describe("item_fallback", function()
 		end
 	end)
 
+	it("runs the Stimm Supply press_release sequence and locks weapon switch until the charge is spent", function()
+		-- broker_stimm_field.lua:81-136: ability_pressed wields, ability_released runs the 0.54 s
+		-- place_deployable action that spends the charge, then deployable_placed chains the
+		-- engine's own unwield_to_previous.
+		local state = {}
+		_fallback_state_by_unit[unit] = state
+		local combat_ability = make_item_ability("broker_ability_stimm_field")
+		_weapon_templates.broker_stimm_field = {
+			action_inputs = {
+				ability_pressed = {},
+				ability_released = {},
+				unwield_to_previous = {},
+				wield = {},
+			},
+		}
+
+		local function tick(dt)
+			_mock_time = _mock_time + dt
+			ItemFallback.try_queue_item(
+				unit,
+				mock_unit_data_extension,
+				mock_ability_extension,
+				state,
+				_mock_time,
+				combat_ability,
+				{}
+			)
+		end
+
+		tick(0)
+		assert.same(
+			{ component = "weapon_action", input = "wield", raw_input = "combat_ability_pressed" },
+			_queued_inputs[1]
+		)
+
+		_inventory_component.wielded_slot = "slot_combat_ability"
+		_weapon_action_component.template_name = "broker_stimm_field"
+		tick(0.05)
+		assert.equals("press_release", state.item_profile_name)
+		assert.equals("ability_pressed", _queued_inputs[#_queued_inputs].input)
+		assert.equals("waiting_followup", state.item_stage)
+
+		local locked, locked_ability, reason = ItemFallback.should_lock_weapon_switch(unit)
+		assert.is_true(locked)
+		assert.equals("broker_ability_stimm_field", locked_ability)
+		assert.equals("sequence", reason)
+
+		tick(0.6)
+		assert.equals("ability_released", _queued_inputs[#_queued_inputs].input)
+		assert.equals("waiting_unwield", state.item_stage)
+		assert.is_true(ItemFallback.should_lock_weapon_switch(unit))
+
+		_last_charge_event_by_unit[unit] = { ability_name = "broker_ability_stimm_field", fixed_t = _mock_time + 0.3 }
+		tick(0.3)
+		assert.is_false(ItemFallback.should_lock_weapon_switch(unit))
+
+		_inventory_component.wielded_slot = "slot_primary"
+		_weapon_action_component.template_name = "dummy_primary"
+		tick(0.05)
+		assert.equals("waiting_charge_confirmation", state.item_stage)
+		tick(0.01)
+		assert.is_nil(state.item_stage)
+		assert.equals(1, state.item_profile_index_by_key["broker_ability_stimm_field:broker_stimm_field"])
+	end)
+
 	it("does not queue its own unwield after the engine exits a confirmed force-field cast", function()
 		-- action_place_force_field has unwield_slot = true and total_time = 0.6
 		-- (force_field_weapon_template_generator.lua:207-217); the engine wields the previous

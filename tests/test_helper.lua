@@ -307,6 +307,8 @@ function M.make_player_ability_extension(opts)
 		max_ability_charges = true,
 		get_current_grenade_ability_name = true,
 		ability_name = true,
+		missing_ability_resource_until_next_charge = true,
+		max_regen_time_for_ability_charge = true,
 		_equipped_abilities = true,
 	})
 

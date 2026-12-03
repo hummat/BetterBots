@@ -143,6 +143,7 @@ return {
 					make_checkbox("enable_shouts"),
 					make_checkbox("enable_stealth"),
 					make_checkbox("enable_deployables"),
+					make_checkbox("enable_broker_syringe"),
 					make_checkbox("enable_grenades"),
 					make_checkbox("enable_team_cooldown"),
 				},

@@ -17,6 +17,7 @@ local _ammo
 local _unit_get_data
 local _human_slot_scan_cache
 local _com_wheel
+local _is_broker_syringe_enabled
 
 local WIELD_TIMEOUT_S = 2
 local USE_TIMEOUT_S = 3
@@ -62,6 +63,25 @@ local SUPPORTED_PICKUPS = {
 		use_input = "use_self",
 	},
 }
+-- Class-ability pocketables. Kept out of SUPPORTED_PICKUPS: they are granted by
+-- the loadout, never picked up, so the mule/pickup-order patches must not see them.
+-- Hive Scum Cartel Special: `syringe_broker_pocketable` sits in slot_pocketable_small
+-- (equipment/weapon_templates/pocketables/syringe_broker_pocketable.lua:24,27,29),
+-- reached with `wield_4` (player_character/player_character_constants.lua:669-679,
+-- :765). `use_self` spends one `pocketable_ability` charge and keeps the item
+-- (weapon_template_generators/syringe_pocketable_weapon_template_generator.lua:153-198;
+-- weapon/actions/action_use_syringe.lua:98-102), so completion is the charge drop.
+local BROKER_SYRINGE_PICKUP = "syringe_broker_pocketable"
+local POCKETABLE_ABILITY = "pocketable_ability"
+local STIMM_FIELD_ABILITY = "broker_ability_stimm_field"
+local ABILITY_POCKETABLES = {
+	[BROKER_SYRINGE_PICKUP] = {
+		kind = "broker_syringe",
+		slot_name = "slot_pocketable_small",
+		wield_input = "wield_4",
+		use_input = "use_self",
+	},
+}
 local CARRIED_SLOT_ORDER = {
 	"slot_pocketable_small",
 	"slot_pocketable",
@@ -85,6 +105,40 @@ end
 
 local function _pickup_entry(pickup_name)
 	return pickup_name and SUPPORTED_PICKUPS[pickup_name] or nil
+end
+
+local function _pocketables_enabled()
+	return not _is_enabled or _is_enabled() ~= false
+end
+
+local function _broker_syringe_enabled()
+	return not _is_broker_syringe_enabled or _is_broker_syringe_enabled() ~= false
+end
+
+local function _carried_entry(pickup_name)
+	if not pickup_name then
+		return nil
+	end
+
+	local entry = SUPPORTED_PICKUPS[pickup_name]
+	if entry then
+		return _pocketables_enabled() and entry or nil
+	end
+
+	entry = ABILITY_POCKETABLES[pickup_name]
+	if entry and entry.kind == "broker_syringe" then
+		return _broker_syringe_enabled() and entry or nil
+	end
+
+	return nil
+end
+
+local function _event_key(pickup_name, event, unit)
+	if pickup_name == BROKER_SYRINGE_PICKUP then
+		return "broker_syringe:" .. event .. ":" .. _unit_label(unit)
+	end
+
+	return "pocketable_pickup_" .. event .. ":" .. _unit_label(unit)
 end
 
 local function _pickup_name_from_unit(pickup_unit)
@@ -162,6 +216,7 @@ local function _reset_state(state, next_try_t)
 	state.deadline_t = nil
 	state.wait_t = nil
 	state.use_snapshot = nil
+	state.use_charges = nil
 	state.next_try_t = next_try_t or nil
 end
 
@@ -224,26 +279,15 @@ local function _pickup_name_from_carried_template(weapon_template)
 	return weapon_template.swap_pickup_name or weapon_template.give_pickup_name or weapon_template.pickup_name
 end
 
-local function _supported_carried_pickup(unit)
-	local inventory_component = _inventory_component(unit)
-	if not inventory_component then
-		return nil, nil, nil, nil
+local function _carried_pickup_in_slot(unit, inventory_component, slot_name)
+	if _slot_is_empty(inventory_component, slot_name) then
+		return nil, nil
 	end
 
-	for i = 1, #CARRIED_SLOT_ORDER do
-		local slot_name = CARRIED_SLOT_ORDER[i]
-		if not _slot_is_empty(inventory_component, slot_name) then
-			local weapon_template = _carried_template_for_slot(unit, slot_name)
-			local pickup_name = _pickup_name_from_carried_template(weapon_template)
-			local entry = _pickup_entry(pickup_name)
+	local weapon_template = _carried_template_for_slot(unit, slot_name)
+	local pickup_name = _pickup_name_from_carried_template(weapon_template)
 
-			if entry then
-				return entry, pickup_name, slot_name, inventory_component
-			end
-		end
-	end
-
-	return nil, nil, nil, inventory_component
+	return _carried_entry(pickup_name), pickup_name
 end
 
 local function _stim_threat_high(context)
@@ -264,6 +308,57 @@ local function _stim_threat_high(context)
 	end
 
 	return false
+end
+
+local function _ability_extension(unit)
+	return _script_unit_has_extension and _script_unit_has_extension(unit, "ability_system") or nil
+end
+
+-- Stimm Supply spends the owner's Cartel Special charge when it is placed and
+-- only then carries the Stimm Lab buffs; without a charge the field skips them
+-- (extension_systems/proximity/side_relation_gameplay_logic/proximity_broker_stimm_field.lua:88-101).
+-- Hold the syringe while the field is ready, or will be ready before the
+-- syringe charge would regenerate (resource is seconds of cooldown,
+-- settings/ability/player_abilities/abilities/broker_abilities.lua:140-194).
+local function _stimm_field_needs_syringe_charge(ability_extension)
+	if ability_extension:ability_name("combat_ability") ~= STIMM_FIELD_ABILITY then
+		return false
+	end
+
+	if ability_extension:can_use_ability("combat_ability") then
+		return true
+	end
+
+	local field_missing_s = ability_extension:missing_ability_resource_until_next_charge("combat_ability") or 0
+	local syringe_regen_s = ability_extension:max_regen_time_for_ability_charge(POCKETABLE_ABILITY) or 0
+
+	return field_missing_s < syringe_regen_s
+end
+
+local function _broker_syringe_action(unit, context, pickup_name, slot_name, entry)
+	local ability_extension = _ability_extension(unit)
+	if not (ability_extension and ability_extension:can_use_ability(POCKETABLE_ABILITY)) then
+		return nil
+	end
+
+	if not _stim_threat_high(context) then
+		return nil
+	end
+
+	if _stimm_field_needs_syringe_charge(ability_extension) then
+		_log(
+			_event_key(pickup_name, "hold_for_field", unit),
+			"holding Cartel Special: Stimm Supply will spend the charge for its Stimm Lab buffs"
+		)
+		return nil
+	end
+
+	return {
+		pickup_name = pickup_name,
+		slot_name = slot_name,
+		wield_input = entry.wield_input,
+		use_input = entry.use_input,
+	}
 end
 
 -- Corruption stims only restore HP locked by permanent corruption damage; burning
@@ -336,13 +431,11 @@ local function _has_recent_ammo_request(unit)
 		or false
 end
 
-local function _desired_action(unit, blackboard)
-	local entry, pickup_name, slot_name = _supported_carried_pickup(unit)
-	if not entry then
-		return nil
+local function _desired_action_for_entry(unit, context, entry, pickup_name, slot_name)
+	if entry.kind == "broker_syringe" then
+		return _broker_syringe_action(unit, context, pickup_name, slot_name, entry)
 	end
 
-	local context = _build_context and _build_context(unit, blackboard) or nil
 	if entry.kind == "stim" then
 		if _stim_threat_high(context) then
 			return {
@@ -429,6 +522,36 @@ local function _desired_action(unit, blackboard)
 	return nil
 end
 
+-- Each carried slot is decided on its own: a Hive Scum always carries the Cartel
+-- Special in slot_pocketable_small, and holding it must not shadow a crate in
+-- slot_pocketable.
+local function _desired_action(unit, blackboard)
+	local inventory_component = _inventory_component(unit)
+	if not inventory_component then
+		return nil
+	end
+
+	local context
+	local context_built = false
+	for i = 1, #CARRIED_SLOT_ORDER do
+		local slot_name = CARRIED_SLOT_ORDER[i]
+		local entry, pickup_name = _carried_pickup_in_slot(unit, inventory_component, slot_name)
+		if entry then
+			if not context_built then
+				context = _build_context and _build_context(unit, blackboard) or nil
+				context_built = true
+			end
+
+			local desired = _desired_action_for_entry(unit, context, entry, pickup_name, slot_name)
+			if desired then
+				return desired
+			end
+		end
+	end
+
+	return nil
+end
+
 function M.init(deps)
 	_debug_log = deps.debug_log
 	_unit_label = deps.unit_label
@@ -438,6 +561,7 @@ function M.init(deps)
 	_build_context = deps.build_context
 	_pickups = deps.pickups
 	_is_enabled = deps.is_enabled
+	_is_broker_syringe_enabled = deps.is_broker_syringe_enabled
 	_human_units = deps.human_units or _default_human_units
 	_allied_units = deps.allied_units or _default_allied_units
 	_script_unit_has_extension = deps.script_unit_has_extension or (ScriptUnit and ScriptUnit.has_extension)
@@ -530,7 +654,7 @@ function M.should_block_pickup_order(pickup_unit)
 end
 
 function M.try_queue(unit, blackboard)
-	if _is_enabled and not _is_enabled() then
+	if not (_pocketables_enabled() or _broker_syringe_enabled()) then
 		return
 	end
 
@@ -555,6 +679,33 @@ function M.try_queue(unit, blackboard)
 	end
 
 	if state.stage == "waiting_consume" then
+		if state.pickup_name == BROKER_SYRINGE_PICKUP then
+			local ability_extension = _ability_extension(unit)
+			local charges = ability_extension and ability_extension:remaining_ability_charges(POCKETABLE_ABILITY)
+			if charges and state.use_charges and charges < state.use_charges then
+				_log(
+					_event_key(state.pickup_name, "used", unit),
+					"Cartel Special charge consumed ("
+						.. tostring(state.use_charges)
+						.. " -> "
+						.. tostring(charges)
+						.. ")"
+				)
+				_reset_state(state, fixed_t + RETRY_DELAY_S)
+				return
+			end
+
+			if fixed_t >= (state.deadline_t or 0) then
+				_log(
+					_event_key(state.pickup_name, "timeout", unit),
+					"Cartel Special use timed out without a charge drop"
+				)
+				_reset_state(state, fixed_t + RETRY_DELAY_S)
+			end
+
+			return
+		end
+
 		if _slot_is_empty(inventory_component, state.slot_name) then
 			if _use_success_confirmed(state.use_snapshot, inventory_component) then
 				_log(
@@ -587,7 +738,7 @@ function M.try_queue(unit, blackboard)
 		if wielded_slot ~= state.slot_name then
 			if fixed_t >= (state.deadline_t or 0) then
 				_log(
-					"pocketable_pickup_wield_timeout:" .. _unit_label(unit),
+					_event_key(state.pickup_name, "wield_timeout", unit),
 					"pocketable wield timed out for " .. tostring(state.pickup_name)
 				)
 				_reset_state(state, fixed_t + RETRY_DELAY_S)
@@ -616,6 +767,9 @@ function M.try_queue(unit, blackboard)
 			_reset_state(state, fixed_t + RETRY_DELAY_S)
 			return
 		end
+
+		-- Fresh decision: any charge snapshot belongs to an abandoned attempt.
+		state.use_charges = nil
 	end
 
 	local carried_template = _carried_template_for_slot(unit, desired.slot_name)
@@ -633,12 +787,20 @@ function M.try_queue(unit, blackboard)
 	state.wield_input = desired.wield_input
 	state.use_input = desired.use_input
 
+	-- Snapshot before the wield: the syringe's `use_self` fires on its own once
+	-- wielded (auto_use, syringe_pocketable_weapon_template_generator.lua:15-23),
+	-- so the charge can drop before BetterBots queues the input itself.
+	if desired.pickup_name == BROKER_SYRINGE_PICKUP and not state.use_charges then
+		local ability_extension = _ability_extension(unit)
+		state.use_charges = ability_extension and ability_extension:remaining_ability_charges(POCKETABLE_ABILITY)
+	end
+
 	if wielded_slot ~= desired.slot_name then
 		_queue_weapon_action_input(action_input_extension, desired.wield_input)
 		state.stage = "waiting_wield"
 		state.deadline_t = fixed_t + WIELD_TIMEOUT_S
 		_log(
-			"pocketable_pickup_wield:" .. _unit_label(unit),
+			_event_key(desired.pickup_name, "wield", unit),
 			"queued pocketable wield " .. tostring(desired.wield_input) .. " for " .. tostring(desired.pickup_name)
 		)
 		return
@@ -654,7 +816,7 @@ function M.try_queue(unit, blackboard)
 	state.deadline_t = fixed_t + USE_TIMEOUT_S
 	state.use_snapshot = _capture_use_snapshot(desired.slot_name, inventory_component)
 	_log(
-		"pocketable_pickup_use:" .. _unit_label(unit),
+		_event_key(desired.pickup_name, "use", unit),
 		"queued pocketable input " .. tostring(desired.use_input) .. " for " .. tostring(desired.pickup_name)
 	)
 end

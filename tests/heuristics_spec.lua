@@ -4950,6 +4950,121 @@ describe("heuristics", function()
 			assert.is_false(ok_con)
 		end)
 
+		describe("Hive Scum", function()
+			local function preset_results(template, context_val, presets)
+				local results = {}
+				for _, preset in ipairs(presets) do
+					local ok, rule = evaluate(template, context_val, { preset = preset })
+					results[preset] = { ok = ok, rule = rule }
+				end
+				return results
+			end
+
+			it("testing fires broker_focus on toughness that balanced still holds", function()
+				-- testing low_toughness = 0.80, balanced = 0.50; one enemy keeps the
+				-- testing crowd override out of the way
+				local r = preset_results(
+					"broker_focus",
+					ctx({ num_nearby = 1, toughness_pct = 0.70 }),
+					{ "testing", "balanced" }
+				)
+				assert.is_true(r.testing.ok)
+				assert.equals("broker_focus_low_toughness", r.testing.rule)
+				assert.is_false(r.balanced.ok)
+			end)
+
+			it("aggressive fires broker_focus density with fewer enemies than balanced", function()
+				-- aggressive density_nearby = 3, balanced = 4
+				local r = preset_results(
+					"broker_focus",
+					ctx({ num_nearby = 3, toughness_pct = 0.90 }),
+					{ "aggressive", "balanced" }
+				)
+				assert.is_true(r.aggressive.ok)
+				assert.equals("broker_focus_density", r.aggressive.rule)
+				assert.is_false(r.balanced.ok)
+			end)
+
+			it("conservative holds broker_focus density that balanced fires", function()
+				-- balanced density_nearby = 4, conservative = 6
+				local r = preset_results(
+					"broker_focus",
+					ctx({ num_nearby = 4, toughness_pct = 0.90 }),
+					{ "balanced", "conservative" }
+				)
+				assert.is_true(r.balanced.ok)
+				assert.is_false(r.conservative.ok)
+			end)
+
+			it("testing fires broker_punk_rage melee pressure that balanced holds", function()
+				-- testing melee_nearby = 2 / melee_count = 1, balanced = 3 / 2
+				local r = preset_results(
+					"broker_punk_rage",
+					ctx({ num_nearby = 2, melee_count = 1, toughness_pct = 0.90 }),
+					{ "testing", "balanced" }
+				)
+				assert.is_true(r.testing.ok)
+				assert.equals("broker_rage_melee_pressure", r.testing.rule)
+				assert.is_false(r.balanced.ok)
+			end)
+
+			it("aggressive fires broker_punk_rage density that balanced holds", function()
+				-- aggressive density_nearby = 4, balanced = 5
+				local r = preset_results(
+					"broker_punk_rage",
+					ctx({ num_nearby = 4, melee_count = 0, toughness_pct = 0.90 }),
+					{ "aggressive", "balanced" }
+				)
+				assert.is_true(r.aggressive.ok)
+				assert.equals("broker_rage_density", r.aggressive.rule)
+				assert.is_false(r.balanced.ok)
+			end)
+
+			it("conservative holds broker_punk_rage on toughness that balanced fires", function()
+				-- balanced low_toughness = 0.50, conservative = 0.35
+				local r = preset_results(
+					"broker_punk_rage",
+					ctx({ num_nearby = 1, toughness_pct = 0.40 }),
+					{ "balanced", "conservative" }
+				)
+				assert.is_true(r.balanced.ok)
+				assert.is_false(r.conservative.ok)
+			end)
+
+			it("Stimm Supply corruption bar drops from conservative to testing", function()
+				-- corruption_pct: testing 0.10, aggressive 0.20, balanced 0.30, conservative 0.45
+				local function fires(preset, corruption)
+					local ok, rule = Heuristics.evaluate_item_heuristic(
+						"broker_ability_stimm_field",
+						ctx({ num_nearby = 0, allies_in_coherency = 1, max_ally_corruption_pct = corruption }),
+						{ preset = preset }
+					)
+					return ok and rule == "stimm_corruption_heal"
+				end
+
+				assert.is_true(fires("testing", 0.15))
+				assert.is_false(fires("aggressive", 0.15))
+				assert.is_true(fires("aggressive", 0.25))
+				assert.is_false(fires("balanced", 0.25))
+				assert.is_true(fires("balanced", 0.40))
+				assert.is_false(fires("conservative", 0.40))
+			end)
+
+			it("Stimm Supply ally aid needs fewer enemies under aggressive than balanced", function()
+				-- aggressive aid_nearby = 1, balanced = 2
+				local function eval(preset)
+					return Heuristics.evaluate_item_heuristic(
+						"broker_ability_stimm_field",
+						ctx({ num_nearby = 1, allies_in_coherency = 1, target_ally_needs_aid = true }),
+						{ preset = preset }
+					)
+				end
+
+				assert.is_true((eval("aggressive")))
+				assert.is_false((eval("balanced")))
+			end)
+		end)
+
 		it("balanced preset matches hardcoded defaults exactly", function()
 			-- Verify that balanced produces identical results to no-preset calls
 			local scenarios = {

@@ -753,6 +753,9 @@ function M.load_and_init(ctx)
 		is_enabled = function()
 			return Settings.is_feature_enabled("pocketable_support")
 		end,
+		is_broker_syringe_enabled = function()
+			return Settings.is_feature_enabled("broker_syringe")
+		end,
 	})
 
 	SmartTagOrders.init({

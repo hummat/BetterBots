@@ -12,6 +12,10 @@ local LOCK_WEAPON_SWITCH_DURING_ITEM_SEQUENCE = {
 	psyker_force_field_improved = true,
 	psyker_force_field_dome = true,
 	adamant_area_buff_drone = true,
+	-- Stimm Supply: a weapon switch or bot-node stop during the 0.54 s
+	-- place_deployable window cancels the placement
+	-- (equipment/weapon_templates/combat_abilities/broker_stimm_field.lua:102-136).
+	broker_ability_stimm_field = true,
 }
 
 local ITEM_SEQUENCE_PROFILES = {

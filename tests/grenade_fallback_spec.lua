@@ -2635,8 +2635,9 @@ describe("grenade_fallback", function()
 		end)
 
 		it("completes 1.13 quick-throw blitzes that consume a charge without leaving the current slot", function()
-			-- broker_flash_grenade keeps an aim profile, but since 1.13 the wield request
-			-- itself fires grenade_ability_quick_flash_grenade from the current weapon.
+			-- broker_flash_grenade has no aim chain: since 1.13 the wield request itself fires
+			-- grenade_ability_quick_flash_grenade from the current weapon
+			-- (base_template_settings.lua:121, :223-253, :360).
 			GrenadeFallback.wire({
 				build_context = function()
 					return { target_enemy = "enemy_1", num_nearby = 3 }
@@ -2651,7 +2652,7 @@ describe("grenade_fallback", function()
 
 			GrenadeFallback.try_queue(unit, blackboard)
 			assert.equals("wield", _grenade_state_by_unit[unit].stage)
-			assert.is_not_nil(_grenade_state_by_unit[unit].aim_input)
+			assert.is_nil(_grenade_state_by_unit[unit].aim_input)
 
 			_mock_time = _mock_time + 0.2
 			GrenadeFallback.record_charge_event(unit, "broker_flash_grenade", _mock_time)

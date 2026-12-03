@@ -41,8 +41,16 @@ local SUPPORTED_THROW_TEMPLATES = {
 	ogryn_grenade_friend_rock = 0.6,
 	adamant_grenade = DEFAULT_THROW_DELAY_S,
 	adamant_grenade_improved = DEFAULT_THROW_DELAY_S,
-	broker_flash_grenade = 1.0,
-	broker_flash_grenade_improved = 1.0,
+	-- Blinder: the plain grenade-slot wield is blocked for quick_flash_grenade
+	-- (base_template_settings.lua:121); the wield request runs
+	-- grenade_ability_quick_flash_grenade from the current weapon instead (:223-253, :360),
+	-- so there is no aim/release chain to queue.
+	broker_flash_grenade = {
+		auto_unwield = true,
+	},
+	broker_flash_grenade_improved = {
+		auto_unwield = true,
+	},
 	broker_tox_grenade = DEFAULT_THROW_DELAY_S,
 	adamant_shock_mine = 1.0,
 	zealot_throwing_knives = {

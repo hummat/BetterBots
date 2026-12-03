@@ -1,6 +1,6 @@
 # Hive Scum (Internal: `broker`)
 
-> Last updated: 2026-05-17 | Source: Darktide decompiled v1.11.6 (May 2026)
+> Last updated: 2026-12-03 | Source: Darktide decompiled v1.13.4 (`Darktide-Source-Code` `e46b892`). Paths below are relative to `scripts/` in that repo unless they start with `scripts/mods/BetterBots/`.
 
 ## Overview
 
@@ -8,184 +8,222 @@ The Hive Scum is a DLC class (released December 2, 2025) built around high mobil
 
 The class has three playstyle paths: **Gunslinger** (ranged-focused), **Ruffian** (melee/mobility-focused), and **Chemist/Anarchist** (toxin/stimm-focused). A unique secondary system, the **Stimm Lab**, allows customizing the Cartel Special stimm with stat buffs.
 
+Base talents with no talent picks (`settings/archetype/archetypes/broker_archetype.lua:53-71`): Desperado (`broker_ability_focus`) in `slot_combat_ability`, Blinder (`broker_blitz_flash_grenade`) in `slot_grenade_ability`, Gunslinger aura. The vanilla in-game bot profiles `bot_broker_ma`..`bot_broker_fc` ship `talents = {}` (`settings/bot_profiles/ingame_bot_profiles.lua:967-1158`, e.g. line 997), so an untalented Hive Scum bot runs exactly Desperado + Blinder and has no Cartel Special.
+
+### 1.13 engine changes that touch every Hive Scum ability
+
+Diffed against 1.11.6 (`0f4a44bc2`):
+- Ability definitions dropped `ability_type`. Charges are now a resource: `usage_cost_type = "charges"`, `resource_regen_per_second = 1`, `resource_cost_per_charge = <cooldown>` (`settings/ability/player_abilities/abilities/broker_abilities.lua:13-20`, `:43-50`, `:73-82`, `:104-109`, `:147-195`). One resource unit is one second of cooldown.
+- Template actions renamed `use_ability_charge` / `use_charge_at_start` to `consume_ability_usage_cost` / `consume_usage_cost_at_start` (`settings/ability/ability_templates/broker_focus.lua:32-33`, `broker_punk_rage.lua:33-34`, `settings/equipment/weapon_templates/combat_abilities/broker_stimm_field.lua:107`). BetterBots hooks the new `PlayerUnitAbilityExtension.consume_ability_usage_cost` (`scripts/mods/BetterBots/charge_tracker.lua:31-36`).
+- `stance_pressed` (both stances) and the Stimm Field `ability_pressed` now read `input_alias = "wielded_input_pressed"` instead of `combat_ability_pressed`. Bots queue action inputs by name with `bot_queue_action_input`, so the alias does not matter to them; the action input names are unchanged.
+- Per-template `combat_ability` / `grenade_ability` chain inputs and per-template `action_unwield` are gone. Slots switch through the shared `wield` input with the slot's pressed input as raw input (`settings/equipment/weapon_templates/base_template_settings.lua:97-133`, `:341-376`; `settings/player_character/player_character_constants.lua:696-720`).
+- Blinder moved from `inventory_item_name` to `inventory_item_reference` and throws from the current weapon (see Blitz below).
+- Rampage melee power dropped from +50% to +35% (`settings/talent/talent_settings_broker.lua:161`).
+
 ---
 
 ## Combat Ability (F key)
 
-Three mutually exclusive combat ability choices, all `ability_type = "combat_ability"`.
+Three mutually exclusive combat abilities in `slot_combat_ability`.
 
 ### 1. Desperado (internal: `broker_ability_focus`; formerly: Enhanced Desperado)
 
-| Field | Value |
-|---|---|
-| Internal name | `broker_ability_focus` / `broker_ability_focus_improved` |
-| Template | `broker_focus` |
-| Buff applied | `broker_focus_stance` / `broker_focus_stance_improved` |
-| Input action | `combat_ability_pressed` -> `stance_pressed` |
-| Kind | `stance_change` (instant activation) |
-| Cooldown | 45s (paused while stance is active) |
-| Charges | 1 |
-| Duration | 10s base |
-| Required weapon | Ranged (`required_weapon_type = "ranged"`) |
-| Auto-wield | `slot_secondary` (switches to ranged weapon) |
+| Field | Value | Source |
+|---|---|---|
+| Ability names | `broker_ability_focus` / `broker_ability_focus_improved` | `broker_abilities.lua:7-66` |
+| Template | `broker_focus` (both variants) | `broker_abilities.lua:9`, `:39` |
+| Buff applied | `broker_focus_stance` / `broker_focus_stance_improved` | `broker_abilities.lua:16`, `:46`; `settings/buff/archetype_buff_templates/broker_buff_templates.lua:319`, `:463` |
+| Action input | `stance_pressed` (buffer 0.5 s), hierarchy `transition = "stay"` | `broker_focus.lua:8-24` |
+| Action | `action_stance_change`, `kind = "stance_change"`, `total_time = 1`, `uninterruptible`, `stop_current_action = true` | `broker_focus.lua:26-50` |
+| Cost | charge consumed at action start | `broker_focus.lua:32-33` |
+| `ability_meta_data` | Yes, vanilla: `activation.action_input = "stance_pressed"` | `broker_focus.lua:53-57` |
+| Cooldown | 45 s, paused while `broker_focus_stance` is active | `talent_settings_broker.lua:121`; `broker_abilities.lua:24-35` |
+| Charges | 1 | `talent_settings_broker.lua:131` |
+| Duration | 10 s base, extended by close-range kills (divisor 5, max 20 s) | `talent_settings_broker.lua:125-129`; `broker_buff_templates.lua:327` |
+| Required weapon | Ranged in `slot_primary` or `slot_secondary`, enforced by `can_use_ability` | `broker_abilities.lua:12`; `extension_systems/ability/player_unit_ability_extension.lua:667-679` |
+| Auto-wield | `slot_secondary` | `broker_focus.lua:30` |
 
 **What it does:**
-- Refills toughness on activation (`refill_toughness = true`)
-- Grants **suppression immunity** and **counts as dodge vs ranged** (immune to ranged damage)
+- Refills toughness on activation (`refill_toughness = true`, `broker_focus.lua:36`)
+- Grants **suppression immunity** and **counts as dodge vs ranged** (`broker_buff_templates.lua:354-358`)
 - Free ammo: moves clip to reserve, fills clip to max, reloads don't consume ammo during stance
-- +20% sprint movement speed, 0% sprint stamina cost
+- +20% sprint movement speed, 0% sprint stamina cost (`talent_settings_broker.lua:139-140`; `broker_buff_templates.lua:333-336`)
 - FOV widens (1.1x multiplier, lerps back over duration)
-- Close-range ranged kills extend duration (diminishing returns, divisor 5, max 20s)
 
 **Improved variant — Enhanced Desperado** (`broker_ability_focus_improved`): Adds enemy outlines within close range, highlighting targets. Duration extends by 1s per close-range kill.
 
 **Talent modifiers (sub-nodes):**
-- `broker_ability_focus_noclip`: Disables minion collision during sprint and dodge while in Focus
+- `broker_ability_focus_noclip`: Disables minion collision during sprint and dodge while in Focus (`broker_buff_templates.lua:359-365`)
 - `broker_ability_focus_sub_2`: +15% ranged rending during Focus; ranged kills grant stacking ranged damage
-- `broker_ability_focus_sub_3`: Close-range kills restore cooldown (0.5s base, 1s for elites, max 5s total)
+- `broker_ability_focus_sub_3`: Close-range kills restore cooldown (0.5s base, 1s for elites, max 5s total; `talent_settings_broker.lua:122-124`)
 
-**Bot usage notes:** Stance ability -- single `stance_pressed` input, instant activation. Already has `ability_meta_data`. Bot should activate when: (a) ranged weapon is equipped or can be auto-wielded, (b) multiple enemies at mid-range, (c) toughness is low (for the refill), (d) ammo is low (free reloads). Cooldown pauses while active, so effective cooldown is 45s + stance duration.
+**BetterBots path (1.13.4):** Tier 1. `ability_queue.lua` resolves the vanilla `ability_meta_data` through `meta_data.lua` `resolve()` (`scripts/mods/BetterBots/meta_data.lua:142-151`; no override, `META_DATA_OVERRIDES` covers only Veteran at `:87-106`) and queues `stance_pressed` on `combat_ability_action` (`scripts/mods/BetterBots/ability_queue.lua:508`). Heuristic: `_can_activate_broker_focus` (`scripts/mods/BetterBots/heuristics_hive_scum.lua:28-43`) with per-preset thresholds `BROKER_FOCUS_THRESHOLDS` (`:6-11`), registered under template key `broker_focus` (`:85-92`) and merged by the dispatcher (`scripts/mods/BetterBots/heuristics.lua:480`, `:487`, lookup `:223-229`). Category gate: `enable_stances` (`scripts/mods/BetterBots/settings.lua:15-22`; `scripts/mods/BetterBots/combat_ability_identity.lua:36`). Input name, template name and charge semantics match 1.13.4. Not yet validated in game.
 
 ---
 
 ### 2. Rampage! (internal: `broker_ability_punk_rage`; formerly: Rampage)
 
-| Field | Value |
-|---|---|
-| Internal name | `broker_ability_punk_rage` |
-| Template | `broker_punk_rage` |
-| Buff applied | `broker_punk_rage_stance` |
-| Input action | `combat_ability_pressed` -> `stance_pressed` |
-| Kind | `stance_change` (instant activation) |
-| Cooldown | 30s (paused while stance is active) |
-| Charges | 1 |
-| Duration | 10s base |
-| Required weapon | Melee (`required_weapon_type = "melee"`) |
-| Auto-wield | `slot_primary` (switches to melee weapon) |
+| Field | Value | Source |
+|---|---|---|
+| Ability name | `broker_ability_punk_rage` | `broker_abilities.lua:67-97` |
+| Template | `broker_punk_rage` (not `broker_rage`) | `broker_abilities.lua:69` |
+| Buff applied | `broker_punk_rage_stance` | `broker_abilities.lua:78`; `broker_buff_templates.lua:559` |
+| Action input | `stance_pressed` (buffer 0.5 s), hierarchy `transition = "stay"` | `broker_punk_rage.lua:8-24` |
+| Action | `action_stance_change`, `kind = "stance_change"`, `total_time = 1`, `uninterruptible` | `broker_punk_rage.lua:26-43` |
+| Cost | charge consumed at action start | `broker_punk_rage.lua:33-34` |
+| `ability_meta_data` | Yes, vanilla: `activation.action_input = "stance_pressed"` | `broker_punk_rage.lua:46-50` |
+| Cooldown | 30 s, paused while `broker_punk_rage_stance` is active | `talent_settings_broker.lua:143`; `broker_abilities.lua:85-96` |
+| Charges | 1 | `talent_settings_broker.lua:149` |
+| Duration | 10 s base, +0.3 s per melee hit (divisor 2, max 20 s) | `talent_settings_broker.lua:154-157`; `broker_buff_templates.lua:570` |
+| Required weapon | `"melee"` (declared; `can_use_ability` only enforces `"ranged"`) | `broker_abilities.lua:72`; `player_unit_ability_extension.lua:669-679` |
+| Auto-wield | `slot_primary` | `broker_punk_rage.lua:31` |
 
 **What it does:**
-- Refills toughness on activation
-- Grants **stun immunity** and **slowdown immunity**
-- +50% melee power level, +20% melee attack speed, 25% damage reduction
-- Melee hits extend duration by 0.3s (divisor 2, max 20s)
-- FOV effect (1.1x multiplier)
-- Screen rage visual effect
+- Refills toughness on activation (`broker_punk_rage.lua:37`)
+- Grants **stun immunity** and **slowdown immunity** (`broker_buff_templates.lua:607-611`)
+- +35% melee power level (was +50% before 1.13), +20% melee attack speed, 25% damage reduction (`talent_settings_broker.lua:153`, `:160-161`; `broker_buff_templates.lua:586-590`)
+- Exhaustion after Rage is disabled (`use_exhaust = false`, `talent_settings_broker.lua:168`)
+- FOV effect (1.1x multiplier) and screen rage visual effect
 
 **Talent modifiers (sub-nodes):**
-- `broker_ability_punk_rage_sub_1`: After 50% of Rage duration, heavy attacks gain +25% melee rending
+- `broker_ability_punk_rage_sub_1`: After 50% of Rage duration, heavy attacks gain +25% melee rending (`talent_settings_broker.lua:152`, `:165`)
 - `broker_ability_punk_rage_sub_2`: +50% cleave (hit mass), plus ramping melee power (+2.5% per second, stacking)
-- `broker_ability_punk_rage_sub_3`: On activation, shout in 4.5m radius reducing enemy melee attack speed by 50% for 5s
-- `broker_ability_punk_rage_sub_4`: Hitting elites/specials/monsters extends duration by 1s instead of 0.3s, max duration increased to 30s
+- `broker_ability_punk_rage_sub_3`: On activation, shout in 4.5m radius reducing enemy melee attack speed by 50% for 5s (`talent_settings_broker.lua:147-148`, `:163`)
+- `broker_ability_punk_rage_sub_4`: Hitting elites/specials/monsters extends duration by 1s instead of 0.3s, max duration increased to 30s (`talent_settings_broker.lua:166-167`)
 
-**Bot usage notes:** Stance ability -- same `stance_pressed` pattern as Focus. Bot should activate when: (a) engaged in melee with multiple enemies, (b) toughness is low (instant refill), (c) facing elites/hordes where sustained melee is needed. The stun/slowdown immunity makes this ideal for pushing through dangerous melee situations.
+**BetterBots path (1.13.4):** Tier 1, same queue path as Desperado. Heuristic: `_can_activate_broker_rage` (`heuristics_hive_scum.lua:45-66`) with per-preset thresholds `BROKER_RAGE_THRESHOLDS` (`:13-18`), registered under template key `broker_punk_rage` (`:87`, `:91`). Category gate: `enable_stances` (`settings.lua:21`; `combat_ability_identity.lua:37`). Rule names keep the short `broker_rage_*` prefix; only the template key matters for dispatch. Matches 1.13.4. Not yet validated in game.
 
 ---
 
 ### 3. Stimm Supply (internal: `broker_ability_stimm_field`; formerly: Stimm Field)
 
-| Field | Value |
-|---|---|
-| Internal name | `broker_ability_stimm_field` |
-| Template | None (item-based: `inventory_item_name`) |
-| Buff applied | `syringe_broker_buff_stimm_field` |
-| Input action | Item-based (wield and use) |
-| Cooldown | 60s (paused while field is active) |
-| Charges | 1 |
-| Duration | 20s lifetime |
-| Ability group | `broker_stimm_field` |
+| Field | Value | Source |
+|---|---|---|
+| Ability name | `broker_ability_stimm_field` | `broker_abilities.lua:98-139` |
+| Template | None: no `ability_template`, so `combat_ability_action.template_name` stays `"none"` | `broker_abilities.lua:98-109`; `player_unit_ability_extension.lua:274-298` |
+| Item | `content/items/weapons/player/broker_stimm_field_crate` → weapon template `broker_stimm_field` (backend catalog) | `broker_abilities.lua:104` |
+| Deployable | `broker_stimm_field_crate` → proximity job `ProximityBrokerStimmField` | `settings/equipment/weapon_templates/combat_abilities/broker_stimm_field.lua:119`; `settings/deployables/templates/broker_stimm_field_crate.lua` |
+| Buff applied | `syringe_broker_buff_stimm_field` | `talent_settings_broker.lua:171` |
+| Cooldown | 60 s, paused while the owner's `ProximityBrokerStimmField` job exists | `talent_settings_broker.lua:174`; `broker_abilities.lua:113-137` |
+| Charges | 1; `can_be_wielded_when_depleted = false` | `talent_settings_broker.lua:182`; `broker_abilities.lua:101` |
+| Field | 3 m radius, 20 s lifetime, 50% corruption heal per 0.25 s tick | `talent_settings_broker.lua:175`, `:180-183` |
+| Ability group | `broker_stimm_field` | `broker_abilities.lua:99` |
+
+**Weapon template action chain** (`broker_stimm_field.lua`):
+- Inputs: `ability_pressed` (buffer 0.2 s, `:12-20`), `ability_released` (`dont_queue`, `:21-25`), `unwield_to_previous` (`dont_queue`, `:26-30`), `wield` (`:31-39`), plus base inputs (`:42`).
+- Hierarchy: `ability_pressed` → {`wield`, `ability_released`}; `ability_released` → {`wield`, `unwield_to_previous`} (`:44-79`).
+- `action_wield`: `start_input = "ability_pressed"`, `total_time = 0`, auto-chains `ability_released` on `action_end` (`:81-101`).
+- `action_release`: `kind = "place_deployable"`, `place_time = 0.54`, `try_until_placed`, `consume_ability_usage_cost`, `pause_ability_cooldown`, places 2 m ahead with `force_place`; auto-chains `unwield_to_previous` on `deployable_placed`; `wield` chain still allowed (`:102-136`).
 
 **What it does:**
-- Deploys a proximity field (3m radius) that heals corruption for allies inside
-- Corruption heal: 50% per tick at 0.25s intervals over 20s
-- Item-based ability: `content/items/weapons/player/broker_stimm_field_crate`
-- `can_be_wielded_when_depleted = false` -- cannot use when on cooldown
-- Cooldown pauses while a `ProximityBrokerStimmField` job exists
+- Deploys a proximity field that heals corruption for allies inside
+- When deployed, it spends the owner's Cartel Special charge (if the owner has `pocketable_ability`) to add the Stimm Lab buffs to the field; with no charge left it skips them. If the owner instead carries a pickup stimm in `slot_pocketable_small`, the field adds that stimm's `_stimm_field` buff and unequips the stimm (`extension_systems/proximity/side_relation_gameplay_logic/proximity_broker_stimm_field.lua:64-104`; `talent_settings_broker.lua:172-173`)
 
 **Talent modifiers (sub-nodes):**
-- `broker_ability_stimm_field_sub_1`: Reduced field lifetime to 5s, but 15s linger effect on allies who leave
-- `broker_ability_stimm_field_sub_2`: Field applies Chem Toxin stacks to enemies inside
+- `broker_ability_stimm_field_sub_1`: Reduced field lifetime to 5s, but 15s linger effect on allies who leave (`talent_settings_broker.lua:187-188`)
+- `broker_ability_stimm_field_sub_2`: Field applies Chem Toxin stacks to enemies inside (special rule `broker_stimm_field_explode`, `broker_talents.lua:568-571`)
 - `broker_ability_stimm_field_sub_3`: Monitors syringe/pocketable state for synergy effects
 
-**Bot usage notes:** Item-based ability with no `ability_template` field -- `template_name` stays `"none"`. **Tier 3 difficulty for bot implementation** -- needs a different approach than stance abilities since it requires wielding and using an inventory item. Bot should deploy when: (a) team has significant corruption, (b) holding a defensive position, (c) during revive situations.
+**BetterBots path (1.13.4):** Tier 3 item fallback. `ability_queue.lua` sees `template_name == "none"` and hands off to `item_fallback.lua` (`scripts/mods/BetterBots/ability_queue.lua:108-171`). The fallback wields `slot_combat_ability` with `wield` + raw `combat_ability_pressed` (`scripts/mods/BetterBots/item_fallback.lua:23-27`), then runs the `press_release` profile (`ability_pressed` → `ability_released` after 0.6 s → `unwield_to_previous` after 0.7 s; `scripts/mods/BetterBots/item_profiles.lua:30-38`), pinned by `ITEM_PROFILE_ORDER_BY_ABILITY.broker_ability_stimm_field` (`item_profiles.lua:96`). Heuristic: `_can_activate_stimm_field` (`heuristics_hive_scum.lua:68-82`) with per-preset thresholds `STIMM_FIELD_THRESHOLDS` (`:21-26`), item keys `:93-98`; dispatcher `heuristics.lua:348-359`. Gate: `enable_deployables` (`settings.lua:49-56`). Input names match 1.13.4. The ability is in `LOCK_WEAPON_SWITCH_DURING_ITEM_SEQUENCE` (`item_profiles.lua:9-19`), like force field and drone, so a BT weapon switch or `bot_left_node` stop cannot cancel `action_release` inside its 0.54 s place window; the lock releases once the charge is confirmed, leaving the engine's own `deployable_placed` → `unwield_to_previous` exit free. Not yet validated in game. The vanilla teardown crash with a lingering field is guarded unconditionally by `airlock_guard.lua` (`docs/dev/known-issues.md` item 4).
 
 ---
 
 ## Cartel Special Stimm (Pocketable Ability)
 
-| Field | Value |
-|---|---|
-| Internal name | `broker_ability_syringe` |
-| Ability type | `pocketable_ability` |
-| Item | `content/items/pocketable/syringe_broker_pocketable` |
-| Cooldown | 15s (min) to 75s (max), scales with Stimm Lab points spent |
-| Charges | 1 |
-| Buff applied | `syringe_broker_buff` |
+| Field | Value | Source |
+|---|---|---|
+| Ability name | `broker_ability_syringe` (talent `broker_syringe`) | `broker_abilities.lua:140-210`; `broker_talents.lua:588-597` |
+| Ability type / slot | `pocketable_ability` in `slot_pocketable_small` (the definition no longer carries `ability_type`; the slot comes from the talent) | `broker_archetype.lua:72-77`; `player_character_constants.lua:765` |
+| Granted when | At least one Stimm Lab node is selected | `broker_archetype.lua:78-90` |
+| Item | `content/items/pocketable/syringe_broker_pocketable` → template `syringe_broker_pocketable` | `broker_abilities.lua:146`; `settings/equipment/weapon_templates/pocketables/syringe_broker_pocketable.lua` |
+| Cooldown | 15 s (min) to 75 s (max), lerped by Stimm Lab points spent; 0 with no points | `broker_abilities.lua:152-195` |
+| Charges | 1 | `broker_abilities.lua:147` |
+| Buff applied | `syringe_broker_buff`; cooldown paused while it is active | `syringe_broker_pocketable.lua:6`; `broker_abilities.lua:199-210`; `broker_buff_templates.lua:4091` |
+| Use | `auto_use = true`: `use_self` fires on wield without a press; `action_use_self` `use_time = 0.8`, `total_time = 1.9`, consumes the ability charge, item stays in the slot (`consume_on_use = false`) | `syringe_broker_pocketable.lua:27-33`; `settings/equipment/weapon_templates/weapon_template_generators/syringe_pocketable_weapon_template_generator.lua:15-23`, `:153-198` |
 
 **What it does:**
 - Personal stimm injection with customizable effects via the Stimm Lab talent tree
-- Only available if at least one Stimm Lab node is selected (`conditional_base_talents`)
 - Cooldown scales via `cooldown_lerp_func`: lerps between 15s and 75s based on (points_spent - 1) / (max_points - 1)
-- Cooldown pauses while `syringe_broker_buff` is active
 
 **Stimm Lab categories:**
 - **Celerity** (5 main tiers + 2 branches at tier 5): Attack speed (+4% per tier), wield speed (+25% tiers 1-2), stamina cost reduction (tiers 2-4: -15%/-15%/-20%), stun/slowdown immunity at tier 5a. Branches: 5b = +30% reload speed/-50% recoil, 5c = +10% move speed/+10% dodge distance/+10% dodge speed/-10% dodge cooldown
 - **Combat** (3 shared tiers + 3 branches of 2 tiers each): Power level (+4% per tier, all nodes). Branch A: tiers 4a/5a add finesse (+10%/+25%). Branch B: tiers 4b/5b add rending (+5%/+10%). Branch C: tiers 4c/5c add crit chance (+5%/+10%)
 - **Durability** (4 main tiers + 2 branches at tier 5): Toughness restore on use (6.25% per tier), +5% toughness replenish per tier, 4% damage reduction per tier. Branches: 5a = +30% toughness replenish, 5b = 5% toughness over time per second
-- **Concentration** (5 main tiers + 2 branches at tier 5): Combat ability cooldown regen (+6.25% tiers 1-4, +25% at tier 5a). Branches: 5b = cooldown on melee kills, 5c = cooldown on ranged kills
+- **Concentration** (5 main tiers + 2 branches at tier 5): Combat ability cooldown regen (+6.25% tiers 1-4, +25% at tier 5a; stat renamed `combat_ability_resource_regen_modifier` in 1.13, `talent_settings_broker.lua:733-757`). Branches: 5b = cooldown on melee kills, 5c = cooldown on ranged kills
 
-**Bot usage notes:** Another item-based ability (`pocketable_ability`). Tier 3 difficulty -- same issues as Stimm Supply. Bot should use when: (a) about to engage a tough fight, (b) combat ability is on cooldown and concentration buffs would help, (c) generally on cooldown (use whenever available in combat).
+**BetterBots path (1.13.4):** `pocketable_pickup.lua`, behind `enable_broker_syringe` (default on, independent of `enable_pocketable_support`). The syringe is kept out of the map-stimm table, so the mule/pickup patches never claim it. When the carried `slot_pocketable_small` template's pickup is `syringe_broker_pocketable`, `can_use_ability("pocketable_ability")` holds and threat is high (same `_stim_threat_high` bar as the map combat stims), the bot queues `wield` with raw `wield_4`, then `use_self`. Success is the `pocketable_ability` charge dropping below its pre-wield snapshot, since the item stays in the slot; otherwise the attempt times out after 3 s. If the bot owns Stimm Supply and the field is ready, or will recharge before the syringe would (`missing_ability_resource_until_next_charge("combat_ability")` below `max_regen_time_for_ability_charge("pocketable_ability")`, `extension_systems/ability/player_unit_ability_extension.lua:1262`, `:1302`), the bot holds the syringe so the field can spend the charge for its Stimm Lab buffs. Each carried slot is decided separately, so a held syringe never blocks a crate in `slot_pocketable`. Log keys: `broker_syringe:<wield|use|used|timeout|wield_timeout|hold_for_field>:<unit>`. `charge_tracker.lua` still ignores `pocketable_ability` cost events (`scripts/mods/BetterBots/charge_tracker.lua:34-36`). Not yet validated in game.
 
 ---
 
 ## Blitz (Grenade)
 
-Three mutually exclusive grenade options, all `ability_type = "grenade_ability"`.
+Three mutually exclusive blitz options in `slot_grenade_ability`. All use `only_uses_charges = true` and `stat_buff = "extra_max_amount_of_grenades"` (`broker_abilities.lua:211-266`). None has an `ability_template`; BetterBots drives all three through `grenade_fallback.lua`.
 
 ### 1. Blinder / Blackout (internal: `broker_flash_grenade`; formerly: Flash Grenade)
 
-| Field | Value |
-|---|---|
-| Internal name | `broker_flash_grenade` / `broker_flash_grenade_improved` |
-| Item | `content/items/weapons/player/grenade_quick_flash` |
-| Charges | 2 (default) / 2 (improved) — 1.11.0 reduced both from 3 / 5 |
-| Recharge | 1 charge per 20 kills |
+| Field | Value | Source |
+|---|---|---|
+| Ability names | `broker_flash_grenade` / `broker_flash_grenade_improved` | `broker_abilities.lua:211-242` |
+| Item | `content/items/weapons/player/grenade_quick_flash` via `inventory_item_reference` (backend catalog: empty `weapon_template`) | `broker_abilities.lua:215`, `:231` |
+| Charges | 3 (default) / 5 (improved); unchanged since 1.11.6 | `talent_settings_broker.lua:192-197` |
+| Recharge | 1 charge per 20 close-range kills (`broker_passive_blitz_charge_on_kill`, `check_proc_func = on_close_kill`); only this blitz keeps the passive | `talent_settings_broker.lua:195-196`; `broker_buff_templates.lua:1673-1683`; `broker_talents.lua:629-638` |
+| Special rule | `quick_flash_grenade` | `broker_talents.lua:621-628` |
+
+**Engine path (1.13):** The item is never equipped into the slot, because `_equip_ability` only equips `inventory_item_name` (`player_unit_ability_extension.lua:266-272`). The throw is the shared base action `grenade_ability_quick_flash_grenade` (`base_template_settings.lua:223-283`): `start_input = "wield"`, `kind = "spawn_projectile"`, `fire_time = 0.25`, `total_time = 0.55`, `consume_ability_usage_cost`. Its condition accepts the `wield` input only when the raw input is the grenade slot's pressed input (`grenade_ability_pressed`, `player_character_constants.lua:713-720`). Every weapon's `wield` chain offers it (`base_template_settings.lua:341-363`). While the rule is active, `action_unwield` refuses `grenade_ability_pressed`, so the slot never wields (`base_template_settings.lua:119-122`). The throw fires along the current aim from the current weapon.
 
 **What it does:**
 - Quick-throw flash grenade that staggers/blinds enemies
-- Passively recharges via kill tracking (`broker_passive_blitz_charge_on_kill`)
-- Special rule: `quick_flash_grenade`
 
-**Bot usage notes:** Standard grenade ability. Bot should throw at: (a) dense enemy groups, (b) clustered specials/elites to interrupt attacks, (c) to create breathing room when overwhelmed.
+**BetterBots path (1.13.4):** `grenade_fallback.lua` queues `wield` + raw `grenade_ability_pressed` (`scripts/mods/BetterBots/grenade_fallback.lua:864-874`; `scripts/mods/BetterBots/grenade_runtime.lua:28`). The wield stage completes the attempt when a charge is consumed while the slot never changed (`grenade_fallback.lua:159-200`). Profile `broker_flash_grenade(_improved) = { auto_unwield = true }` (`scripts/mods/BetterBots/grenade_profiles.lua:44-53`) declares no aim/release chain, matching the quick throw from the current weapon (`settings/equipment/weapon_templates/base_template_settings.lua:121`, `:223-253`, `:360`). Heuristic: `_grenade_disruption_nonexplosive` with `BROKER_FLASH_DISRUPTION_OPTS` (`scripts/mods/BetterBots/heuristics_grenade.lua:722-728`, `:775-780`). Gate: `enable_grenades`. Projectile lookup reads `inventory_item_reference` (`scripts/mods/BetterBots/grenade_aim.lua:223-226`). Not yet validated in game.
 
 ### 2. Chem Grenade (internal: `broker_tox_grenade`; formerly: Tox Grenade)
 
-| Field | Value |
-|---|---|
-| Internal name | `broker_tox_grenade` |
-| Item | `content/items/weapons/player/grenade_tox` |
-| Charges | 3 |
-| Max toxin stacks | 6 |
+| Field | Value | Source |
+|---|---|---|
+| Ability name | `broker_tox_grenade` | `broker_abilities.lua:243-254` |
+| Item | `content/items/weapons/player/grenade_tox` → weapon template `tox_grenade` (backend catalog) | `broker_abilities.lua:246` |
+| Charges | 2 (no kill recharge: the talent clears the flash passive) | `talent_settings_broker.lua:198-201`; `broker_talents.lua:710-716` |
+| Max toxin stacks | 6 | `talent_settings_broker.lua:200` |
+| Cloud duration | 15 s | `broker_talents.lua:683-686` |
+
+**Engine path:** Standard `grenade_weapon_template_generator("grenade_ability")` (`settings/equipment/weapon_templates/grenades/tox_grenade.lua:6`): `aim_hold` (buffer 1.6 s) → `aim_released` throw (`weapon_template_generators/grenade_weapon_template_generator.lua:13-30`). Tox overrides `action_wield` chains: `aim_hold` from 0.5 s, `short_hand_aim_hold` from 0.2 s (`tox_grenade.lua:12-22`).
 
 **What it does:**
 - Creates a toxic area that applies Chem Toxin stacks (damage over time) to enemies
-- Lasts 15s, applies up to 6 toxin stacks
 - Synergizes with Chemist talent path
 
-**Bot usage notes:** Area denial grenade. Bot should throw at: (a) chokepoints, (b) dense hordes, (c) monsters or clustered priority packs where the cloud can keep ticking.
+**BetterBots path (1.13.4):** Default aim/throw profile `broker_tox_grenade = DEFAULT_THROW_DELAY_S` (0.3 s; `grenade_profiles.lua:46`): wield → `aim_hold` after 0.15 s → `aim_released`. `aim_hold`'s 1.6 s buffer covers the 0.5 s chain gate. Heuristic: `_grenade_denial(..., "grenade_tox", 6, 3.0, {...})` (`heuristics_grenade.lua:781-789`). Matches 1.13.4. Not yet validated in game.
 
 ### 3. Boom Bringer (internal: `broker_missile_launcher`; formerly: Missile Launcher)
 
-| Field | Value |
-|---|---|
-| Internal name | `broker_missile_launcher` |
-| Item | `content/items/weapons/player/ranged/missile_launcher` |
-| Charges | 3 |
+| Field | Value | Source |
+|---|---|---|
+| Ability name | `broker_missile_launcher` | `broker_abilities.lua:255-266` |
+| Item | `content/items/weapons/player/ranged/missile_launcher` → weapon template `missile_launcher` | `broker_abilities.lua:258` |
+| Charges | 2 (no kill recharge) | `talent_settings_broker.lua:202-204`; `broker_talents.lua:742-748` |
+| Explosion | radius 7 m, close radius 4 m, `broadphase_explosion_filter` includes `heroes` | `settings/damage/explosion_templates/player_grenade_explosion_templates.lua:187-204` |
+
+**Engine path** (`settings/equipment/weapon_templates/missile_launchers/missile_launcher.lua`): `action_wield` 0.5 s with only the `wield` chain (`:180-210`). `shoot_charge` (buffer 0.5 s, `:32-40`) starts `action_charge_direct` (`charge_template = "missile_launcher"`: 0.5 s; `:218-280`; `settings/equipment/weapon_handling_templates/weapon_charge_templates.lua:92-97`). At full charge it auto-chains `charged_enough` → `action_shoot_hip_blast` (backblast knockback, `:344-371`) → `shoot_charge_released` → `action_shoot_hip` (`:373-431`) → `unwield_to_previous` after 1.45 s (`:421-429`). Only `shoot_cancel` stops the charge, so a bot does not need to hold a release (`utilities/action/action_handler.lua:1044-1050`).
 
 **What it does:**
 - Fires a missile for high single-target/AoE damage
 - Special rule: `broker_missile_launcher`
 
-**Bot usage notes:** High damage blitz option. Bot should use against: (a) monsters/bosses, (b) tightly grouped elites, (c) Chaos Spawn / Plague Ogryn.
+**BetterBots path (1.13.4):** Profile `{ aim_input = "shoot_charge", auto_unwield = true }` (`grenade_profiles.lua:57-60`): wield → `shoot_charge` after 0.15 s → wait for the engine's own unwield (`grenade_fallback.lua:329-346`; 3 s timeout, `:37`). Aim uses the flat path (`grenade_aim.lua:34-41`). Heuristic: `_grenade_priority_target(..., "grenade_missile", { min_distance = 8 })` (`heuristics_grenade.lua:790-792`). Input names match 1.13.4. Timing margin worth watching in game: `shoot_charge` is queued 0.15 s into the 0.5 s wield with a 0.5 s buffer, and the full chain takes about 0.35 + 0.5 + 0.2 + 1.45 ≈ 2.5 s of the 3 s unwield timeout. Not yet validated in game.
+
+---
+
+## BetterBots coverage summary (1.13.4)
+
+| Ability | Engine shape | BetterBots path | Gate | Status |
+|---|---|---|---|---|
+| Desperado | `broker_focus`, `stance_pressed`, vanilla metadata | Tier 1 `ability_queue.lua` + `heuristics_hive_scum.lua` | `enable_stances` | Matches source; in-game untested |
+| Rampage! | `broker_punk_rage`, `stance_pressed`, vanilla metadata | Tier 1 `ability_queue.lua` + `heuristics_hive_scum.lua` | `enable_stances` | Matches source; in-game untested |
+| Stimm Supply | item `broker_stimm_field`, `ability_pressed` → place | Tier 3 `item_fallback.lua` `press_release` + sequence lock | `enable_deployables` | Matches source; in-game untested |
+| Cartel Special | `pocketable_ability`, `syringe_broker_pocketable`, auto `use_self` | `pocketable_pickup.lua` `wield_4` → `use_self`, charge-drop confirm, holds for Stimm Supply | `enable_broker_syringe` | Implemented; in-game untested |
+| Blinder | base quick-throw on `wield` + `grenade_ability_pressed` | `grenade_fallback.lua` quick-throw completion, `auto_unwield` profile | `enable_grenades` | Works through charge confirm; in-game untested |
+| Chem Grenade | `tox_grenade` aim/throw | `grenade_fallback.lua` default profile | `enable_grenades` | Matches source; in-game untested |
+| Boom Bringer | `missile_launcher` charge → auto shoot → auto unwield | `grenade_fallback.lua` `shoot_charge` profile | `enable_grenades` | Matches source; in-game untested |
 
 ---
 
@@ -356,13 +394,13 @@ Three mutually exclusive aura choices.
 - `broker_passive_toughness_on_toxined_kill`: +15% toughness on killing toxined enemy
 - `broker_passive_increased_toxin_damage`: +10% toxin DoT damage
 - `broker_passive_blitz_inflicts_toxin`: Blitz attacks inflict Chem Toxin stacks (amount varies by grenade type)
-- `broker_passive_blitz_charge_on_kill`: Regain 1 grenade charge per 20 kills
+- `broker_passive_blitz_charge_on_kill`: Regain 1 grenade charge per 20 close-range kills (Blinder only; Chem Grenade and Boom Bringer clear it, `broker_talents.lua:710-716`, `:742-748`)
 - `broker_passive_increased_blitz_ammo`: +1 extra grenade charge
 
 **Stimm:**
 - `broker_passive_stimm_increased_duration`: +5s to Cartel Special duration
 - `broker_passive_stimm_cleanse_on_kill`: Kills during stimm cleanse 1% corruption (up to 50% threshold)
-- `broker_passive_stimm_cd_on_kill`: Kills restore 1% stimm cooldown (2% for toxined targets)
+- `broker_passive_stimm_cd_on_kill`: Kills restore 0.5 s of Cartel Special cooldown (1 s for toxined targets). Before 1.13 the values were 0.01/0.02; 1.13 moved cooldowns to a seconds-based resource (`talent_settings_broker.lua:431-434`; `broker_abilities.lua:177-195`)
 - `broker_passive_dr_damage_tradeoff_on_stamina`: Scales with stamina -- at full stamina: up to -20% damage taken; at zero stamina: up to +20% melee damage
 - `broker_passive_ammo_on_backstab`: Backstabs restore 1% ammo (5s cooldown)
 - `broker_passive_increased_aura_size`: +75% coherency radius
@@ -371,15 +409,15 @@ Three mutually exclusive aura choices.
 
 ## Ability Template Summary for Bot Implementation
 
-| Ability | Template | Type | Input | `ability_meta_data` | Bot Tier |
+| Ability | Template / weapon template | Kind | Bot-queued inputs (1.13.4) | `ability_meta_data` | Bot Tier |
 |---|---|---|---|---|---|
-| Desperado | `broker_focus` | `stance_change` | `combat_ability_pressed` | Yes (`stance_pressed`) | Tier 1 |
-| Rampage! | `broker_punk_rage` | `stance_change` | `combat_ability_pressed` | Yes (`stance_pressed`) | Tier 1 |
-| Stimm Supply | None (item-based) | `inventory_item` | Wield + use | No | Tier 3 |
-| Cartel Special | None (pocketable) | `pocketable_ability` | Wield + use | No | Tier 3 |
-| Blinder / Blackout | None (inventory item) | `grenade_ability` | `grenade_ability_pressed` | No | Tier 3 |
-| Chem Grenade | None (inventory item) | `grenade_ability` | `grenade_ability_pressed` | No | Tier 3 |
-| Boom Bringer | None (inventory item) | `grenade_ability` | `grenade_ability_pressed` | No | Tier 3 |
+| Desperado | `broker_focus` | `stance_change` | `stance_pressed` on `combat_ability_action` | Yes, vanilla (`stance_pressed`) | Tier 1 |
+| Rampage! | `broker_punk_rage` | `stance_change` | `stance_pressed` on `combat_ability_action` | Yes, vanilla (`stance_pressed`) | Tier 1 |
+| Stimm Supply | none / `broker_stimm_field` | `place_deployable` | `wield` (raw `combat_ability_pressed`) → `ability_pressed` → `ability_released` → `unwield_to_previous` | No | Tier 3 |
+| Cartel Special | none / `syringe_broker_pocketable` | `use_syringe` | `wield` (raw `wield_4`) → `use_self` (auto-use fires on wield) | No | `pocketable_pickup.lua` |
+| Blinder / Blackout | none / none (base action `grenade_ability_quick_flash_grenade`) | `spawn_projectile` | `wield` (raw `grenade_ability_pressed`) | No | Tier 3 |
+| Chem Grenade | none / `tox_grenade` | aim + throw | `wield` (raw `grenade_ability_pressed`) → `aim_hold` → `aim_released` | No | Tier 3 |
+| Boom Bringer | none / `missile_launcher` | `charge_ammo` → `shoot_projectile` | `wield` (raw `grenade_ability_pressed`) → `shoot_charge` | No | Tier 3 |
 
 ---
 
@@ -426,6 +464,12 @@ Three mutually exclusive aura choices.
 | Buff templates | `scripts/settings/buff/archetype_buff_templates/broker_buff_templates.lua` |
 | Toughness template | `scripts/settings/toughness/archetype_toughness_templates.lua` |
 | Stamina template | `scripts/settings/stamina/archetype_stamina_templates.lua` |
+| Stimm Supply weapon template | `scripts/settings/equipment/weapon_templates/combat_abilities/broker_stimm_field.lua` |
+| Stimm Supply proximity job | `scripts/extension_systems/proximity/side_relation_gameplay_logic/proximity_broker_stimm_field.lua` |
+| Cartel Special weapon template | `scripts/settings/equipment/weapon_templates/pocketables/syringe_broker_pocketable.lua` |
+| Blinder quick-throw action | `scripts/settings/equipment/weapon_templates/base_template_settings.lua` (`grenade_ability_quick_flash_grenade`) |
+| Chem Grenade weapon template | `scripts/settings/equipment/weapon_templates/grenades/tox_grenade.lua` |
+| Boom Bringer weapon template | `scripts/settings/equipment/weapon_templates/missile_launchers/missile_launcher.lua` |
 
 ---
 

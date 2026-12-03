@@ -24,6 +24,8 @@ describe("pocketable_pickup", function()
 	local bot_corruption_pct
 	local saved_script_unit
 	local com_wheel
+	local pocketables_enabled
+	local broker_syringe_enabled
 
 	local function init_module()
 		ok, PocketablePickup = load_module()
@@ -50,7 +52,10 @@ describe("pocketable_pickup", function()
 			end,
 			pickups = pickups,
 			is_enabled = function()
-				return true
+				return pocketables_enabled
+			end,
+			is_broker_syringe_enabled = function()
+				return broker_syringe_enabled
 			end,
 			human_units = function()
 				return human_units
@@ -123,6 +128,8 @@ describe("pocketable_pickup", function()
 		bot_health_pct = 1
 		bot_corruption_pct = 0
 		com_wheel = nil
+		pocketables_enabled = true
+		broker_syringe_enabled = true
 		inventory_component = {
 			wielded_slot = "slot_primary",
 			slot_pocketable = "medical_item",
@@ -332,6 +339,228 @@ describe("pocketable_pickup", function()
 			component = "weapon_action",
 			input = "use_self",
 		}, queued_inputs[2])
+	end)
+
+	describe("Hive Scum Cartel Special", function()
+		local syringe_charges
+		local syringe_ready
+		local field_ready
+		local field_missing_s
+		local high_threat
+
+		-- syringe_broker_pocketable.lua:24 names the pickup; it auto-uses once wielded and
+		-- stays in the slot (:27, :32), so only the ability charge shows the use.
+		local function setup_broker(opts)
+			opts = opts or {}
+			syringe_charges = 1
+			syringe_ready = opts.syringe_ready ~= false
+			field_ready = opts.field_ready == true
+			field_missing_s = opts.field_missing_s or 60
+			high_threat = test_helper.make_context({
+				num_nearby = 4,
+				challenge_rating_sum = 8,
+				target_is_elite_special = true,
+			})
+			build_context_result = high_threat
+			carried_templates.slot_pocketable_small = {
+				swap_pickup_name = "syringe_broker_pocketable",
+				give_pickup_name = "syringe_broker_pocketable",
+				action_inputs = {
+					use_self = {},
+				},
+			}
+			extension_map[unit].ability_system = test_helper.make_player_ability_extension({
+				can_use_by_type = function(ability_type)
+					if ability_type == "pocketable_ability" then
+						return syringe_ready
+					end
+
+					return field_ready
+				end,
+				remaining_ability_charges = function(_, ability_type)
+					return ability_type == "pocketable_ability" and syringe_charges or 1
+				end,
+				overrides = {
+					ability_name = function(_, ability_type)
+						if ability_type == "combat_ability" then
+							return opts.combat_ability or "broker_ability_stimm_field"
+						end
+
+						return "broker_ability_syringe"
+					end,
+					missing_ability_resource_until_next_charge = function()
+						return field_missing_s
+					end,
+					max_regen_time_for_ability_charge = function()
+						return 30
+					end,
+				},
+			})
+		end
+
+		local function has_log(key)
+			for i = 1, #debug_logs do
+				if debug_logs[i].key == key then
+					return true
+				end
+			end
+
+			return false
+		end
+
+		local function tick(dt)
+			fixed_t = fixed_t + (dt or 0)
+			PocketablePickup.try_queue(unit, { perception = {} })
+		end
+
+		it("wields the Cartel Special under high threat and confirms the use by the charge drop", function()
+			init_module()
+			setup_broker()
+
+			tick()
+			assert.same({ component = "weapon_action", input = "wield", raw_input = "wield_4" }, queued_inputs[1])
+			assert.is_true(has_log("broker_syringe:wield:bot_unit"))
+
+			inventory_component.wielded_slot = "slot_pocketable_small"
+			tick(0.1)
+			assert.same({ component = "weapon_action", input = "use_self" }, queued_inputs[2])
+			assert.is_true(has_log("broker_syringe:use:bot_unit"))
+
+			tick(0.5)
+			assert.is_false(has_log("broker_syringe:used:bot_unit"))
+
+			syringe_charges = 0
+			tick(0.5)
+			assert.is_true(has_log("broker_syringe:used:bot_unit"))
+			assert.is_nil(state_by_unit[unit].stage)
+		end)
+
+		it("counts a charge spent by the auto-use before the bot queued use_self", function()
+			init_module()
+			setup_broker()
+
+			tick()
+			inventory_component.wielded_slot = "slot_pocketable_small"
+			syringe_charges = 0
+			tick(0.1)
+			tick(0.1)
+
+			assert.is_true(has_log("broker_syringe:used:bot_unit"))
+		end)
+
+		it("does not wield the Cartel Special without a charge", function()
+			init_module()
+			setup_broker({ syringe_ready = false })
+
+			tick()
+
+			assert.equals(0, #queued_inputs)
+		end)
+
+		it("does not wield the Cartel Special outside high threat", function()
+			init_module()
+			setup_broker()
+			build_context_result = test_helper.make_context({ num_nearby = 1 })
+
+			tick()
+
+			assert.equals(0, #queued_inputs)
+		end)
+
+		it("leaves the Cartel Special alone when its setting is off", function()
+			broker_syringe_enabled = false
+			init_module()
+			setup_broker()
+
+			tick()
+
+			assert.equals(0, #queued_inputs)
+		end)
+
+		it("uses the Cartel Special with pocketable support turned off", function()
+			pocketables_enabled = false
+			init_module()
+			setup_broker()
+
+			tick()
+
+			assert.same({ component = "weapon_action", input = "wield", raw_input = "wield_4" }, queued_inputs[1])
+		end)
+
+		it("holds the Cartel Special while Stimm Supply is ready to spend it", function()
+			init_module()
+			setup_broker({ field_ready = true })
+
+			tick()
+
+			assert.equals(0, #queued_inputs)
+			assert.is_true(has_log("broker_syringe:hold_for_field:bot_unit"))
+		end)
+
+		it("holds the Cartel Special when Stimm Supply recharges before the syringe would", function()
+			init_module()
+			setup_broker({ field_missing_s = 10 })
+
+			tick()
+
+			assert.equals(0, #queued_inputs)
+			assert.is_true(has_log("broker_syringe:hold_for_field:bot_unit"))
+		end)
+
+		it("uses the Cartel Special when Stimm Supply is far from ready", function()
+			init_module()
+			setup_broker({ field_missing_s = 60 })
+
+			tick()
+
+			assert.equals("wield", queued_inputs[1].input)
+			assert.is_false(has_log("broker_syringe:hold_for_field:bot_unit"))
+		end)
+
+		it("ignores Stimm Supply timing for other Hive Scum combat abilities", function()
+			init_module()
+			setup_broker({ field_ready = true, combat_ability = "broker_ability_focus" })
+
+			tick()
+
+			assert.equals("wield", queued_inputs[1].input)
+		end)
+
+		it("times out when the charge never drops", function()
+			init_module()
+			setup_broker()
+
+			tick()
+			inventory_component.wielded_slot = "slot_pocketable_small"
+			tick(0.1)
+			tick(3.1)
+
+			assert.is_true(has_log("broker_syringe:timeout:bot_unit"))
+			assert.is_false(has_log("broker_syringe:used:bot_unit"))
+		end)
+
+		it("still deploys a carried medical crate while the Cartel Special is held", function()
+			init_module()
+			setup_broker()
+			human_units = {
+				{
+					health_pct = 0.45,
+					corruption_pct = 0.1,
+					inventory = {
+						slot_pocketable = "crate_item",
+						slot_pocketable_small = "stim_item",
+					},
+				},
+			}
+			build_context_result = test_helper.make_context({
+				num_nearby = 0,
+				allies_in_coherency = 2,
+			})
+
+			tick()
+
+			assert.same({ component = "weapon_action", input = "wield", raw_input = "wield_3" }, queued_inputs[1])
+		end)
 	end)
 
 	it("resolves carried pocketables through the real visual-loadout extension API", function()

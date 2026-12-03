@@ -890,6 +890,14 @@ describe("settings", function()
 			Settings.init(mock_mod({ enable_charge_nav_validation = false }))
 			assert.is_false(Settings.is_feature_enabled("charge_nav_validation"))
 		end)
+
+		it("gates broker_syringe feature correctly and defaults it on", function()
+			Settings.init(mock_mod({}))
+			assert.is_true(Settings.is_feature_enabled("broker_syringe"))
+
+			Settings.init(mock_mod({ enable_broker_syringe = false }))
+			assert.is_false(Settings.is_feature_enabled("broker_syringe"))
+		end)
 	end)
 
 	describe("slider settings", function()

@@ -70,6 +70,14 @@ return {
 	enable_deployables_description = {
 		en = "Bots place support tools such as relics, shields, and drones.",
 	},
+	enable_broker_syringe = {
+		en = "Hive Scum Cartel Special",
+	},
+	enable_broker_syringe_description = {
+		en = "Hive Scum bots inject their Cartel Special stimm in high-threat fights. "
+			.. "A bot that also runs Stimm Supply holds the stimm while the field is about to come back, "
+			.. "because the field spends the stimm charge for its Stimm Lab buffs.",
+	},
 	enable_grenades = {
 		en = "Grenades & blitz",
 	},
