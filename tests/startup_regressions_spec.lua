@@ -1392,6 +1392,7 @@ describe("startup regressions", function()
 			"scripts/extension_systems/hazard_prop/hazard_prop_extension",
 			"scripts/extension_systems/input/bot_unit_input",
 			"scripts/extension_systems/perception/bot_perception_extension",
+			"scripts/extension_systems/weapon/actions/action_zealot_channel",
 			"scripts/settings/ability/ability_templates/ability_templates",
 			"scripts/settings/bot/bot_settings",
 			"scripts/settings/equipment/weapon_templates/weapon_templates",

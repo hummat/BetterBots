@@ -833,6 +833,19 @@ mod:hook_require_now(
 	end
 )
 
+-- Relic channel end diagnostics: logs why each bot channel finished.
+local ACTION_ZEALOT_CHANNEL_SENTINEL = "__bb_action_zealot_channel_installed"
+mod:hook_require_now("scripts/extension_systems/weapon/actions/action_zealot_channel", function(ActionZealotChannel)
+	if not ActionZealotChannel or rawget(ActionZealotChannel, ACTION_ZEALOT_CHANNEL_SENTINEL) == LOAD_TOKEN then
+		return
+	end
+
+	ActionZealotChannel[ACTION_ZEALOT_CHANNEL_SENTINEL] = LOAD_TOKEN
+	mod:hook_safe(ActionZealotChannel, "finish", function(self, reason, data, _t, time_in_action)
+		ItemFallback.on_zealot_channel_finish(self, reason, data, time_in_action)
+	end)
+end)
+
 -- BotBehaviorExtension: ADS gestalt injection (#35) + healing deferral (#39)
 -- + revive-candidate diagnostics (#7) + main update tick.
 -- Consolidated: multiple modules hook this path (#67).

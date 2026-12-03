@@ -164,6 +164,30 @@ local function on_state_change_finish(func, self, reason, data, t, time_in_actio
 	end
 end
 
+-- Logs how each bot relic channel ended. The channel runs 3.67 s since 1.13, so an earlier
+-- end names the action or interrupt that cut it short.
+local function on_zealot_channel_finish(self, reason, data, time_in_action)
+	if self._is_human_controlled or not _debug_enabled() then
+		return
+	end
+
+	local slot = _bot_slot_for_unit and _bot_slot_for_unit(self._player_unit) or nil
+	_debug_log(
+		"relic_channel_end:" .. tostring(slot),
+		_fixed_time(),
+		"relic channel ended for bot "
+			.. tostring(slot)
+			.. " (reason="
+			.. tostring(reason)
+			.. ", time_in_action="
+			.. string.format("%.2f", time_in_action)
+			.. ", new_action_kind="
+			.. tostring(data and data.new_action_kind)
+			.. ")",
+		0
+	)
+end
+
 local function _interaction_pending_or_active(unit_data_extension)
 	local interaction_component = unit_data_extension:read_component("interaction")
 
@@ -891,5 +915,6 @@ M.should_lock_weapon_switch = should_lock_weapon_switch
 M.reset_item_sequence_state = _reset_item_sequence_state
 M.schedule_retry = schedule_retry
 M.on_state_change_finish = on_state_change_finish
+M.on_zealot_channel_finish = on_zealot_channel_finish
 
 return M

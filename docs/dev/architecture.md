@@ -32,6 +32,7 @@ This mod targets bot ability activation in three paths:
    - `charge_tracker.lua` wraps `PlayerUnitAbilityExtension.consume_ability_usage_cost` (the single cost-spending entry point since 1.13.0) for bot-only consumed events, semantic-key routing, team-cooldown recording, and grenade/item fallback completion
    - hook `ActionCharacterStateChange.finish`
    - if bot combat ability did not reach wanted character state, schedule a fast fallback retry
+   - hook `ActionZealotChannel.finish` (debug only): log why each bot relic channel ended, with the interrupting action kind
 6. Adds queue-level weapon-switch protection for item and grenade abilities (via `weapon_action.lua`):
    - hook `PlayerUnitActionInputExtension.bot_queue_action_input`
    - block bot `weapon_action:wield` while protected item or grenade abilities are active/in-sequence; the grenade's own slot-switch request (raw input `grenade_ability_pressed` during its `wield` stage) passes
