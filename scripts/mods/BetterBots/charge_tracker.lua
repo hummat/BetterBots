@@ -123,4 +123,24 @@ function M.handle(self, ability_type, optional_usage_cost_override)
 	)
 end
 
+-- hook on ActionShootProjectile._set_current_ammo. A grenade-ability weapon (Boom
+-- Bringer, missile_launcher.lua:30) spends its charge as ammunition:
+-- _spend_ammunition -> _set_current_ammo -> set_ability_charges("grenade_ability")
+-- (action_shoot.lua:551-560, :1206-1210), which bypasses consume_ability_usage_cost.
+function M.handle_grenade_weapon_ammo(func, self, ammo, t, fire_config)
+	local ability_extension = self._is_grenade_ability_weapon and self._ability_extension
+	if not ability_extension then
+		return func(self, ammo, t, fire_config)
+	end
+
+	local charges_before = ability_extension:remaining_ability_charges("grenade_ability")
+	local result = func(self, ammo, t, fire_config)
+	local spent = charges_before - ability_extension:remaining_ability_charges("grenade_ability")
+	if spent > 0 then
+		M.handle(ability_extension, "grenade_ability", spent)
+	end
+
+	return result
+end
+
 return M

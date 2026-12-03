@@ -123,6 +123,56 @@ describe("charge_tracker", function()
 		assert.equals(0, #recorded.event_log)
 	end)
 
+	describe("grenade-ability weapon ammunition", function()
+		-- Boom Bringer fires through ActionShoot, which spends the grenade charge as
+		-- ammunition via set_ability_charges and never calls consume_ability_usage_cost
+		-- (action_shoot.lua:551-560, :1206-1210).
+		local charges
+		local ability_extension
+
+		local function make_shoot_action(is_grenade_ability_weapon)
+			return {
+				_is_grenade_ability_weapon = is_grenade_ability_weapon,
+				_ability_extension = ability_extension,
+			}
+		end
+
+		local function set_current_ammo(_self, ammo)
+			charges = ammo
+			return "orig"
+		end
+
+		before_each(function()
+			charges = 2
+			ability_extension = make_self({ grenade_ability = { name = "broker_missile_launcher" } })
+			ability_extension.remaining_ability_charges = function(_self, ability_type)
+				assert.equals("grenade_ability", ability_type)
+				return charges
+			end
+		end)
+
+		it("records a Boom Bringer shot as a grenade charge event", function()
+			local result = ChargeTracker.handle_grenade_weapon_ammo(set_current_ammo, make_shoot_action(true), 1, 5, {})
+
+			assert.equals("orig", result)
+			assert.equals(1, charges)
+			assert.same({ unit = "unit_stub", name = "broker_missile_launcher", t = 10 }, recorded.grenade[1])
+		end)
+
+		it("ignores ammunition writes on regular weapons", function()
+			ChargeTracker.handle_grenade_weapon_ammo(set_current_ammo, make_shoot_action(nil), 1, 5, {})
+
+			assert.equals(1, charges)
+			assert.equals(0, #recorded.grenade)
+		end)
+
+		it("ignores grenade-weapon writes that do not lower the charges", function()
+			ChargeTracker.handle_grenade_weapon_ammo(set_current_ammo, make_shoot_action(true), 2, 5, {})
+
+			assert.equals(0, #recorded.grenade)
+		end)
+	end)
+
 	it("combat charges record team cooldown with semantic key", function()
 		ChargeTracker.handle(
 			make_self({ combat_ability = { name = "psyker_discharge_shout_improved" } }),

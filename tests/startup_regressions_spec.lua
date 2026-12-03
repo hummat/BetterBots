@@ -1408,6 +1408,7 @@ describe("startup regressions", function()
 			"scripts/extension_systems/hazard_prop/hazard_prop_extension",
 			"scripts/extension_systems/input/bot_unit_input",
 			"scripts/extension_systems/perception/bot_perception_extension",
+			"scripts/extension_systems/weapon/actions/action_shoot_projectile",
 			"scripts/extension_systems/weapon/actions/action_zealot_channel",
 			"scripts/extension_systems/weapon/player_unit_weapon_extension",
 			"scripts/settings/ability/ability_templates/ability_templates",
@@ -1618,6 +1619,32 @@ describe("startup regressions", function()
 		assert.same(ability_ext, handled[1].self)
 		assert.equals("combat_ability", handled[1].ability_type)
 		assert.equals(2, handled[1].charges)
+	end)
+
+	it("dispatches ActionShootProjectile._set_current_ammo through ChargeTracker", function()
+		local harness = make_bootstrap_harness()
+		harness:load()
+
+		local forwarded = {}
+		harness.modules.ChargeTracker.handle_grenade_weapon_ammo = function(func, self, ammo, t, fire_config)
+			forwarded[#forwarded + 1] = { self = self, ammo = ammo, t = t }
+			return func(self, ammo, t, fire_config)
+		end
+
+		local action = {
+			_set_current_ammo = function(_self, ammo, t)
+				return "orig-ammo", ammo, t
+			end,
+		}
+
+		harness:invoke_hook_require("scripts/extension_systems/weapon/actions/action_shoot_projectile", action)
+		local tag, ammo, t = action:_set_current_ammo(1, 7, {})
+
+		assert.equals("orig-ammo", tag)
+		assert.equals(1, ammo)
+		assert.equals(7, t)
+		assert.equals(1, #forwarded)
+		assert.same(action, forwarded[1].self)
 	end)
 
 	it("dispatches ActionCharacterStateChange.finish through ItemFallback", function()

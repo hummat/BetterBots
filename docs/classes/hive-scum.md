@@ -211,6 +211,8 @@ Three mutually exclusive blitz options in `slot_grenade_ability`. All use `only_
 
 **BetterBots path (1.13.4):** Profile `{ aim_input = "shoot_charge", auto_unwield = true }` (`grenade_profiles.lua:57-60`): wield → `shoot_charge` after 0.15 s → wait for the engine's own unwield (`grenade_fallback.lua:329-346`; 3 s timeout, `:37`). Aim uses the flat path (`grenade_aim.lua:34-41`). Heuristic: `_grenade_priority_target(..., "grenade_missile", { min_distance = 8 })` (`heuristics_grenade.lua:790-792`). Input names match 1.13.4. Timing margin worth watching in game: `shoot_charge` is queued 0.15 s into the 0.5 s wield with a 0.5 s buffer, and the full chain takes about 0.35 + 0.5 + 0.2 + 1.45 ≈ 2.5 s of the 3 s unwield timeout. Not yet validated in game.
 
+**Charge confirmation.** Boom Bringer is a grenade-ability weapon (`missile_launcher.lua:30`): the shot spends the grenade charge as ammunition through `ActionShoot._spend_ammunition` → `_set_current_ammo` → `set_ability_charges("grenade_ability", ...)` (`extension_systems/weapon/actions/action_shoot.lua:551-560`, `:1206-1210`), never through `consume_ability_usage_cost`. `charge_tracker.lua` therefore also hooks `ActionShootProjectile._set_current_ammo` and records a grenade charge event when the charges drop, so the `grenade charge consumed for broker_missile_launcher` line appears. The hook targets the subclass table because `class()` copies base methods into subclasses at definition (`foundation/utilities/class.lua:100-106`). The 2026-12-03 run fired three missiles (slot returned about 2.2 s after each `shoot_charge`) without that log line, which used up the `broker_stimm` bot's 3 charges: 2 base (`talent_settings_broker.lua:202-204`) plus 1 from `broker_passive_increased_blitz_ammo` (`broker_talents.lua:1897-1919`; `broker_buff_templates.lua:2311-2317`). Boom Bringer then has no recharge of its own (`broker_abilities.lua:259`; `broker_talents.lua:742-748`).
+
 ---
 
 ## BetterBots coverage summary (1.13.4)
@@ -223,7 +225,7 @@ Three mutually exclusive blitz options in `slot_grenade_ability`. All use `only_
 | Cartel Special | `pocketable_ability`, `syringe_broker_pocketable`, auto `use_self` | `pocketable_pickup.lua` `wield_4` → `use_self`, charge-drop confirm, holds for Stimm Supply | `enable_broker_syringe` | Implemented; in-game untested |
 | Blinder | base quick-throw on `wield` + `grenade_ability_pressed` | `grenade_fallback.lua` quick-throw completion, `auto_unwield` profile | `enable_grenades` | Works through charge confirm; in-game untested |
 | Chem Grenade | `tox_grenade` aim/throw | `grenade_fallback.lua` default profile | `enable_grenades` | Matches source; in-game untested |
-| Boom Bringer | `missile_launcher` charge → auto shoot → auto unwield | `grenade_fallback.lua` `shoot_charge` profile | `enable_grenades` | Matches source; in-game untested |
+| Boom Bringer | `missile_launcher` charge → auto shoot → auto unwield | `grenade_fallback.lua` `shoot_charge` profile; charge via `ActionShootProjectile._set_current_ammo` hook | `enable_grenades` | Fired 3/3 in game (2026-12-03); charge-consumed log needs a rerun |
 
 ---
 

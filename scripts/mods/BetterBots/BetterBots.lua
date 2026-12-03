@@ -814,6 +814,22 @@ mod:hook_require_now(
 	end
 )
 
+-- Boom Bringer spends its grenade charge as ammunition, outside
+-- consume_ability_usage_cost (action_shoot.lua:551-560, :1206-1210). Its shot action is
+-- kind shoot_projectile (missile_launcher.lua:373-377). Hook the subclass table itself:
+-- class() copies the base methods into it at definition (class.lua:100-106).
+local ACTION_SHOOT_PROJECTILE_SENTINEL = "__bb_action_shoot_projectile_installed"
+mod:hook_require_now("scripts/extension_systems/weapon/actions/action_shoot_projectile", function(ActionShootProjectile)
+	if not ActionShootProjectile or rawget(ActionShootProjectile, ACTION_SHOOT_PROJECTILE_SENTINEL) == LOAD_TOKEN then
+		return
+	end
+
+	ActionShootProjectile[ACTION_SHOOT_PROJECTILE_SENTINEL] = LOAD_TOKEN
+	mod:hook(ActionShootProjectile, "_set_current_ammo", function(func, self, ammo, t, fire_config)
+		return ChargeTracker.handle_grenade_weapon_ammo(func, self, ammo, t, fire_config)
+	end)
+end)
+
 -- State change retry: schedule fast retry when ability state transition fails
 local ACTION_CHARACTER_STATE_CHANGE_SENTINEL = "__bb_action_character_state_change_installed"
 mod:hook_require_now(
