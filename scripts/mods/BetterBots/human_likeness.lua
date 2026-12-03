@@ -124,6 +124,8 @@ function M.patch_bot_settings(bot_settings)
 	}
 
 	local config = _timing_config()
+	-- Runs only at load, on each mission entry and on a timing-setting change. The
+	-- throttle would compare two zero timestamps and drop every line after the first.
 	if not config.enabled then
 		if _restore_original_bot_settings(normal) and _debug_enabled and _debug_enabled() then
 			_debug_log(
@@ -133,7 +135,8 @@ function M.patch_bot_settings(bot_settings)
 					.. tostring(original.min)
 					.. ", max="
 					.. tostring(original.max)
-					.. ")"
+					.. ")",
+				0
 			)
 		end
 		return
@@ -150,7 +153,8 @@ function M.patch_bot_settings(bot_settings)
 				.. tostring(config.reaction_min)
 				.. ", max="
 				.. tostring(config.reaction_max)
-				.. ")"
+				.. ")",
+			0
 		)
 	end
 end

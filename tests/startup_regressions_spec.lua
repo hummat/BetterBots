@@ -1947,7 +1947,8 @@ describe("startup regressions", function()
 			local RealSettings = dofile("scripts/mods/BetterBots/settings.lua")
 			local RealHumanLikeness = dofile("scripts/mods/BetterBots/human_likeness.lua")
 			local harness = make_bootstrap_harness({
-				__settings = { human_timing_profile = profile },
+				__settings = { human_timing_profile = profile, enable_debug_logs = "debug" },
+				LogLevels = dofile("scripts/mods/BetterBots/log_levels.lua"),
 				Settings = { resolve_human_timing_config = RealSettings.resolve_human_timing_config },
 				HumanLikeness = {
 					init = RealHumanLikeness.init,
@@ -1984,10 +1985,17 @@ describe("startup regressions", function()
 			rawset(_G, "Managers", saved_managers)
 			assert.is_true(ok, tostring(err))
 
-			return results
+			return results, harness.echoes
 		end
 
-		assert.same({ { min = 3, max = 6 }, { min = 1, max = 3 } }, reaction_times_per_mission("auto"))
+		local auto_results, auto_echoes = reaction_times_per_mission("auto")
+		assert.same({ { min = 3, max = 6 }, { min = 1, max = 3 } }, auto_results)
+		-- The patch log is the in-game proof that the mission-entry patch ran; a throttle
+		-- keyed on a constant time would print it once per Lua state.
+		assert.is_truthy(
+			find_echo(auto_echoes, "patched opportunity reaction times (min=1, max=3)"),
+			"second mission entry must log its patched reaction times"
+		)
 		assert.same({ { min = 3, max = 6 }, { min = 3, max = 6 } }, reaction_times_per_mission("slow"))
 	end)
 
