@@ -4,7 +4,7 @@
 
 Class DLC added in Darktide 1.12.0. The engine name is `cryptic` everywhere: archetype, talents, ability templates, buffs and bot profiles. Tactical guidance per ability: `docs/classes/skitarii-tactics.md`. Tracking issue: #113. Servo-skull objective hacking is out of scope here (#114).
 
-None of the BetterBots mappings below has been validated in game yet. They are derived from source.
+Validated in game on 2026-12-03 (three autopilot runs, `docs/dev/validation-tracker.md` runs `2026-12-03-tower-autopilot-dlc-classes` and `-3`): Voltaic Emitter (`cryptic_discharge`, 8 and 12 casts), Precision Stance (5/5 on a temporary template; every cast a testing-preset override), Chordclaw Strike (18/18, 16/16, 10/10), the flamer servo-skull order (`cryptic_servo_skull_order`, 1 and 4 orders aimed, released and consumed) and the base skull order (4 consumed). Not yet seen in game: the inject-ally order (no ally went down), Arc Grenade and Force Field. The other mappings below are derived from source.
 
 ## Archetype
 
@@ -237,11 +237,11 @@ Granted by `cryptic_servo_skull_improved` (`cryptic_talents.lua:629-669`; tree `
 |---|---|---|
 | `cryptic_discharge_base` | supported | Native metadata, charge-banking heuristic, `enable_shouts`, `aoe_shout` team cooldown, revive-defensive. Done. |
 | `cryptic_discharge` | supported | Same, plus the ≥2-charge anti-ranged malfunction rule. Done. |
-| `cryptic_precision_stance` | supported | Native metadata, active guard (bug fix), dedicated heuristic and ranged target-type retention while active. Done. |
+| `cryptic_precision_stance` | supported | Native metadata, active guard (bug fix), dedicated heuristic and ranged target-type retention while active. Done. Validated in game 2026-12-03 (5/5, re-press guard held 8 times); no shipped template. |
 | `cryptic_chordclaw` | supported | Template-bearing ability routed to `ItemFallback`: `wield` (raw `combat_ability_pressed`) → `instant_ability_use`, fallback `lunge_aim_end`, sequence weapon-switch lock until the charge event. Done. |
-| `cryptic_servo_skull_order_base` | supported | Grenade component profile `{component = "grenade_ability_action", aim_input = "aim_pressed"}` and a heuristic that requires a live skull. Done. |
+| `cryptic_servo_skull_order_base` | supported | Grenade component profile `{component = "grenade_ability_action", aim_input = "aim_pressed"}` and a heuristic that requires a live skull. Done. Validated in game 2026-12-03 (4 consumed). |
 | `cryptic_servo_skull_order_base_inactive` | intentionally-unsupported | No template and no charges; its effect is a permanent passive skull buff. Explicit hold heuristic. Done. |
-| `cryptic_servo_skull_order` (flamethrower / inject ally) | supported | Dedicated module: hold/release on `grenade_ability_action`, ally seeding, flamer pitch solver, release only after the engine's target components confirm, charge-event completion. A low-toughness ally that is still standing cannot be targeted (engine validator). Not yet run in game. |
+| `cryptic_servo_skull_order` (flamethrower / inject ally) | supported | Dedicated module: hold/release on `grenade_ability_action`, ally seeding, flamer pitch solver, release only after the engine's target components confirm, charge-event completion. A low-toughness ally that is still standing cannot be targeted (engine validator). Flamer validated in game 2026-12-03 (5 orders, engine landing error 0.0-0.1 m; a `too_close` cancel left no aim stuck); inject ally not yet seen in game. |
 | `cryptic_force_field` | supported | Grenade component profile (single `aim_pressed`, consumed at start) and a defensive heuristic. Done. |
 | `arc_grenade` | supported | Standard generator throw profile (`DEFAULT_THROW_DELAY_S`) and a horde/elite heuristic. Done. |
 

@@ -1,6 +1,33 @@
-# Status Snapshot (November 11, 2026)
+# Status Snapshot (December 3, 2026)
 
 ## Current work
+
+### December 2026: Hive Scum and Skitarii (unreleased, branch `dev/dlc-classes`)
+
+- Tracked under #8 (Hive Scum, `broker`) and #113 (Skitarii, `cryptic`). Both issues stay
+  open until the remaining gaps below are closed.
+- New bot templates: `broker_rage` (Rampage! + Chem Grenade), `broker_stimm` (Stimm Supply
+  + Boom Bringer), `cryptic_discharge` and `cryptic_chordclaw` (both with the targeted
+  servo-skull order). Desperado and Precision Stance have no template; BetterBots still
+  drives both for player-made bot profiles.
+- Validated in four tower autopilot runs (invulnerable, testing preset, spawned
+  scenarios, zero BetterBots errors or warnings, clean cold boot): Desperado 9/9,
+  Rampage! 9/9 and 8, Stimm Supply 10/10, 12/12 and 5/5, Blinder 5, Chem Grenade 2 and
+  3, Boom Bringer 3 charges logged, Cartel Special self-use 3 of 5 attempts and a 63 s
+  recharge from 24/30 Stimm Lab points, Voltaic Emitter 8 and 12, Precision Stance 5/5
+  (temporary template), Chordclaw Strike 18/18, 16/16 and 10/10, flamer servo-skull
+  order 1 and 4 aimed, released and consumed, base skull order 4. Skitarius bot names
+  applied. Details: `docs/dev/validation-tracker.md`, runs
+  `2026-12-03-tower-autopilot-dlc-classes` and `-3`.
+- Fixes confirmed in run 3: Boom Bringer shots register as spent charges (e9eaede); the
+  templates spend their Stimm Lab points, so the Cartel Special recharge scales
+  (044d3f4); an orphaned skull-order aim is cancelled and the aim decal stays hidden
+  from the host (0a74474). The see-through Hive Scum template torsos are fixed in
+  524b751 (not called out in the run reports).
+- Not yet seen in game: the inject-ally skull order (no ally went down), Arc Grenade
+  and Force Field (in no template). Stimm Supply and Precision Stance have fired only
+  through testing-preset overrides, so their balanced-preset rules are unconfirmed.
+- Not supported: #114 servo-skull objective hacking.
 
 ### November 2026: review fixes (unreleased, branch `fix/review-2026-11`)
 
@@ -107,13 +134,13 @@
 
 | Tier | Status | Notes |
 |------|--------|-------|
-| 1 | PASS (5/5 testable) | Broker (Hive Scum) variants DLC-blocked; adamant (Arbites) testable |
+| 1 | PASS (9/9) | Broker Focus/Rage, Skitarii Voltaic Emitter and Precision Stance validated 2026-12-03 (Precision Stance on a temporary template; its heuristic fired only through testing-preset overrides) |
 | 2 | PASS (6/6 testable) | `adamant_shout` N/A (cut content) |
-| 3 | PASS (3/3 testable) | `zealot_relic`, `force_field`, `drone` all 100%. `broker_stimm_field` Hive Scum DLC-blocked. |
+| 3 | PASS (5/5) | `zealot_relic`, `force_field`, `drone` all 100%. `broker_stimm_field` and `cryptic_chordclaw` validated 2026-12-03. |
 
 ## Evidence Source
 
-- Latest analyzed log: `console-2026-05-02-14.33.58` (v1.1.0 post-release validation — daemonhost, hazards, smart-tag, pickups)
+- Latest analyzed log: `console-2026-12-03-21.11.36` (Skitarii run 2 on `dev/dlc-classes`)
 - Full evidence matrix: `docs/dev/validation-tracker.md`
 - Log timestamps are UTC, not local timezone
 
@@ -137,7 +164,7 @@ In-game validation: 2026-03-11, commit 8cce4bd.
 
 ## Known Blockers
 
-1. **Hive Scum DLC (broker_ archetype)**: Focus, Rage, and Stimm Field abilities are DLC-blocked for validation. Arbites (adamant_ archetype) is available and testable.
+1. **Hive Scum and Skitarii gaps**: see the December 2026 section above. The DLC no longer blocks validation.
 
 ## v0.7.0 (2026-03-12)
 
@@ -238,7 +265,7 @@ All post-v1.0 validation items are closed with live evidence:
 
 - **Post-1.0 "Intelligence Architecture" (may never ship)**: #22 (utility scoring), #28 (profile management), #80 (grenade tactical evaluator), #84 (user-authored profiles), #86 (Tier 3 revive cover).
 - **Broad-scope cuts** (scope-exited under parent issues): broad #24, remaining broad #33, remaining broad #41, Crusher rig verification (#92), deeper keystone/build extensions.
-- **Validation-gated**: #8 (Hive Scum, DLC).
+- **Validation open**: #8 (Hive Scum) and #113 (Skitarii): core abilities validated 2026-12-03; open for the gaps listed under Current work.
 - **`needs-testing`**: #8, #13, #43 (p1 voidblast), #56, #88, #92, #97, #101 — implemented but awaiting further in-game proof.
 - **`#97` partial evidence**: May 2-3 logs validate tiny ammo top-off, world grenade pickups, and practical medicae use; keep open for med-crate / health-deployable use completion and clearer ammo-driven grenade refill evidence.
 - **Closed from focused non-game evidence**: #98 sparse metadata hardening, because the acceptance criteria are boundary guards plus sparse-shape regressions rather than a naturally reproducible gameplay trigger.

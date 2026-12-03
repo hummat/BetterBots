@@ -12,6 +12,7 @@ Track manual Darktide validation runs with consistent evidence so issue decision
 4. Regression sanity checks (revive/rescue/navigation/basic combat)
 5. Post-v1.1.0 `needs-testing` issues: #8, #13, #43, #56, #88, #92, #97, #101
 6. v1.2.3 Ogryn animation-slot regression: cold boot with BetterBots first and last in the mod order; exercise a Rock/grenade Ogryn with Gunlugger stance and a Poxburster catapult; require zero `animation_event failed`, `airtime_bwd`, `mid_reload_finished`, Lua errors, or crash lines
+7. DLC classes on `dev/dlc-classes` (#8 Hive Scum, #113 Skitarii): an inject-ally servo-skull order (needs a downed ally), Arc Grenade and Force Field (in no template), and Stimm Supply and Precision Stance on the balanced preset (every in-game cast so far was a testing-preset override). #114 objective hacking is not supported.
 
 Expected v1.2.3 coordination markers when the collision paths occur:
 
@@ -20,7 +21,7 @@ Expected v1.2.3 coordination markers when the collision paths occur:
 - `released grenade weapon lock for interaction during <grenade>` when an interaction starts during an active grenade sequence
 - normal grenade and combat-ability activation after the conflicting sequence finishes
 
-7. v1.2.4 Darktide 1.13 slot-switch fix (#118): cold boot on 1.13.x with a Zealot relic (Chorus) bot, a Psyker force-field or Arbites drone bot, and an item-grenade bot (frag/krak/fire/Rock); Zealot knives and Broker flash when available. Expected markers per ability:
+8. v1.2.4 Darktide 1.13 slot-switch fix (#118): cold boot on 1.13.x with a Zealot relic (Chorus) bot, a Psyker force-field or Arbites drone bot, and an item-grenade bot (frag/krak/fire/Rock); Zealot knives and Broker flash when available. Expected markers per ability:
 
 - `fallback item queued <ability> input=wield raw_input=combat_ability_pressed (wield slot_combat_ability)`, then the profile's start input, then `charge consumed for <ability>`
 - `grenade queued wield for <grenade>`, then `grenade wield confirmed, waiting for aim` (or `grenade auto-fire complete without stable grenade slot` for knives/flash), then `grenade charge consumed for <grenade>`
@@ -217,6 +218,130 @@ Conclusion:
 ```
 
 ## Recorded Runs
+
+### Run 2026-12-03-tower-autopilot-dlc-classes-3
+
+```text
+Run ID: 2026-12-03-tower-autopilot-dlc-classes-3
+Date (local): 2026-12-03 (UTC+1)
+Git commit: a38744b (0a74474 plus a throwaway commit restoring a `cryptic_stance`
+template; that template is not shipped)
+Log file: console-2026-12-03-21.45.50-253d798c-a8a8-4e39-89e5-90c757784dab.log
+Machine: tower, cold boot
+Autopilot: 300 s mission, testing preset, invulnerable
+Bot lineup: broker_stimm, cryptic_stance, cryptic_chordclaw
+
+Startup and error checks: PASS
+- BB warnings: 0; zero BetterBots errors.
+
+Ability smoke:
+- Precision Stance (cryptic_precision_stance): PASS, 5 queued, 5 consumed. Rules:
+  `cryptic_precision_stance_hold->testing_profile_priority` 4,
+  `->testing_profile_crowd` 1. The re-press guard held 8 times ("already active;
+  re-press would end it"); 6 holds were `cryptic_precision_stance_block_melee_pressure`.
+  Activations came only from testing-preset overrides, so the heuristic stays PARTIAL.
+- Boom Bringer charge tracking (e9eaede): PASS, 3 `grenade charge consumed for
+  broker_missile_launcher`.
+- Stimm Supply: 5/5; 5 attempts blocked while the Boom Bringer sequence was active,
+  then fired.
+- Chordclaw Strike: 10/10.
+- Cartel Special recharge (044d3f4): PASS. `bot slot 1 Stimm Lab points 24/30, Cartel
+  Special recharge 63 s`; carried=true. The Stimm Supply bot held the syringe 4 times
+  for the field and never self-used, by design: Stimm Supply's 60 s cooldown is below
+  the 63 s recharge, so the hold rule always wins for broker_stimm. Self-use is
+  validated on broker_rage (Skitarii 2 below).
+- Servo-skull flamer order: 4 aimed, released (engine landing error 0.0-0.1 m) and
+  consumed. One flamer aim was cancelled `too_close` 67 ms after the press; no aim was
+  left stuck, and the next order 3 s later released normally (0a74474). Aim-decal
+  suppression fired: `patched effect template companion_servo_skull_aim_on_ground_effect
+  is_local_unit=false for bot`.
+- Base servo-skull order (stance bot, no blitz node): 4 consumed.
+- Skitarius bot names applied (Sigma-Rho 4, Psi-Delta 2).
+
+Not seen: inject-ally order (no ally went down), Arc Grenade, Force Field.
+
+Teardown `ERROR [WorldLevelDespawnManager] Unregistering orphaned unit` (3 per run with a Boom Bringer bot, 19.55.13, 20.10.34, 21.45.50): resolved as vanilla Boom Bringer discard debris (`launcher_prop`, one untracked unit per shot from `missile_launcher_effects.lua:53`, deleted at teardown by `world_level_despawn_manager.lua:177-190`); harmless and not caused by BetterBots.
+
+Conclusion: PASS. Precision Stance, Boom Bringer charge tracking, the scaled Cartel
+Special recharge, the orphaned-aim cancel and the base skull order validated. #8 and
+#113 stay open for inject-ally, Arc Grenade, Force Field and balanced-preset casts.
+```
+
+### Run 2026-12-03-tower-autopilot-dlc-classes
+
+```text
+Run IDs: 2026-12-03-tower-autopilot-hive-scum-2, 2026-12-03-tower-autopilot-skitarii-1,
+2026-12-03-tower-autopilot-skitarii-2
+Date (local): 2026-12-03 (UTC+1)
+Git commits: 8e25463 (Hive Scum 2, old templates), 78783f7 (Skitarii 1), abd1ef6
+(Skitarii 2), all on dev/dlc-classes
+Log files: console-2026-12-03-19.55.13-bee947fe-1a22-46df-b87e-78d4a817b93a.log (Hive Scum 2),
+console-2026-12-03-20.10.34-f31e7ea6-d524-40db-8bb8-364474ef1372.log (Skitarii 1),
+console-2026-12-03-21.11.36-3aa522ba-d812-40f6-9569-33873a07a3a2.log (Skitarii 2)
+Machine: tower, cold boot each run
+Autopilot plan (all three, from the log): preset=testing, invulnerable, duration 600 s,
+interval 60 s, timeout 1100 s, scenarios mixed_horde_pressure, crusher_pack,
+mauler_weakspot, mixed_horde_pressure, crusher_pack, mixed_horde_pressure,
+mauler_weakspot, mixed_horde_pressure, crusher_pack
+Bot lineup: broker_focus, broker_rage, broker_stimm (Hive Scum 2);
+cryptic_discharge, cryptic_chordclaw, broker_stimm (Skitarii 1);
+cryptic_discharge, cryptic_chordclaw, broker_rage (Skitarii 2)
+
+Startup and error checks: PASS (all three)
+- BB warnings: 0; zero BetterBots errors.
+
+Hive Scum 2 (old templates):
+- Desperado (broker_ability_focus_improved): 9/9 consumed. Rules: broker_focus_density 2,
+  broker_focus_low_toughness 2, broker_focus_ranged_pressure 2, 3 testing-preset
+  overrides of broker_focus_hold.
+- Rampage! (broker_ability_punk_rage): 9/9. Rules: broker_rage_melee_pressure 5,
+  broker_rage_elite_pressure 2, broker_rage_low_toughness 2.
+- Stimm Supply (broker_ability_stimm_field): 10/10 queued and consumed. Every
+  activation was a testing-preset override of stimm_hold (testing_profile_priority /
+  testing_profile_crowd); no balanced Stimm Supply rule fired.
+- Blinder (broker_flash_grenade_improved): 5 consumed. Chem Grenade (broker_tox_grenade): 2.
+- Boom Bringer: fired all 3 shots, but no `grenade charge consumed` line, because the
+  shot spends the charge as ammo. Fixed in e9eaede; not yet rerun.
+- Cartel Special: absent; the old templates had no Stimm Lab picks.
+
+Skitarii 1:
+- Voltaic Emitter (cryptic_discharge): 8 consumed. Rules: cryptic_discharge_full_crowd 4,
+  cryptic_discharge_full_elite 2, 2 testing-preset overrides.
+- Chordclaw Strike (cryptic_chordclaw): 18/18 wield + instant_ability_use, all consumed.
+  Rules: cryptic_chordclaw_priority_target, cryptic_chordclaw_chain, testing-preset
+  overrides of cryptic_chordclaw_hold.
+- Stimm Supply: 12/12, again only through testing-preset overrides.
+- Servo-skull order: held as cryptic_servo_skull_order_unsupported; the targeted order
+  did not exist at 78783f7 (added in 1b9d3e7).
+
+Skitarii 2:
+- Voltaic Emitter: 12 consumed. Rules: cryptic_discharge_full_elite 6,
+  cryptic_discharge_full_crowd 5, 1 testing-preset override.
+- Chordclaw Strike: 16/16. Rampage!: 8 (melee_pressure 5, elite_pressure 3).
+  Chem Grenade: 3.
+- Servo-skull order (cryptic_servo_skull_order): 1 flamer order aimed at an elite 9.8 m
+  away, released (`engine landing_error=0.1`), `grenade charge consumed`. One more aim
+  cancelled (too_close, 3.2 m). Inject ally not exercised: no ally went down (every
+  other check held as no_disabled_ally or no_enemy_target).
+- Cartel Special: `Cartel Special carried=true` at spawn; 3 consumes (`charge consumed
+  (1 -> 0)`) from 5 attempts. One use timed out without a charge drop (cut off by
+  Rampage!), one wield timed out and the retry 1 s later consumed.
+- Skitarius bot names applied (Theta-Xi 5, Kappa-Lambda 21).
+
+Bugs found and fixed after these runs:
+- An orphaned skull-order aim could stay up forever with its ground decal visible to
+  the host (0a74474; confirmed in run 3 above).
+- Hive Scum template torsos were see-through under strap outfits (524b751).
+- Boom Bringer shots were not counted as spent charges (e9eaede; confirmed in run 3).
+- Cartel Special recharge always took the full 75 s on BetterBots template bots,
+  because their profiles carried no Stimm Lab selection; templates now spend their
+  Stimm Lab points (044d3f4; confirmed in run 3).
+
+Conclusion: Desperado, Rampage!, Stimm Supply (activation path), Blinder, Chem Grenade,
+Cartel Special self-use, Voltaic Emitter, Chordclaw Strike and the flamer skull order
+PASS. Open after run 3: inject-ally order, Arc Grenade and Force Field (in no
+template). #8 and #113 stay open.
+```
 
 ### Run 2026-12-03-tower-autopilot-arbites-dome
 
@@ -1575,8 +1700,10 @@ Legend: `PASS` = repeated successful evidence in logs and in-game effect, `PARTI
 | `psyker_overcharge_stance` | PASS | runs `2026-03-05-tier1-01` + `H-02b`: `charge consumed for psyker_overcharge_stance` (2 in H-02b) |
 | `ogryn_gunlugger_stance` | PASS | run `2026-03-05-tier1-01`: `charge consumed for ogryn_ranged_stance` |
 | `adamant_stance` | PASS | run `2026-03-05-tier1-01`: `charge consumed for adamant_stance` |
-| `broker_focus` | UNKNOWN | not explicitly tracked in current status docs |
-| `broker_punk_rage` | UNKNOWN | not explicitly tracked in current status docs |
+| `broker_focus` | PASS | run `2026-12-03-tower-autopilot-dlc-classes` (Hive Scum 2): 9/9 `charge consumed for broker_ability_focus_improved` |
+| `broker_punk_rage` | PASS | run `2026-12-03-tower-autopilot-dlc-classes`: 9/9 (Hive Scum 2) and 8 (Skitarii 2) `charge consumed for broker_ability_punk_rage` |
+| `cryptic_discharge` | PASS | run `2026-12-03-tower-autopilot-dlc-classes`: 8 (Skitarii 1) and 12 (Skitarii 2) `charge consumed for cryptic_discharge` |
+| `cryptic_precision_stance` | PASS | run `2026-12-03-tower-autopilot-dlc-classes-3`: 5 queued, 5 consumed; re-press guard held 8 times. No shipped template; run 3 used a temporary `cryptic_stance` template |
 
 ### Tier 2 (`#1`)
 
@@ -1597,7 +1724,8 @@ Legend: `PASS` = repeated successful evidence in logs and in-game effect, `PARTI
 | `zealot_relic` | PASS | run `2026-03-07-tier3-final`: 2 consumes, 0 failures, 100% rate |
 | `psyker_force_field*` | PASS | run `2026-03-07-tier3-final`: 1 consume, 0 failures, 100% rate |
 | `adamant_area_buff_drone` | PASS | run `2026-03-07-tier3-final`: 5 consumes, 0 failures, 100% rate |
-| `broker_ability_stimm_field` | PARTIAL | DLC not owned in current environment, so no maintainer-run validation. Nexus report by Skieppy on 2026-05-20 for v1.2.1 crashed in vanilla `proximity_broker_stimm_field.lua` linger cleanup after a Solo Play death with a Hive Scum Stimm Field bot; this strongly implies the deployable reached engine-side proximity/buff handling, but no BetterBots `fallback item queued` / charge-consume log was provided. |
+| `broker_ability_stimm_field` | PASS | runs `2026-12-03-tower-autopilot-dlc-classes` and `-3`: 10/10 (Hive Scum 2), 12/12 (Skitarii 1) and 5/5 (run 3) queued and consumed. Earlier: Nexus report by Skieppy on 2026-05-20 for v1.2.1 crashed in vanilla `proximity_broker_stimm_field.lua` linger cleanup after a Solo Play death with a Hive Scum Stimm Field bot. |
+| `cryptic_chordclaw` | PASS | runs `2026-12-03-tower-autopilot-dlc-classes` and `-3`: 18/18 (Skitarii 1), 16/16 (Skitarii 2) and 10/10 (run 3) `wield` → `instant_ability_use`, all consumed |
 
 ### Heuristic Validation (post-refactor, #2)
 
@@ -1618,8 +1746,10 @@ Legend: `PASS` = activated with correct rule + holds observed, `UNTESTED` = not 
 | `_can_activate_adamant_stance` | `adamant_stance` | PASS | H-03 | 2 consumes; `low_toughness` (1), `block_safe_state` (20), `stance_hold` (27). |
 | `_can_activate_adamant_charge` | `adamant_charge` | PASS | H-03 | 6 consumes; `block_target_too_close` (3), `charge_hold` (1). |
 | `_can_activate_adamant_shout` | `adamant_shout` | N/A | — | not player-facing |
-| `_can_activate_broker_focus` | `broker_focus` | UNTESTED | — | Hive Scum DLC not owned |
-| `_can_activate_broker_rage` | `broker_punk_rage` | UNTESTED | — | Hive Scum DLC not owned |
+| `_can_activate_broker_focus` | `broker_focus` | PASS | 2026-12-03 Hive Scum 2 | 9 consumes; `broker_focus_density` (2), `broker_focus_low_toughness` (2), `broker_focus_ranged_pressure` (2), plus 3 testing-preset overrides of `broker_focus_hold` |
+| `_can_activate_broker_rage` | `broker_punk_rage` | PASS | 2026-12-03 Hive Scum 2, Skitarii 2 | 9 + 8 consumes; `broker_rage_melee_pressure` (5 + 5), `broker_rage_elite_pressure` (2 + 3), `broker_rage_low_toughness` (2 + 0) |
+| `_can_activate_cryptic_discharge` | `cryptic_discharge` | PASS | 2026-12-03 Skitarii 1, Skitarii 2 | 8 + 12 consumes; `cryptic_discharge_full_crowd` (4 + 5), `cryptic_discharge_full_elite` (2 + 6), plus 2 + 1 testing-preset overrides of `cryptic_discharge_hold` |
+| `_can_activate_cryptic_precision_stance` | `cryptic_precision_stance` | PARTIAL | 2026-12-03 run 3 | 5 consumes, all testing-preset overrides of `cryptic_precision_stance_hold` (`testing_profile_priority` 4, `testing_profile_crowd` 1); `cryptic_precision_stance_block_melee_pressure` (6) holds; re-press guard held 8 times. No balanced-preset activation yet. |
 
 ### Item Heuristic Validation (#3)
 
@@ -1630,7 +1760,8 @@ Legend: `PASS` = activated with correct rule + holds observed, `UNTESTED` = not 
 | `_can_activate_zealot_relic` | `zealot_relic` | PASS | 2026-03-07-tier3-final | 2 consumes; `self_critical` observed (toughness-gated activation) |
 | `_can_activate_force_field` | `psyker_force_field*` | PASS | 2026-03-07-tier3-final | 1 consume; activated under combat pressure |
 | `_can_activate_drone` | `adamant_area_buff_drone` | PASS | 2026-03-07-tier3-final | 5 consumes; activated reliably in combat |
-| `_can_activate_stimm_field` | `broker_ability_stimm_field` | PARTIAL | Nexus report 2026-05-20 | Community crash report implies Stimm Field deployable existed and entered vanilla proximity/buff cleanup; no BetterBots debug/event log, so heuristic rule and charge-consume confirmation remain unverified. |
+| `_can_activate_stimm_field` | `broker_ability_stimm_field` | PARTIAL | 2026-12-03 Hive Scum 2, Skitarii 1, run 3 | 27 consumes, every one a testing-preset override of `stimm_hold` (`testing_profile_priority` / `testing_profile_crowd`). The item path is validated; no balanced-preset Stimm Supply rule has fired yet. |
+| `_can_activate_cryptic_chordclaw` | `cryptic_chordclaw` | PASS | 2026-12-03 Skitarii 1, Skitarii 2 | 18 + 16 consumes; `cryptic_chordclaw_priority_target`, `cryptic_chordclaw_chain`, plus testing-preset overrides of `cryptic_chordclaw_hold` |
 
 ### M5 Batch Validation (2026-03-11)
 
@@ -1722,13 +1853,12 @@ Conclusion:
 - Batch overall: ready for merge except whistle (can ship independently).
 ```
 
-**Template heuristic summary: 12/13 PASS, 1 N/A, 2 Hive Scum DLC-blocked.**
-**Item heuristic summary: 3/3 testable PASS, 1 Hive Scum DLC-blocked.**
+**Template heuristic summary: 15/17 PASS, 1 N/A, 1 PARTIAL (Precision Stance fired only through testing-preset overrides).** Hive Scum and Skitarii rows from the 2026-12-03 DLC runs.
+**Item heuristic summary: 4/5 PASS, 1 PARTIAL (Stimm Supply fired only through testing-preset overrides).**
 
 **Remaining validation runs needed:**
 
-1. **Run H-04** (optional, Hive Scum DLC-gated): Hive Scum (Focus) + Hive Scum (Rage)
-   - Covers: `broker_focus`, `broker_punk_rage`
+1. **DLC follow-ups**: inject-ally servo-skull order with a downed ally, Arc Grenade, Force Field, and Stimm Supply and Precision Stance on the balanced preset
 
 ## dev/m5-batch2 Test Plan
 

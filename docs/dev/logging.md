@@ -262,6 +262,8 @@ The following were removed/throttled to reduce chat spam during testing:
 - `Could not find matching input_sequence for queued action_input ...` in the engine console log:
   - BetterBots queued an input the current weapon template no longer defines; the engine drops it silently. `make patch-check` should have caught a literal one (see `docs/dev/debugging.md`).
   - do not blame the gravity-aware aim path unless the log first reaches `grenade wield confirmed, waiting for aim` and then starts emitting `grenade aim ballistic for <grenade>` / `grenade aim flat fallback for <grenade>`.
+- `ERROR [WorldLevelDespawnManager] Unregistering orphaned unit [Unit '#ID[74520a188ed5e821]']` at level teardown, once per Boom Bringer shot:
+  - vanilla and harmless. `#ID[74520a188ed5e821]` is `content/weapons/player/ranged/missile_launcher/launcher_prop/launcher_prop`, the discarded launcher that `MissileLauncherEffects._spawn_prop` spawns untracked on unwield after a shot (`missile_launcher_effects.lua:24-53`). Teardown deletes it right after logging it (`world_level_despawn_manager.lua:177-190`).
 
 ## Writing debug logging for new features
 

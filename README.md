@@ -14,7 +14,7 @@ A [DMF](https://github.com/Darktide-Mod-Framework/Darktide-Mod-Framework) mod th
 - **Primary maintainer is stepping back.** The project is stable and feature-complete against its original scope. Issues, PRs, and forks are welcome; review cadence will be best-effort.
 - **Post-1.0 scope is open-ended.** Items in the "may never ship" bucket (utility scoring, user-authored profiles, Tier 3 revive cover, grenade tactical evaluator) are good entry points for new contributors who want to pick up significant work.
 - **Active validation gaps** (none block v1.1.0, but they remain open):
-  - Hive Scum abilities and blitzes — implemented but DLC-blocked for the maintainer; relies on community reports
+  - Hive Scum and Skitarii (#8, #113): bot templates and dedicated Skitarii support sit on `dev/dlc-classes`, unreleased. In my test runs the bots used Desperado, Rampage!, Stimm Supply, Blinder, Chem Grenades, the Boom Bringer, the Cartel Special, Voltaic Emitter, Precision Stance, Chordclaw Strike and the servo-skull flamer. Not seen in game yet: the servo-skull injecting a downed ally, Arc Grenades and the Force Field. Servo-skull objective hacking (#114) isn't supported.
   - Some broad post-1.0 follow-ups remain open by design. The core post-v1 validation items for daemonhost avoidance, scripted scenarios, hazard avoidance, revive priority, and the perf cap have live evidence and are closed.
 
 ## Project orientation
@@ -311,6 +311,7 @@ docs/                             # Architecture, class refs, status, roadmap, v
 - [Ogryn](docs/classes/ogryn.md) · [Tactics](docs/classes/ogryn-tactics.md)
 - [Arbites](docs/classes/arbites.md) (DLC) · [Tactics](docs/classes/arbites-tactics.md)
 - [Hive Scum](docs/classes/hive-scum.md) (DLC) · [Tactics](docs/classes/hive-scum-tactics.md)
+- [Skitarii](docs/classes/skitarii.md) (DLC) · [Tactics](docs/classes/skitarii-tactics.md)
 
 ## Gotchas
 
@@ -330,7 +331,7 @@ See [CONTRIBUTING.md](.github/CONTRIBUTING.md) for contributor-side process note
 **Good entry points for new contributors:**
 
 - Pick up a [post-1.0 issue](https://github.com/hummat/BetterBots/issues?q=is%3Aopen+label%3Apost-1.0) if you want significant work. The bucket is explicitly open-ended.
-- Hive Scum validation — if you own the DLC, run a Solo Play session with a Hive Scum bot and report back.
+- DLC class gaps: a Solo Play log where a Skitarius bot's servo-skull injects a downed ally, or where a bot throws Arc Grenades or raises the Force Field.
 - Performance — re-check the v1.0 target (median ≤125 µs/bot/frame, no single run > 140) if new runtime logs exceed the bar again.
 
 **Review cadence:** best-effort. Forks are fine. If activity resumes, it will show up in `docs/dev/status.md`.

@@ -255,7 +255,7 @@ Use this as the execution map, not as a replacement for issue acceptance criteri
 | R9 | `#41` Weapon/enemy-aware ranged behavior | Implement slices | High potential but broad. Keep family-scoped after perf/harness; avoid a general fire-control rewrite. |
 | R10 | `#107` Barrel avoidance | Closed | Closed from `console-2026-05-02-14.33.58...`: `hazard_prop triggered`, `aoe_threat accepted`, `aoe_threat consumed`, and `movement safety blocked` markers proved the hazard/movement path. |
 
-Lower ROI for now: `#80` and `#22` are architectural follow-ups; `#86` is cool but less important than revive priority work already closed under `#108`; broad `#24`, `#28`, and `#84` carry support and UX burden; `#8` is DLC-gated.
+Lower ROI for now: `#80` and `#22` are architectural follow-ups; `#86` is cool but less important than revive priority work already closed under `#108`; broad `#24`, `#28`, and `#84` carry support and UX burden.
 
 **Broad-scope cuts (scope-exit, captured under parent issues):**
 
@@ -265,11 +265,12 @@ Lower ROI for now: `#80` and `#22` are architectural follow-ups; `#86` is cool b
 - Broad `#92`: replace the provisional Crusher rear-arc proxy with a rig-verified node or stronger live evidence
 - Keystone/build extensions beyond the current shipped batch: deeper Scrier's Gaze vent logic, Broker Chemical Dependency / Adrenaline Junkie, Ogryn Carapace Armor stack mgmt, broader Veteran specialization coverage, and any future Brain Burst proc-cooldown-aware follow-up beyond the shipped `psyker_smite_on_hit` de-prioritization carve-out
 
-### Validation-gated — slot into any batch when testable
+### Validation open — slot into any batch when testable
 
-| # | Issue | Blocker |
-|---|-------|---------|
-| 8 | Hive Scum ability support | DLC-blocked (Hive Scum / `broker` archetype not owned) |
+| # | Issue | Remaining |
+|---|-------|-----------|
+| 8 | Hive Scum ability support | All abilities, blitzes and the Cartel Special validated 2026-12-03 on `dev/dlc-classes` (unreleased), including the Boom Bringer charge line and the Stimm Lab-scaled recharge. Open: Stimm Supply on the balanced preset (every cast so far was a testing-preset override). |
+| 113 | Dedicated Skitarii support | Voltaic Emitter, Precision Stance, Chordclaw Strike, the flamer servo-skull order and the base skull order validated 2026-12-03 on `dev/dlc-classes` (unreleased). Open: inject-ally skull order, Arc Grenade, Force Field, Precision Stance on the balanced preset. |
 
 ## September 2026 Nexus follow-ups
 
@@ -279,7 +280,7 @@ not shipped behavior changes.
 | # | Scope | Next evidence |
 |---|-------|---------------|
 | 13 | Arbites charge report | Fresh mission log, versions, Break the Line build and settings; distinguish heuristic holds from nav rejection and failed execution. |
-| 113 | Dedicated Skitarii support | Audit combat/blitz variants and validate each supported path; existing generic activation is not class-wide validation. |
+| 113 | Dedicated Skitarii support | Implemented on `dev/dlc-classes`; remaining validation under "Validation open" above. |
 | 114 | Servo-skull objective hacking | Test bot-owned command routing through the engine decoding/hacking path, separately from combat support. |
 | 115 | Longer ranged engagements | Identify the blocking selection, follow, or firing decision before choosing a setting. |
 | 28 | Four-person team with DLC profiles | Archive question resolved: uncheck Tertium 7's **Enable 4 bots**; profile assignment remains active. Source/hook verification only; broader profile-management proposal stays open. |

@@ -24,6 +24,8 @@ BetterBots opens that system back up and adds the missing decision logic around 
 
 Bots can use the full combat-ability set for Veteran, Zealot, Psyker, Ogryn, Arbites, and Hive Scum. The same goes for the grenade/blitz slot: frags, kraks, smoke, fire, shock grenades, Ogryn rocks and clusters, Zealot knives, Psyker Assail/Smite/Chain Lightning, Arbites whistle/mine, and the Hive Scum tools.
 
+The next version adds Skitarii. Skitarius bots use Voltaic Emitter, Chordclaw Strike and Precision Stance, throw Arc Grenades, raise the Force Field, and send their servo-skull to flame a target or inject a downed ally. I have also run Hive Scum bots in my own test missions now, and they use Desperado, Rampage!, Stimm Supply, their blitzes, and the Cartel Special.
+
 The important bit is that they do not just fire everything on cooldown. Abilities have per-class rules: shouts get used under pressure, charges are aimed toward useful targets or rescues, shields and relics are treated as defensive tools, and team cooldowns are staggered so three bots do not spend overlapping abilities at the same moment.
 
 [b]Combat behavior[/b]
@@ -47,7 +49,7 @@ This is conservative on purpose. I would rather have bots miss a marginal pickup
 
 [b]Bot profiles[/b]
 
-With [url=https://www.nexusmods.com/warhammer40kdarktide/mods/725]Tertium 6[/url], BetterBots can run class-diverse bot squads with bot-optimized loadouts, talents, blessings, and curios. The built-in BetterBots profiles cover the original four classes and Arbites: Psyker comes in a regular and a Telekine Dome build, and Arbites comes as a Break the Line charge build or a Nuncio-Aquila drone build, each with its Cyber-Mastiff. Hive Scum bots come from your own Tertium 6 profiles. The defaults are meant to be durable, low-maintenance builds that bots can actually pilot.
+With [url=https://www.nexusmods.com/warhammer40kdarktide/mods/725]Tertium 6[/url], BetterBots can run class-diverse bot squads with bot-optimized loadouts, talents, blessings, and curios. The built-in BetterBots profiles cover the original four classes and Arbites: Psyker comes in a regular and a Telekine Dome build, and Arbites comes as a Break the Line charge build or a Nuncio-Aquila drone build, each with its Cyber-Mastiff. Hive Scum bots come from your own Tertium 6 profiles for now. The next version adds two Hive Scum builds (Rampage! with Chem Grenades, Stimm Supply with the Boom Bringer) and two Skitarii builds (Voltaic Emitter or Chordclaw Strike, each with a servo-skull). The defaults are meant to be durable, low-maintenance builds that bots can actually pilot.
 
 Advanced users can edit BetterBots profiles manually. The guide is here: [url=https://github.com/hummat/BetterBots/blob/main/docs/bot/custom-profiles.md]Custom Bot Profiles[/url]. It is source editing, not an in-game editor or preset browser, so copy exact strings from the reference tables if you go down that road.
 
@@ -166,7 +168,8 @@ Darktide disables mods after game updates. If the mod suddenly stops loading aft
 [size=3][b]Known limits[/b][/size]
 
 [list]
-[*]Hive Scum support is implemented but not validated by me in-game because I do not own the DLC. Reports are useful.
+[*]I have not tested Hive Scum in game on the current release. For the next version I ran Hive Scum and Skitarii bots through test missions, and most of their abilities and blitzes worked. Not seen yet: the servo-skull injecting a downed ally (nobody went down), Arc Grenades, and the Force Field.
+[*]Skitarius bots do not use their servo-skull to hack objectives.
 [*]Item-style abilities such as Zealot relic, Psyker Force Field, Arbites Cyber-Mastiff, and Hive Scum Stimm Supply use wield/use/unwield sequences. Darktide patches can break those paths until the mod is updated.
 [*]Bots do not rescue teammates who have died and respawned tied up. Darktide filters those teammates out before its rescue logic runs, and BetterBots does not patch that path yet. Ordinary revives, net removal, and ledge rescues are separate and still supported.
 [*]Bots are still bots. They do not animation-cancel, dodge, aim, or manage risk like a strong human player. The goal is better Solo Play support, not human-level play.

@@ -237,11 +237,12 @@ The BT already has nodes for `activate_combat_ability` and `activate_grenade_abi
 | Tier | Status | Examples | What's needed |
 |------|--------|----------|---------------|
 | 1 | Validated | Veteran Stance/Stealth, Psyker Stance, Ogryn Gunlugger, Arbites Stance | Queued by `ability_queue.lua` (Veteran via mod-owned metadata) |
-| 1 | Untested (Hive Scum DLC) | Broker Focus/Rage | Queued by `ability_queue.lua` — Hive Scum DLC not owned |
+| 1 | Validated | Hive Scum Desperado/Rampage!, Skitarii Voltaic Emitter/Precision Stance | Queued by `ability_queue.lua`; validated 2026-12-03 on `dev/dlc-classes` (Precision Stance on a temporary template; no shipped template carries it) |
 | 2 | Validated | Zealot Dash/Invisibility, Ogryn Charge/Taunt, Psyker Shout, Arbites Charge | Meta_data injection + `ability_queue.lua` |
 | 3 | Validated | Zealot Relic, Psyker Force Field, Arbites Drone | Item-based fallback (wield/use/unwield sequence). Drone crash guard for #50 validated in a 2026-03-13 Arbites stress run. |
-| 3 | Blocked (Hive Scum DLC) | Hive Scum Stimm Field | Item-based, Hive Scum DLC not owned |
+| 3 | Validated | Hive Scum Stimm Supply, Skitarii Chordclaw Strike | Item-based fallback; validated 2026-12-03 on `dev/dlc-classes` |
 | 3 | Validated | Standard grenades, Psyker Smite/Assail/Chain Lightning, knives, whistle, mines | Grenade/blitz fallback + per-grenade heuristics |
+| 3 | Validated | Hive Scum Blinder/Chem Grenade/Boom Bringer/Cartel Special, Skitarii flamer and base servo-skull orders | Grenade fallback, `pocketable_pickup.lua`, `servo_skull_order.lua`; validated 2026-12-03. Inject-ally order, Arc Grenade and Force Field not yet seen in game |
 
 ### Decompiled source repo (Aussiemon/Darktide-Source-Code)
 
