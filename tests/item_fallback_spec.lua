@@ -1,6 +1,7 @@
 local test_helper = require("tests.test_helper")
 
 local ItemProfiles = dofile("scripts/mods/BetterBots/item_profiles.lua")
+local CombatAbilityIdentity = dofile("scripts/mods/BetterBots/combat_ability_identity.lua")
 local ItemFallback = dofile("scripts/mods/BetterBots/item_fallback.lua")
 
 local _mock_time = 10
@@ -162,6 +163,7 @@ local function reset()
 			return 5
 		end,
 		item_profiles = ItemProfiles,
+		combat_ability_identity = CombatAbilityIdentity,
 	})
 
 	ItemFallback.wire({
@@ -529,6 +531,120 @@ describe("item_fallback", function()
 		tick(0.01)
 		assert.is_nil(state.item_stage)
 		assert.equals(1, state.item_profile_index_by_key["broker_ability_stimm_field:broker_stimm_field"])
+	end)
+
+	describe("Chordclaw", function()
+		-- cryptic_abilities.lua:142-155: the ability carries both an ability template and the
+		-- transonic claw item.
+		local function make_chordclaw()
+			return {
+				name = "cryptic_chordclaw",
+				ability_template = "cryptic_chordclaw",
+				inventory_item_name = "content/items/weapons/player/melee/transonic_claw_p1_m1",
+			}
+		end
+
+		-- Mirrors the cryptic_transonic_claw.lua:41-117 action_inputs the profiles use.
+		local function install_claw_template()
+			_weapon_templates.cryptic_transonic_claw = {
+				action_inputs = {
+					instant_ability_use = {},
+					lunge_aim_end = {},
+					unwield_to_previous = {},
+					wield = {},
+				},
+			}
+		end
+
+		local function make_tick(state, combat_ability)
+			return function(dt)
+				_mock_time = _mock_time + dt
+				ItemFallback.try_queue_item(
+					unit,
+					mock_unit_data_extension,
+					mock_ability_extension,
+					state,
+					_mock_time,
+					combat_ability,
+					{}
+				)
+			end
+		end
+
+		it("wields the claw, strikes with instant_ability_use and lets the claw exit on its own", function()
+			-- action_wield chains instant_ability_use -> action_instant_use -> the activation that
+			-- spends the charge (cryptic_transonic_claw.lua:355-369, :457-511); attack_chain_end
+			-- then unwields to the previous slot.
+			local state = {}
+			_fallback_state_by_unit[unit] = state
+			install_claw_template()
+			local tick = make_tick(state, make_chordclaw())
+
+			tick(0)
+			assert.same(
+				{ component = "weapon_action", input = "wield", raw_input = "combat_ability_pressed" },
+				_queued_inputs[1]
+			)
+
+			_inventory_component.wielded_slot = "slot_combat_ability"
+			_weapon_action_component.template_name = "cryptic_transonic_claw"
+			tick(0.05)
+			assert.equals("chordclaw_instant", state.item_profile_name)
+			assert.equals("instant_ability_use", _queued_inputs[#_queued_inputs].input)
+			assert.equals("waiting_unwield", state.item_stage)
+
+			local locked, locked_ability, reason = ItemFallback.should_lock_weapon_switch(unit)
+			assert.is_true(locked)
+			assert.equals("cryptic_chordclaw", locked_ability)
+			assert.equals("sequence", reason)
+
+			_last_charge_event_by_unit[unit] = { ability_name = "cryptic_chordclaw", fixed_t = _mock_time + 0.1 }
+			tick(0.1)
+			assert.is_false(ItemFallback.should_lock_weapon_switch(unit))
+
+			local queued_before_exit = #_queued_inputs
+			_inventory_component.wielded_slot = "slot_primary"
+			_weapon_action_component.template_name = "dummy_primary"
+			tick(1.0)
+			assert.equals("waiting_charge_confirmation", state.item_stage)
+			assert.equals(queued_before_exit, #_queued_inputs)
+			tick(0.01)
+			assert.is_nil(state.item_stage)
+		end)
+
+		it("unwields a claw stuck in lunge aim and retries with lunge_aim_end", function()
+			-- A missed instant window leaves action_lunge_aim running until lunge_aim_end
+			-- (cryptic_transonic_claw.lua:371-409).
+			local state = {}
+			_fallback_state_by_unit[unit] = state
+			install_claw_template()
+			local tick = make_tick(state, make_chordclaw())
+
+			tick(0)
+			_inventory_component.wielded_slot = "slot_combat_ability"
+			_weapon_action_component.template_name = "cryptic_transonic_claw"
+			tick(0.05)
+			assert.equals("chordclaw_instant", state.item_profile_name)
+
+			tick(2.0)
+			assert.equals("unwield_to_previous", _queued_inputs[#_queued_inputs].input)
+			assert.equals("waiting_charge_confirmation", state.item_stage)
+
+			_inventory_component.wielded_slot = "slot_primary"
+			_weapon_action_component.template_name = "dummy_primary"
+			tick(1.5)
+			assert.is_nil(state.item_stage)
+
+			tick(1.0)
+			assert.equals("wield", _queued_inputs[#_queued_inputs].input)
+			_inventory_component.wielded_slot = "slot_combat_ability"
+			_weapon_action_component.template_name = "cryptic_transonic_claw"
+			tick(0.05)
+			assert.equals("chordclaw_charge", state.item_profile_name)
+			assert.equals("waiting_start", state.item_stage)
+			tick(0.25)
+			assert.equals("lunge_aim_end", _queued_inputs[#_queued_inputs].input)
+		end)
 	end)
 
 	it("does not queue its own unwield after the engine exits a confirmed force-field cast", function()

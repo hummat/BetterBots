@@ -16,6 +16,11 @@ local LOCK_WEAPON_SWITCH_DURING_ITEM_SEQUENCE = {
 	-- place_deployable window cancels the placement
 	-- (equipment/weapon_templates/combat_abilities/broker_stimm_field.lua:102-136).
 	broker_ability_stimm_field = true,
+	-- Chordclaw: the lock covers wield -> strike until the activation spends the charge
+	-- (action_cryptic_chordclaw_activation.lua:36). No active lock: combat_ability.active
+	-- stays set until the claw leaves slot_combat_ability (cryptic_buff_templates.lua:930-944),
+	-- so an active lock would redirect the claw's own unwield_to_previous back into it.
+	cryptic_chordclaw = true,
 }
 
 local ITEM_SEQUENCE_PROFILES = {
@@ -76,6 +81,28 @@ local ITEM_SEQUENCE_PROFILES = {
 		unwield_delay = 1.1,
 		charge_confirm_timeout = 2.0,
 	},
+	-- Transonic claw (cryptic_transonic_claw.lua): action_wield chains instant_ability_use
+	-- -> action_instant_use -> cryptic_chordclaw_activation (:355-369, :457-511), which
+	-- spends the charge and strikes; the weapon then exits on its own through
+	-- attack_chain_end -> unwield_to_previous. Missing the 0.21 s wield window leaves the
+	-- claw in action_lunge_aim until lunge_aim_end (:371-409), the second profile.
+	-- unwield_to_previous only fires if the claw is still out after unwield_delay.
+	chordclaw_instant = {
+		required_inputs = { "instant_ability_use", "unwield_to_previous" },
+		start_input = "instant_ability_use",
+		start_delay_after_wield = 0,
+		unwield_input = "unwield_to_previous",
+		unwield_delay = 2.0,
+		charge_confirm_timeout = 1.5,
+	},
+	chordclaw_charge = {
+		required_inputs = { "lunge_aim_end", "unwield_to_previous" },
+		start_input = "lunge_aim_end",
+		start_delay_after_wield = 0.25,
+		unwield_input = "unwield_to_previous",
+		unwield_delay = 2.0,
+		charge_confirm_timeout = 1.5,
+	},
 }
 
 local ITEM_DEFAULT_PROFILE_ORDER = {
@@ -94,6 +121,7 @@ local ITEM_PROFILE_ORDER_BY_ABILITY = {
 	psyker_force_field_dome = { "force_field_regular", "force_field_instant" },
 	adamant_area_buff_drone = { "drone_regular", "drone_instant" },
 	broker_ability_stimm_field = { "press_release" },
+	cryptic_chordclaw = { "chordclaw_instant", "chordclaw_charge" },
 }
 
 local function ordered_profile_ids(ability_name)

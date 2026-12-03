@@ -35,12 +35,15 @@ local CATEGORY_SETTING_BY_SEMANTIC_KEY = {
 	adamant_stance = "enable_stances",
 	broker_focus = "enable_stances",
 	broker_punk_rage = "enable_stances",
+	cryptic_precision_stance = "enable_stances",
 	zealot_dash = "enable_charges",
 	ogryn_charge = "enable_charges",
 	adamant_charge = "enable_charges",
 	psyker_shout = "enable_shouts",
 	ogryn_taunt_shout = "enable_shouts",
 	adamant_shout = "enable_shouts",
+	cryptic_discharge_base = "enable_shouts",
+	cryptic_discharge = "enable_shouts",
 	veteran_stealth_combat_ability = "enable_stealth",
 	zealot_invisibility = "enable_stealth",
 }
@@ -53,6 +56,8 @@ local REVIVE_DEFENSIVE_BY_SEMANTIC_KEY = {
 	zealot_invisibility = true,
 	veteran_stealth_combat_ability = true,
 	veteran_combat_ability_shout = true,
+	cryptic_discharge_base = true,
+	cryptic_discharge = true,
 }
 
 -- Keyed by semantic key: the ability template name, or the veteran split key.
@@ -61,9 +66,17 @@ local TEAM_COOLDOWN_CATEGORY_BY_SEMANTIC_KEY = {
 	adamant_shout = "taunt",
 	psyker_shout = "aoe_shout",
 	veteran_combat_ability_shout = "aoe_shout",
+	cryptic_discharge_base = "aoe_shout",
+	cryptic_discharge = "aoe_shout",
 	zealot_dash = "dash",
 	ogryn_charge = "dash",
 	adamant_charge = "dash",
+}
+
+-- Templates gated outside the category map: Chordclaw has an ability template but runs
+-- through the item fallback under its own enable_chordclaw toggle (settings.lua).
+local ITEM_DRIVEN_TEMPLATES = {
+	cryptic_chordclaw = true,
 }
 
 local function _combat_ability(ability_extension)
@@ -117,6 +130,9 @@ local function _is_known_template(template_name)
 		return true
 	end
 	if REVIVE_DEFENSIVE_BY_SEMANTIC_KEY[template_name] then
+		return true
+	end
+	if ITEM_DRIVEN_TEMPLATES[template_name] then
 		return true
 	end
 	return false
@@ -226,6 +242,12 @@ end
 function M.team_cooldown_category(identity_or_key)
 	local semantic_key = type(identity_or_key) == "table" and identity_or_key.semantic_key or identity_or_key
 	return TEAM_COOLDOWN_CATEGORY_BY_SEMANTIC_KEY[semantic_key]
+end
+
+-- Template-bearing combat abilities whose charge is spent only by their item's weapon
+-- actions, so ability_queue routes them to the item fallback instead of the template path.
+function M.is_item_driven_template(template_name)
+	return ITEM_DRIVEN_TEMPLATES[template_name] == true
 end
 
 return M

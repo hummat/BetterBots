@@ -207,6 +207,7 @@ scripts/mods/BetterBots/          # Mod source
   heuristics_ogryn.lua            #   Ogryn ability heuristics
   heuristics_arbites.lua          #   Arbites ability heuristics
   heuristics_hive_scum.lua        #   Hive Scum ability heuristics
+  heuristics_skitarii.lua         #   Skitarii ability heuristics
   heuristics_grenade.lua          #   Grenade/blitz tactical evaluators
   meta_data.lua                   #   ability_meta_data injection at load time
   gestalt_injector.lua            #   Default bot_gestalts injection for ADS-capable profiles

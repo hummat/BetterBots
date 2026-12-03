@@ -19,6 +19,7 @@ local CATEGORY_STANCES = {
 	adamant_stance = true,
 	broker_focus = true,
 	broker_punk_rage = true,
+	cryptic_precision_stance = true,
 }
 
 local CATEGORY_CHARGES = {
@@ -31,6 +32,8 @@ local CATEGORY_SHOUTS = {
 	psyker_shout = true,
 	ogryn_taunt_shout = true,
 	adamant_shout = true,
+	cryptic_discharge_base = true,
+	cryptic_discharge = true,
 }
 
 local CATEGORY_STEALTH = {
@@ -53,6 +56,11 @@ local DEPLOYABLE_ITEMS = {
 	psyker_force_field_dome = true,
 	adamant_area_buff_drone = true,
 	broker_ability_stimm_field = true,
+}
+
+-- Item abilities with their own toggle instead of enable_deployables: ability_name → feature_name
+local ITEM_ABILITY_FEATURES = {
+	cryptic_chordclaw = "chordclaw",
 }
 
 -- Blitz sub-toggles under the enable_grenades master switch: grenade_name → feature_name
@@ -83,6 +91,7 @@ local FEATURE_GATES = {
 	charge_nav_validation = "enable_charge_nav_validation",
 	hazard_movement_avoidance = "enable_hazard_movement_avoidance",
 	servo_skull_order = "enable_servo_skull_order",
+	chordclaw = "enable_chordclaw",
 }
 
 -- Preset system
@@ -110,6 +119,7 @@ M.DEFAULTS = {
 	enable_deployables = true,
 	enable_grenades = true,
 	enable_servo_skull_order = true,
+	enable_chordclaw = true,
 	behavior_profile = "balanced",
 	enable_pinging = true,
 	enable_poxburster = true,
@@ -670,6 +680,11 @@ end
 function M.is_item_ability_enabled(ability_name)
 	if DEPLOYABLE_ITEMS[ability_name] then
 		return _setting_enabled("enable_deployables")
+	end
+
+	local feature_name = ITEM_ABILITY_FEATURES[ability_name]
+	if feature_name then
+		return M.is_feature_enabled(feature_name)
 	end
 
 	return true

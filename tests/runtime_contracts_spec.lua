@@ -2,6 +2,7 @@ local test_helper = require("tests.test_helper")
 
 local ChargeTracker = dofile("scripts/mods/BetterBots/charge_tracker.lua")
 local ItemProfiles = dofile("scripts/mods/BetterBots/item_profiles.lua")
+local CombatAbilityIdentity = dofile("scripts/mods/BetterBots/combat_ability_identity.lua")
 local ItemFallback = dofile("scripts/mods/BetterBots/item_fallback.lua")
 
 describe("runtime contracts", function()
@@ -107,6 +108,7 @@ describe("runtime contracts", function()
 				return 1
 			end,
 			item_profiles = ItemProfiles,
+			combat_ability_identity = CombatAbilityIdentity,
 		})
 
 		ItemFallback.schedule_retry = function(unit, fixed_t, retry_delay_s)

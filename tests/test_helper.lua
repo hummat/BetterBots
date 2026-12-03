@@ -37,6 +37,8 @@ function M.make_context(overrides)
 		health_pct = 1,
 		toughness_pct = 1,
 		peril_pct = nil,
+		combat_ability_active = false,
+		combat_ability_charges = nil,
 		target_enemy = nil,
 		current_weapon_template_name = nil,
 		target_breed_name = nil,
@@ -150,6 +152,7 @@ function M.make_split_heuristics_deps(overrides)
 		ogryn_module = dofile("scripts/mods/BetterBots/heuristics_ogryn.lua"),
 		arbites_module = dofile("scripts/mods/BetterBots/heuristics_arbites.lua"),
 		hive_scum_module = dofile("scripts/mods/BetterBots/heuristics_hive_scum.lua"),
+		skitarii_module = dofile("scripts/mods/BetterBots/heuristics_skitarii.lua"),
 		grenade_module = dofile("scripts/mods/BetterBots/heuristics_grenade.lua"),
 		is_daemonhost_avoidance_enabled = function()
 			return true

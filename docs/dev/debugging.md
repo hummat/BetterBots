@@ -164,6 +164,9 @@ tail -f "<path>/console_logs/console-*.log" | grep --line-buffered "BetterBots\|
 | `companion tag skipped for archetype cryptic` | A Skitarii bot with a live servo-skull reached the companion tag; the Arbites `enemy_companion_target` order is gated to `adamant`, so it was skipped and the bot pings normally instead. Key: `companion_tag:wrong_archetype:<unit>` (#113) |
 | `grenade held cryptic_servo_skull_order (… rule=cryptic_servo_skull_order_unsupported …)` / `grenade held cryptic_servo_skull_order_base_inactive (… rule=cryptic_servo_skull_order_inactive_passive …)` | Skitarii blitz variants BetterBots holds on purpose (targeted full order; passive 0-charge order). Expected; they should never show as `unsupported grenade template`. Key: `grenade_decision_block:<grenade>:<unit>` (#113) |
 | `ability blitz complete (charge confirmed) (component=grenade_ability_action, template=cryptic_force_field …)` | One-press Skitarii blitz (`cryptic_force_field`, `cryptic_servo_skull_order_base`) spent its charge; `(timeout)` means the press did not start the action within 3 s. Key: `grenade_ability_complete:<unit>` (#113) |
+| `fallback held cryptic_precision_stance (already active; re-press would end it)` | The Precision Stance is running; pressing it again would toggle it off, so the template path skips it. Key: `stance_active:<template>:<unit>` (#113) |
+| `precision stance active, kept ranged target type over melee` / `precision stance yields to melee under immediate pressure` | Target-type retention while the stance runs: the stance ends on any slot but `slot_secondary`, so BetterBots holds the ranged target type unless an enemy is inside the immediate-pressure distance. Keys: `stance_keep_ranged:<unit>`, `stance_melee_pressure:<unit>` (#113) |
+| `fallback item queued cryptic_chordclaw input=instant_ability_use` / `… input=lunge_aim_end` | The Chordclaw takes the item path (`chordclaw_instant`, then `chordclaw_charge` after a confirm timeout). The charge event on `cryptic_chordclaw` confirms the strike; the claw unwields itself afterwards (#113) |
 | `ranged suppressed (daemonhost nearby)` | Close-range daemonhost safety gate fired; bot was inside the tight daemonhost combat radius and refused ranged fire (`#17`). Mixed-target melee is still allowed; direct dormant daemonhost targets still log `melee suppressed (target is dormant daemonhost...)`. |
 | `melee suppressed (target is dormant daemonhost, target=<breed> stage=<N> aggro_state=<state> dormant=<bool>)` / `ranged suppressed (...)` | Non-aggroed daemonhost target suppression fired outside the proximity gate; stage-aware when daemonhost `stage` is available, otherwise falls back to `aggro_state` (`#17`) |
 | `ranged suppressed (target near dormant daemonhost)` | Bot refused ranged fire at a non-daemonhost target whose position was inside the dormant daemonhost keepout zone (`#17/#107`) |
@@ -383,14 +386,15 @@ When debug logging is enabled, BetterBots emits a **one-shot context dump** the 
 
 ### What's testable outside the game
 
-The sub-module split (`heuristics.lua` dispatcher, `heuristics_context.lua`, the career-specific `heuristics_*.lua` files, `meta_data.lua`, `event_log.lua`, etc.) created clean test seams. The 18 `_can_activate_*` heuristic functions (14 combat + 4 item) are **pure functions** — they take a context table and return `(bool, string)` with zero engine dependencies. The `evaluate_heuristic(template_name, context, opts)` public API exposes them for testing without the ugly internal 10-param dispatch signature. The `event_log` module is independently testable (buffer, flush, lifecycle, false-decision compression).
+The sub-module split (`heuristics.lua` dispatcher, `heuristics_context.lua`, the career-specific `heuristics_*.lua` files, `meta_data.lua`, `event_log.lua`, etc.) created clean test seams. The 22 `_can_activate_*` heuristic functions (17 combat + 5 item) are **pure functions** — they take a context table and return `(bool, string)` with zero engine dependencies. The `evaluate_heuristic(template_name, context, opts)` public API exposes them for testing without the ugly internal 10-param dispatch signature. The `event_log` module is independently testable (buffer, flush, lifecycle, false-decision compression).
 
 ### Test structure
 
 ```
 tests/
   test_helper.lua           # make_context(), mock factories, engine stubs
-  heuristics_spec.lua       # all 18 heuristic functions (14 combat + 4 item)
+  heuristics_spec.lua       # heuristic functions (17 combat + 5 item), dispatch and context
+  heuristics_skitarii_spec.lua # Skitarii Discharge, Precision Stance, Chordclaw rules
   meta_data_spec.lua        # injection, overrides, idempotency
   resolve_decision_spec.lua # centralized nil→fallback paths
   event_log_spec.lua        # buffer, flush, lifecycle, false-decision compression

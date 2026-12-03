@@ -27,6 +27,7 @@ local _HumanLikeness
 local _perf
 local _is_team_cooldown_enabled
 local _is_combat_template_enabled
+local _is_item_driven_template
 local _is_grenade_sequence_active
 local _ability_templates
 local _ability_templates_injected
@@ -37,6 +38,10 @@ local RESCUE_CHARGE_RULES = {
 	ogryn_charge_ally_aid = true,
 	zealot_dash_ally_aid = true,
 	adamant_charge_ally_aid = true,
+}
+
+local TOGGLE_OFF_WHEN_ACTIVE_TEMPLATES = {
+	cryptic_precision_stance = true,
 }
 
 local _action_input_is_bot_queueable
@@ -105,14 +110,21 @@ local function _fallback_try_queue_combat_ability(unit, blackboard)
 		_fallback_state_by_unit[unit] = state
 	end
 
-	if not ability_template_name or ability_template_name == "none" then
+	-- Chordclaw carries an ability template but only its item's weapon actions spend the
+	-- charge (action_cryptic_chordclaw_activation.lua:36), so it takes the item path.
+	local item_driven = ability_template_name ~= nil
+		and _is_item_driven_template ~= nil
+		and _is_item_driven_template(ability_template_name)
+	if not ability_template_name or ability_template_name == "none" or item_driven then
 		if _debug_enabled() then
 			_debug_log(
 				"fallback_none:" .. _unit_label(unit),
 				fixed_t,
 				"fallback skipped "
 					.. ability_component_name
-					.. " (template_name=none, equipped="
+					.. " (template_name="
+					.. tostring(ability_template_name)
+					.. ", equipped="
 					.. _equipped_combat_ability_name(unit)
 					.. ")",
 				DEBUG_SKIP_RELIC_LOG_INTERVAL_S
@@ -285,6 +297,23 @@ local function _fallback_try_queue_combat_ability(unit, blackboard)
 
 	if not ability_extension or not ability_extension:can_use_ability("combat_ability") then
 		return
+	end
+
+	-- Precision Stance's start action toggles the stance OFF when combat_ability.active is
+	-- set (action_cryptic_precision_stance_toggle.lua:45-55), and can_use_ability does not
+	-- reject it because the stance is not ability_locked_while_active. Never re-press it.
+	if TOGGLE_OFF_WHEN_ACTIVE_TEMPLATES[ability_template_name] then
+		local combat_ability_component = unit_data_extension:read_component("combat_ability")
+		if combat_ability_component and combat_ability_component.active then
+			if _debug_enabled() then
+				_debug_log(
+					"stance_active:" .. ability_template_name .. ":" .. _unit_label(unit),
+					fixed_t,
+					"fallback held " .. ability_template_name .. " (already active; re-press would end it)"
+				)
+			end
+			return
+		end
 	end
 
 	-- Guards: only block NEW activations (after state machine cleanup above)
@@ -607,6 +636,7 @@ function M.wire(deps)
 	_HumanLikeness = deps.HumanLikeness
 	_is_team_cooldown_enabled = deps.is_team_cooldown_enabled
 	_is_combat_template_enabled = deps.is_combat_template_enabled
+	_is_item_driven_template = deps.is_item_driven_template
 	_is_grenade_sequence_active = deps.is_grenade_sequence_active
 end
 

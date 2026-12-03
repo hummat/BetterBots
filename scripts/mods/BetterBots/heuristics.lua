@@ -402,6 +402,7 @@ return {
 		assert(deps.ogryn_module, "heuristics: ogryn_module dep required")
 		assert(deps.arbites_module, "heuristics: arbites_module dep required")
 		assert(deps.hive_scum_module, "heuristics: hive_scum_module dep required")
+		assert(deps.skitarii_module, "heuristics: skitarii_module dep required")
 		assert(deps.grenade_module, "heuristics: grenade_module dep required")
 
 		_is_testing_profile = deps.is_testing_profile
@@ -452,6 +453,11 @@ return {
 			})
 		end
 
+		deps.skitarii_module.init({
+			debug_log = deps.debug_log,
+			debug_enabled = deps.debug_enabled,
+		})
+
 		_veteran_module.init({
 			combat_ability_identity = deps.combat_ability_identity,
 		})
@@ -478,6 +484,7 @@ return {
 		_merge_into(_template_heuristics, deps.ogryn_module.template_heuristics)
 		_merge_into(_template_heuristics, deps.arbites_module.template_heuristics)
 		_merge_into(_template_heuristics, deps.hive_scum_module.template_heuristics)
+		_merge_into(_template_heuristics, deps.skitarii_module.template_heuristics)
 
 		_merge_into(_heuristic_thresholds, _veteran_module.heuristic_thresholds)
 		_merge_into(_heuristic_thresholds, deps.zealot_module.heuristic_thresholds)
@@ -485,16 +492,19 @@ return {
 		_merge_into(_heuristic_thresholds, deps.ogryn_module.heuristic_thresholds)
 		_merge_into(_heuristic_thresholds, deps.arbites_module.heuristic_thresholds)
 		_merge_into(_heuristic_thresholds, deps.hive_scum_module.heuristic_thresholds)
+		_merge_into(_heuristic_thresholds, deps.skitarii_module.heuristic_thresholds)
 
 		_merge_into(_item_heuristics, deps.zealot_module.item_heuristics)
 		_merge_into(_item_heuristics, deps.psyker_module.item_heuristics)
 		_merge_into(_item_heuristics, deps.arbites_module.item_heuristics)
 		_merge_into(_item_heuristics, deps.hive_scum_module.item_heuristics)
+		_merge_into(_item_heuristics, deps.skitarii_module.item_heuristics)
 
 		_merge_into(_item_thresholds, deps.zealot_module.item_thresholds)
 		_merge_into(_item_thresholds, deps.psyker_module.item_thresholds)
 		_merge_into(_item_thresholds, deps.arbites_module.item_thresholds)
 		_merge_into(_item_thresholds, deps.hive_scum_module.item_thresholds)
+		_merge_into(_item_thresholds, deps.skitarii_module.item_thresholds)
 
 		_merge_into(_grenade_heuristics, deps.grenade_module.grenade_heuristics)
 

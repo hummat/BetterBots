@@ -68,6 +68,7 @@ function M.load_and_init(ctx)
 	modules.HeuristicsOgryn = load_module(mod, "heuristics_ogryn")
 	modules.HeuristicsArbites = load_module(mod, "heuristics_arbites")
 	modules.HeuristicsHiveScum = load_module(mod, "heuristics_hive_scum")
+	modules.HeuristicsSkitarii = load_module(mod, "heuristics_skitarii")
 	modules.HeuristicsGrenade = load_module(mod, "heuristics_grenade")
 	modules.Heuristics = load_module(mod, "heuristics")
 	modules.ItemProfiles = load_module(mod, "item_profiles")
@@ -136,6 +137,7 @@ function M.load_and_init(ctx)
 	local HeuristicsOgryn = modules.HeuristicsOgryn
 	local HeuristicsArbites = modules.HeuristicsArbites
 	local HeuristicsHiveScum = modules.HeuristicsHiveScum
+	local HeuristicsSkitarii = modules.HeuristicsSkitarii
 	local HeuristicsGrenade = modules.HeuristicsGrenade
 	local ItemProfiles = modules.ItemProfiles
 	local ItemFallback = modules.ItemFallback
@@ -237,6 +239,9 @@ function M.load_and_init(ctx)
 		close_range_ranged_policy = RangedMetaData.close_range_ranged_policy,
 		anti_armor_ranged_policy = RangedMetaData.anti_armor_ranged_policy,
 		immediate_melee_pressure_distance = Settings.immediate_melee_pressure_distance,
+		is_stance_retention_enabled = function()
+			return Settings.is_combat_template_enabled("cryptic_precision_stance")
+		end,
 		is_enabled = function()
 			return Settings.is_feature_enabled("target_type_hysteresis")
 		end,
@@ -317,6 +322,7 @@ function M.load_and_init(ctx)
 		ogryn_module = HeuristicsOgryn,
 		arbites_module = HeuristicsArbites,
 		hive_scum_module = HeuristicsHiveScum,
+		skitarii_module = HeuristicsSkitarii,
 		grenade_module = HeuristicsGrenade,
 	})
 
@@ -337,6 +343,7 @@ function M.load_and_init(ctx)
 		event_log = EventLog,
 		bot_slot_for_unit = Debug.bot_slot_for_unit,
 		item_profiles = ItemProfiles,
+		combat_ability_identity = CombatAbilityIdentity,
 	})
 
 	Debug.init({
@@ -858,6 +865,7 @@ function M.load_and_init(ctx)
 		CombatAbilityIdentity = CombatAbilityIdentity,
 		HumanLikeness = HumanLikeness,
 		is_combat_template_enabled = Settings.is_combat_template_enabled,
+		is_item_driven_template = CombatAbilityIdentity.is_item_driven_template,
 		is_grenade_sequence_active = GrenadeFallback.is_sequence_active,
 		is_team_cooldown_enabled = function()
 			return Settings.is_feature_enabled("team_cooldown")

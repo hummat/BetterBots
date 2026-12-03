@@ -117,6 +117,38 @@ describe("combat_ability_identity", function()
 		assert.equals("dash", Identity.team_cooldown_category(ogryn))
 	end)
 
+	it("classifies Discharge as a revive-covering shout and Precision Stance as a stance", function()
+		for _, template_name in ipairs({ "cryptic_discharge_base", "cryptic_discharge" }) do
+			local discharge = Identity.resolve(nil, nil, { template_name = template_name })
+
+			assert.equals("enable_shouts", Identity.category_setting_id(discharge), template_name)
+			assert.is_true(Identity.is_revive_defensive(discharge), template_name)
+			assert.equals("aoe_shout", Identity.team_cooldown_category(discharge), template_name)
+		end
+
+		local stance = Identity.resolve(nil, nil, { template_name = "cryptic_precision_stance" })
+		assert.equals("enable_stances", Identity.category_setting_id(stance))
+		assert.is_false(Identity.is_revive_defensive(stance))
+		assert.is_nil(Identity.team_cooldown_category(stance))
+	end)
+
+	it("routes only Chordclaw among template-bearing abilities to the item path without an unknown warning", function()
+		local debug_stub = make_debug_log_stub()
+		Identity.init({
+			mod = make_mod_stub().mod,
+			debug_log = debug_stub.debug_log,
+			debug_enabled = debug_stub.debug_enabled,
+		})
+
+		local chordclaw = Identity.resolve(nil, nil, { template_name = "cryptic_chordclaw" })
+
+		assert.is_true(Identity.is_item_driven_template("cryptic_chordclaw"))
+		assert.is_false(Identity.is_item_driven_template("cryptic_precision_stance"))
+		assert.is_false(Identity.is_item_driven_template("zealot_relic"))
+		assert.is_nil(Identity.category_setting_id(chordclaw))
+		assert.equals(0, #debug_stub.calls)
+	end)
+
 	it("emits a deduped warning for unknown template names", function()
 		local debug_stub = make_debug_log_stub()
 		Identity.init({

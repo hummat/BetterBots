@@ -70,6 +70,13 @@ return {
 	enable_deployables_description = {
 		en = "Bots place support tools such as relics, shields, and drones.",
 	},
+	enable_chordclaw = {
+		en = "Skitarii Chordclaw",
+	},
+	enable_chordclaw_description = {
+		en = "Skitarii bots strike elites, specials and monsters in melee reach with the Chordclaw, "
+			.. "and use it to break free when overwhelmed at low toughness.",
+	},
 	enable_broker_syringe = {
 		en = "Hive Scum Cartel Special",
 	},

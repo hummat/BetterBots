@@ -11,6 +11,7 @@ local ANTI_ARMOR_RANGED_TARGET_BREEDS = {
 	chaos_ogryn_executor = true,
 	renegade_executor = true,
 }
+local PRECISION_STANCE_TEMPLATE = "cryptic_precision_stance"
 
 local _mod
 
@@ -39,6 +40,7 @@ local _player_unit_visual_loadout
 local _anti_armor_ranged_policy
 local _close_range_ranged_policy
 local _immediate_melee_pressure_distance
+local _is_stance_retention_enabled
 local _warned_errors = {}
 local INVENTORY_SWITCH_PATCH_SENTINEL = "__bb_target_type_hysteresis_inventory_switch_installed"
 
@@ -520,6 +522,7 @@ function M.init(deps)
 	_close_range_ranged_policy = deps.close_range_ranged_policy
 	_anti_armor_ranged_policy = deps.anti_armor_ranged_policy
 	_immediate_melee_pressure_distance = deps.immediate_melee_pressure_distance
+	_is_stance_retention_enabled = deps.is_stance_retention_enabled
 end
 
 function M.analyze_target_type_choice(current_type, melee_score, ranged_score)
@@ -660,10 +663,9 @@ local function _log_close_range_ranged_skip(unit, stabilized, t)
 	)
 end
 
--- Called by the consolidated _update_target_enemy hook in BetterBots.lua, after
--- the original runs. pre_state is a snapshot of perception_component fields
--- captured before the original.
-function M.post_update_target_enemy(
+-- Target-type hysteresis pass; pre_state is a snapshot of perception_component fields
+-- captured before the original _update_target_enemy.
+local function _stabilize_target_type(
 	self,
 	pre_state,
 	self_unit,
@@ -856,6 +858,101 @@ function M.post_update_target_enemy(
 			)
 		end
 	end
+end
+
+-- Precision Stance runs while combat_ability.active is true and ends the moment the bot
+-- wields anything but slot_secondary (cryptic_buff_templates.lua:521-529). Vanilla's
+-- wrong_slot_for_target_type swaps to melee on a "melee" target type, so hold "ranged"
+-- for the stance unless an enemy is already at the immediate-pressure distance.
+local function _keep_precision_stance_ranged(self_unit, perception_component, t)
+	if perception_component.target_enemy_type ~= "melee" then
+		return
+	end
+
+	local target_unit = perception_component.target_enemy
+	if not target_unit or not (_is_stance_retention_enabled and _is_stance_retention_enabled()) then
+		return
+	end
+
+	local unit_data_extension = ScriptUnit.has_extension(self_unit, "unit_data_system")
+	if not unit_data_extension then
+		return
+	end
+
+	local combat_ability_component = unit_data_extension:read_component("combat_ability")
+	if not (combat_ability_component and combat_ability_component.active) then
+		return
+	end
+
+	local ability_action_component = unit_data_extension:read_component("combat_ability_action")
+	if not (ability_action_component and ability_action_component.template_name == PRECISION_STANCE_TEMPLATE) then
+		return
+	end
+
+	local target_distance = perception_component.target_enemy_distance
+	local target_unit_data_extension = ScriptUnit.has_extension(target_unit, "unit_data_system")
+	local target_breed = target_unit_data_extension and target_unit_data_extension:breed()
+	if _is_immediate_melee_pressure(target_breed, target_distance and target_distance * target_distance) then
+		if _debug_enabled and _debug_enabled() then
+			_debug_log(
+				"stance_melee_pressure:" .. _unit_label(self_unit),
+				_fixed_time and _fixed_time() or t or 0,
+				"precision stance yields to melee under immediate pressure (distance="
+					.. string.format("%.2f", target_distance or 0)
+					.. ")",
+				nil,
+				"debug"
+			)
+		end
+
+		return
+	end
+
+	perception_component.target_enemy_type = "ranged"
+
+	if _debug_enabled and _debug_enabled() then
+		_debug_log(
+			"stance_keep_ranged:" .. _unit_label(self_unit),
+			_fixed_time and _fixed_time() or t or 0,
+			"precision stance active, kept ranged target type over melee (distance="
+				.. string.format("%.2f", target_distance or 0)
+				.. ")",
+			nil,
+			"debug"
+		)
+	end
+end
+
+-- Called by the consolidated _update_target_enemy hook in BetterBots.lua, after
+-- the original runs. pre_state is a snapshot of perception_component fields
+-- captured before the original.
+function M.post_update_target_enemy(
+	self,
+	pre_state,
+	self_unit,
+	self_position,
+	perception_component,
+	behavior_component,
+	enemies_in_proximity,
+	side,
+	bot_group,
+	dt,
+	t
+)
+	_stabilize_target_type(
+		self,
+		pre_state,
+		self_unit,
+		self_position,
+		perception_component,
+		behavior_component,
+		enemies_in_proximity,
+		side,
+		bot_group,
+		dt,
+		t
+	)
+	_keep_precision_stance_ranged(self_unit, perception_component, t)
 end
 
 function M.register_hooks()

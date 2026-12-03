@@ -487,6 +487,8 @@ local function build_context(unit, blackboard)
 		health_pct = 1,
 		toughness_pct = 1,
 		peril_pct = nil,
+		combat_ability_active = false,
+		combat_ability_charges = nil,
 		target_enemy = nil,
 		current_weapon_template_name = current_weapon_template_name,
 		target_enemy_position = nil,
@@ -613,6 +615,18 @@ local function build_context(unit, blackboard)
 		if warp_charge_component and warp_charge_component.current_percentage ~= nil then
 			context.peril_pct = warp_charge_component.current_percentage
 		end
+
+		-- Precision Stance toggles off on a re-press while active
+		-- (action_cryptic_precision_stance_toggle.lua:45-55).
+		local combat_ability_component = unit_data_extension:read_component("combat_ability")
+		context.combat_ability_active = combat_ability_component ~= nil and combat_ability_component.active == true
+	end
+
+	-- Discharge spends every available charge up to 3 in one press
+	-- (player_unit_ability_extension.lua:1496-1521), so its heuristic banks charges.
+	local ability_extension = ScriptUnit.has_extension(unit, "ability_system")
+	if ability_extension then
+		context.combat_ability_charges = ability_extension:remaining_ability_charges("combat_ability")
 	end
 
 	-- F1: expose talent + buff state for heuristics. Vanilla bot stubs lack

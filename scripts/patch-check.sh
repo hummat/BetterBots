@@ -732,6 +732,58 @@ check_anchor \
 	"scripts/settings/equipment/weapon_templates/grenades/arc_grenade.lua" \
 	'local weapon_template = grenade_weapon_template_generator("grenade_ability")' \
 	"arc grenade uses the standard aim/throw grenade template"
+# Skitarii combat abilities (#113). A Precision Stance re-press toggles it off, so
+# ability_queue skips the queue while combat_ability.active; target_type_hysteresis keeps
+# the ranged slot because the stance ends on any other wielded slot. Discharge spends
+# every banked charge in one press. Chordclaw is a template-bearing item ability.
+check_anchor \
+	"scripts/extension_systems/ability/actions/action_cryptic_precision_stance_toggle.lua" \
+	"if combat_ability_component.active then" \
+	"Precision Stance re-press toggles the active stance off"
+check_anchor \
+	"scripts/settings/ability/ability_templates/cryptic_precision_stance.lua" \
+	'action_input = "stance_pressed",' \
+	"Precision Stance bot input"
+check_anchor_multiline \
+	"scripts/settings/buff/archetype_buff_templates/cryptic_buff_templates.lua" \
+	'if template_data.stop_ability or wielded_slot ~= "slot_secondary" then\s+template_data.combat_ability_component.active = false' \
+	"Precision Stance ends when the ranged slot is not wielded"
+check_anchor \
+	"scripts/settings/ability/ability_templates/cryptic_discharge_base.lua" \
+	'action_input = "ability_pressed",' \
+	"base Discharge bot input"
+check_anchor \
+	"scripts/settings/ability/ability_templates/cryptic_discharge.lua" \
+	'action_input = "ability_pressed",' \
+	"upgraded Discharge bot input"
+check_anchor \
+	"scripts/extension_systems/ability/player_unit_ability_extension.lua" \
+	"PlayerUnitAbilityExtension.get_num_ability_charges_to_use = function (self, ability_type, optional_num_charges)" \
+	"Discharge spends every available charge per press (charge banking)"
+check_anchor \
+	"scripts/extension_systems/ability/actions/action_cryptic_discharge.lua" \
+	"local target_num_ability_charges_effect = always_give_full_charges_bonus and 3 or ability_charges_used_at_start" \
+	"Discharge effect scales with charges used at start"
+check_anchor_multiline \
+	"scripts/settings/ability/player_abilities/abilities/cryptic_abilities.lua" \
+	'cryptic_chordclaw = \{[\s\S]*?ability_locked_while_active = true,' \
+	"Chordclaw locks the ability while the claw is out"
+check_anchor \
+	"scripts/extension_systems/weapon/actions/action_cryptic_chordclaw_activation.lua" \
+	"local target_cost, _ = self:_consume_ability_usage_cost()" \
+	"Chordclaw activation spends the charge (item charge confirmation)"
+check_anchor_multiline \
+	"scripts/settings/equipment/weapon_templates/combat_abilities/cryptic_transonic_claw.lua" \
+	'instant_ability_use = \{\s+action_name = "action_instant_use",' \
+	"Chordclaw wield chains instant_ability_use (chordclaw_instant profile)"
+check_anchor \
+	"scripts/settings/equipment/weapon_templates/combat_abilities/cryptic_transonic_claw.lua" \
+	'stop_input = "lunge_aim_end",' \
+	"Chordclaw lunge aim ends on lunge_aim_end (chordclaw_charge profile)"
+check_anchor \
+	"scripts/settings/buff/archetype_buff_templates/cryptic_buff_templates.lua" \
+	"local is_not_wielding_combat_ability_slot = wielded_slot ~= COMBAT_ABILITY_SLOT" \
+	"Chordclaw ability stays active until the claw leaves its slot (no active weapon-switch lock)"
 
 # Ability cooldown anchors — pin specific CDs our heuristics docs/tuning rely on.
 check_anchor_multiline \

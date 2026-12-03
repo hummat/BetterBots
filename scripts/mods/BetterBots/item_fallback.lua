@@ -18,6 +18,7 @@ local _bot_slot_for_unit
 local _query_weapon_switch_lock
 local _is_grenade_sequence_active
 local _item_profiles
+local _combat_ability_identity
 
 local ABILITY_STATE_FAIL_RETRY_S = 0.35
 -- Since 1.13.0 weapon templates switch slots through the shared `wield` action input
@@ -457,7 +458,13 @@ end
 
 local function try_queue_item(unit, unit_data_extension, ability_extension, state, fixed_t, combat_ability, blackboard)
 	local ability_name = combat_ability and combat_ability.name or "unknown"
-	local has_item_flow = combat_ability and not combat_ability.ability_template and combat_ability.inventory_item_name
+	-- Template-bearing abilities qualify only when their item spends the charge (Chordclaw).
+	local has_item_flow = combat_ability
+		and combat_ability.inventory_item_name
+		and (
+			not combat_ability.ability_template
+			or _combat_ability_identity.is_item_driven_template(combat_ability.ability_template)
+		)
 	if not has_item_flow then
 		_reset_item_sequence_state(state)
 		return
@@ -923,6 +930,8 @@ M.init = function(deps)
 	_bot_slot_for_unit = deps.bot_slot_for_unit
 	_item_profiles = deps.item_profiles
 	assert(_item_profiles, "BetterBots: item_fallback requires item_profiles")
+	_combat_ability_identity = deps.combat_ability_identity
+	assert(_combat_ability_identity, "BetterBots: item_fallback requires combat_ability_identity")
 end
 
 M.wire = function(refs)

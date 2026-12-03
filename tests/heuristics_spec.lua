@@ -4974,6 +4974,24 @@ describe("heuristics", function()
 
 			assert.are.same({}, context.talents)
 		end)
+
+		it("exposes the combat ability's active flag and remaining charges", function()
+			script_unit_extensions = {
+				hazard_bot = {
+					unit_data_system = helper.make_player_unit_data_extension({
+						combat_ability = { active = true },
+					}),
+					ability_system = helper.make_player_ability_extension({
+						remaining_ability_charges_value = 3,
+					}),
+				},
+			}
+
+			local context = Heuristics.build_context("hazard_bot", nil)
+
+			assert.is_true(context.combat_ability_active)
+			assert.equals(3, context.combat_ability_charges)
+		end)
 	end)
 
 	describe("behavior_profile", function()

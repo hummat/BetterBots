@@ -424,6 +424,7 @@ local function make_bootstrap_harness(module_overrides)
 	modules.HeuristicsOgryn = make_runtime_module("HeuristicsOgryn", install_calls)
 	modules.HeuristicsArbites = make_runtime_module("HeuristicsArbites", install_calls)
 	modules.HeuristicsHiveScum = make_runtime_module("HeuristicsHiveScum", install_calls)
+	modules.HeuristicsSkitarii = make_runtime_module("HeuristicsSkitarii", install_calls)
 	modules.HeuristicsGrenade = make_runtime_module("HeuristicsGrenade", install_calls)
 	modules.ItemProfiles = make_runtime_module("ItemProfiles", install_calls, {})
 	modules.ItemFallback = make_runtime_module("ItemFallback", install_calls, {
@@ -727,6 +728,7 @@ local function make_bootstrap_harness(module_overrides)
 		["BetterBots/scripts/mods/BetterBots/heuristics_ogryn"] = modules.HeuristicsOgryn,
 		["BetterBots/scripts/mods/BetterBots/heuristics_arbites"] = modules.HeuristicsArbites,
 		["BetterBots/scripts/mods/BetterBots/heuristics_hive_scum"] = modules.HeuristicsHiveScum,
+		["BetterBots/scripts/mods/BetterBots/heuristics_skitarii"] = modules.HeuristicsSkitarii,
 		["BetterBots/scripts/mods/BetterBots/heuristics_grenade"] = modules.HeuristicsGrenade,
 		["BetterBots/scripts/mods/BetterBots/heuristics"] = modules.Heuristics,
 		["BetterBots/scripts/mods/BetterBots/item_profiles"] = modules.ItemProfiles,
@@ -1057,6 +1059,7 @@ describe("startup regressions", function()
 		assert_module_loaded(source, "heuristics_ogryn")
 		assert_module_loaded(source, "heuristics_arbites")
 		assert_module_loaded(source, "heuristics_hive_scum")
+		assert_module_loaded(source, "heuristics_skitarii")
 		assert_module_loaded(source, "heuristics_grenade")
 	end)
 
@@ -2936,6 +2939,7 @@ describe("startup regressions", function()
 		assert.equals(harness.modules.HeuristicsOgryn, heuristics_init.deps.ogryn_module)
 		assert.equals(harness.modules.HeuristicsArbites, heuristics_init.deps.arbites_module)
 		assert.equals(harness.modules.HeuristicsHiveScum, heuristics_init.deps.hive_scum_module)
+		assert.equals(harness.modules.HeuristicsSkitarii, heuristics_init.deps.skitarii_module)
 		assert.equals(harness.modules.HeuristicsGrenade, heuristics_init.deps.grenade_module)
 	end)
 end)

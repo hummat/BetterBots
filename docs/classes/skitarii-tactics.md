@@ -49,10 +49,7 @@ ELSE hold                                                               (cryptic
 Radius checks use the base 1-charge radius of 6 m (`player_explosion_templates.lua:252-266`) for the elite trigger. Category `enable_shouts`, team-cooldown class `aoe_shout`, revive-defensive: yes.
 
 ### CURRENT BETTERBOTS RULES
-Generic fallback: `can_activate = num_nearby > 0`, rule `fallback_nearby` (`scripts/mods/BetterBots/heuristics.lua:292`). The template is unknown to `combat_ability_identity.lua:99-146`, so no category toggle gates it and no team cooldown applies.
-
-### NOT YET IMPLEMENTED
-- Everything above. It needs `context.combat_ability_charges`, which `heuristics_context.lua:470-667` does not build today.
+Implemented as above in `scripts/mods/BetterBots/heuristics_skitarii.lua:95-141` (shared `_discharge`, `upgraded` only for `cryptic_discharge`). `context.combat_ability_charges` comes from `remaining_ability_charges("combat_ability")` (`heuristics_context.lua:625-630`). Balanced thresholds: emergency toughness < 0.30 with ≥2 melee, full crowd ≥4 nearby at 3 charges, elite/monster within 6 m at 3 charges, malfunction at ≥2 charges with ≥3 ranged. Testing fires the banking rules at 1 charge; conservative raises every bar (`heuristics_skitarii.lua:15-52`). Category `enable_shouts`, team cooldown `aoe_shout`, revive-defensive (`combat_ability_identity.lua`, `team_cooldown.lua`).
 
 **Confidence:** MEDIUM (banking rule derived from charge scaling; thresholds untested)
 
@@ -89,12 +86,9 @@ WHILE ACTIVE: prefer slot_secondary in target-type choice unless melee_count >= 
 Category `enable_stances`; team cooldown: none.
 
 ### CURRENT BETTERBOTS RULES
-Generic fallback `num_nearby > 0` (`scripts/mods/BetterBots/heuristics.lua:292`). The queue does not check `combat_ability.active` (`ability_queue.lua:286-374`). With ≥1 full charge left, `can_use_ability` stays true during the stance (`player_unit_ability_extension.lua:641-665`). The generic rule therefore re-queues `stance_pressed` 1.5 s later and toggles the stance off [INFERENCE: derived from source, not observed].
-
-### NOT YET IMPLEMENTED
-- The active guard: a bug fix, unconditional
-- Dedicated heuristic
-- Slot retention on `slot_secondary` while active
+- **Active guard (bug fix, unconditional):** `ability_queue.lua:305-317` skips the queue while `combat_ability.active`, logged `stance_active:<template>:<unit>`. The heuristic blocks it too (`cryptic_precision_stance_block_active`, fed by `heuristics_context.lua:619-622`).
+- **Heuristic:** `heuristics_skitarii.lua:143-165`. Balanced thresholds: block at ≥3 melee, priority at ≥2 ranged (or an elite/special) with a ranged target, density at ≥4 ranged (`:56-61`).
+- **Slot retention:** `target_type_hysteresis.lua:867-924` holds `target_enemy_type = "ranged"` while the stance runs, unless the target is inside the immediate-melee-pressure distance (2.5 m by default). The check uses that distance rather than `melee_count >= 3`. It runs even with hysteresis off, gated on `enable_stances`.
 
 **Confidence:** MEDIUM
 
@@ -127,15 +121,15 @@ IF has_talent(cryptic_chordclaw_consecutive_bonus)
    AND melee_count >= 2                               THEN activate     (cryptic_chordclaw_chain)
 ELSE hold                                                               (cryptic_chordclaw_hold)
 ```
-Path: item sequence `wield` (raw `combat_ability_pressed`) → `instant_ability_use` (fallback `lunge_aim_end` once `action_lunge_aim` is running). The weapon then auto-chains to `attack_chain_end` → `unwield_to_previous` (`cryptic_transonic_claw.lua:331-370`, `:457-511`, `:639-642`). Lock the weapon switch while the claw is wielded. New setting `enable_chordclaw` (default `true`).
+Path: item sequence `wield` (raw `combat_ability_pressed`) → `instant_ability_use` (fallback `lunge_aim_end` once `action_lunge_aim` is running). The weapon then auto-chains to `attack_chain_end` → `unwield_to_previous` (`cryptic_transonic_claw.lua:331-370`, `:457-511`, `:639-642`). Setting `enable_chordclaw` (default `true`).
 
 ### CURRENT BETTERBOTS RULES
-None. The ability has a template but no metadata, so the queue logs `fallback_missing_meta` (`ability_queue.lua:206-216`). The item path only runs for template `none` (`ability_queue.lua:108-171`; `item_fallback.lua:458-464`).
+- **Routing:** `combat_ability_identity.lua:76-80` lists `cryptic_chordclaw` in `ITEM_DRIVEN_TEMPLATES`. `ability_queue.lua:112-118` and `item_fallback.lua:462` send it down the item path despite its template.
+- **Profiles:** `item_profiles.lua:84-105`, `:124`. `chordclaw_instant` queues `instant_ability_use` straight after the wield. `chordclaw_charge` queues `lunge_aim_end` 0.25 s later; the rotation switches to it after a 1.5 s charge-confirm timeout. Both queue `unwield_to_previous` only if the claw is still out after 2 s, which covers a claw stuck in `action_lunge_aim`.
+- **Weapon-switch lock:** the sequence lock (`item_profiles.lua:19-23`) holds until the charge event confirms the strike. There is no active-ability lock: `combat_ability.active` stays set until the claw leaves its slot (`cryptic_buff_templates.lua:930-944`), so that lock would block the claw's own unwield. The claw attack actions are `uninterruptible`.
+- **Heuristic:** `heuristics_skitarii.lua:167-191` with a 3 m reach (`:65-70`).
 
-### NOT YET IMPLEMENTED
-All of it.
-
-**Confidence:** LOW (input path untested; claw reach unmeasured)
+**Confidence:** LOW (input path untested in game; claw reach unmeasured)
 
 ---
 

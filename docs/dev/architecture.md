@@ -5,7 +5,7 @@
 This mod targets bot ability activation in three paths:
 
 1. Template-based abilities (`combat_ability_action.template_name ~= "none"`).
-2. Item-based abilities (`combat_ability_action.template_name == "none"` with an equipped combat-ability item).
+2. Item-based abilities (`combat_ability_action.template_name == "none"` with an equipped combat-ability item, plus template-bearing item abilities listed in `combat_ability_identity.lua` `ITEM_DRIVEN_TEMPLATES`: the Skitarii Chordclaw's `cryptic_chordclaw` template only spends its charge from the claw's weapon action, so it takes the item path).
 3. Grenade/blitz abilities (equipped grenade-ability items driven through explicit input sequences).
 
 ## Vanilla bot ability flow
@@ -25,6 +25,7 @@ This mod targets bot ability activation in three paths:
 4. Drives activation from `BotBehaviorExtension:update` (via `update_dispatcher.lua` coordinating `ability_queue.lua` for Tier 1/2 and `grenade_fallback.lua` for grenade/blitz paths):
    - per-frame order is stable: perf sync → session-start event → ability queue → grenade fallback → ping/companion updates → event-log flush → snapshot emit
    - template fallback: queue ability action input directly on `combat_ability_action`
+   - Precision Stance (`cryptic_precision_stance`) toggles off when pressed again, so the template path skips it while `combat_ability.active` is set (unconditional, logs `stance_active:<template>:<unit>`)
    - item fallback: queue explicit `weapon_action` sequence (slot switch via shared `wield` input with raw input `combat_ability_pressed`, the request `BtBotInventorySwitchAction` queues since 1.13.0, then cast follow-ups + unwind); item grenades switch the same way with `grenade_ability_pressed`
    - item sequence selection is profile-driven (shared profile catalog + per-ability priority order)
    - combat abilities and grenade/blitz sequences are mutually exclusive: new combat activations defer while a grenade sequence owns the slot, while active or just-queued combat activations prevent grenade fallback from starting in the same input-parser window
@@ -50,13 +51,14 @@ This mod targets bot ability activation in three paths:
     - `evaluate_grenade_heuristic(grenade_template_name, context, opts)` for grenade/blitz abilities
     - `heuristics_context.lua` owns `build_context()` and shared target/breed/resource helper functions
     - Arbites Remote Detonation adds dog-centered context (`companion_nearby_count`, `companion_nearby_challenge`, `companion_nearby_elite_special_count`, `companion_nearby_monster_count`) from enemies within the 5m whistle effect radius, separate from the bot-centered `num_nearby`
-    - `heuristics_veteran.lua`, `heuristics_zealot.lua`, `heuristics_psyker.lua`, `heuristics_ogryn.lua`, `heuristics_arbites.lua`, `heuristics_hive_scum.lua`, and `heuristics_grenade.lua` own the per-career and grenade/blitz trigger rules
+    - `heuristics_veteran.lua`, `heuristics_zealot.lua`, `heuristics_psyker.lua`, `heuristics_ogryn.lua`, `heuristics_arbites.lua`, `heuristics_hive_scum.lua`, `heuristics_skitarii.lua`, and `heuristics_grenade.lua` own the per-career and grenade/blitz trigger rules
     - `combat_ability_identity.lua` separates engine template identity (`ability_component.template_name`) from semantic ability identity (`ability_name` / `semantic_key`) so shared templates such as Veteran shout vs stance can route to different heuristics/settings without changing template-based engine lookups
     - `testing/aggressive/balanced/conservative` behavior presets: per-template threshold tables control when abilities fire (aggressive = early, conservative = emergency-only). Testing mode applies a narrow leniency override after heuristic evaluation so bots produce validation events faster without bypassing hard safety/resource guards
     - `enemy_breed` export for breed classification
 11. Settings surface (`settings.lua`):
     - resolves DMF settings for behavior profile (testing/aggressive/balanced/conservative) and category/feature gates
     - **Category gates** replace the old tier-level gates: abilities are gated by category (stances, charges, shouts, stealth, deployables, grenades) via `is_combat_template_enabled` / `is_item_ability_enabled` / `is_grenade_enabled`
+    - The Skitarii Chordclaw item path has its own `enable_chordclaw` gate (`ITEM_ABILITY_FEATURES` → `FEATURE_GATES`), independent of `enable_deployables`
     - **Semantic combat-ability gate**: shared templates resolve through `combat_ability_identity.lua`; Veteran shout routes to `enable_shouts`, Veteran stance/base/unknown falls back to `enable_stances` for settings compatibility, while engine metadata/input validation remains keyed by template name
     - **Feature gates**: optional bot behaviors (sprint, pinging, special_penalty, poxburster, melee_improvements, ranged_improvements, team_cooldown) gated via `is_feature_enabled(feature_name)` → `FEATURE_GATES` map → `mod:get(setting_id)`. `melee_improvements` covers both armor/horde attack selection and supported melee weapon specials; `ranged_improvements` covers ADS/charged-fire improvements plus supported shotgun special-shell preloads, rippergun bayonet rewrites, and direct ranged-bash/pistol-whip rewrites. Disabling all gates + all categories reverts to vanilla bot behavior.
     - **Bot compensation settings**: `bot_survivability_profile` defaults to `auto`, which preserves vanilla `BotSpawning.get_bot_config_identifier()` difficulty scaling. Fixed `medium`/`high` profiles return those vanilla config identifiers directly. `none` preserves difficulty-based bot profile selection but suppresses the medium/high bot stat buff during spawn. `enable_bot_incoming_damage_reduction` defaults to true; disabling it temporarily clears `bot_power_level_modifier` on `minion_attack.lua` ranged/melee calls so bot targets take the unscaled player-target damage.
@@ -231,6 +233,7 @@ This mod targets bot ability activation in three paths:
     - suppresses the generic close-range ranged-family hold for hard-armored targets unless an explicit anti-armor ranged policy is active, so heavy stubbers below their anti-armor minimum and unsupported families like ripperguns can still swap to melee instead of staying ranged for point-blank specials
     - logs `type flip ...` on real transitions and `type hold ... over raw ...` when hysteresis actively suppresses a raw flip
     - logs `anti-armor ranged family kept ranged target type ...` when the anti-armor target-type lift fires
+    - keeps `target_enemy_type = "ranged"` while the bot's Precision Stance is active (`combat_ability.active` with `combat_ability_action.template_name == "cryptic_precision_stance"`), because the stance ends as soon as any slot other than `slot_secondary` is wielded; yields to melee under immediate melee pressure. Runs even with hysteresis disabled, gated on `enable_stances`; logs `stance_keep_ranged:<unit>` / `stance_melee_pressure:<unit>`
 31a. Per-breed weakspot aim override (#92, via `weakspot_aim.lua`):
     - wraps `BtBotShootAction.enter` to cache the shooter unit on the scratchpad, then uses `_set_new_aim_target` for initial override application and `_aim_position` for live Bulwark/Crusher refresh
     - `weapon_action.lua` owns the `bt_bot_shoot_action` `hook_require_now` callback and forwards `BtBotShootAction` into `WeakspotAim.install_on_shoot_action(...)`; BetterBots's duplicate-path guard forbids a second registration from this module

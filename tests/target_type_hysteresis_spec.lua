@@ -160,6 +160,8 @@ local function run_hooked_selection(opts)
 			if unit == "bot_1" and system_name == "unit_data_system" then
 				return test_helper.make_player_unit_data_extension({
 					inventory = { wielded_slot = opts.bot_wielded_slot or "slot_secondary" },
+					combat_ability = opts.bot_combat_ability,
+					combat_ability_action = opts.bot_combat_ability_action,
 				})
 			end
 
@@ -231,6 +233,7 @@ local function run_hooked_selection(opts)
 			end,
 		},
 		immediate_melee_pressure_distance = opts.immediate_melee_pressure_distance,
+		is_stance_retention_enabled = opts.is_stance_retention_enabled,
 		anti_armor_ranged_policy = opts.anti_armor_ranged_policy,
 		close_range_ranged_policy = opts.close_range_ranged_policy or function(weapon_template)
 			local keywords = weapon_template and weapon_template.keywords or {}
@@ -1327,5 +1330,65 @@ describe("target_type_hysteresis", function()
 			},
 		})
 		assert.equals(0, #result.warnings)
+	end)
+
+	describe("Precision Stance ranged retention", function()
+		-- Vanilla picks melee; hysteresis is off so only the stance retention can change it.
+		local function run_stance(opts)
+			local stance_opts = {
+				t = 1,
+				is_enabled = false,
+				debug_enabled = true,
+				vanilla_target_type = "melee",
+				vanilla_target_enemy_distance = 8,
+				bot_combat_ability = { active = true },
+				bot_combat_ability_action = { template_name = "cryptic_precision_stance" },
+				is_stance_retention_enabled = function()
+					return true
+				end,
+			}
+			for key, value in pairs(opts or {}) do
+				stance_opts[key] = value
+			end
+
+			return run_hooked_selection(stance_opts)
+		end
+
+		it("keeps the ranged target type while the stance runs", function()
+			local result = run_stance()
+
+			assert.equals("ranged", result.perception_component.target_enemy_type)
+			assert.is_truthy(find_debug_log(result.debug_logs, "kept ranged target type"))
+		end)
+
+		it("yields to melee when the target is inside the immediate-pressure distance", function()
+			local result = run_stance({ vanilla_target_enemy_distance = 2 })
+
+			assert.equals("melee", result.perception_component.target_enemy_type)
+			local log = find_debug_log(result.debug_logs, "yields to melee")
+			assert.is_truthy(log)
+			assert.equals("stance_melee_pressure:bot_1", log.key)
+		end)
+
+		it("leaves the target type alone without an active Precision Stance", function()
+			assert.equals(
+				"melee",
+				run_stance({ bot_combat_ability = { active = false } }).perception_component.target_enemy_type
+			)
+			assert.equals(
+				"melee",
+				run_stance({
+					bot_combat_ability_action = { template_name = "psyker_overcharge_stance" },
+				}).perception_component.target_enemy_type
+			)
+			assert.equals(
+				"melee",
+				run_stance({
+					is_stance_retention_enabled = function()
+						return false
+					end,
+				}).perception_component.target_enemy_type
+			)
+		end)
 	end)
 end)

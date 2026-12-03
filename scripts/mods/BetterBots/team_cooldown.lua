@@ -15,6 +15,8 @@ local CATEGORY_MAP = {
 	-- aoe_shout
 	psyker_shout = "aoe_shout",
 	veteran_combat_ability_shout = "aoe_shout",
+	cryptic_discharge_base = "aoe_shout",
+	cryptic_discharge = "aoe_shout",
 	-- dash
 	zealot_dash = "dash",
 	ogryn_charge = "dash",
@@ -31,6 +33,8 @@ local EMERGENCY_RULES = {
 	psyker_shout_high_peril = true,
 	zealot_stealth_emergency = true,
 	ogryn_charge_escape = true,
+	cryptic_discharge_emergency = true,
+	cryptic_discharge_protect_interactor = true,
 }
 
 -- category → { unit = <unit>, fixed_t = <number> }
