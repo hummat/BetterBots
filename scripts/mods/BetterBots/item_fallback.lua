@@ -306,6 +306,32 @@ local function should_lock_weapon_switch(unit)
 	return false
 end
 
+-- BT melee and shoot nodes call stop_action("bot_left_node") on leave, and ActionHandler ends
+-- the running action unconditionally, which cut relic channels short (2.40 of 3.67 s). Keep the
+-- action while an item ability holds the weapon switch lock; every other stop goes through.
+local function on_weapon_stop_action(func, self, reason, data, t, allow_reason_chain_action)
+	if reason == "bot_left_node" then
+		local unit = self._unit
+		local should_lock, ability_name, lock_reason = should_lock_weapon_switch(unit)
+		if should_lock then
+			if _debug_enabled() then
+				_debug_log(
+					"keep_item_action:" .. tostring(ability_name) .. ":" .. _unit_label(unit),
+					_fixed_time(),
+					"kept "
+						.. tostring(ability_name)
+						.. " action on bot node exit ("
+						.. tostring(lock_reason)
+						.. " lock)"
+				)
+			end
+			return
+		end
+	end
+
+	return func(self, reason, data, t, allow_reason_chain_action)
+end
+
 local function _queue_weapon_action_input(state, input_name, raw_input)
 	local action_input_extension = state.action_input_extension
 	if not action_input_extension then
@@ -916,5 +942,6 @@ M.reset_item_sequence_state = _reset_item_sequence_state
 M.schedule_retry = schedule_retry
 M.on_state_change_finish = on_state_change_finish
 M.on_zealot_channel_finish = on_zealot_channel_finish
+M.on_weapon_stop_action = on_weapon_stop_action
 
 return M

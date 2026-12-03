@@ -392,6 +392,18 @@ check_anchor \
 	"ActionZealotChannel.finish = function (self, reason, data, t, time_in_action, action_settings)" \
 	"relic channel finish hook"
 check_anchor \
+	"scripts/extension_systems/weapon/player_unit_weapon_extension.lua" \
+	"PlayerUnitWeaponExtension.stop_action = function (self, reason, data, t, allow_reason_chain_action)" \
+	"weapon extension stop_action hook"
+check_anchor \
+	"scripts/extension_systems/behavior/nodes/actions/bot/bt_bot_melee_action.lua" \
+	'weapon_extension:stop_action("bot_left_node", STOP_ACTION_INTERRUPT_DATA, fixed_t)' \
+	"melee node exit stops the running weapon action"
+check_anchor \
+	"scripts/extension_systems/behavior/nodes/actions/bot/bt_bot_shoot_action.lua" \
+	'weapon_extension:stop_action("bot_left_node", interrupt_data, fixed_t)' \
+	"shoot node exit stops the running weapon action"
+check_anchor \
 	"scripts/utilities/action/action_handler.lua" \
 	"interrupting_action_data.new_action_kind = action_settings.kind" \
 	"interrupting action kind passed to finish"

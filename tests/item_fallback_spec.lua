@@ -364,6 +364,29 @@ describe("item_fallback", function()
 		assert.is_false(should_lock)
 	end)
 
+	it("keeps the relic channel when the bot leaves a melee or shoot node", function()
+		-- BtBotMeleeAction/BtBotShootAction leave calls stop_action("bot_left_node"), and
+		-- ActionHandler ends the running action unconditionally: a channel ended at 2.40 of 3.67 s.
+		_inventory_component.wielded_slot = "slot_combat_ability"
+		_combat_ability_component.active = true
+		local stops = {}
+		local function stop(_, reason)
+			stops[#stops + 1] = reason
+		end
+		local weapon_extension = { _unit = unit }
+
+		ItemFallback.on_weapon_stop_action(stop, weapon_extension, "bot_left_node", {}, 10)
+		assert.same({}, stops, "a BT node exit must not end the channel")
+
+		ItemFallback.on_weapon_stop_action(stop, weapon_extension, "aborted", {}, 10)
+		assert.same({ "aborted" }, stops, "other stop reasons still end it")
+
+		_combat_ability_component.active = false
+		_inventory_component.wielded_slot = "slot_primary"
+		ItemFallback.on_weapon_stop_action(stop, weapon_extension, "bot_left_node", {}, 10)
+		assert.same({ "aborted", "bot_left_node" }, stops, "without an item lock the vanilla stop runs")
+	end)
+
 	it("releases the relic sequence lock once the channel spent its charge", function()
 		-- Darktide 1.13 shortened the channel to 3.67 s, inside the 5.6 s unwield wait. The
 		-- engine's own action_end -> wield_previous must go through; redirecting it back to

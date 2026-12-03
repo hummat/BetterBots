@@ -846,6 +846,29 @@ mod:hook_require_now("scripts/extension_systems/weapon/actions/action_zealot_cha
 	end)
 end)
 
+-- BT node exits stop the running weapon action; keep BetterBots item abilities (relic channel).
+local WEAPON_EXTENSION_STOP_SENTINEL = "__bb_weapon_extension_stop_installed"
+mod:hook_require_now(
+	"scripts/extension_systems/weapon/player_unit_weapon_extension",
+	function(PlayerUnitWeaponExtension)
+		if
+			not PlayerUnitWeaponExtension
+			or rawget(PlayerUnitWeaponExtension, WEAPON_EXTENSION_STOP_SENTINEL) == LOAD_TOKEN
+		then
+			return
+		end
+
+		PlayerUnitWeaponExtension[WEAPON_EXTENSION_STOP_SENTINEL] = LOAD_TOKEN
+		mod:hook(
+			PlayerUnitWeaponExtension,
+			"stop_action",
+			function(func, self, reason, data, t, allow_reason_chain_action)
+				return ItemFallback.on_weapon_stop_action(func, self, reason, data, t, allow_reason_chain_action)
+			end
+		)
+	end
+)
+
 -- BotBehaviorExtension: ADS gestalt injection (#35) + healing deferral (#39)
 -- + revive-candidate diagnostics (#7) + main update tick.
 -- Consolidated: multiple modules hook this path (#67).
