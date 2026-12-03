@@ -283,7 +283,7 @@ These are implemented and intended for targeted diagnostics, not constant spam.
 scripts/autopilot.sh --duration 600 --scenarios crusher_pack,mixed_horde_pressure --interval 90
 ```
 
-For the pre-release cold-boot test, run it once per load order: `--load-order first` and `--load-order last` rewrite `mods/mod_load_order.txt` for that launch and restore it afterwards. DMF's `(developer console) could not get the console system menu` is the one expected `[ERROR]` line.
+For the load-order sessions of the pre-release test (step 3 below), `--load-order first` and `--load-order last` rewrite `mods/mod_load_order.txt` for that launch and restore it afterwards. Other runs use the installed order. **`[MOD][DMF][ERROR] (developer console) could not get the console system menu` on every launch:** DMF's "Show developer console" is on, and under Proton `GetSystemMenu` returns nil for the console window (`dmf/scripts/mods/dmf/modules/debug/dev_console.lua:66-68`). It is harmless; turn the option off (`show_developer_console = false`) and keep "Developer mode" for hot reload.
 
 - Mission, difficulty, and bot lineup come from the current SoloPlay and Tertium settings.
 - The local player stands at the spawn. Bots fight, revive, and rescue around it but never move through the level, so traversal, sprint catch-up, and airlock behavior still need a played run.
@@ -321,9 +321,9 @@ checklist.
 
 1. **Cold boot** — fully quit Darktide and relaunch. Do not rely on a hot reload.
 2. **Run a mission** — booting to the hub is not enough; at least one mission load exercises the full hook chain.
-3. **Test both mod load orders** when the change touches shared engine tables (`attack_meta_data`, `ability_meta_data`, breed data). Run once with BetterBots near the top of `mod_load_order.txt` and once with it near the bottom. Sibling mods that pre-mutate shared state (Tertium4Or5, SoloPlay) can mask or reveal crashes depending on order.
+3. **Test both mod load orders** when the release changes hook registration (`hook_require` or `mod:hook*` sites, `BetterBots.lua`, `bootstrap.lua`) or mutates shared engine tables (`attack_meta_data`, `ability_meta_data`, breed data). Run once with BetterBots first in `mod_load_order.txt` and once with it last. Sibling mods that pre-mutate shared state (Tertium4Or5, SoloPlay) can mask or reveal crashes depending on order. Otherwise one session in the installed order is enough.
 4. **Check BetterBots events and warnings**: `./bb-log summary` — verify expected activations, `Error lines: 0`, and `BB warnings: 0`. The summary now includes a DMF warning counter (rehook attempts, hook install failures) and prints a breakdown when non-zero. For more detail: `./bb-log warnings`.
-5. Only after both load-order sessions are clean, run `make release VERSION=X.Y.Z` and push to Nexus.
+5. Only after the cold-boot sessions are clean, run `make release VERSION=X.Y.Z` and push to Nexus.
 
 The v0.11.0 release shipped a startup CTD (`ranged_meta_data.lua: attempt to index local 'original_fields'`) that passed all static checks and reproduced only with BetterBots loaded before the sibling mod that pre-set `attack_meta_data`. Dev-side load order masked it. Steps 3 and 5 catch this class of bug.
 
