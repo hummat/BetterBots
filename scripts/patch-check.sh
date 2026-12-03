@@ -689,6 +689,36 @@ check_anchor_multiline \
 
 check_minion_attack_damage_hooks
 
+# Bot profile templates against the talent tree layouts: unknown or off-tree talents,
+# unreachable nodes, exclusive-group clashes and the talent point budget. The engine
+# applies off-tree talents by name, so a tree rework leaves stale templates silent.
+check_profile_talents() {
+	local lua_bin output status=0 line reported=0
+
+	lua_bin="$(command -v lua5.4 || command -v lua || command -v luajit || true)"
+	if [[ -z "$lua_bin" ]]; then
+		err "profile talent check needs a Lua interpreter (lua5.4, lua, or luajit) in PATH"
+		return
+	fi
+
+	output=$("$lua_bin" "$REPO_ROOT/scripts/profile_talent_check.lua" "$REPO_ROOT" "$DECOMPILE_ROOT" 2>&1) || status=$?
+
+	while IFS= read -r line; do
+		if [[ "$line" == ERROR:\ * ]]; then
+			err "${line#ERROR: }"
+			reported=$((reported + 1))
+		elif [[ -n "$line" ]]; then
+			echo "$line"
+		fi
+	done <<< "$output"
+
+	if ((status != 0 && (status != 1 || reported == 0))); then
+		err "profile talent check crashed (exit $status)"
+	fi
+}
+
+check_profile_talents
+
 echo ""
 if ((errors > 0)); then
 	echo "patch-check: $errors error(s)"

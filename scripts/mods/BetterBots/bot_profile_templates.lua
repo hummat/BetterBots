@@ -71,9 +71,10 @@ end
 -- game's item catalog, which can differ from the trait template name (High Voltage
 -- is `damage_bonus_vs_electrocuded`); MasterItems drops unknown ids, and
 -- bot_profiles warns about each one.
--- Backlog: broker (Lihoe's Havoc 40 Scumlinger build).
--- All talent keys verified against decompiled tree layouts.
--- Stat node names verified against class-specific tree files.
+-- All talent keys verified against the decompiled tree layouts at 1.13.4; the
+-- engine applies any defined talent by name, on the tree or not
+-- (character_sheet.lua:322-330), so `make patch-check` checks keys, budget and
+-- reachability against the layouts (scripts/profile_talent_check.lua).
 -- Mapping: see docs/knowledge/talent-system.md for entity ID → engine key rules.
 M.DEFAULT_PROFILE_TEMPLATES = {
 	veteran = {
@@ -165,12 +166,14 @@ M.DEFAULT_PROFILE_TEMPLATES = {
 			veteran_combat_ability_increase_and_restore_toughness_to_coherency = 1,
 			veteran_improved_tag_more_damage = 1,
 			veteran_improved_tag_dead_coherency_bonus = 1,
-			-- Stat nodes (names verified against veteran_tree.lua)
-			base_toughness_node_buff_low_5 = 1,
-			base_stamina_node_buff_low_2 = 1,
-			base_toughness_node_buff_medium_1 = 1,
+			veteran_rending_bonus = 1,
+			-- Stat nodes (names verified against veteran_tree.lua at 1.13.4). The 1.13.0
+			-- rework dropped the low_5/medium_1 toughness, low_2 stamina and high_1 melee
+			-- nodes; rending_bonus links big_game_hunter to Focus Target in their place,
+			-- and the build was already one point over the 30-point budget.
 			base_toughness_node_buff_medium_2 = 1,
-			base_melee_damage_node_buff_high_1 = 1,
+			base_toughness_damage_reduction_node_buff_medium_1 = 1,
+			base_melee_damage_node_buff_high_2 = 1,
 		},
 	},
 	-- Cosmetics sourced from Darktide Seven (misc_bot_profiles.lua) and tutorial bots.
@@ -273,18 +276,21 @@ M.DEFAULT_PROFILE_TEMPLATES = {
 			zealot_additional_wounds = 1,
 			zealot_martyrdom_grants_toughness = 1,
 			zealot_martyrdom_grants_attack_speed = 1,
-			zealot_resist_death_healing = 1,
+			zealot_resist_death_heal = 1,
 			zealot_fotf_refund_cooldown = 1,
 			zealot_uninterruptible_no_slow_heavies = 1,
 			zealot_martyrdom_toughness_modifier = 1,
 			zealot_revive_speed = 1,
 			zealot_damage_vs_elites = 1,
 			zealot_offensive_vs_many = 1,
-			-- Stat nodes (names verified against zealot_tree.lua)
+			-- 1.13.0 renamed resist_death_healing to resist_death_heal (same display name,
+			-- zealot_talents.lua:3346) and dropped the medium_2 toughness node;
+			-- elite_kills_empowers now links hits_grant_stacking_damage to revive_speed.
+			zealot_elite_kills_empowers = 1,
+			-- Stat nodes (names verified against zealot_tree.lua at 1.13.4)
 			base_melee_damage_node_buff_medium_1 = 1,
 			base_toughness_damage_reduction_node_buff_medium_1 = 1,
 			base_melee_damage_node_buff_medium_4 = 1,
-			base_toughness_node_buff_medium_2 = 1,
 		},
 	},
 	psyker = {
@@ -389,14 +395,16 @@ M.DEFAULT_PROFILE_TEMPLATES = {
 			psyker_cleave_from_peril = 1,
 			psyker_damage_vs_ogryns_and_monsters = 1,
 			psyker_stat_mix = 1,
-			-- Stat nodes (names verified against psyker_tree.lua)
+			-- The 1.13.0 psyker tree keeps three stat nodes; these four class talents fill
+			-- the points of the dropped melee damage, stamina, movement and crit nodes.
+			psyker_kills_stack_other_weapon_damage = 1,
+			psyker_guaranteed_crit_on_multiple_weakspot_hits = 1,
+			psyker_toughness_on_warp_kill = 1,
+			psyker_damage_resistance_stun_immunity = 1,
+			-- Stat nodes (names verified against psyker_tree.lua at 1.13.4)
 			base_toughness_node_buff_medium_5 = 1,
-			base_melee_damage_node_buff_medium_4 = 1,
-			base_stamina_node_buff_low_1 = 1,
-			base_movement_speed_node_buff_low_1 = 1,
 			base_toughness_node_buff_medium_4 = 1,
 			base_toughness_damage_reduction_node_buff_medium_1 = 1,
-			base_crit_chance_node_buff_low_1 = 1,
 		},
 	},
 	psyker_dome = {
@@ -501,14 +509,15 @@ M.DEFAULT_PROFILE_TEMPLATES = {
 			psyker_cleave_from_peril = 1,
 			psyker_damage_vs_ogryns_and_monsters = 1,
 			psyker_stat_mix = 1,
-			-- Stat nodes (names verified against psyker_tree.lua)
+			-- Same substitutes as the psyker template for the dropped stat nodes.
+			psyker_kills_stack_other_weapon_damage = 1,
+			psyker_guaranteed_crit_on_multiple_weakspot_hits = 1,
+			psyker_toughness_on_warp_kill = 1,
+			psyker_damage_resistance_stun_immunity = 1,
+			-- Stat nodes (names verified against psyker_tree.lua at 1.13.4)
 			base_toughness_node_buff_medium_5 = 1,
-			base_melee_damage_node_buff_medium_4 = 1,
-			base_stamina_node_buff_low_1 = 1,
-			base_movement_speed_node_buff_low_1 = 1,
 			base_toughness_node_buff_medium_4 = 1,
 			base_toughness_damage_reduction_node_buff_medium_1 = 1,
-			base_crit_chance_node_buff_low_1 = 1,
 		},
 	},
 	ogryn = {
@@ -618,13 +627,18 @@ M.DEFAULT_PROFILE_TEMPLATES = {
 			-- Keystone/ability modifiers
 			ogryn_heavy_hitter_max_stacks_improves_attack_speed = 1,
 			ogryn_heavy_hitter_stagger = 1,
-			-- Stat nodes (names verified against ogryn_tree.lua)
-			base_toughness_node_buff_medium_2 = 1,
-			base_armor_pen_node_buff_low_1 = 1,
+			-- The 1.13.0 ogryn tree keeps one stat node. These class talents replace the
+			-- dropped ones: damage_reduction_after_elite_kill (TDR low_5) links the stat
+			-- node to taunt_shout, stacking_attack_speed (melee damage medium_2) links the
+			-- aura to Heavy Hitter, rending_on_elite_kills replaces armor pen, and
+			-- melee_attacks_give_mtdr and increased_coherency_toughness the toughness nodes.
+			ogryn_damage_reduction_after_elite_kill = 1,
+			ogryn_stacking_attack_speed = 1,
+			ogryn_rending_on_elite_kills = 1,
+			ogryn_melee_attacks_give_mtdr = 1,
+			ogryn_increased_coherency_toughness = 1,
+			-- Stat nodes (names verified against ogryn_tree.lua at 1.13.4)
 			base_toughness_damage_reduction_node_buff_medium_1 = 1,
-			base_toughness_node_buff_medium_1 = 1,
-			base_melee_damage_node_buff_medium_2 = 1,
-			base_toughness_damage_reduction_node_buff_low_5 = 1,
 		},
 	},
 	adamant_charge = {

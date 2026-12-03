@@ -33,10 +33,13 @@ make profile-authoring-reference
    `BetterBots_data.lua` and a label in `BetterBots_localization.lua`.
 3. Change only one part at a time: weapons, weapon overrides, or talents.
 4. Copy exact paths and keys from `docs/bot/profile-authoring-reference.md`.
-5. If you are editing from a source checkout, run the local checks before launching:
+5. If you are editing from a source checkout, run the local checks before launching. `make patch-check` fails when a
+   talent is not in the class's current talent tree, is not connected to the start node, shares an exclusive group with
+   another pick, or pushes the build past the tree's talent points:
 
 ```bash
 make test
+make patch-check
 make doc-check
 ```
 
