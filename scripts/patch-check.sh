@@ -523,6 +523,16 @@ check_anchor \
 	"scripts/extension_systems/behavior/utilities/conditions/bt_bot_conditions.lua" \
 	"ScriptUnit.extension(unit, \"interactor_system\")" \
 	"bot condition interactor extension"
+# bot_profiles.lua replaces the placeholder name ProfileUtils.bot_character_name returns
+# for breeds without a BotSettings.bot_names list (Skitarius, Ogryn).
+check_anchor_multiline \
+	"scripts/utilities/profile_utils.lua" \
+	'ProfileUtils\.bot_character_name = function \(profile\)[\s\S]*?local breed_name_list = BOT_NAMES\[breed\][\s\S]*?return "<bot_character_name>"' \
+	"bot name lookup by breed returns the placeholder bot_profiles.lua replaces"
+check_anchor \
+	"scripts/loading/profile_synchronizer_host.lua" \
+	"local generated_name = ProfileUtils.bot_character_name(profile)" \
+	"bot add names the bot through ProfileUtils.bot_character_name"
 # BetterBots' ability queue is the only path that fires the Veteran combat ability.
 # Vanilla ability_meta_data asks the bot selector for "stance_pressed", which no
 # Veteran action starts, chains, or stops on, so action_input_is_currently_valid fails

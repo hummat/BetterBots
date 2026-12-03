@@ -1901,6 +1901,7 @@ describe("bot_profiles", function()
 					hook = function(_self, target, method, _handler)
 						hooked_targets[#hooked_targets + 1] = { target = target, method = method }
 					end,
+					hook_require = function() end,
 				}
 				local Profiles = dofile("scripts/mods/BetterBots/bot_profiles.lua")
 				Profiles.init({
@@ -1943,6 +1944,7 @@ describe("bot_profiles", function()
 					echo = function(_self, msg)
 						echo_messages[#echo_messages + 1] = msg
 					end,
+					hook_require = function() end,
 				}
 				local Profiles = dofile("scripts/mods/BetterBots/bot_profiles.lua")
 				Profiles.init({
@@ -2018,6 +2020,7 @@ describe("bot_profiles", function()
 					echo = function(_self, msg)
 						echo_messages[#echo_messages + 1] = msg
 					end,
+					hook_require = function() end,
 				}
 				local Profiles = dofile("scripts/mods/BetterBots/bot_profiles.lua")
 				Profiles.init({
@@ -2063,6 +2066,7 @@ describe("bot_profiles", function()
 							set_profile_handler = handler
 						end
 					end,
+					hook_require = function() end,
 				}
 				local Profiles = dofile("scripts/mods/BetterBots/bot_profiles.lua")
 				Profiles.init({
@@ -2113,6 +2117,7 @@ describe("bot_profiles", function()
 							set_profile_handler = handler
 						end
 					end,
+					hook_require = function() end,
 				}
 				local Profiles = dofile("scripts/mods/BetterBots/bot_profiles.lua")
 				Profiles.init({
@@ -2134,6 +2139,128 @@ describe("bot_profiles", function()
 
 				set_profile_handler(original_func, bot_self, new_profile)
 				assert.is_true(original_called, "should allow first profile assignment")
+			end)
+		end)
+
+		describe("bot name fallback", function()
+			local PLACEHOLDER = "<bot_character_name>"
+			local SKITARIUS_PATTERN = "^%a+%-%a+ %d+$"
+
+			-- Transcribed from ../Darktide-Source-Code scripts/utilities/profile_utils.lua:727-741
+			-- with BotSettings.bot_names cut to one name per gender
+			-- (settings/bot/bot_settings.lua:87-221 only lists `human`).
+			local function engine_profile_utils()
+				local bot_names = {
+					human = { female = { "Erith" }, male = { "Ackor" } },
+				}
+				return {
+					bot_character_name = function(profile)
+						local archetype = profile.archetype
+						local breed = archetype.breed
+						local gender = profile.gender
+						local breed_name_list = bot_names[breed]
+						local gender_name_list = breed_name_list and breed_name_list[gender]
+
+						if not gender_name_list or #gender_name_list == 0 then
+							return "<bot_character_name>"
+						end
+
+						return gender_name_list[math.random(1, #gender_name_list)]
+					end,
+				}
+			end
+
+			local function install(debug_logs)
+				local ProfileUtils = engine_profile_utils()
+				local mod = {
+					get = function(_self, setting_id)
+						return _mock_settings[setting_id]
+					end,
+					hook = function(_self, target, method, handler)
+						if type(target) == "table" then
+							local original = target[method]
+							target[method] = function(...)
+								return handler(original, ...)
+							end
+						end
+					end,
+					hook_require = function(_self, path, callback)
+						if path == "scripts/utilities/profile_utils" then
+							callback(ProfileUtils)
+						end
+					end,
+				}
+				local Profiles = dofile("scripts/mods/BetterBots/bot_profiles.lua")
+				Profiles.init({
+					mod = mod,
+					debug_log = function(key, fixed_t, message, interval, level)
+						debug_logs[#debug_logs + 1] = {
+							key = key,
+							fixed_t = fixed_t,
+							message = message,
+							interval = interval,
+							level = level,
+						}
+					end,
+					debug_enabled = function()
+						return true
+					end,
+					profile_templates = BotProfileTemplates,
+				})
+				Profiles.register_hooks()
+				return ProfileUtils
+			end
+
+			it("gives Skitarius bots a designation instead of the base-game placeholder", function()
+				local debug_logs = {}
+				local ProfileUtils = install(debug_logs)
+				local profile = { archetype = { name = "cryptic", breed = "cryptic" }, gender = "male" }
+
+				local first = ProfileUtils.bot_character_name(profile)
+				local second = ProfileUtils.bot_character_name(profile)
+
+				assert.are_not.equal(PLACEHOLDER, first)
+				assert.matches(SKITARIUS_PATTERN, first)
+				assert.matches(SKITARIUS_PATTERN, second)
+				assert.are_not.equal(first, second, "two Skitarius bots in one mission must not share a name")
+				assert.equals(2, #debug_logs)
+				assert.equals("bot_profiles:fallback_name:" .. first, debug_logs[1].key)
+				assert.equals("info", debug_logs[1].level)
+			end)
+
+			it("names Ogryn bots, which the base game also leaves on the placeholder", function()
+				local ProfileUtils = install({})
+				local name = ProfileUtils.bot_character_name({
+					archetype = { name = "ogryn", breed = "ogryn" },
+					gender = "male",
+				})
+
+				assert.are_not.equal(PLACEHOLDER, name)
+				assert.matches("^%a+$", name)
+			end)
+
+			it("keeps the base-game name for breeds the base game names", function()
+				local debug_logs = {}
+				local ProfileUtils = install(debug_logs)
+				local name = ProfileUtils.bot_character_name({
+					archetype = { name = "broker", breed = "human" },
+					gender = "female",
+				})
+
+				assert.equals("Erith", name)
+				assert.equals(0, #debug_logs)
+			end)
+
+			it("does not repeat a Skitarius name until every designation is used", function()
+				local ProfileUtils = install({})
+				local profile = { archetype = { name = "cryptic", breed = "cryptic" }, gender = "male" }
+				local seen = {}
+
+				for _ = 1, 16 do
+					local name = ProfileUtils.bot_character_name(profile)
+					assert.is_nil(seen[name], "repeated " .. name .. " before the list ran out")
+					seen[name] = true
+				end
 			end)
 		end)
 	end)

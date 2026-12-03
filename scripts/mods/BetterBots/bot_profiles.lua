@@ -34,6 +34,54 @@ local ATTACHMENT_SLOT_NAMES = {
 	"slot_attachment_3",
 }
 
+-- ProfileUtils.bot_character_name (utilities/profile_utils.lua:727-741) picks a bot name from
+-- BotSettings.bot_names[breed][gender] and returns this placeholder when that list is missing.
+-- bot_names only has `human` (settings/bot/bot_settings.lua:87-221), so every Skitarius
+-- (breed "cryptic", cryptic_archetype.lua:26) and Ogryn (breed "ogryn", ogryn_archetype.lua:24)
+-- bot is named "<bot_character_name>", the base-game bot_cryptic_* bots included.
+local PROFILE_UTILS_PATH = "scripts/utilities/profile_utils"
+local PROFILE_UTILS_SENTINEL = "__bb_bot_profiles_installed"
+-- Fresh table per module load: DMF drops our hooks on reload but ProfileUtils keeps the
+-- sentinel, so the installer must only skip when this same load already installed (#116).
+local LOAD_TOKEN = {}
+local PLACEHOLDER_BOT_NAME = "<bot_character_name>"
+local FALLBACK_BOT_NAMES = {
+	cryptic = {
+		"Vex-Theta 7",
+		"Alpha-Kappa 12",
+		"Sigma-Rho 4",
+		"Delta-Omicron 9",
+		"Tau-Epsilon 3",
+		"Kappa-Lambda 21",
+		"Theta-Xi 5",
+		"Omega-Zeta 16",
+		"Ixon-Mu 8",
+		"Rho-Chi 11",
+		"Psi-Delta 2",
+		"Nu-Gamma 14",
+		"Phi-Beta 6",
+		"Xi-Iota 19",
+		"Epsilon-Pi 10",
+		"Zeta-Upsilon 13",
+	},
+	ogryn = {
+		"Grukk",
+		"Brugg",
+		"Thokk",
+		"Lugg",
+		"Dragg",
+		"Murg",
+		"Krull",
+		"Gorrb",
+		"Skarg",
+		"Rokk",
+		"Bulga",
+		"Hruk",
+	},
+}
+-- Names handed out this mission, so two bots of one breed do not share a name.
+local _used_fallback_names = {}
+
 local _profile_templates
 
 local function _copy_item_overrides(entries)
@@ -695,10 +743,76 @@ local function resolve_profile(profile)
 	return profile, true
 end
 
+local function _hook_require_now(path, callback)
+	local hook_require_now = _mod and _mod.hook_require_now
+	if hook_require_now then
+		return hook_require_now(_mod, path, callback, 4)
+	end
+
+	if _mod and _mod.warning and _mod._raw_hook_require then
+		_mod:warning("BetterBots: hook_require_now_missing for " .. tostring(path))
+	end
+	return _mod["hook_require"](_mod, path, callback)
+end
+
+-- Only replaces the base-game placeholder; breeds with a name list keep the base-game pick.
+local function _bot_character_name(func, profile)
+	local name = func(profile)
+	if name ~= PLACEHOLDER_BOT_NAME then
+		return name
+	end
+
+	local archetype = profile and profile.archetype
+	local breed = type(archetype) == "table" and archetype.breed or nil
+	local names = breed and FALLBACK_BOT_NAMES[breed]
+	if not names then
+		return name
+	end
+
+	local count = #names
+	local start = math.random(1, count)
+	local picked = names[start]
+	for offset = 0, count - 1 do
+		local candidate = names[(start + offset - 1) % count + 1]
+		if not _used_fallback_names[candidate] then
+			picked = candidate
+			break
+		end
+	end
+	_used_fallback_names[picked] = true
+
+	if _debug_enabled() then
+		_debug_log(
+			"bot_profiles:fallback_name:" .. picked,
+			0,
+			"named "
+				.. tostring(breed)
+				.. " bot "
+				.. picked
+				.. " (base game has no "
+				.. tostring(breed)
+				.. " bot names)",
+			nil,
+			"info"
+		)
+	end
+
+	return picked
+end
+
 local function register_hooks()
 	_mod:hook("BotSynchronizerHost", "add_bot", function(func, self, local_player_id, profile)
 		local resolved = resolve_profile(profile)
 		return func(self, local_player_id, resolved)
+	end)
+
+	_hook_require_now(PROFILE_UTILS_PATH, function(ProfileUtils)
+		if not ProfileUtils or ProfileUtils[PROFILE_UTILS_SENTINEL] == LOAD_TOKEN then
+			return
+		end
+
+		_mod:hook(ProfileUtils, "bot_character_name", _bot_character_name)
+		ProfileUtils[PROFILE_UTILS_SENTINEL] = LOAD_TOKEN
 	end)
 
 	-- Guard against 1.11+ network-sync profile overwrite (#65).
@@ -742,6 +856,9 @@ local function reset()
 	-- Clear resolved cache — item catalog may have changed between missions
 	for k in pairs(_resolved_profiles) do
 		_resolved_profiles[k] = nil
+	end
+	for k in pairs(_used_fallback_names) do
+		_used_fallback_names[k] = nil
 	end
 	-- Let resolution warnings fire again after a reset so a fresh mission surfaces
 	-- regressions that appeared between mission loads.
