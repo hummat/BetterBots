@@ -682,7 +682,7 @@ describe("condition_patch", function()
 			assert.equals(0.4, seen_ammo_percentage)
 		end)
 
-		it("logs when BetterBots overrides the vanilla ranged ammo threshold", function()
+		it("logs once per bot and threshold when BetterBots overrides the vanilla ranged ammo threshold", function()
 			_debug_enabled_result = true
 			local target = "gunner1"
 			setup_breed(target, "renegade_gunner")
@@ -695,6 +695,16 @@ describe("condition_patch", function()
 				end,
 			}
 			local condition_args = { ammo_percentage = 0.5 }
+			local threshold = 0.25
+			local function count_gate_logs()
+				local count = 0
+				for i = 1, #_debug_logs do
+					if string.find(_debug_logs[i].message, "ranged ammo gate lowered", 1, true) then
+						count = count + 1
+					end
+				end
+				return count
+			end
 
 			ConditionPatch.wire({
 				Debug = {
@@ -703,7 +713,7 @@ describe("condition_patch", function()
 					end,
 				},
 				bot_ranged_ammo_threshold = function()
-					return 0.25
+					return threshold
 				end,
 			})
 			ConditionPatch._install_condition_patch(conditions, {}, "test")
@@ -713,6 +723,61 @@ describe("condition_patch", function()
 			assert.is_truthy(find_debug_log("ranged ammo gate lowered"))
 			assert.is_truthy(find_debug_log("to 25%"))
 			assert.is_not_nil(find_debug_log_by_key("ranged_ammo_threshold_override:bot1"))
+
+			_fixed_time_value = 30
+			conditions.has_target_and_ammo_greater_than("bot1", bb, {}, condition_args, {}, false)
+			assert.equals(1, count_gate_logs(), "the gate is static config, so repeat checks stay quiet")
+
+			threshold = 0.3
+			conditions.has_target_and_ammo_greater_than("bot1", bb, {}, condition_args, {}, false)
+			assert.equals(2, count_gate_logs(), "a changed threshold setting logs again")
+			assert.is_truthy(find_debug_log("to 30%"))
+		end)
+
+		it("logs a lowered-gate ranged permit only when vanilla's 50% gate would refuse", function()
+			_debug_enabled_result = true
+			setup_breed("gunner1", "renegade_gunner")
+
+			local bb = make_blackboard("gunner1")
+			bb.perception.target_enemy_type = "ranged"
+			local ammo = 0.8
+			local conditions = {
+				has_target_and_ammo_greater_than = function(_, _, _, args)
+					return ammo > args.ammo_percentage
+				end,
+				can_activate_ability = function()
+					return false
+				end,
+			}
+			ConditionPatch.wire({
+				Heuristics = {
+					resolve_decision = function()
+						return false
+					end,
+				},
+				MetaData = { inject = function() end },
+				Debug = { log_ability_decision = function() end },
+				EventLog = {
+					is_enabled = function()
+						return false
+					end,
+				},
+				bot_ranged_ammo_threshold = function()
+					return 0.2
+				end,
+			})
+			ConditionPatch._install_condition_patch(conditions, {}, "test")
+
+			local args = { ammo_percentage = 0.5 }
+			assert.is_true(conditions.has_target_and_ammo_greater_than("bot1", bb, {}, args, {}, false))
+			assert.is_nil(
+				find_debug_log("ranged permitted with lowered ammo gate"),
+				"at 80% ammo vanilla permits the shot too, so the lowered gate decided nothing"
+			)
+
+			ammo = 0.35
+			assert.is_true(conditions.has_target_and_ammo_greater_than("bot1", bb, {}, args, {}, false))
+			assert.is_truthy(find_debug_log("ranged permitted with lowered ammo gate (threshold=20%)"))
 		end)
 
 		it("logs when the bot has the wrong slot for the current target type", function()

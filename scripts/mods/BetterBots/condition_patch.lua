@@ -169,6 +169,8 @@ local function _format_daemonhost_target_details(details)
 end
 
 local _last_target_type_switch_by_unit = setmetatable({}, { __mode = "k" })
+-- The lowered ammo gate is static config; log it once per bot and threshold, not on a timer.
+local _logged_ammo_threshold_by_unit = setmetatable({}, { __mode = "k" })
 local TARGET_TYPE_SWITCH_DEBOUNCE_S = 1.0
 
 local function _target_is_high_priority_switch_candidate(target_enemy)
@@ -235,15 +237,15 @@ local function _override_ranged_ammo_condition_args(unit, condition_args)
 	end
 	adjusted_args.ammo_percentage = threshold
 
-	if _debug_enabled() then
+	if _debug_enabled() and _logged_ammo_threshold_by_unit[unit] ~= threshold then
+		_logged_ammo_threshold_by_unit[unit] = threshold
 		_debug_log(
 			"ranged_ammo_threshold_override:" .. _unit_label(unit),
 			_fixed_time(),
 			"ranged ammo gate lowered from "
 				.. string.format("%.0f%%", NORMAL_RANGED_AMMO_THRESHOLD * 100)
 				.. " to "
-				.. string.format("%.0f%%", threshold * 100),
-			10
+				.. string.format("%.0f%%", threshold * 100)
 		)
 	end
 
@@ -352,7 +354,13 @@ local function _install_condition_patch(conditions, patched_set, patch_label)
 			local adjusted_args = _override_ranged_ammo_condition_args(unit, condition_args)
 			local result =
 				orig_has_target_and_ammo(unit, blackboard, scratchpad, adjusted_args, action_data, is_running)
-			if result and adjusted_args ~= condition_args and _debug_enabled() then
+			-- Log only permits the lowered gate decided, i.e. vanilla's 50% gate refuses the same check.
+			if
+				result
+				and adjusted_args ~= condition_args
+				and _debug_enabled()
+				and not orig_has_target_and_ammo(unit, blackboard, scratchpad, condition_args, action_data, is_running)
+			then
 				_debug_log(
 					"ranged_ammo_override_active:" .. _unit_label(unit),
 					_fixed_time(),
@@ -469,6 +477,7 @@ function M.init(deps)
 	_is_non_aggroed_daemonhost = shared_rules.is_non_aggroed_daemonhost
 	_daemonhost_state = shared_rules.daemonhost_state
 	_last_target_type_switch_by_unit = setmetatable({}, { __mode = "k" })
+	_logged_ammo_threshold_by_unit = setmetatable({}, { __mode = "k" })
 end
 
 function M.wire(deps)
