@@ -31,19 +31,6 @@ local function _perk_override(id)
 	}
 end
 
-local function _default_curio_entry()
-	return {
-		name = BLESSED_BULLET_DISPLAY_NAME,
-		master_item_id = BLESSED_BULLET_GADGET_ID,
-		traits = {
-			{ id = "gadget_innate_toughness_increase", rarity = 4 },
-			{ id = "gadget_cooldown_reduction", rarity = 4 },
-			{ id = "gadget_damage_reduction_vs_gunners", rarity = 4 },
-			{ id = "gadget_stamina_regeneration", rarity = 4 },
-		},
-	}
-end
-
 local function _curio_entry(name, master_item_id, traits, perks)
 	return {
 		name = name,
@@ -51,6 +38,16 @@ local function _curio_entry(name, master_item_id, traits, perks)
 		traits = traits,
 		perks = perks,
 	}
+end
+
+local function _default_curio_entry()
+	return _curio_entry(BLESSED_BULLET_DISPLAY_NAME, BLESSED_BULLET_GADGET_ID, {
+		_trait_override("content/items/traits/gadget_inate_trait/trait_inate_gadget_toughness"),
+	}, {
+		_perk_override(_perk_id("gadget_common", "trait_gadget_cooldown")),
+		_perk_override(_perk_id("gadget_common", "trait_gadget_dr_vs_gunners")),
+		_perk_override(_perk_id("gadget_common", "trait_gadget_stamina_regeneration")),
+	})
 end
 
 -- Raw profile templates — archetype as string, loadout as template ID strings.
@@ -66,10 +63,10 @@ end
 --   adamant_drone:  Nuncio-Aquila + shock mine + Execution Order + shield maul + combat shotgun
 -- Template keys are slot dropdown values; `archetype` names the class. The two
 -- Arbites builds follow hadrons-blessing builds 38 and 37, with the combat shotgun
--- in place of build 37's shotpistol. Arbites blessing and perk item paths follow
--- docs/bot/profile-authoring-reference.md and are not yet confirmed by a live dump:
--- MasterItems drops unknown ids, and the bot_profiles weapon debug line counts
--- the traits and perks that survived.
+-- in place of build 37's shotpistol. Trait and perk paths are item ids from the
+-- game's item catalog, which can differ from the trait template name (High Voltage
+-- is `damage_bonus_vs_electrocuded`); MasterItems drops unknown ids, and
+-- bot_profiles warns about each one.
 -- Backlog: broker (Lihoe's Havoc 40 Scumlinger build).
 -- All talent keys verified against decompiled tree layouts.
 -- Stat node names verified against class-specific tree files.
@@ -660,8 +657,8 @@ M.DEFAULT_PROFILE_TEMPLATES = {
 		weapon_overrides = {
 			slot_primary = {
 				traits = {
-					_trait_override(_trait_id("powermaul_shield_p1", "damage_bonus_vs_electrocuted")),
-					_trait_override(_trait_id("powermaul_shield_p1", "rending_vs_staggered")),
+					_trait_override(_trait_id("powermaul_shield_p1", "damage_bonus_vs_electrocuded")),
+					_trait_override(_trait_id("powermaul_shield_p1", "armor_penetration_against_staggered")),
 				},
 				perks = {
 					_perk_override(_perk_id("melee_common", "wield_increase_super_armor_damage")),
@@ -757,7 +754,7 @@ M.DEFAULT_PROFILE_TEMPLATES = {
 		weapon_overrides = {
 			slot_primary = {
 				traits = {
-					_trait_override(_trait_id("powermaul_shield_p1", "damage_bonus_vs_electrocuted")),
+					_trait_override(_trait_id("powermaul_shield_p1", "damage_bonus_vs_electrocuded")),
 					_trait_override(_trait_id("powermaul_shield_p1", "toughness_recovery_on_chained_attacks")),
 				},
 				perks = {

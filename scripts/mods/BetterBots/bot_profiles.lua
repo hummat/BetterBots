@@ -91,6 +91,29 @@ local function _warn_resolution(key, message)
 	end
 end
 
+-- MasterItems._validate_overrides (master_items.lua:92) drops trait and perk ids the
+-- item catalog lacks without a word, so a misspelled blessing ships a bot without it.
+local function _warn_missing_overrides(item_definitions, class_name, slot_name, overrides)
+	for _, kind in ipairs({ "traits", "perks" }) do
+		for _, entry in ipairs(overrides[kind]) do
+			if rawget(item_definitions, entry.id) == nil then
+				_warn_resolution(
+					"override_missing:" .. class_name .. ":" .. slot_name .. ":" .. tostring(entry.id),
+					"dropped "
+						.. kind:sub(1, -2)
+						.. " id "
+						.. tostring(entry.id)
+						.. " from "
+						.. slot_name
+						.. " on "
+						.. class_name
+						.. " (not in the item catalog)"
+				)
+			end
+		end
+	end
+end
+
 local function _get_slot_profile_choice(slot_index)
 	if not _mod then
 		return "none"
@@ -334,6 +357,7 @@ local function _resolve_profile_template(class_name)
 				traits = _copy_item_overrides(overrides.traits),
 				perks = _copy_item_overrides(overrides.perks),
 			}
+			_warn_missing_overrides(item_definitions, class_name, slot_name, master_overrides)
 			local is_weapon_slot = slot_name == "slot_primary" or slot_name == "slot_secondary"
 
 			if is_weapon_slot then

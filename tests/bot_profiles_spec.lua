@@ -510,6 +510,30 @@ describe("bot_profiles", function()
 				end
 			end
 		end)
+
+		it("authors every trait and perk override as an item catalog path", function()
+			-- MasterItems keys traits and perks by content path (master_items.lua:92 _validate_overrides);
+			-- any other id is dropped when the bot spawns.
+			for class_name, profile in pairs(BotProfiles._get_profiles()) do
+				local function check(overrides, where)
+					for _, kind in ipairs({ "traits", "perks" }) do
+						for index, entry in ipairs(overrides[kind] or {}) do
+							assert.truthy(
+								entry.id:find("^content/items/" .. kind .. "/"),
+								class_name .. " " .. where .. " " .. kind .. "[" .. index .. "] = " .. entry.id
+							)
+						end
+					end
+				end
+
+				for slot_name, overrides in pairs(profile.weapon_overrides) do
+					check(overrides, slot_name)
+				end
+				for index, curio in ipairs(profile.curios) do
+					check(curio, "curio " .. index)
+				end
+			end
+		end)
 	end)
 
 	describe("resolve_profile (pass-through cases)", function()
@@ -1459,6 +1483,117 @@ describe("bot_profiles", function()
 						.. table.concat(warnings, " | ")
 						.. "]"
 				)
+			end)
+
+			rawset(_G, "require", saved_require)
+			assert.is_true(ok, err)
+		end)
+
+		it("warns about each trait or perk id the item catalog lacks", function()
+			-- MasterItems._validate_overrides drops unknown override ids silently, so a misspelled
+			-- blessing would ship a bot without it.
+			local saved_require = require
+			local warnings = {}
+			local template = BotProfileTemplates.DEFAULT_PROFILE_TEMPLATES.zealot
+			local missing_id = template.weapon_overrides.slot_primary.traits[1].id
+
+			local ok, err = pcall(function()
+				local catalog = all_expected_curio_defs()
+				local function add_ids(overrides)
+					for _, kind in ipairs({ "traits", "perks" }) do
+						for _, entry in ipairs(overrides[kind] or {}) do
+							catalog[entry.id] = { id = entry.id }
+						end
+					end
+				end
+				for _, overrides in pairs(template.weapon_overrides) do
+					add_ids(overrides)
+				end
+				for _, curio in ipairs(template.curios) do
+					add_ids(curio)
+				end
+				catalog[missing_id] = nil
+
+				local fake_master_items = {
+					get_cached = function()
+						return catalog
+					end,
+					get_item_or_fallback = function(item_id)
+						return { name = item_id, source = "fallback" }
+					end,
+					get_item_instance = function(gear)
+						return { name = gear.masterDataInstance.id, source = "instance" }
+					end,
+				}
+				local fake_archetypes = { zealot = fake_archetype("zealot", "human") }
+
+				rawset(_G, "require", function(modname)
+					if modname == "scripts/backend/master_items" then
+						return fake_master_items
+					end
+					if modname == "scripts/utilities/local_profile_backend_parser" then
+						return engine_profile_parser(fake_archetypes)
+					end
+					if modname == "scripts/settings/archetype/archetypes" then
+						return fake_archetypes
+					end
+					if modname == "scripts/settings/equipment/weapon_templates/weapon_templates" then
+						return {
+							thunderhammer_2h_p1_m1 = { base_stats = { damage_stat = {} } },
+							bolter_p1_m1 = { base_stats = { damage_stat = {} } },
+						}
+					end
+					return saved_require(modname)
+				end)
+
+				local Profiles = dofile("scripts/mods/BetterBots/bot_profiles.lua")
+				Profiles.init({
+					mod = {
+						get = mock_mod.get,
+						hook = mock_mod.hook,
+						echo = mock_mod.echo,
+						warning = function(_self, msg)
+							warnings[#warnings + 1] = msg
+						end,
+					},
+					debug_log = function() end,
+					debug_enabled = function()
+						return false
+					end,
+					profile_templates = BotProfileTemplates,
+				})
+				Profiles.reset()
+
+				_mock_settings.bot_slot_1_profile = "zealot"
+				_mock_settings.bot_weapon_quality = "max"
+
+				local _, swapped = Profiles.resolve_profile({
+					archetype = "veteran",
+					loadout = {
+						slot_primary = "bot_combatsword_linesman_p1",
+						slot_secondary = "bot_lasgun_killshot",
+					},
+					visual_loadout = {},
+					loadout_item_ids = {},
+					loadout_item_data = {},
+					talents = {},
+					bot_gestalts = { melee = "linesman", ranged = "killshot" },
+				})
+
+				assert.is_true(swapped, "a dropped blessing must not block the profile swap")
+				local catalog_warnings = {}
+				for _, message in ipairs(warnings) do
+					if message:find("item catalog", 1, true) then
+						catalog_warnings[#catalog_warnings + 1] = message
+					end
+				end
+				assert.equals(
+					1,
+					#catalog_warnings,
+					"one warning for the one missing id; got: [" .. table.concat(warnings, " | ") .. "]"
+				)
+				assert.truthy(catalog_warnings[1]:find(missing_id, 1, true), catalog_warnings[1])
+				assert.truthy(catalog_warnings[1]:find("slot_primary", 1, true), catalog_warnings[1])
 			end)
 
 			rawset(_G, "require", saved_require)
