@@ -232,6 +232,7 @@ describe("servo_skull_order", function()
 
 			-- action_aim runs, but the engine has not picked the ally yet: keep holding.
 			components.grenade_ability_action.current_action_name = "action_aim"
+			components.grenade_ability_action.start_t = now
 			step(0.2)
 			assert.equals(1, #queued)
 
@@ -257,6 +258,7 @@ describe("servo_skull_order", function()
 		it("cancels with block_cancel when the engine never confirms the ally", function()
 			step(0)
 			components.grenade_ability_action.current_action_name = "action_aim"
+			components.grenade_ability_action.start_t = now
 			step(0.5)
 			step(0.6)
 			assert.same({ "grenade_ability_action:aim_pressed", "grenade_ability_action:block_cancel" }, inputs())
@@ -266,10 +268,46 @@ describe("servo_skull_order", function()
 		it("cancels when the ally stops needing help mid-aim", function()
 			step(0)
 			components.grenade_ability_action.current_action_name = "action_aim"
+			components.grenade_ability_action.start_t = now
 			inject_valid[ally] = false
 			step(0.2)
 			assert.same({ "grenade_ability_action:aim_pressed", "grenade_ability_action:block_cancel" }, inputs())
 			assert.is_true(has_log("servo_skull_order:cancel:target_invalid:bot"))
+		end)
+
+		it("retries the cancel after minimum_hold_time when the aim timeout fires early in the action", function()
+			step(0)
+			step(0.95)
+			components.grenade_ability_action.current_action_name = "action_aim"
+			components.grenade_ability_action.start_t = now
+			step(0.06)
+			assert.is_true(has_log("servo_skull_order:cancel:aim_timeout:bot"))
+			-- 0.06 s into action_aim: a block_cancel now would be dropped unread.
+			assert.same({ "grenade_ability_action:aim_pressed" }, inputs())
+
+			step(0.05)
+			assert.same({ "grenade_ability_action:aim_pressed", "grenade_ability_action:block_cancel" }, inputs())
+			assert.is_true(has_log("servo_skull_order:orphan_cancel:bot"))
+		end)
+
+		it("cancels an action_aim left running after a release the engine dropped", function()
+			step(0)
+			components.grenade_ability_action.current_action_name = "action_aim"
+			components.grenade_ability_action.start_t = now
+			components.action_module_ability_target_finder.target_unit_1 = ally
+			step(0.2)
+			assert.same({ "grenade_ability_action:aim_pressed", "grenade_ability_action:aim_released" }, inputs())
+
+			-- Released, but action_aim never chained into the start action.
+			step(0.1)
+			assert.equals(2, #queued)
+			step(0.15)
+			assert.same({
+				"grenade_ability_action:aim_pressed",
+				"grenade_ability_action:aim_released",
+				"grenade_ability_action:block_cancel",
+			}, inputs())
+			assert.is_true(has_log("servo_skull_order:orphan_cancel:bot"))
 		end)
 	end)
 
@@ -289,6 +327,7 @@ describe("servo_skull_order", function()
 			assert.same({ x = 7, y = 0, z = 0 }, rotation.look)
 
 			components.grenade_ability_action.current_action_name = "action_aim"
+			components.grenade_ability_action.start_t = now
 			components.action_module_position_finder.position_valid = true
 			components.action_module_position_finder.position = { x = 0, y = 7, z = 2 }
 			step(0.2)
@@ -324,6 +363,41 @@ describe("servo_skull_order", function()
 			step(0)
 			assert.same({}, inputs())
 			assert.is_true(has_log("servo_skull_order:hold:flamer_reserve_for_inject:bot"))
+		end)
+
+		-- Live run 2026-12-03 21:13:48: the order was cancelled (too_close) 57 ms after
+		-- aim_pressed was queued, before the engine had started action_aim. The press then
+		-- started an infinite action_aim nobody owned.
+		it("cancels an action_aim that a queued press starts after the order was cancelled", function()
+			step(0)
+			assert.same({ "grenade_ability_action:aim_pressed" }, inputs())
+
+			POSITION_LOOKUP[enemy] = { x = 2, y = 0, z = 0 }
+			step(0.057)
+			assert.is_true(has_log("servo_skull_order:cancel:too_close:bot"))
+			assert.is_false(ServoSkullOrder.is_sequence_active(bot))
+			assert.same({ "grenade_ability_action:aim_pressed" }, inputs())
+
+			-- The queued press starts action_aim a few frames later (start_t is the fixed frame it began).
+			step(0.033)
+			components.grenade_ability_action.current_action_name = "action_aim"
+			components.grenade_ability_action.start_t = now
+			step(0.033)
+			-- Still inside minimum_hold_time: the engine would ignore and drop a block_cancel.
+			assert.same({ "grenade_ability_action:aim_pressed" }, inputs())
+
+			step(0.1)
+			assert.same({ "grenade_ability_action:aim_pressed", "grenade_ability_action:block_cancel" }, inputs())
+			assert.is_true(has_log("servo_skull_order:orphan_cancel:bot"))
+
+			-- The engine dropped that cancel: resend on the next fixed frame until action_aim ends.
+			step(0.033)
+			assert.equals(3, #queued)
+			assert.equals("block_cancel", queued[3].input)
+
+			components.grenade_ability_action.current_action_name = "none"
+			step(0.033)
+			assert.equals(3, #queued)
 		end)
 	end)
 

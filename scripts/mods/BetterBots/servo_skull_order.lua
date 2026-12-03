@@ -62,8 +62,16 @@ local FLAMER_HORDE_COUNT = 5
 -- The engine adds 2 m above the hit (multi_targeting_action_module.lua:79); we compare flat.
 local FLAMER_LANDING_TOLERANCE = 2.5
 
--- action_aim has minimum_hold_time 0.1 (cryptic_servo_skull_order.lua:58-85).
+-- action_aim has minimum_hold_time 0.1 (cryptic_servo_skull_order.lua:58-85). Its stop_input
+-- block_cancel is ignored until then (action_handler.lua:1019-1026) and, with buffer_time 0
+-- (cryptic_servo_skull_order.lua:31-32), dropped from the queue on the next frame
+-- (action_input_parser.lua:697-708). A cancel only counts once the hold has passed.
+local ENGINE_MIN_HOLD_S = 0.1
 local MIN_HOLD_S = 0.15
+-- aim_pressed buffers 0.2 s (cryptic_servo_skull_order.lua:12-13); past that the engine has
+-- started action_aim or dropped the press. aim_released buffers 0.1 s (:21-22).
+local PRESS_SETTLE_S = 0.3
+local RELEASE_SETTLE_S = 0.2
 local AIM_TIMEOUT_S = 1.0
 local CHARGE_TIMEOUT_S = 1.0
 local IDLE_INTERVAL_S = 0.25
@@ -399,6 +407,7 @@ local function _try_start(unit, blackboard, state, fixed_t)
 	state.target_unit = target_unit
 	state.reason = reason
 	state.press_t = fixed_t
+	state.pending_press_t = fixed_t
 	state.deadline_t = fixed_t + AIM_TIMEOUT_S
 
 	if _debug_enabled() then
@@ -412,9 +421,17 @@ local function _try_start(unit, blackboard, state, fixed_t)
 end
 
 local function _cancel(unit, state, fixed_t, reason, action_component)
-	if action_component and action_component.current_action_name == AIM_ACTION then
+	-- A block_cancel inside minimum_hold_time is dropped unread, and a press still in the
+	-- queue starts action_aim later; _sweep_unowned_aim cancels both once the order is reset.
+	if
+		action_component
+		and action_component.current_action_name == AIM_ACTION
+		and fixed_t >= action_component.start_t + ENGINE_MIN_HOLD_S
+	then
 		_queue_input(unit, "block_cancel")
+		state.cancel_sent_t = fixed_t
 	end
+	state.cancel_reason = reason
 	if _debug_enabled() then
 		_log(
 			"cancel:" .. reason,
@@ -549,6 +566,59 @@ local function _update_wait_charge(unit, state, fixed_t)
 	end
 end
 
+local function _owns_aim(state, fixed_t)
+	if state.stage == "aiming" then
+		return true
+	end
+
+	return state.stage == "wait_charge" and fixed_t < state.release_t + RELEASE_SETTLE_S
+end
+
+-- action_aim never ends by itself (total_time = math.huge, cryptic_servo_skull_order.lua:71),
+-- so every action_aim this module does not own gets block_cancel: one left by a cancel, by a
+-- press still queued when the order reset, or by a release the engine dropped. The cancel is
+-- resent once per fixed frame past minimum_hold_time until the action ends. Returns true while
+-- an unowned aim runs or our last press is unresolved, so no new press goes out.
+local function _sweep_unowned_aim(unit, state, fixed_t)
+	local unit_data_extension = ScriptUnit.has_extension(unit, "unit_data_system")
+	local action_component = unit_data_extension and unit_data_extension:read_component(COMPONENT)
+	if not action_component then
+		return false
+	end
+
+	if action_component.current_action_name ~= AIM_ACTION then
+		state.cancel_reason = nil
+		if state.pending_press_t and fixed_t >= state.pending_press_t + PRESS_SETTLE_S then
+			state.pending_press_t = nil
+		end
+
+		return state.pending_press_t ~= nil
+	end
+
+	state.pending_press_t = nil
+	if _owns_aim(state, fixed_t) then
+		return false
+	end
+	if fixed_t < action_component.start_t + ENGINE_MIN_HOLD_S or state.cancel_sent_t == fixed_t then
+		return true
+	end
+
+	state.cancel_sent_t = fixed_t
+	_queue_input(unit, "block_cancel")
+	if _debug_enabled() then
+		_log(
+			"orphan_cancel",
+			unit,
+			fixed_t,
+			"servo-skull order cancelling an action_aim it does not own (after "
+				.. (state.cancel_reason or state.stage or "reset")
+				.. ")"
+		)
+	end
+
+	return true
+end
+
 function M.update(unit, blackboard)
 	local _, grenade_ability = _equipped_grenade_ability(unit)
 	if not grenade_ability or grenade_ability.name ~= GRENADE_NAME then
@@ -562,12 +632,17 @@ function M.update(unit, blackboard)
 		_state_by_unit[unit] = state
 	end
 
+	local unowned_aim = _sweep_unowned_aim(unit, state, fixed_t)
+
 	if state.stage == "aiming" then
 		_update_aiming(unit, state, fixed_t)
 		return
 	end
 	if state.stage == "wait_charge" then
 		_update_wait_charge(unit, state, fixed_t)
+		return
+	end
+	if unowned_aim then
 		return
 	end
 

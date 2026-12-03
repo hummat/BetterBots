@@ -4,6 +4,8 @@ local function load_module()
 	return mod
 end
 
+local AIM_ON_GROUND_EFFECT_PATH = "scripts/settings/fx/effect_templates/companion_servo_skull_aim_on_ground_effect"
+
 describe("vfx_suppression", function()
 	it("restores the original is_local_unit value after visual loadout init succeeds", function()
 		local VfxSuppression = load_module()
@@ -16,7 +18,7 @@ describe("vfx_suppression", function()
 					path == "scripts/extension_systems/character_state_machine/character_state_machine_extension"
 				then
 					callback({})
-				else
+				elseif path ~= AIM_ON_GROUND_EFFECT_PATH then
 					error("unexpected hook_require path: " .. tostring(path))
 				end
 			end,
@@ -68,7 +70,7 @@ describe("vfx_suppression", function()
 					path == "scripts/extension_systems/character_state_machine/character_state_machine_extension"
 				then
 					callback({})
-				else
+				elseif path ~= AIM_ON_GROUND_EFFECT_PATH then
 					error("unexpected hook_require path: " .. tostring(path))
 				end
 			end,
@@ -119,5 +121,111 @@ describe("vfx_suppression", function()
 		assert.equals("vfx_fix_restore_error:bot_unit", debug_logs[1].key)
 		assert.equals("info", debug_logs[1].level)
 		assert.matches("restored visual loadout is_local_unit after init error", debug_logs[1].message, 1, true)
+	end)
+
+	describe("owner-gated effect templates", function()
+		local saved_managers
+
+		before_each(function()
+			saved_managers = rawget(_G, "Managers")
+		end)
+
+		after_each(function()
+			_G.Managers = saved_managers
+		end)
+
+		local function make_player(human, remote)
+			return {
+				remote = remote,
+				-- HumanPlayer.is_human_controlled (human_player.lua:94), BotPlayer (bot_player.lua:25)
+				is_human_controlled = function()
+					return human
+				end,
+			}
+		end
+
+		-- Installs the hooks with a stub DMF whose hook_safe really runs after the original,
+		-- and returns the effect template the hooks patched.
+		local function install(debug_logs)
+			local VfxSuppression = load_module()
+			-- Mirrors companion_servo_skull_aim_on_ground_effect.lua:17-26: start() reads the owner
+			-- through Managers.state.player_unit_spawn:owner(unit) and sets is_local_unit = not player.remote.
+			local effect_template = {
+				name = "companion_servo_skull_aim_on_ground_effect",
+				start = function(template_data)
+					local player = Managers.state.player_unit_spawn:owner(template_data.unit)
+					template_data.is_local_unit = not player.remote
+				end,
+			}
+			local stub_mod = {
+				hook_require = function(_, path, callback)
+					if path == AIM_ON_GROUND_EFFECT_PATH then
+						callback(effect_template)
+					end
+				end,
+				hook = function() end,
+				hook_safe = function(_, obj, method_name, handler)
+					local original = obj[method_name]
+					obj[method_name] = function(...)
+						local result = original(...)
+						handler(...)
+						return result
+					end
+				end,
+			}
+			VfxSuppression.init({
+				mod = stub_mod,
+				unit_label = tostring,
+				debug_log = function(key)
+					debug_logs[#debug_logs + 1] = key
+				end,
+				debug_enabled = function()
+					return true
+				end,
+			})
+			VfxSuppression.register_hooks()
+			return effect_template
+		end
+
+		local function set_owners(owners)
+			_G.Managers = {
+				state = {
+					-- PlayerUnitSpawnManager.owner (player_unit_spawn_manager.lua:297)
+					player_unit_spawn = {
+						owner = function(_, unit)
+							return owners[unit]
+						end,
+					},
+				},
+			}
+		end
+
+		it("hides the servo-skull aim decal of a host-side bot from the host", function()
+			local debug_logs = {}
+			local effect_template = install(debug_logs)
+			-- A BotPlayer is not remote, so vanilla start() marks its decal local.
+			set_owners({ bot_unit = make_player(false, false) })
+
+			local template_data = { unit = "bot_unit" }
+			effect_template.start(template_data)
+
+			assert.is_false(template_data.is_local_unit)
+			assert.same(
+				{ "vfx_suppression:effect_template:companion_servo_skull_aim_on_ground_effect:bot_unit" },
+				debug_logs
+			)
+		end)
+
+		it("keeps the decal for the local human", function()
+			local debug_logs = {}
+			local effect_template = install(debug_logs)
+			set_owners({ human_unit = make_player(true, false) })
+
+			local template_data = { unit = "human_unit" }
+			effect_template.start(template_data)
+
+			assert.is_true(template_data.is_local_unit)
+			assert.same({}, debug_logs)
+		end)
 	end)
 end)

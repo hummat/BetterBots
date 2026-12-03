@@ -424,4 +424,79 @@ describe("engine API usage check", function()
 				.. " is not defined by scripts/extension_systems/weapon/actions/modules/psyker_smite_targeting_action_module",
 		}, errors)
 	end)
+
+	describe("list aliases", function()
+		local EFFECTS_DIR = "scripts/settings/fx/effect_templates/"
+
+		-- Effect templates are returned table literals with one-tab `start = function` fields
+		-- (companion_servo_skull_aim_on_ground_effect.lua:14-17).
+		local function effect_template(name, field)
+			return table.concat({
+				"local effect_template = {",
+				'\tname = "' .. name .. '",',
+				"\t" .. field .. " = function (template_data, template_context)",
+				"\tend,",
+				"}",
+				"return effect_template",
+			}, "\n")
+		end
+
+		local function engine_with(b_field)
+			local engine_files = engine_tree()
+			engine_files[EFFECTS_DIR .. "a_effect.lua"] = effect_template("a_effect", "start")
+			engine_files[EFFECTS_DIR .. "b_effect.lua"] = effect_template("b_effect", b_field)
+			return engine_files
+		end
+
+		local function vfx_source(list_lines)
+			local lines = {}
+			for _, line in ipairs(list_lines) do
+				lines[#lines + 1] = line
+			end
+			lines[#lines + 1] = "local function _install(effect_template)"
+			lines[#lines + 1] = '\t_mod:hook_safe(effect_template, "start", function(template_data) end)'
+			lines[#lines + 1] = "end"
+			return table.concat(lines, "\n")
+		end
+
+		local PATH_LIST = {
+			"local OWNER_GATED_EFFECT_TEMPLATE_PATHS = {",
+			'\t-- a comment naming "scripts/not/a/path" is ignored',
+			'\t"' .. EFFECTS_DIR .. 'a_effect",',
+			"\t'" .. EFFECTS_DIR .. "b_effect',",
+			"}",
+		}
+
+		it("resolves every path of the hooking file's list against table-literal fields", function()
+			local errors = run({ ["vfx_suppression.lua"] = vfx_source(PATH_LIST) }, nil, engine_with("start"))
+
+			assert.same({}, errors)
+		end)
+
+		it("flags a listed module whose table does not define the hooked method", function()
+			local errors = run({ ["vfx_suppression.lua"] = vfx_source(PATH_LIST) }, nil, engine_with("update"))
+
+			assert.same({
+				"scripts/mods/BetterBots/vfx_suppression.lua:7: hooked effect_template.start is not defined by "
+					.. EFFECTS_DIR
+					.. "b_effect",
+			}, errors)
+		end)
+
+		it("flags a list that is missing or has no paths", function()
+			local missing = run({ ["vfx_suppression.lua"] = vfx_source({}) }, nil, engine_with("start"))
+			local empty = run({
+				["vfx_suppression.lua"] = vfx_source({ "local OWNER_GATED_EFFECT_TEMPLATE_PATHS = {}" }),
+			}, nil, engine_with("start"))
+
+			assert.same({
+				"scripts/mods/BetterBots/vfx_suppression.lua:2: hook module list"
+					.. " OWNER_GATED_EFFECT_TEMPLATE_PATHS has no paths",
+			}, missing)
+			assert.same({
+				"scripts/mods/BetterBots/vfx_suppression.lua:3: hook module list"
+					.. " OWNER_GATED_EFFECT_TEMPLATE_PATHS has no paths",
+			}, empty)
+		end)
+	end)
 end)

@@ -105,7 +105,10 @@ M.HOOK_HELPERS = { hook = true, hook_safe = true, hook_origin = true }
 M.WRAP_HELPERS = { _wrap = true, _wrap_engine_field = true }
 
 -- Hook receivers that are aliases for engine modules, keyed by mod file name then
--- receiver. Every listed module must define the hooked method.
+-- receiver. Every listed module must define the hooked method. An entry is either a
+-- list of module paths or `{ list = "NAME" }`, which takes the module paths from the
+-- string literals of `local NAME = { ... }` in the hooking file, so a path added there
+-- is checked without touching this table.
 M.HOOK_ALIASES = {
 	["bot_compensation.lua"] = {
 		-- GAME_MODE_BUFF_HOOK_PATHS
@@ -136,6 +139,11 @@ M.HOOK_ALIASES = {
 			"scripts/extension_systems/weapon/actions/modules/smart_target_targeting_action_module",
 			"scripts/extension_systems/weapon/actions/modules/psyker_smite_targeting_action_module",
 		},
+	},
+	["vfx_suppression.lua"] = {
+		-- OWNER_GATED_EFFECT_TEMPLATE_PATHS: each `require`d effect template table has
+		-- its start() wrapped.
+		effect_template = { list = "OWNER_GATED_EFFECT_TEMPLATE_PATHS" },
 	},
 }
 
@@ -416,10 +424,15 @@ function M.system_members(index, system, enemy_only)
 end
 
 -- Every top-level `Name.method = function` definition under scripts/, by name and
--- by module path (`scripts/...` without `.lua`).
+-- by module path (`scripts/...` without `.lua`). `fields_by_module` adds the
+-- one-tab-indented `field = function` entries of a module's top-level table
+-- literals (effect templates return `local effect_template = { start = function ...`).
 function M.collect_engine_functions(decompile_root)
-	local functions = { by_name = {}, by_module = {} }
+	local functions = { by_name = {}, by_module = {}, fields_by_module = {} }
 	local prefix = decompile_root .. "/"
+	local function module_of(path)
+		return (path:sub(#prefix + 1):gsub("%.lua$", ""))
+	end
 	local lines = command_lines(
 		"rg -n --no-heading -g '*.lua' "
 			.. shell_quote("^[A-Za-z_][A-Za-z0-9_]*\\.[A-Za-z_][A-Za-z0-9_]*\\s*=\\s*function")
@@ -432,10 +445,25 @@ function M.collect_engine_functions(decompile_root)
 			local by_name = functions.by_name[name] or {}
 			functions.by_name[name] = by_name
 			by_name[method] = true
-			local module = (path:sub(#prefix + 1):gsub("%.lua$", ""))
+			local module = module_of(path)
 			local by_module = functions.by_module[module] or {}
 			functions.by_module[module] = by_module
 			by_module[method] = true
+		end
+	end
+	local field_lines = command_lines(
+		"rg -n --no-heading -g '*.lua' "
+			.. shell_quote("^\\t[A-Za-z_][A-Za-z0-9_]*\\s*=\\s*function")
+			.. " "
+			.. shell_quote(decompile_root .. "/scripts")
+	)
+	for _, line in ipairs(field_lines) do
+		local path, field = line:match("^(.-):%d+:\t([%a_][%w_]*)")
+		if path then
+			local module = module_of(path)
+			local fields = functions.fields_by_module[module] or {}
+			functions.fields_by_module[module] = fields
+			fields[field] = true
 		end
 	end
 	return functions
@@ -459,6 +487,10 @@ end
 local function module_defines(index, functions, module, method)
 	local methods = functions.by_module[module]
 	if methods and methods[method] then
+		return true
+	end
+	local fields = functions.fields_by_module[module]
+	if fields and fields[method] then
 		return true
 	end
 	local path = index.root .. "/" .. module .. ".lua"
@@ -606,6 +638,19 @@ function M.collect_listed_methods(source, list_name, field)
 		end
 	end
 	return methods
+end
+
+-- Returns { "path", ... } of every string literal inside `local <list_name> = { ... }`.
+function M.collect_listed_paths(source, list_name)
+	local paths = {}
+	local code = blank_comments(source)
+	local body = code:match("local%s+" .. list_name .. "%s*=%s*(%b{})")
+	if body then
+		for _, path in body:gmatch("([\"'])([^\"']+)%1") do
+			paths[#paths + 1] = path
+		end
+	end
+	return paths
 end
 
 -- Field or constant names (any case) ending in `_input` hold one input: a raw input
@@ -828,6 +873,14 @@ local function check_hook(context, file, hook)
 	if modules then
 		used["HOOK_ALIASES:" .. file.name .. ":" .. hook.receiver] = true
 		summary.hook_aliases = summary.hook_aliases + 1
+		if modules.list then
+			local list_name = modules.list
+			modules = M.collect_listed_paths(file.source, list_name)
+			if #modules == 0 then
+				errors[#errors + 1] = string.format("%s hook module list %s has no paths", where, list_name)
+				return
+			end
+		end
 	elseif not (hook.receiver and (functions.by_name[hook.receiver] or index.classes[hook.receiver])) then
 		errors[#errors + 1] = string.format(
 			"%s cannot resolve %s receiver %s to an engine table"

@@ -32,6 +32,18 @@ local ABILITY_EXTENSION_SENTINEL = "__bb_vfx_suppression_ability_installed"
 local VISUAL_LOADOUT_EXTENSION_SENTINEL = "__bb_vfx_suppression_loadout_installed"
 local CHARACTER_STATE_MACHINE_SENTINEL = "__bb_vfx_suppression_csm_installed"
 
+-- Effect templates whose start() derives template_data.is_local_unit from
+-- `not player.remote` and gate their local-only VFX on it in update()/stop(). A bot is
+-- not remote, so the host sees the bot's local-only effect. These start from
+-- EffectTemplatesHandler (effect_templates_handler.lua:110), outside the ability effect-script
+-- context patched below, so each template's start() is wrapped instead.
+local OWNER_GATED_EFFECT_TEMPLATE_PATHS = {
+	-- start :22-26, update :65, stop :117; the servo-skull order's action_aim ground decal,
+	-- started by MultiTargetingActionModule.start (multi_targeting_action_module.lua:38-39).
+	"scripts/settings/fx/effect_templates/companion_servo_skull_aim_on_ground_effect",
+}
+local _patched_effect_templates = setmetatable({}, { __mode = "k" })
+
 function M.init(deps)
 	_mod = deps.mod
 	_debug_log = deps.debug_log
@@ -63,6 +75,39 @@ function M.install_ability_ext_hooks(PlayerUnitAbilityExtension)
 					)
 				end
 			end
+		end
+	end)
+end
+
+local function _owner_is_bot(unit)
+	local player_unit_spawn = Managers.state and Managers.state.player_unit_spawn
+	local player = player_unit_spawn and player_unit_spawn:owner(unit)
+
+	return player ~= nil and not player:is_human_controlled()
+end
+
+local function _install_effect_template_hook(effect_template)
+	if not effect_template or _patched_effect_templates[effect_template] then
+		return
+	end
+
+	_patched_effect_templates[effect_template] = true
+
+	_mod:hook_safe(effect_template, "start", function(template_data)
+		local unit = template_data.unit
+		if not template_data.is_local_unit or not _owner_is_bot(unit) then
+			return
+		end
+
+		template_data.is_local_unit = false
+		if _debug_enabled() then
+			_debug_log(
+				"vfx_suppression:effect_template:" .. tostring(effect_template.name) .. ":" .. _unit_label(unit),
+				0,
+				"patched effect template " .. tostring(effect_template.name) .. " is_local_unit=false for bot",
+				nil,
+				"info"
+			)
 		end
 	end)
 end
@@ -162,6 +207,10 @@ function M.register_hooks()
 			end)
 		end
 	)
+
+	for i = 1, #OWNER_GATED_EFFECT_TEMPLATE_PATHS do
+		_hook_require_now(OWNER_GATED_EFFECT_TEMPLATE_PATHS[i], _install_effect_template_hook)
+	end
 end
 
 return M

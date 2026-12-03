@@ -839,6 +839,43 @@ check_anchor \
 	"scripts/extension_systems/input/bot_unit_input.lua" \
 	"wanted_rotation = self._aim_rotation:unbox()" \
 	"bot aim rotation applies directly (flamer pitch)"
+# servo_skull_order.lua cancels every action_aim it does not own: action_aim never ends by
+# itself, a press buffers 0.2 s, and block_cancel (buffer 0) is ignored then dropped inside
+# minimum_hold_time, so the cancel is resent past the hold.
+check_anchor_multiline \
+	"scripts/settings/ability/ability_templates/cryptic_servo_skull_order.lua" \
+	'aim_pressed = \{\s+buffer_time = 0\.2,[\s\S]*?aim_released = \{\s+buffer_time = 0\.1,[\s\S]*?block_cancel = \{\s+buffer_time = 0,' \
+	"skull order input buffers (PRESS_SETTLE_S, RELEASE_SETTLE_S, cancel resend)"
+check_anchor_multiline \
+	"scripts/settings/ability/ability_templates/cryptic_servo_skull_order.lua" \
+	'stop_input = "block_cancel",\s+target_finder_module_class_name = "multi_targeting",\s+total_time = math\.huge,' \
+	"skull order action_aim never ends by itself (orphan aim sweep)"
+check_anchor_multiline \
+	"scripts/utilities/action/action_handler.lua" \
+	'if minimum_hold_time and t < start_t \+ minimum_hold_time then\s+return\s+end[\s\S]*?if action_input == stop_input then' \
+	"stop_input ignored inside minimum_hold_time (ENGINE_MIN_HOLD_S cancel gate)"
+check_anchor \
+	"scripts/extension_systems/action_input/action_input_parser.lua" \
+	"local time_to_buffer = buffer_time_or_nil and t >= self._input_queue_first_entry_became_first_entry_t + buffer_time_or_nil or false" \
+	"queued action inputs drop after their buffer_time (unconsumed block_cancel is lost)"
+# vfx_suppression.lua: the skull order's ground decal is marked local from `not player.remote`;
+# a bot is not remote, so its start() is wrapped to mark bot owners non-local.
+check_anchor_multiline \
+	"scripts/settings/fx/effect_templates/companion_servo_skull_aim_on_ground_effect.lua" \
+	'local is_local_unit = not player\.remote\s+template_data\.is_local_unit = is_local_unit' \
+	"aim decal start() derives is_local_unit from player.remote (vfx_suppression wraps it)"
+check_anchor_multiline \
+	"scripts/settings/fx/effect_templates/companion_servo_skull_aim_on_ground_effect.lua" \
+	'update = function \(template_data, template_context, dt, t\)\s+if DEDICATED_SERVER or not template_data\.is_local_unit then[\s\S]*?stop = function \(template_data, template_context\)\s+if DEDICATED_SERVER or not template_data\.is_local_unit then' \
+	"aim decal update()/stop() gate on template_data.is_local_unit"
+check_anchor \
+	"scripts/extension_systems/weapon/actions/modules/multi_targeting_action_module.lua" \
+	"self._template_effect_id = self:_start_effect_template(self._player_unit, self._effect_template_name)" \
+	"skull order aim decal starts through the effect template handler on the server"
+check_anchor \
+	"scripts/extension_systems/fx/utilities/effect_templates_handler.lua" \
+	"template.start(template_data, template_context, owner_unit_or_nil)" \
+	"effect templates start through template.start (hook_safe wrap point)"
 check_anchor \
 	"scripts/extension_systems/companion_spawner/companion_spawner_extension.lua" \
 	"local spawn_companions_from_talent_func = archetype.spawn_companions_from_talent_func" \
