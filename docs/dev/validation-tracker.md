@@ -223,23 +223,30 @@ Conclusion:
 ```text
 Run IDs: 2026-12-03-tower-autopilot-arbites-dome-balanced,
 2026-12-03-tower-autopilot-arbites-dome-testing,
-2026-12-03-tower-autopilot-arbites-dogs
+2026-12-03-tower-autopilot-arbites-dogs, 2026-12-03-tower-autopilot-cold-boot-first
 Date (local): 2026-12-03 (UTC+1)
-Git commits: 92219ff (balanced), 2d627fc (testing: catalog item ids), 9374950 (dogs)
+Git commits: 92219ff (balanced), 2d627fc (testing: catalog item ids), 9374950 (dogs),
+d0d89cb (cold boot)
 Log files: console-2026-12-03-16.10.57-ef7148b0-ed3e-4d7c-ae74-f95a79182970.log (balanced),
 console-2026-12-03-16.28.04-5abe76ad-beef-4788-ad6e-0c35b269bdce.log (testing),
-console-2026-12-03-16.35.16-5863500f-012c-4c4e-bedb-2f5a4776d1b7.log (dogs)
-Machine: tower; load order dmf, SoloPlay, Tertium4Or5, BetterBots
+console-2026-12-03-16.35.16-5863500f-012c-4c4e-bedb-2f5a4776d1b7.log (dogs),
+console-2026-12-03-16.39.24-ebc09d44-32a3-4231-a633-d9366180ffaf.log (cold boot)
+Machine: tower; load order dmf, SoloPlay, Tertium4Or5, BetterBots (cold boot: BetterBots
+right after dmf)
 Commands: scripts/autopilot.sh --bots psyker_dome,adamant_charge,adamant_drone
 --invulnerable --duration 300 --interval 40 --timeout 800 --scenarios
 mixed_horde_pressure,crusher_pack,mixed_horde_pressure,mauler_weakspot,
 mixed_horde_pressure,crusher_pack (balanced; the second run adds --preset testing);
 scripts/autopilot.sh --bots adamant_charge,adamant_drone,psyker_dome --invulnerable
---duration 150 --interval 60 --timeout 600 --scenarios mixed_horde_pressure,crusher_pack
+--duration 150 --interval 60 --timeout 600 --scenarios mixed_horde_pressure,crusher_pack;
+scripts/autopilot.sh --load-order first --bots adamant_charge,psyker_dome,veteran
+--invulnerable --duration 120 --interval 40 --timeout 600 --scenarios
+mixed_horde_pressure,crusher_pack
 Bot lineup / abilities: BetterBots profiles psyker_dome (Telekine Dome + Smite),
-adamant_charge (charge + whistle), adamant_drone (drone + shock mine)
+adamant_charge (charge + whistle), adamant_drone (drone + shock mine); veteran (shout +
+krak) in the cold boot
 
-Startup and error checks: PASS (all three)
+Startup and error checks: PASS (all four)
 - BB warnings: 0; zero [ERROR], `rehook active`, `lua error`, `CRASH`; `[Log end]` present.
 
 Ability smoke, balanced / testing:
@@ -266,7 +273,8 @@ Profile fixes:
 - Balanced run: Arbites melee resolved traits=0 and traits=1, every default Blessed
   Bullet curio traits=0 perks=0. The template ids were trait names, not item ids
   (fixed in 0806097). Testing run: every weapon traits=2 perks=2, every curio
-  traits=1 perks=3.
+  traits=1 perks=3. The cold boot shows the Veteran's three Blessed Bullet curios at
+  traits=1 perks=3 as well.
 - Arbites dogs were invisible with `<Missing Name>` nameplates in the first two runs
   (no companion slots or name in the base-game bot profile). The dogs run, after
   9374950: `bot slot 1 → adamant_charge (companion Warrant, gear

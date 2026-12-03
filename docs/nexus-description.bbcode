@@ -47,7 +47,7 @@ This is conservative on purpose. I would rather have bots miss a marginal pickup
 
 [b]Bot profiles[/b]
 
-With [url=https://www.nexusmods.com/warhammer40kdarktide/mods/725]Tertium 6[/url], BetterBots can run class-diverse bot squads with bot-optimized loadouts, talents, blessings, and curios. The built-in BetterBots profiles cover the original four classes; DLC-class bots come from your own Tertium 6 profiles. The defaults are meant to be durable, low-maintenance builds that bots can actually pilot.
+With [url=https://www.nexusmods.com/warhammer40kdarktide/mods/725]Tertium 6[/url], BetterBots can run class-diverse bot squads with bot-optimized loadouts, talents, blessings, and curios. The built-in BetterBots profiles cover the original four classes and Arbites: Psyker comes in a regular and a Telekine Dome build, and Arbites comes as a Break the Line charge build or a Nuncio-Aquila drone build, each with its Cyber-Mastiff. Hive Scum bots come from your own Tertium 6 profiles. The defaults are meant to be durable, low-maintenance builds that bots can actually pilot.
 
 Advanced users can edit BetterBots profiles manually. The guide is here: [url=https://github.com/hummat/BetterBots/blob/main/docs/bot/custom-profiles.md]Custom Bot Profiles[/url]. It is source editing, not an in-game editor or preset browser, so copy exact strings from the reference tables if you go down that road.
 
@@ -63,6 +63,19 @@ BetterBots is not trying to decide the one correct way to play Solo Play. The se
 [/list]
 
 [size=3][b]Latest update[/b][/size]
+
+[b]v1.3.0[/b]
+
+[list]
+[*]I went through the whole mod against Darktide 1.13.4 and fixed what turned up. Veteran bots partly bypassed BetterBots: the base game's own rule could still fire Voice of Command at any elite or special, and with Veteran abilities switched off in the settings, a bot could get stuck re-picking the blocked ability and stop switching weapons. Veteran abilities now follow the same rules and settings as every other class.
+[*]Ogryn and Arbites charges are now checked along the direction the bot actually lunges. BetterBots used to check the path to wherever the bot was walking, so a bot that had already arrived never charged.
+[*]Telekine Dome and the Arbites drone no longer drag the bot back into the ability slot after the cast. The Zealot relic channel also runs its full length now; it used to stop at 2.4 of 3.7 seconds whenever the bot's melee or shooting logic took over.
+[*]Smaller fixes from the same review: bots keep blocking when a Crusher or Mauler swings at them while they fight something else, Krak grenades no longer go to unarmored packs, Voice of Command and the relic treat flamer fire as a hazard, bots no longer dodge off deep drops, throwing knives check line of sight first, and the Arbites whistle no longer stops a bot from switching weapons.
+[*]Pings and Cyber-Mastiff tags no longer retry a tag the game rejected on every frame, and the mastiff no longer cancels your tag to replace it with one the game then refuses. Bots also switch to an enemy you ping when it isn't already attacking them.
+[*]New bot profiles: a Psyker that casts Telekine Dome, and two Arbites builds, one around the Break the Line charge and one around the Nuncio-Aquila drone. Their Cyber-Mastiffs come with a body and a name. My first test runs had invisible dogs with "<Missing Name>" floating above them.
+[*]The built-in Veteran's curios now carry their blessing and perks. I had written the engine's trait names where the game expects item ids, and the game drops unknown ids without a warning, so all three curios loaded bare. BetterBots now logs a warning when a profile names a blessing or perk the game doesn't know.
+[*]Checked in six Solo Play runs, with BetterBots both first and last in the load order: no BetterBots errors or warnings. Some fixes never came up in those runs (shielded twins, wizard projectiles, tomes behind walls, cancelling your own item tag), so the tests cover them but no mission has yet.
+[/list]
 
 [b]v1.2.4[/b]
 
@@ -134,10 +147,10 @@ No. Those bots run on Fatshark's dedicated servers, even when the lobby is priva
 No. BetterBots changes bot behavior. Rewards, progression, and backend access are separate from this mod.
 
 [b]Do I need multiple leveled characters?[/b]
-No. BetterBots ships bot-optimized profiles for the original classes, and Tertium 6 can use your own characters as bots if you prefer that setup.
+No. BetterBots ships bot-optimized profiles for the original classes and Arbites, and Tertium 6 can use your own characters as bots if you prefer that setup.
 
 [b]Can I get multiple built-in loadouts per class?[/b]
-Not through the in-game UI right now. Manual profile editing is documented, but a proper profile manager is future-work territory.
+Psyker and Arbites have two each in the bot slot options. Beyond that, manual profile editing is documented, but a proper profile manager is future-work territory.
 
 [size=3][b]Install[/b][/size]
 
