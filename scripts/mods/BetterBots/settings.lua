@@ -66,6 +66,7 @@ local ITEM_ABILITY_FEATURES = {
 -- Blitz sub-toggles under the enable_grenades master switch: grenade_name → feature_name
 local GRENADE_FEATURES = {
 	cryptic_servo_skull_order_base = "servo_skull_order",
+	cryptic_servo_skull_order = "servo_skull_order",
 }
 
 -- Feature gates: feature_name → setting_id

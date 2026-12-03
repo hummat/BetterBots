@@ -243,6 +243,7 @@ scripts/mods/BetterBots/          # Mod source
   ping_system.lua                 #   Bot elite/special pinging
   companion_tag.lua               #   Arbites Cyber-Mastiff companion-command smart tag
   smart_targeting.lua             #   Precision blitz target seeding from perception
+  servo_skull_order.lua           #   Skitarii targeted skull order: inject a downed ally / flamer
   poxburster.lua                  #   Poxburster targeting + close-range suppression
   human_likeness.lua              #   Tier A teammate-feel tuning
   engagement_leash.lua            #   Coherency-anchored melee engagement range

@@ -798,10 +798,11 @@ local function _grenade_cryptic_servo_skull_order(context)
 	return false, "cryptic_servo_skull_order_hold"
 end
 
--- Full order (flamethrower / inject ally) needs ground or ally targeting through
--- servo_skull_order_target_finder (cryptic_servo_skull_order.lua:58-95). Not supported yet.
-local function _grenade_cryptic_servo_skull_order_unsupported()
-	return false, "cryptic_servo_skull_order_unsupported"
+-- Full order (flamethrower / inject ally) aims through servo_skull_order_target_finder
+-- (cryptic_servo_skull_order.lua:58-95). servo_skull_order.lua drives it; the grenade
+-- fallback holds it so the two never queue on grenade_ability_action together.
+local function _grenade_cryptic_servo_skull_order_dedicated_path()
+	return false, "cryptic_servo_skull_order_dedicated_path"
 end
 
 -- Talent-granted inactive order: max_charges 0 and no template (cryptic_abilities.lua:211-214);
@@ -891,7 +892,7 @@ local GRENADE_HEURISTICS = {
 	end,
 	cryptic_force_field = _grenade_cryptic_force_field,
 	cryptic_servo_skull_order_base = _grenade_cryptic_servo_skull_order,
-	cryptic_servo_skull_order = _grenade_cryptic_servo_skull_order_unsupported,
+	cryptic_servo_skull_order = _grenade_cryptic_servo_skull_order_dedicated_path,
 	cryptic_servo_skull_order_base_inactive = _grenade_cryptic_servo_skull_order_inactive,
 }
 

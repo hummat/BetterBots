@@ -23,12 +23,13 @@ This mod targets bot ability activation in three paths:
 2. Keeps mod-owned metadata for `veteran_*` templates with bot-valid inputs; `MetaData.resolve()` returns it and the engine template stays vanilla, so the generated BT branch keeps its invalid input and never fires.
 3. Does not replace `can_activate_ability`: every combat ability activates through `ability_queue.lua`, which owns all gates (interaction, suppression, category settings, input validity, heuristics, team cooldown, charge-nav validation, engagement leash).
 4. Drives activation from `BotBehaviorExtension:update` (via `update_dispatcher.lua` coordinating `ability_queue.lua` for Tier 1/2 and `grenade_fallback.lua` for grenade/blitz paths):
-   - per-frame order is stable: perf sync → session-start event → ability queue → grenade fallback → ping/companion updates → event-log flush → snapshot emit
+   - per-frame order is stable: perf sync → session-start event → ability queue → grenade fallback → servo-skull order → ping/companion updates → event-log flush → snapshot emit
    - template fallback: queue ability action input directly on `combat_ability_action`
    - Precision Stance (`cryptic_precision_stance`) toggles off when pressed again, so the template path skips it while `combat_ability.active` is set (unconditional, logs `stance_active:<template>:<unit>`)
    - item fallback: queue explicit `weapon_action` sequence (slot switch via shared `wield` input with raw input `combat_ability_pressed`, the request `BtBotInventorySwitchAction` queues since 1.13.0, then cast follow-ups + unwind); item grenades switch the same way with `grenade_ability_pressed`
    - item sequence selection is profile-driven (shared profile catalog + per-ability priority order)
    - combat abilities and grenade/blitz sequences are mutually exclusive: new combat activations defer while a grenade sequence owns the slot, while active or just-queued combat activations prevent grenade fallback from starting in the same input-parser window
+   - Skitarii targeted servo-skull order (`cryptic_servo_skull_order`, #113, via `servo_skull_order.lua`): the grenade fallback holds this template (`cryptic_servo_skull_order_dedicated_path`) and the module drives it on `grenade_ability_action` with `aim_pressed` → `aim_released`, no slot wield. It sends the inject skull to the nearest ally the engine's inject validator accepts (knocked down, netted or hogtied, not already assisted, within 25 m), else the flamer skull at a horde, elite/special or monster 3-11 m away, keeping one charge for an inject while that skull is free. The flamer pitch is solved by replaying the target finder's stepped ballistic cast (`multi_targeting_action_module.lua:52-61`). The release is queued only once the engine's `action_module_ability_target_finder.target_unit_1` matches the ally or `action_module_position_finder.position` lands within 2.5 m of the enemy; otherwise `block_cancel` after 1 s. Completion waits for the charge event. Gated by `enable_servo_skull_order`
 5. Tracks charge consumption + state-transition recovery:
    - `charge_tracker.lua` wraps `PlayerUnitAbilityExtension.consume_ability_usage_cost` (the single cost-spending entry point since 1.13.0) for bot-only consumed events, semantic-key routing, team-cooldown recording, and grenade/item fallback completion
    - hook `ActionCharacterStateChange.finish`
@@ -113,6 +114,7 @@ This mod targets bot ability activation in three paths:
     - hook `SmartTargetingActionModule.fixed_update`
     - swaps bot perception's selected target into `smart_targeting_extension:targeting_data().unit` only for the duration of vanilla `fixed_update()`
     - preserves vanilla sticky-targeting, soft-sticky fallback, and precision-range checks while giving bot-only precision blitzes a real enemy target to aim at
+    - while a servo-skull inject order aims (`ServoSkullOrder.seed_target_unit`, wired as `seed_target_unit`), seeds the chosen ally instead of the perception enemy; this runs even with `enable_smart_targeting` off, since the order has its own setting
 20. Grenade ballistic aim correction (#93, via `grenade_fallback.lua` + `grenade_aim.lua`):
     - replaces flat `set_aim_position` only for supported gravity-affected projectile families in the grenade fallback path
     - resolves projectile locomotion data from the equipped grenade weapon template at runtime, then mirrors vanilla `Trajectory.angle_to_hit_moving_target(...)` solving with target-velocity lead

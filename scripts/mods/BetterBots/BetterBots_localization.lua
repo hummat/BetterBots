@@ -96,7 +96,8 @@ return {
 	},
 	enable_servo_skull_order_description = {
 		en = "Skitarii bots order their servo-skull to fire faster and harder while it is alive and enemies are engaged. "
-			.. "Needs Grenades & blitz.",
+			.. "With the inject-ally or flamethrower skull talents, they send it to revive a downed, netted or hogtied ally, "
+			.. "or to burn a horde or elite. Needs Grenades & blitz.",
 	},
 	-- Behavior preset
 	behavior_profile = {

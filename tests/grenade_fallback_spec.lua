@@ -3587,7 +3587,7 @@ describe("grenade_fallback", function()
 			end)
 
 			for _, case in ipairs({
-				{ name = "cryptic_servo_skull_order", rule = "cryptic_servo_skull_order_unsupported" },
+				{ name = "cryptic_servo_skull_order", rule = "cryptic_servo_skull_order_dedicated_path" },
 				{
 					name = "cryptic_servo_skull_order_base_inactive",
 					rule = "cryptic_servo_skull_order_inactive_passive",

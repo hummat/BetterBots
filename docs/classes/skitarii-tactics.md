@@ -163,23 +163,31 @@ Implemented as proposed in `_grenade_cryptic_servo_skull_order` (`scripts/mods/B
 
 ## Servo-skull order, full (`cryptic_servo_skull_order`: flamethrower / inject ally)
 
-Needs a ground-position or ally target through the target finder (`settings/ability/ability_templates/cryptic_servo_skull_order.lua:58-95`; `companion_servo_skull_ability.lua:266-292`).
+Needs a ground-position or ally target through the target finder (`settings/ability/ability_templates/cryptic_servo_skull_order.lua:58-95`; `companion_servo_skull_ability.lua:266-292`). Both bot templates that take it reach it through `cryptic_servo_skull_inject_ally`: `cryptic_discharge` gets the inject skull only, `cryptic_chordclaw` also takes `cryptic_flamethrower` and gets both.
 
-### PROPOSED BOT RULES (deferred)
-```
-HOLD always                                                             (cryptic_servo_skull_order_unsupported)
--- future: flamethrower at horde centroid when num_nearby >= 6 and skull following;
---         inject_ally on target_ally_needs_aid
-```
+**Engine limits:** the inject validator accepts only an ally that is knocked down, netted or hogtied, not ledge hanging and not already being assisted (`companion_servo_skull_ability.lua:328-389`; `player_unit_status.lua:34-39`). A standing ally with low toughness or health is rejected, so bots do not target one. The ally must be within 25 m (`companion_servo_skull_settings.lua:21`). The flamer ground position comes from a 5-step ballistic cast off the first-person rotation (`multi_targeting_action_module.lua:52-61`), which reaches about 12 m on flat ground. When both skulls are present the engine tries the inject first, and an ally target turns the ground position off (`companion_servo_skull_ability.lua:39-79`).
 
 ### CURRENT BETTERBOTS RULES
-`HOLD always` (`cryptic_servo_skull_order_unsupported`, `heuristics_grenade.lua:803-805`), logged through `grenade_decision_block` instead of `grenade_unsupported`.
+```
+INJECT IF a side ally within 25 m passes the engine inject validator     -> nearest ally
+                                                                          (press:inject_ally, "ally_disabled")
+ELSE FLAMER (cryptic_flamethrower only)
+  HOLD IF the flamer skull is not alive and following                     (flamer_skull_unavailable)
+  HOLD IF the inject skull is free and charges < 2                        (flamer_reserve_for_inject)
+  HOLD IF target is a dormant daemonhost or near one                      (dormant_daemonhost)
+  FIRE IF num_nearby >= 5 / target_is_elite_special / target_is_monster   (horde / elite_special / monster)
+  HOLD IF target flat distance < 3 m or > 11 m, or no LOS                 (too_close / out_of_reach / no_los)
+ELSE hold                                                                 (low_value / no_disabled_ally)
+```
+Driven by `servo_skull_order.lua`, not the grenade fallback, which holds this template with `cryptic_servo_skull_order_dedicated_path` (`heuristics_grenade.lua:801-806`). The module queues `aim_pressed` on `grenade_ability_action`. For an inject, the smart-targeting hook seeds the ally into `targeting_data.unit`; for the flamer, the module sets the bot's aim rotation to the pitch whose stepped cast lands on the enemy's feet. `aim_released` goes out only once the engine confirms the target (`action_module_ability_target_finder.target_unit_1` is the ally, or `action_module_position_finder.position` lands within 2.5 m of the enemy) after the 0.1 s minimum hold; otherwise `block_cancel` after 1 s. Completion waits for the `consume_ability_usage_cost` charge event. Setting: `enable_servo_skull_order`, which also gates the base order.
+
+**Confidence:** MEDIUM. Not yet run in game; the flamer triggers mirror the arc grenade's horde and elite triggers.
 
 ---
 
 ## Servo-skull order, inactive (`cryptic_servo_skull_order_base_inactive`)
 
-A passive: 0 charges, no template (`cryptic_abilities.lua:211-214`). `can_use_ability` still passes at 0 max charges (`player_unit_ability_extension.lua:636-639`), so BetterBots holds it explicitly: `HOLD always (cryptic_servo_skull_order_inactive_passive)` (`heuristics_grenade.lua:811-813`).
+A passive: 0 charges, no template (`cryptic_abilities.lua:211-214`). `can_use_ability` still passes at 0 max charges (`player_unit_ability_extension.lua:636-639`), so BetterBots holds it explicitly: `HOLD always (cryptic_servo_skull_order_inactive_passive)` (`heuristics_grenade.lua:812-814`).
 
 ---
 

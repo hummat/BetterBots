@@ -111,6 +111,11 @@ describe("update_dispatcher", function()
 					call_log[#call_log + 1] = "pocketable_pickup"
 				end,
 			},
+			servo_skull_order = {
+				update = function(_unit, _blackboard)
+					call_log[#call_log + 1] = "servo_skull_order"
+				end,
+			},
 			ping_system = {
 				update = function(_unit, _blackboard)
 					call_log[#call_log + 1] = "ping_system"

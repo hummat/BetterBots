@@ -540,6 +540,7 @@ function M.make_companion_spawner_extension(opts)
 	_apply_audited_overrides("make_companion_spawner_extension", ext, opts.overrides, {
 		should_have_companion = true,
 		companion_units = true,
+		spawned_unit_lookup = true,
 	})
 
 	return ext

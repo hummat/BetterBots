@@ -753,10 +753,11 @@ describe("settings", function()
 			assert.is_true(Settings.is_grenade_enabled("veteran_frag_grenade"))
 		end)
 
-		it("gates the base servo-skull order on enable_servo_skull_order", function()
+		it("gates both servo-skull orders on enable_servo_skull_order", function()
 			Settings.init(mock_mod({ enable_grenades = true, enable_servo_skull_order = false }))
 
 			assert.is_false(Settings.is_grenade_enabled("cryptic_servo_skull_order_base"))
+			assert.is_false(Settings.is_grenade_enabled("cryptic_servo_skull_order"))
 			assert.is_true(Settings.is_grenade_enabled("cryptic_force_field"))
 			assert.is_true(Settings.is_grenade_enabled("arc_grenade"))
 		end)
@@ -765,9 +766,11 @@ describe("settings", function()
 			Settings.init(mock_mod({ enable_grenades = false, enable_servo_skull_order = true }))
 
 			assert.is_false(Settings.is_grenade_enabled("cryptic_servo_skull_order_base"))
+			assert.is_false(Settings.is_grenade_enabled("cryptic_servo_skull_order"))
 
 			Settings.init(mock_mod({}))
 			assert.is_true(Settings.is_grenade_enabled("cryptic_servo_skull_order_base"))
+			assert.is_true(Settings.is_grenade_enabled("cryptic_servo_skull_order"))
 			assert.is_true(Settings.DEFAULTS.enable_servo_skull_order)
 		end)
 

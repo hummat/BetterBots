@@ -112,6 +112,7 @@ function M.load_and_init(ctx)
 	modules.ComWheelResponse = load_module(mod, "com_wheel_response")
 	modules.MulePickup = load_module(mod, "mule_pickup")
 	modules.PocketablePickup = load_module(mod, "pocketable_pickup")
+	modules.ServoSkullOrder = load_module(mod, "servo_skull_order")
 	modules.SmartTagOrders = load_module(mod, "smart_tag_orders")
 	modules.BotProfileTemplates = load_module(mod, "bot_profile_templates")
 	modules.BotProfiles = load_module(mod, "bot_profiles")
@@ -180,6 +181,7 @@ function M.load_and_init(ctx)
 	local ComWheelResponse = modules.ComWheelResponse
 	local MulePickup = modules.MulePickup
 	local PocketablePickup = modules.PocketablePickup
+	local ServoSkullOrder = modules.ServoSkullOrder
 	local SmartTagOrders = modules.SmartTagOrders
 	local BotProfileTemplates = modules.BotProfileTemplates
 	local BotProfiles = modules.BotProfiles
@@ -414,6 +416,7 @@ function M.load_and_init(ctx)
 		ability_queue = AbilityQueue,
 		grenade_fallback = GrenadeFallback,
 		pocketable_pickup = PocketablePickup,
+		servo_skull_order = ServoSkullOrder,
 		ping_system = PingSystem,
 		companion_tag = CompanionTag,
 		settings = Settings,
@@ -549,6 +552,7 @@ function M.load_and_init(ctx)
 		is_enabled = function()
 			return Settings.is_feature_enabled("smart_targeting")
 		end,
+		seed_target_unit = ServoSkullOrder.seed_target_unit,
 	})
 
 	VfxSuppression.init({
@@ -678,6 +682,19 @@ function M.load_and_init(ctx)
 		grenade_profiles = GrenadeProfiles,
 		grenade_aim = GrenadeAim,
 		grenade_runtime = GrenadeRuntime,
+	})
+
+	ServoSkullOrder.init({
+		debug_log = ctx.debug_log,
+		unit_label = Debug.unit_label,
+		debug_enabled = ctx.debug_enabled,
+		fixed_time = ctx.fixed_time,
+		equipped_grenade_ability = ctx.equipped_grenade_ability,
+		is_grenade_enabled = Settings.is_grenade_enabled,
+		is_suppressed = ctx.is_suppressed,
+		build_context = Heuristics.build_context,
+		has_line_of_sight = GrenadeAim.has_line_of_sight,
+		last_grenade_charge_event_by_unit = ctx.last_grenade_charge_event_by_unit,
 	})
 
 	PingSystem.init({

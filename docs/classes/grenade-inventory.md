@@ -85,7 +85,7 @@ action (`consume_usage_cost_at_start = true`), so there is no release input.
 |---|---|---|---|
 | `cryptic_force_field` | `cryptic_force_field.lua:8-36` | `activate_force_shield` (8 s; 12 s with `cryptic_force_field_duration_increase`) | One-press component profile; heuristic `cryptic_force_field` |
 | `cryptic_servo_skull_order_base` | `cryptic_servo_skull_order_base.lua:10-38` | `CompanionServoSkullAbility.start_order_ability_base` buffs the hacking skull | One-press component profile; needs a live skull; `enable_servo_skull_order` toggle |
-| `cryptic_servo_skull_order` | `cryptic_servo_skull_order.lua` | Targeted full order | Held (`cryptic_servo_skull_order_unsupported`) |
+| `cryptic_servo_skull_order` | `cryptic_servo_skull_order.lua:11-95` | `servo_skull_order_target_finder` hold (`aim_pressed` → `aim_released`), then `start_order_ability` sends the inject skull to a disabled ally or the flamer skull to a ground position | `servo_skull_order.lua` (not the fallback, which holds it as `cryptic_servo_skull_order_dedicated_path`); `enable_servo_skull_order` toggle |
 | `cryptic_servo_skull_order_base_inactive` | `cryptic_abilities.lua:212` (`max_charges = 0`) | Passive placeholder | Held (`cryptic_servo_skull_order_inactive_passive`) |
 
 `grenade_fallback` queues the press, enters `wait_unwield`, and completes when the charge

@@ -6,6 +6,7 @@ local _debug
 local _ability_queue
 local _grenade_fallback
 local _pocketable_pickup
+local _servo_skull_order
 local _ping_system
 local _companion_tag
 local _settings
@@ -25,6 +26,7 @@ function M.init(deps)
 	_ability_queue = deps.ability_queue
 	_grenade_fallback = deps.grenade_fallback
 	_pocketable_pickup = deps.pocketable_pickup
+	_servo_skull_order = deps.servo_skull_order
 	_ping_system = deps.ping_system
 	_companion_tag = deps.companion_tag
 	_settings = deps.settings
@@ -80,6 +82,9 @@ function M.dispatch(self, unit)
 	perf_t0 = _perf.begin()
 	_grenade_fallback.try_queue(unit, blackboard)
 	_perf.finish("grenade_fallback", perf_t0)
+	perf_t0 = _perf.begin()
+	_servo_skull_order.update(unit, blackboard)
+	_perf.finish("servo_skull_order", perf_t0)
 	perf_t0 = _perf.begin()
 	if _pocketable_pickup and _pocketable_pickup.try_queue then
 		_pocketable_pickup.try_queue(unit, blackboard)

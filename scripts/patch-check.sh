@@ -715,6 +715,69 @@ check_anchor \
 	"scripts/extension_systems/ability/player_unit_ability_extension.lua" \
 	"if self:max_ability_charges(ability_type) <= 0 then" \
 	"zero-max-charge abilities pass can_use_ability (inactive skull order needs its hold heuristic)"
+# Targeted servo-skull order (#113): servo_skull_order.lua holds aim_pressed on
+# grenade_ability_action, seeds the ally through the smart-targeting hook or aims the
+# flamer pitch by replaying the target finder's stepped ballistic cast, then releases.
+check_anchor_multiline \
+	"scripts/settings/ability/ability_templates/cryptic_servo_skull_order.lua" \
+	'minimum_hold_time = 0\.1,[\s\S]*?stop_input = "block_cancel",[\s\S]*?aim_released = \{\s+action_name = "action_companion_start_ability",' \
+	"targeted skull order: hold >= 0.1 s, block_cancel stops, aim_released starts the order"
+check_anchor \
+	"scripts/settings/ability/ability_templates/cryptic_servo_skull_order.lua" \
+	'ability_template.module_target_component_name = "action_module_ability_target_finder"' \
+	"targeted skull order target component read by servo_skull_order"
+check_anchor \
+	"scripts/extension_systems/weapon/actions/modules/smart_target_targeting_action_module.lua" \
+	"local new_target_unit = targeting_data.unit" \
+	"smart targeting module takes its candidate from targeting_data.unit (inject ally seed)"
+check_anchor \
+	"scripts/settings/equipment/smart_targeting_templates.lua" \
+	"max_range = CompanionServoSkullSettings.max_target_distance_range," \
+	"servo-skull ally target range comes from the skull settings"
+check_anchor \
+	"scripts/settings/companion/companion_servo_skull_settings.lua" \
+	"companion_servo_skull_settings.max_target_distance_range = 25" \
+	"servo-skull ally target range 25 m (INJECT_MAX_RANGE)"
+check_anchor_multiline \
+	"scripts/extension_systems/weapon/actions/modules/multi_targeting_action_module.lua" \
+	'local max_steps = 5\s+local max_time = 2\s+local instant_cast = self\._instant_cast\s+local speed = instant_cast and 2\.5 or 12\.5\s+local angle = math\.pi / 16\s+local gravity = -19\.64' \
+	"skull order ground cast constants (flamer solver CAST_*)"
+check_anchor \
+	"scripts/extension_systems/weapon/actions/modules/multi_targeting_action_module.lua" \
+	"hit_position = hit_position and hit_position + Vector3.up() * 2" \
+	"skull order ground position sits 2 m above the hit"
+check_anchor \
+	"scripts/extension_systems/weapon/actions/modules/multi_targeting_action_module.lua" \
+	'write_component("action_module_position_finder")' \
+	"skull order ground position component read by servo_skull_order"
+check_anchor_multiline \
+	"scripts/extension_systems/weapon/actions/utilities/ballistic_raycast.lua" \
+	'Quaternion\.multiply\(first_person_rotation, Quaternion\(Vector3\.right\(\), angle\)\)\) \* speed[\s\S]*?local new_position = position \+ velocity \* time_step[\s\S]*?velocity = velocity \+ gravity \* time_step' \
+	"ballistic cast tilts the first-person rotation and steps explicitly (flamer solver)"
+check_anchor_multiline \
+	"scripts/utilities/companion/companion_servo_skull_ability.lua" \
+	'local target_ally = target_finder_component\.target_unit_1\s+local position_valid = position_finder_component\.position_valid' \
+	"skull order picks inject from target_unit_1, else flamer from position_valid"
+check_anchor \
+	"scripts/utilities/companion/companion_servo_skull_ability.lua" \
+	"CompanionServoSkullAbility.validate_target_func_inject_ally_ability = function (target_unit, ability_extension, companion_unit)" \
+	"inject validator signature called by servo_skull_order"
+check_anchor \
+	"scripts/utilities/companion/companion_servo_skull_ability.lua" \
+	"CompanionServoSkullAbility.validate_target_func_flamethrower_ability = function (position_valid, ability_extension, companion_unit)" \
+	"flamer validator signature called by servo_skull_order"
+check_anchor \
+	"scripts/utilities/companion/companion_servo_skull_ability.lua" \
+	"ability_extension:consume_ability_usage_cost(ability_type, ability_charges, usage_cost_multiplier, telemetry_ability_name)" \
+	"skull order spends its charge through consume_ability_usage_cost (charge_tracker confirms)"
+check_anchor \
+	"scripts/settings/ability/special_rules_settings.lua" \
+	'"cryptic_servo_skull_flamethrower", "cryptic_servo_skull_inject_ally"' \
+	"skull variant special rules are table.enum names (literal rule strings)"
+check_anchor \
+	"scripts/extension_systems/input/bot_unit_input.lua" \
+	"wanted_rotation = self._aim_rotation:unbox()" \
+	"bot aim rotation applies directly (flamer pitch)"
 check_anchor \
 	"scripts/extension_systems/companion_spawner/companion_spawner_extension.lua" \
 	"local spawn_companions_from_talent_func = archetype.spawn_companions_from_talent_func" \

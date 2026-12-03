@@ -3856,14 +3856,14 @@ describe("heuristics", function()
 				assert.equals("cryptic_servo_skull_order_hold", rule)
 			end)
 
-			it("always holds the unsupported full servo-skull order", function()
+			it("holds the full servo-skull order for its dedicated module", function()
 				local result, rule = evaluate_blitz("cryptic_servo_skull_order", {
 					num_nearby = 10,
 					challenge_rating_sum = 10,
 					companion_unit = "servo_skull",
 				})
 				assert.is_false(result)
-				assert.equals("cryptic_servo_skull_order_unsupported", rule)
+				assert.equals("cryptic_servo_skull_order_dedicated_path", rule)
 			end)
 
 			it("always holds the passive inactive servo-skull order", function()

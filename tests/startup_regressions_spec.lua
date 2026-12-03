@@ -646,6 +646,12 @@ local function make_bootstrap_harness(module_overrides)
 	modules.PocketablePickup = make_runtime_module("PocketablePickup", install_calls, {
 		patch_pickups = function() end,
 	})
+	modules.ServoSkullOrder = make_runtime_module("ServoSkullOrder", install_calls, {
+		update = function() end,
+		seed_target_unit = function()
+			return nil
+		end,
+	})
 	modules.SmartTagOrders = make_runtime_module("SmartTagOrders", install_calls)
 	modules.BotProfileTemplates = make_runtime_module("BotProfileTemplates", install_calls, {
 		DEFAULT_PROFILE_TEMPLATES = {},
@@ -772,6 +778,7 @@ local function make_bootstrap_harness(module_overrides)
 		["BetterBots/scripts/mods/BetterBots/com_wheel_response"] = modules.ComWheelResponse,
 		["BetterBots/scripts/mods/BetterBots/mule_pickup"] = modules.MulePickup,
 		["BetterBots/scripts/mods/BetterBots/pocketable_pickup"] = modules.PocketablePickup,
+		["BetterBots/scripts/mods/BetterBots/servo_skull_order"] = modules.ServoSkullOrder,
 		["BetterBots/scripts/mods/BetterBots/smart_tag_orders"] = modules.SmartTagOrders,
 		["BetterBots/scripts/mods/BetterBots/bot_profile_templates"] = modules.BotProfileTemplates,
 		["BetterBots/scripts/mods/BetterBots/bot_profiles"] = modules.BotProfiles,
@@ -1276,6 +1283,7 @@ describe("startup regressions", function()
 		assert.equals(harness.modules.Debug, dispatcher_init.deps.debug)
 		assert.equals(harness.modules.AbilityQueue, dispatcher_init.deps.ability_queue)
 		assert.equals(harness.modules.GrenadeFallback, dispatcher_init.deps.grenade_fallback)
+		assert.equals(harness.modules.ServoSkullOrder, dispatcher_init.deps.servo_skull_order)
 		assert.equals(harness.modules.PingSystem, dispatcher_init.deps.ping_system)
 		assert.equals(harness.modules.CompanionTag, dispatcher_init.deps.companion_tag)
 		assert.equals(harness.modules.Settings, dispatcher_init.deps.settings)

@@ -326,6 +326,71 @@ describe("smart_targeting", function()
 		assert.equals("vanilla_target", targeting_data.unit)
 	end)
 
+	-- #113: the servo-skull inject order aims at a downed ally, not the perception enemy.
+	it("seeds the servo-skull order ally over the enemy, even with smart blitz targeting off", function()
+		local SmartTargeting = load_smart_targeting()
+		local hook_handler
+		local debug_keys = {}
+		local seed_calls = {}
+		SmartTargeting.init({
+			mod = {
+				hook_require = function(_, _path, callback)
+					callback({})
+				end,
+				hook = function(_, _, _method_name, handler)
+					hook_handler = handler
+				end,
+			},
+			unit_label = tostring,
+			debug_log = function(key)
+				debug_keys[#debug_keys + 1] = key
+			end,
+			debug_enabled = function()
+				return true
+			end,
+			fixed_time = function()
+				return 0
+			end,
+			is_enabled = function()
+				return false
+			end,
+			seed_target_unit = function(unit)
+				seed_calls[#seed_calls + 1] = unit
+				return "downed_ally"
+			end,
+		})
+		SmartTargeting.register_hooks()
+
+		local targeting_data = {}
+		local seen_during_original
+		local self = {
+			_player_unit = "bot_unit",
+			_unit_data_extension = test_helper.make_player_unit_data_extension({
+				perception = { target_enemy = "bot_target" },
+			}),
+			_smart_targeting_extension = {
+				_player = {
+					is_human_controlled = function()
+						return false
+					end,
+				},
+				targeting_data = function()
+					return targeting_data
+				end,
+			},
+			_component = {},
+		}
+
+		hook_handler(function()
+			seen_during_original = targeting_data.unit
+		end, self, 0.1, 99)
+
+		assert.same({ "bot_unit" }, seed_calls)
+		assert.equals("downed_ally", seen_during_original)
+		assert.is_nil(targeting_data.unit)
+		assert.same({ "smart_targeting:servo_skull_seed:bot_unit:downed_ally" }, debug_keys)
+	end)
+
 	it("is idempotent when the hook_require callback fires twice on the same SmartTargetingActionModule", function()
 		local SmartTargeting = load_smart_targeting()
 		local hook_calls = 0
