@@ -5,7 +5,8 @@ BetterBots does not have an in-game profile editor. The manual route is to edit
 same checks it uses for the built-in bot templates.
 
 This is still source editing, so it is easy to break with a typo. A bad weapon path usually falls back to the vanilla
-bot profile with a warning. A bad talent key is worse: Darktide's profile parser can crash when a talent key does not
+bot profile with a warning. A bad perk or blessing path costs only that perk or blessing, with a `dropped ... (not in
+the item catalog)` warning. A bad talent key is worse: Darktide's profile parser can crash when a talent key does not
 exist for that class. Copy exact strings from the generated reference instead of translating names yourself.
 
 ## Files
@@ -14,9 +15,11 @@ exist for that class. Copy exact strings from the generated reference instead of
 | --- | --- |
 | `scripts/mods/BetterBots/bot_profile_templates.lua` | The actual bot class templates used at runtime. |
 | `docs/bot/profile-authoring-reference.md` | Generated lookup tables for weapon paths, talent keys, perk paths, and blessing paths. |
-| `scripts/profile-authoring-reference.py` | Regenerates the lookup tables from a local [`hadrons-blessing`](https://github.com/hummat/hadrons-blessing) checkout. |
+| `scripts/profile-authoring-reference.py` | Regenerates the lookup tables from a local [`hadrons-blessing`](https://github.com/hummat/hadrons-blessing) checkout and the item catalog Darktide caches in `http_cache.db`. |
 
-Regenerate the reference after updating [`hadrons-blessing`](https://github.com/hummat/hadrons-blessing):
+Regenerate the reference after updating [`hadrons-blessing`](https://github.com/hummat/hadrons-blessing) or after a
+Darktide patch. Start the game once first so it caches the current item catalog. When the game is not installed under
+the default Steam Proton prefix, run `python3 scripts/profile-authoring-reference.py --item-catalog <path>` instead:
 
 ```bash
 make profile-authoring-reference
@@ -79,8 +82,9 @@ The generated reference gives the expanded paths. The helpers above are just sho
 | `_trait_id("plasmagun_p1", "crit_chance_scaled_on_heat")` | `content/items/traits/bespoke_plasmagun_p1/crit_chance_scaled_on_heat` |
 | `_perk_id("ranged_common", "wield_increase_armored_damage")` | `content/items/perks/ranged_common/wield_increase_armored_damage` |
 
-Blessing display names are not enough. The same in-game blessing family can use different engine paths on different
-weapon families, so copy the row for the weapon family you are editing.
+Blessing display names are not enough, and neither is the engine trait name. The same in-game blessing family can use
+different item paths on different weapon families, and an item path can differ from its trait name (High Voltage on
+the shield maul is `damage_bonus_vs_electrocuded`), so copy the row for the weapon family you are editing.
 
 ## Talent Example
 

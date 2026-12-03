@@ -6,7 +6,9 @@ from __future__ import annotations
 import argparse
 import difflib
 import json
+import sqlite3
 import sys
+from contextlib import closing
 from dataclasses import dataclass
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -16,7 +18,13 @@ from typing import Any
 REPO_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_HADRONS_ROOT = REPO_ROOT.parent / "hadrons-blessing"
 DEFAULT_OUTPUT = REPO_ROOT / "docs" / "bot" / "profile-authoring-reference.md"
-CORE_CLASSES = ("veteran", "zealot", "psyker", "ogryn")
+# Darktide caches the backend item catalog here (Steam Proton prefix on Linux).
+DEFAULT_ITEM_CATALOG = (
+    Path.home()
+    / ".local/share/Steam/steamapps/compatdata/1361210/pfx/drive_c/users/steamuser"
+    / "AppData/Roaming/Fatshark/Darktide/http_cache.db"
+)
+CORE_CLASSES = ("veteran", "zealot", "psyker", "ogryn", "arbites")
 
 
 JsonObject = dict[str, Any]
@@ -28,6 +36,45 @@ class Registry:
     aliases_by_entity_id: dict[str, list[JsonObject]]
     blessing_family_by_trait_id: dict[str, str]
     source_snapshot_ids: list[str]
+
+
+@dataclass(frozen=True)
+class ItemCatalog:
+    version: str
+    item_ids: frozenset[str]
+    # Trait template name -> blessing item ids. Item ids can differ from the template name
+    # (weapon_trait_bespoke_powermaul_shield_p1_damage_bonus_vs_electrocuted is
+    # content/items/traits/bespoke_powermaul_shield_p1/damage_bonus_vs_electrocuded).
+    blessing_item_ids: dict[str, list[str]]
+
+
+def item_catalog_from_items(version: str, items: JsonObject) -> ItemCatalog:
+    blessing_item_ids: dict[str, list[str]] = {}
+    for item_id, item in items.items():
+        if item_id.startswith("content/items/traits/bespoke_") and isinstance(item, dict):
+            trait = item.get("trait")
+            if isinstance(trait, str):
+                blessing_item_ids.setdefault(trait, []).append(item_id)
+    return ItemCatalog(
+        version,
+        frozenset(items),
+        {trait: sorted(item_ids) for trait, item_ids in blessing_item_ids.items()},
+    )
+
+
+def load_item_catalog(path: Path) -> ItemCatalog:
+    """Read the item catalog from Darktide's http_cache.db, or from a JSON dump of it."""
+    if path.suffix != ".db":
+        return item_catalog_from_items(path.stem, _load_json(path))
+    with closing(sqlite3.connect(f"file:{path}?mode=ro", uri=True)) as connection:
+        row = connection.execute(
+            "SELECT url, body FROM resources WHERE url LIKE '%/items/versions/%' ORDER BY created_at DESC LIMIT 1"
+        ).fetchone()
+    if row is None:
+        raise SystemExit(f"{path} holds no item catalog; start Darktide once so it downloads one")
+    url, body = row
+    version = url.split("/items/versions/", 1)[1].split("/", 1)[0]
+    return item_catalog_from_items(version, json.loads(body))
 
 
 def _load_json(path: Path) -> Any:
@@ -130,20 +177,9 @@ def weapon_item_path(entity: JsonObject) -> str:
     return f"content/items/weapons/player/{slot}/{internal_name}"
 
 
-def blessing_item_path(entity: JsonObject) -> str:
-    family = _entity_attr(entity, "weapon_family")
-    internal_name = entity.get("internal_name")
-    if not family or not isinstance(internal_name, str):
-        raise ValueError(f"Cannot derive blessing content path for {entity.get('id')}")
-    family_candidates = {family}
-    family_candidates.add(f"bespoke_{family}")
-    if "_" in family:
-        family_candidates.add(family.split("_", 1)[1])
-    for candidate in sorted(family_candidates, key=len, reverse=True):
-        prefix = f"weapon_trait_bespoke_{candidate}_"
-        if internal_name.startswith(prefix):
-            return f"content/items/traits/bespoke_{family}/{internal_name[len(prefix):]}"
-    raise ValueError(f"Unexpected blessing internal name for {entity.get('id')}: {internal_name}")
+def blessing_item_path(entity: JsonObject, catalog: ItemCatalog) -> str | None:
+    item_ids = catalog.blessing_item_ids.get(str(entity.get("internal_name")))
+    return ", ".join(item_ids) if item_ids else None
 
 
 def perk_item_path(entity: JsonObject) -> str:
@@ -183,17 +219,20 @@ def perk_item_path(entity: JsonObject) -> str:
     return f"content/items/perks/{category}/{perk_name}"
 
 
-def _weapon_rows(registry: Registry) -> list[list[str]]:
+def _weapon_rows(registry: Registry, catalog: ItemCatalog) -> list[list[str]]:
     rows: list[list[str]] = []
     for entity in registry.entities:
         if entity.get("kind") != "weapon":
+            continue
+        path = weapon_item_path(entity)
+        if path not in catalog.item_ids:
             continue
         rows.append(
             [
                 _label_for_entity(entity, registry),
                 str(_entity_attr(entity, "slot") or ""),
                 _engine_key(str(entity["id"])),
-                weapon_item_path(entity),
+                path,
             ]
         )
     return sorted(rows, key=lambda row: (row[1], row[0].lower(), row[2]))
@@ -223,26 +262,32 @@ def _class_node_rows(class_name: str, registry: Registry) -> list[list[str]]:
     return sorted(rows, key=lambda row: (row[1], row[0].lower(), row[2]))
 
 
-def _perk_rows(registry: Registry) -> list[list[str]]:
+def _perk_rows(registry: Registry, catalog: ItemCatalog) -> list[list[str]]:
     rows: list[list[str]] = []
     for entity in registry.entities:
         if entity.get("kind") != "weapon_perk":
+            continue
+        path = perk_item_path(entity)
+        if path not in catalog.item_ids:
             continue
         rows.append(
             [
                 _label_for_entity(entity, registry),
                 str(_entity_attr(entity, "slot") or ""),
                 str(entity.get("internal_name")),
-                perk_item_path(entity),
+                path,
             ]
         )
     return sorted(rows, key=lambda row: (row[1], row[0].lower(), row[2]))
 
 
-def _blessing_rows(registry: Registry) -> list[list[str]]:
+def _blessing_rows(registry: Registry, catalog: ItemCatalog) -> list[list[str]]:
     rows: list[list[str]] = []
     for entity in registry.entities:
         if entity.get("kind") != "weapon_trait":
+            continue
+        path = blessing_item_path(entity, catalog)
+        if path is None:
             continue
         entity_id = str(entity.get("id"))
         blessing_family = registry.blessing_family_by_trait_id.get(entity_id, "")
@@ -253,7 +298,7 @@ def _blessing_rows(registry: Registry) -> list[list[str]]:
                 str(_entity_attr(entity, "slot") or ""),
                 str(_entity_attr(entity, "weapon_family") or ""),
                 str(entity.get("internal_name")),
-                blessing_item_path(entity),
+                path,
             ]
         )
     return sorted(rows, key=lambda row: (row[0].lower(), row[2], row[3]))
@@ -269,7 +314,7 @@ def _table(headers: list[str], rows: list[list[str]]) -> list[str]:
     return lines
 
 
-def render_reference(hadrons_root: Path) -> str:
+def render_reference(hadrons_root: Path, catalog: ItemCatalog) -> str:
     registry = _load_registry(hadrons_root)
     snapshots = ", ".join(registry.source_snapshot_ids[:3])
     if len(registry.source_snapshot_ids) > 3:
@@ -281,9 +326,11 @@ def render_reference(hadrons_root: Path) -> str:
         "<!-- Generated by scripts/profile-authoring-reference.py. Do not edit tables by hand. -->",
         "",
         "This file maps common in-game build terms to the exact strings BetterBots profile templates need.",
-        "Regenerate it with `make profile-authoring-reference` after updating [`hadrons-blessing`](https://github.com/hummat/hadrons-blessing).",
+        "Regenerate it with `make profile-authoring-reference` after updating [`hadrons-blessing`](https://github.com/hummat/hadrons-blessing)",
+        "or after a Darktide patch; start the game once first so it caches the new item catalog.",
+        "Item paths come from that catalog; rows it lacks are left out.",
         "",
-        f"Source snapshots: `{snapshots}`",
+        f"Source snapshots: `{snapshots}`; item catalog `{catalog.version}`",
         "",
     ]
     lines.extend(
@@ -294,7 +341,7 @@ def render_reference(hadrons_root: Path) -> str:
             "",
         ]
     )
-    lines.extend(_table(["In-game name", "Slot", "Template id", "Loadout path"], _weapon_rows(registry)))
+    lines.extend(_table(["In-game name", "Slot", "Template id", "Loadout path"], _weapon_rows(registry, catalog)))
     lines.extend(["", "## Class talent keys", ""])
     for class_name in CORE_CLASSES:
         lines.extend([f"### {_title(class_name)}", ""])
@@ -308,7 +355,7 @@ def render_reference(hadrons_root: Path) -> str:
             "",
         ]
     )
-    lines.extend(_table(["In-game name", "Slot", "Engine trait", "Override path"], _perk_rows(registry)))
+    lines.extend(_table(["In-game name", "Slot", "Engine trait", "Override path"], _perk_rows(registry, catalog)))
     lines.extend(
         [
             "",
@@ -318,7 +365,12 @@ def render_reference(hadrons_root: Path) -> str:
             "",
         ]
     )
-    lines.extend(_table(["Blessing family", "Slot", "Weapon family", "Engine trait", "Override path"], _blessing_rows(registry)))
+    lines.extend(
+        _table(
+            ["Blessing family", "Slot", "Weapon family", "Engine trait", "Override path"],
+            _blessing_rows(registry, catalog),
+        )
+    )
     lines.append("")
     return "\n".join(lines)
 
@@ -363,10 +415,18 @@ def run_self_test() -> None:
         "internal_name": "weapon_trait_bespoke_powersword_p1_extended_activation_duration_on_chained_attacks",
         "attributes": {"slot": "melee", "weapon_family": "powersword_p1"},
     }
-    assert (
-        blessing_item_path(blessing)
-        == "content/items/traits/bespoke_powersword_p1/extended_activation_duration_on_chained_attacks"
-    )
+    renamed_blessing = {
+        "id": "shared.weapon_trait.weapon_trait_bespoke_powermaul_shield_p1_damage_bonus_vs_electrocuted",
+        "kind": "weapon_trait",
+        "internal_name": "weapon_trait_bespoke_powermaul_shield_p1_damage_bonus_vs_electrocuted",
+        "attributes": {"slot": "melee", "weapon_family": "powermaul_shield_p1"},
+    }
+    unreleased_weapon = {
+        "id": "shared.weapon.needlepistol_p1_m3",
+        "kind": "weapon",
+        "internal_name": "needlepistol_p1_m3",
+        "attributes": {"slot": "ranged"},
+    }
 
     perk = {
         "id": "shared.weapon_perk.melee.weapon_trait_melee_common_wield_increased_super_armor_damage",
@@ -384,6 +444,20 @@ def run_self_test() -> None:
     }
     assert perk_item_path(elite_perk) == "content/items/perks/melee_common/wield_increase_elite_enemy_damage"
 
+    catalog = item_catalog_from_items(
+        "test",
+        {
+            "content/items/weapons/player/ranged/plasmagun_p1_m1": {},
+            "content/items/perks/melee_common/wield_increase_super_armor_damage": {},
+            "content/items/traits/bespoke_powersword_p1/extended_activation_duration_on_chained_attacks": {
+                "trait": blessing["internal_name"],
+            },
+            "content/items/traits/bespoke_powermaul_shield_p1/damage_bonus_vs_electrocuded": {
+                "trait": renamed_blessing["internal_name"],
+            },
+        },
+    )
+
     with TemporaryDirectory() as tmp_dir:
         root = Path(tmp_dir)
         (root / "data" / "ground-truth" / "entities").mkdir(parents=True)
@@ -392,8 +466,11 @@ def run_self_test() -> None:
         (root / "data" / "builds" / "bot").mkdir(parents=True)
         entities = [
             weapon,
+            unreleased_weapon,
             perk,
+            elite_perk,
             blessing,
+            renamed_blessing,
             {"id": "veteran.ability.veteran_test", "kind": "ability", "domain": "veteran", "internal_name": "veteran_test"},
             {
                 "id": "veteran.tree_node.node_test",
@@ -440,9 +517,12 @@ def run_self_test() -> None:
                 ]
             ),
         )
-        rendered = render_reference(root)
+        rendered = render_reference(root, catalog)
         assert "M35 Magnacore Mk II Plasma Gun" in rendered
         assert "content/items/traits/bespoke_powersword_p1/extended_activation_duration_on_chained_attacks" in rendered
+        assert "content/items/traits/bespoke_powermaul_shield_p1/damage_bonus_vs_electrocuded" in rendered
+        assert "needlepistol_p1_m3" not in rendered, "weapons the catalog lacks are left out"
+        assert "wield_increase_elite_enemy_damage" not in rendered, "perks the catalog lacks are left out"
         assert "veteran_test" in rendered
 
 
@@ -451,6 +531,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("command", nargs="?", choices=("generate", "check"), default="generate")
     parser.add_argument("--hadrons-root", type=Path, default=DEFAULT_HADRONS_ROOT)
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
+    parser.add_argument("--item-catalog", type=Path, default=DEFAULT_ITEM_CATALOG, help="http_cache.db or catalog JSON")
     parser.add_argument("--self-test", action="store_true", help="run generator unit self-test and exit")
     args = parser.parse_args(argv)
 
@@ -461,7 +542,10 @@ def main(argv: list[str] | None = None) -> int:
     if not args.hadrons_root.exists():
         raise SystemExit(f"hadrons-blessing root not found: {args.hadrons_root}")
 
-    content = render_reference(args.hadrons_root)
+    if not args.item_catalog.exists():
+        raise SystemExit(f"item catalog not found: {args.item_catalog} (pass --item-catalog)")
+
+    content = render_reference(args.hadrons_root, load_item_catalog(args.item_catalog))
     if args.command == "check":
         return _check(args.output, content)
 
