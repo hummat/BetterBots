@@ -277,17 +277,19 @@ These are implemented and intended for targeted diagnostics, not constant spam.
 
 ### Unattended runs (autopilot)
 
-`scripts/autopilot.sh` plays a mission with nobody at the keyboard on the Linux/Proton host. It writes `binaries/betterbots_autopilot.txt`, launches Darktide through Steam, waits for the game to exit, then prints the autopilot lines and `bb-log summary 0`. The game skips the title screen, starts the SoloPlay mission from the main menu, and quits itself at the end.
+`scripts/autopilot.sh` plays a mission with nobody at the keyboard on the Linux/Proton host. It writes `binaries/betterbots_autopilot.txt`, launches Darktide through Steam, waits for the game to exit, then prints the autopilot lines, `bb-log summary 0`, and the cold-boot checks (`rehook active`, `[ERROR]`, `lua error`, `CRASH` lines and `[Log end]`). The game skips the title screen, starts the SoloPlay mission from the main menu, and quits itself at the end.
 
 ```bash
 scripts/autopilot.sh --duration 600 --scenarios crusher_pack,mixed_horde_pressure --interval 90
 ```
 
+For the pre-release cold-boot test, run it once per load order: `--load-order first` and `--load-order last` rewrite `mods/mod_load_order.txt` for that launch and restore it afterwards. DMF's `(developer console) could not get the console system menu` is the one expected `[ERROR]` line.
+
 - Mission, difficulty, and bot lineup come from the current SoloPlay and Tertium settings.
 - The local player stands at the spawn. Bots fight, revive, and rescue around it but never move through the level, so traversal, sprint catch-up, and airlock behavior still need a played run.
 - The player is mortal by default so downs and bot revives get exercised. The human dying fails the mission, which ends the run early; the game quits and the log covers everything up to that point. `--invulnerable` makes the player take no damage for long runs.
 - Scenarios start 20 s after the player spawns, one per `--interval`. `--timeout` (default 1200 s) quits from any state; the script kills the game 300 s after that.
-- Log lines (console log, `[MOD][BetterBots][ECHO]`): `BetterBots autopilot: plan loaded (...)`, `continuing past the title screen`, `starting the SoloPlay mission from the main menu`, `mission started`, `scenario <name> at <t>s (spawned=<bool>)`, `quitting (<reason>)`.
+- Log lines (console log, `[MOD][BetterBots][ECHO]`): `BetterBots autopilot: plan loaded (...)`, `continuing past the title screen` (once; the title stays open about 12 s while sign-in runs, and the autopilot continues again only if StateTitle falls back to idle), `starting the SoloPlay mission from the main menu`, `mission started`, `scenario <name> at <t>s (spawned=<bool>)`, `quitting (<reason>)`.
 - Without the plan file the module does nothing, so manual launches are unaffected. Run the script with Darktide closed; it refuses to start otherwise.
 
 ### Perf benchmark protocol (v1.0.0)

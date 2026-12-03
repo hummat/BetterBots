@@ -218,6 +218,78 @@ Conclusion:
 
 ## Recorded Runs
 
+### Run 2026-12-03-tower-autopilot-cold-boot-pair
+
+```text
+Run IDs: 2026-12-03-tower-autopilot-cold-boot-betterbots-first,
+2026-12-03-tower-autopilot-cold-boot-betterbots-last
+Date (local): 2026-12-03 (UTC+1)
+Date (UTC): 2026-12-03
+Git commit: b800ec0 plus the autopilot title gate and --load-order changes (committed
+right after this entry)
+Log files: console-2026-12-03-13.38.15-2185a4e8-d6f6-4a30-9d04-b080ac995ada.log (first),
+console-2026-12-03-13.43.32-8ecd96e4-f679-48fc-99f0-3ba05048ebc4.log (last)
+Machine: tower, same mod versions as the v1.2.4 tower runs below
+Load order: dmf, BetterBots, SoloPlay, Tertium4Or5 (first); dmf, SoloPlay, Tertium4Or5,
+BetterBots (last), set and restored by scripts/autopilot.sh --load-order
+Command: scripts/autopilot.sh --load-order <first|last> --invulnerable --duration 240
+--interval 60 --scenarios crusher_pack,mixed_horde_pressure,mauler_weakspot
+Bot lineup / abilities: bot 2 Zealot (relic + throwing knives), bot 3 Veteran
+(stance + krak), bot 4 Ogryn (charge + Big Friendly Rock)
+
+Startup and error checks: PASS (both orders)
+- Unattended cold boots, no hot reload; one title continue each, mission started
+  about 35 s after the plan loaded
+- BB warnings: 0; the only [ERROR] line is DMF's developer-console message; zero
+  `rehook active`, `lua error`, `CRASH`; `[Log end]` present
+- mods/mod_load_order.txt restored to SoloPlay, Tertium4Or5, BetterBots afterwards
+
+Ability smoke: PASS
+- first: 6 friend_rock, 4 krak, 3 veteran stance, 1 knives, 1 relic
+- last: 13 knives, 7 veteran stance, 6 friend_rock, 3 krak, 1 relic
+- relic channel ran 3.67 s in both runs, each with one
+  `kept zealot_relic action on bot node exit (sequence lock)`
+
+Conclusion: PASS for both load orders.
+```
+
+### Run 2026-12-03-tower-autopilot-relic-node-exit
+
+```text
+Run ID: 2026-12-03-tower-autopilot-relic-node-exit
+Date (local): 2026-12-03 (UTC+1)
+Git commit: b800ec0 (relic node-exit fix) plus the first autopilot title gate
+Log file: console-2026-12-03-13.27.01-2c89c34a-3f1a-4d10-8be7-bce0a69b4a11.log
+Load order: dmf, BetterBots, SoloPlay, Tertium4Or5 (BetterBots first)
+Command: scripts/autopilot.sh --load-order first --invulnerable --duration 600
+--interval 75 (7 scenarios: crusher_pack, mixed_horde_pressure x3, mauler_weakspot,
+poxburster_push, crusher_pack)
+Bot lineup: same as above
+
+Relic channel (#2 from the v1.2.4 tower runs): PASS
+- 5 channels, 5 relic consumes; every `relic channel ended for bot 2` shows
+  `reason=new_interrupting_action, time_in_action=3.67, new_action_kind=unwield_to_previous`
+- 4 `kept zealot_relic action on bot node exit (sequence lock)`, each 3.7 s before
+  its channel end. Before the fix a node exit cut a channel at 2.40 s
+  (`reason=bot_left_node`, console-2026-12-03-13.11.20).
+- no knife throw interrupted a channel (13 knife consumes in the run)
+
+Logging:
+- `ranged ammo gate lowered` 3 times (once per bot); `ranged permitted with lowered
+  ammo gate` 0 (no ranged check landed between the 20% and 50% gates)
+
+Error checks: FAIL, fixed afterwards
+- 13 `[MOD][BetterBots][ERROR] ... Cannot access property "state" on destroyed object of
+  type StateTitle` at 13:27:22.6-22.9: the title view outlives StateTitle by a few
+  frames. The autopilot now stops reading the title state on StateTitle exit; the
+  cold-boot pair above is clean.
+
+Earlier autopilot development runs (same day): 12:55 first end-to-end run; 13:07 froze
+at the first scenario spawn (explicit nil traverse logic to GwNavQueries.raycast); 13:11
+navmesh clamp confirmed (3 of 3 crushers, 9 of 20 horde units stopped at a wall), player
+died at 13:13:42 with the mortal default.
+```
+
 ### Run 2026-12-03-v1.2.4-tower-cold-boot-betterbots-last
 
 ```text

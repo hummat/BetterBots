@@ -6,13 +6,15 @@ set -euo pipefail
 
 usage() {
 	cat <<'EOF'
-Usage: scripts/autopilot.sh [--duration S] [--scenarios a,b] [--interval S] [--invulnerable] [--timeout S]
+Usage: scripts/autopilot.sh [--duration S] [--scenarios a,b] [--interval S] [--invulnerable] [--timeout S] [--load-order first|last]
 
   --duration S      seconds in the mission before the game quits (default 600)
   --scenarios a,b   /bb_scenario names to run in order, one per interval (default none)
   --interval S      seconds between scenarios (default 60)
   --invulnerable    make the local player invulnerable (default: mortal, so bots revive you)
   --timeout S       quit after S seconds from launch no matter what (default 1200)
+  --load-order X    load BetterBots first or last in mods/mod_load_order.txt for this run,
+                    then restore the file (pre-release cold-boot test; default: unchanged)
 
 Mission, difficulty, and bot lineup come from the current SoloPlay and Tertium settings.
 EOF
@@ -21,6 +23,7 @@ EOF
 GAME_DIR="${DARKTIDE_DIR:-$HOME/.local/share/Steam/steamapps/common/Warhammer 40,000 DARKTIDE}"
 LOG_DIR="${BB_LOG_DIR:-$HOME/.local/share/Steam/steamapps/compatdata/1361210/pfx/drive_c/users/steamuser/AppData/Roaming/Fatshark/Darktide/console_logs}"
 PLAN_FILE="$GAME_DIR/binaries/betterbots_autopilot.txt"
+LOAD_ORDER_FILE="$GAME_DIR/mods/mod_load_order.txt"
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 duration=600
@@ -28,6 +31,8 @@ scenarios=""
 interval=60
 invulnerable=false
 timeout=1200
+load_order=""
+load_order_backup=""
 
 while [[ $# -gt 0 ]]; do
 	case "$1" in
@@ -36,10 +41,16 @@ while [[ $# -gt 0 ]]; do
 	--interval) interval="$2"; shift 2 ;;
 	--invulnerable) invulnerable=true; shift ;;
 	--timeout) timeout="$2"; shift 2 ;;
+	--load-order) load_order="$2"; shift 2 ;;
 	-h | --help) usage; exit 0 ;;
 	*) echo "unknown argument: $1" >&2; usage >&2; exit 2 ;;
 	esac
 done
+
+case "$load_order" in
+"" | first | last) ;;
+*) echo "--load-order takes first or last" >&2; exit 2 ;;
+esac
 
 game_running() {
 	pgrep -f 'Darktide\.exe' >/dev/null
@@ -55,7 +66,29 @@ if game_running; then
 	exit 1
 fi
 
-trap 'rm -f "$PLAN_FILE"' EXIT
+cleanup() {
+	rm -f "$PLAN_FILE"
+	if [[ -n "$load_order_backup" ]]; then
+		cp "$load_order_backup" "$LOAD_ORDER_FILE"
+		rm -f "$load_order_backup"
+	fi
+}
+trap cleanup EXIT
+
+if [[ -n "$load_order" ]]; then
+	load_order_backup="$(mktemp)"
+	cp "$LOAD_ORDER_FILE" "$load_order_backup"
+	# Comments and blank lines stay; BetterBots moves before the first mod or after the last.
+	awk -v where="$load_order" '
+		/^[[:space:]]*(--|$)/ { print; next }
+		$1 == "BetterBots" { next }
+		where == "first" && !placed { print "BetterBots"; placed = 1 }
+		{ print }
+		END { if (!placed) print "BetterBots" }
+	' "$load_order_backup" >"$LOAD_ORDER_FILE"
+fi
+echo "Mod load order: dmf, $(awk '!/^[[:space:]]*(--|$)/ { print $1 }' "$LOAD_ORDER_FILE" | paste -sd, - | sed 's/,/, /g')"
+
 printf 'duration_s=%s\nscenarios=%s\nscenario_interval_s=%s\ninvulnerable=%s\ntimeout_s=%s\n' \
 	"$duration" "$scenarios" "$interval" "$invulnerable" "$timeout" >"$PLAN_FILE"
 
@@ -90,3 +123,7 @@ echo "=== Autopilot lines ==="
 awk '/BetterBots autopilot:/ { sub(/^.*BetterBots autopilot: /, substr($0, 1, 12) " "); print }' "$log"
 echo
 "$REPO_DIR/bb-log" summary 0
+echo
+echo "=== Cold-boot checks (rehook active | [ERROR] | lua error | CRASH) ==="
+grep -E 'rehook active|\[ERROR\]|lua error|CRASH' "$log" || echo "(none)"
+grep -q '^\[Log end\]' "$log" && echo "[Log end] present" || echo "[Log end] MISSING"

@@ -10,6 +10,8 @@ local _removed_paths
 local _echoes
 local _events
 local _active_view
+local _title_state
+local _title_destroyed
 local _game_mode_name
 local _solo_starts
 local _scenarios_run
@@ -62,6 +64,8 @@ before_each(function()
 	_echoes = {}
 	_events = {}
 	_active_view = nil
+	_title_state = "idle"
+	_title_destroyed = false
 	_game_mode_name = nil
 	_solo_starts = {}
 	_scenarios_run = {}
@@ -97,6 +101,27 @@ before_each(function()
 		ui = {
 			view_active = function(_self, view_name)
 				return view_name == _active_view
+			end,
+			-- TitleView keeps its StateTitle as _parent (title_view.lua:22); StateTitle:state().
+			-- The view outlives StateTitle by a few frames, and the engine's class system raises
+			-- on any property read from a destroyed object.
+			view_instance = function(_self, view_name)
+				if view_name ~= "title_view" or _active_view ~= "title_view" then
+					return nil
+				end
+				local state_title = setmetatable({}, {
+					__index = function(_, key)
+						if _title_destroyed then
+							error('Cannot access property "' .. key .. '" on destroyed object of type StateTitle')
+						end
+						if key == "state" then
+							return function(_state_self)
+								return _title_state
+							end
+						end
+					end,
+				})
+				return { _parent = state_title }
 			end,
 		},
 		event = {
@@ -168,8 +193,22 @@ describe("autopilot", function()
 
 		_active_view = "title_view"
 		tick(1)
+		_title_state = "signing_in"
+		tick(15)
+		assert.same({ "event_state_title_continue" }, _events, "no second continue while sign-in runs")
+		_title_state = "idle"
 		tick(1)
-		assert.same({ "event_state_title_continue" }, _events, "one title continue per retry window")
+		assert.same(
+			{ "event_state_title_continue", "event_state_title_continue" },
+			_events,
+			"a sign-in that fell back to idle is continued again"
+		)
+
+		_title_state = "done"
+		_title_destroyed = true
+		Autopilot.on_game_state_changed("exit", "StateTitle")
+		tick(15)
+		assert.equals(2, #_events, "the title view closing after StateTitle exits is left alone")
 
 		_active_view = "main_menu_view"
 		tick(10)

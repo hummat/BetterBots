@@ -22,6 +22,7 @@ local _next_scenario_index
 local _next_scenario_t
 local _invulnerable_applied
 local _finished
+local _state_title_exited
 
 local function _log(message)
 	_mod:echo("BetterBots autopilot: " .. message)
@@ -83,6 +84,20 @@ local function _view_active(view_name)
 	return ui_manager ~= nil and ui_manager:view_active(view_name)
 end
 
+-- The title view stays open while sign-in runs (about 12 s), so the view alone cannot tell
+-- whether a continue is still needed. StateTitle is "idle" before the first continue and
+-- again after a failed sign-in resets it. The view also outlives StateTitle by a few frames,
+-- and reading the destroyed state raises "Cannot access property ... on destroyed object".
+local function _title_state()
+	if _state_title_exited then
+		return nil
+	end
+
+	local title_view = Managers.ui:view_instance("title_view")
+	local state_title = title_view and title_view._parent
+	return state_title and state_title:state()
+end
+
 local function _local_player_unit()
 	local player_manager = Managers.player
 	local player = player_manager and player_manager:local_player(1)
@@ -103,6 +118,10 @@ local function _drive_menus()
 	end
 
 	if _view_active("title_view") then
+		if _title_state() ~= "idle" then
+			return
+		end
+
 		_last_menu_action_t = _clock
 		_log("continuing past the title screen")
 		Managers.event:trigger("event_state_title_continue")
@@ -171,6 +190,7 @@ function M.init(deps)
 	_next_scenario_t = MISSION_SETTLE_S
 	_invulnerable_applied = false
 	_finished = false
+	_state_title_exited = false
 	_plan = _read_plan()
 
 	if _plan then
@@ -206,6 +226,10 @@ function M.update(dt)
 end
 
 function M.on_game_state_changed(status, state)
+	if state == "StateTitle" then
+		_state_title_exited = status == "exit"
+	end
+
 	if _plan and not _finished and _mission_start_t and status == "exit" and state == "GameplayStateRun" then
 		_quit("mission ended")
 	end

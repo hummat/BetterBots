@@ -420,6 +420,18 @@ check_anchor \
 	'Managers.event:register(self, "event_state_title_continue", "_continue_cb")' \
 	"autopilot title continue event"
 check_anchor \
+	"scripts/game_states/game/state_title.lua" \
+	"StateTitle.state = function (self)" \
+	"autopilot title state (continue only from idle)"
+check_anchor \
+	"scripts/ui/views/title_view/title_view.lua" \
+	"self._parent = context.parent" \
+	"autopilot title view keeps its StateTitle"
+check_anchor \
+	"scripts/managers/ui/ui_manager.lua" \
+	"UIManager.view_instance = function (self, view_name)" \
+	"autopilot title view lookup"
+check_anchor \
 	"scripts/game_states/game/state_main_menu.lua" \
 	'event_manager:register(self, "event_state_main_menu_continue", "event_continue_cb")' \
 	"autopilot main menu continue event (SoloPlay start_game)"
