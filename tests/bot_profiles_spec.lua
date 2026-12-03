@@ -167,6 +167,16 @@ local EXPECTED_CURIOS_BY_CLASS = {
 	},
 }
 EXPECTED_CURIOS_BY_CLASS.psyker_dome = EXPECTED_CURIOS_BY_CLASS.psyker
+for _, class_name in ipairs({
+	"broker_focus",
+	"broker_rage",
+	"broker_stimm",
+	"cryptic_discharge",
+	"cryptic_stance",
+	"cryptic_chordclaw",
+}) do
+	EXPECTED_CURIOS_BY_CLASS[class_name] = EXPECTED_CURIOS_BY_CLASS.adamant_charge
+end
 
 local function all_expected_curio_defs(extra)
 	local defs = extra or {}
@@ -405,14 +415,18 @@ describe("bot_profiles", function()
 				psyker = { "psyker_", "base_" },
 				ogryn = { "ogryn_", "base_" },
 				adamant = { "adamant_", "base_" },
+				broker = { "broker_", "base_" },
+				cryptic = { "cryptic_", "base_" },
 			}
 			-- Other classes whose prefixes should NEVER appear in a profile
 			local WRONG_PREFIXES = {
-				veteran = { "zealot_", "psyker_", "ogryn_", "adamant_", "broker_" },
-				zealot = { "veteran_", "psyker_", "ogryn_", "adamant_", "broker_" },
-				psyker = { "veteran_", "zealot_", "ogryn_", "adamant_", "broker_" },
-				ogryn = { "veteran_", "zealot_", "psyker_", "adamant_", "broker_" },
-				adamant = { "veteran_", "zealot_", "psyker_", "ogryn_", "broker_" },
+				veteran = { "zealot_", "psyker_", "ogryn_", "adamant_", "broker_", "cryptic_" },
+				zealot = { "veteran_", "psyker_", "ogryn_", "adamant_", "broker_", "cryptic_" },
+				psyker = { "veteran_", "zealot_", "ogryn_", "adamant_", "broker_", "cryptic_" },
+				ogryn = { "veteran_", "zealot_", "psyker_", "adamant_", "broker_", "cryptic_" },
+				adamant = { "veteran_", "zealot_", "psyker_", "ogryn_", "broker_", "cryptic_" },
+				broker = { "veteran_", "zealot_", "psyker_", "ogryn_", "adamant_", "cryptic_" },
+				cryptic = { "veteran_", "zealot_", "psyker_", "ogryn_", "adamant_", "broker_" },
 			}
 			for class_name, profile in pairs(profiles) do
 				local valid_prefixes = CLASS_PREFIXES[profile.archetype]
@@ -1153,6 +1167,42 @@ describe("bot_profiles", function()
 					primary_template = "powermaul_shield_p1_m1",
 					secondary_template = "shotgun_p1_m2",
 				},
+				broker_focus = {
+					primary = "content/items/weapons/player/melee/combatknife_p1_m1",
+					secondary = "content/items/weapons/player/ranged/autogun_p1_m2",
+					primary_template = "combatknife_p1_m1",
+					secondary_template = "autogun_p1_m2",
+				},
+				broker_rage = {
+					primary = "content/items/weapons/player/melee/chainaxe_p1_m1",
+					secondary = "content/items/weapons/player/ranged/shotgun_p2_m1",
+					primary_template = "chainaxe_p1_m1",
+					secondary_template = "shotgun_p2_m1",
+				},
+				broker_stimm = {
+					primary = "content/items/weapons/player/melee/combatsword_p1_m3",
+					secondary = "content/items/weapons/player/ranged/needlepistol_p1_m1",
+					primary_template = "combatsword_p1_m3",
+					secondary_template = "needlepistol_p1_m1",
+				},
+				cryptic_discharge = {
+					primary = "content/items/weapons/player/melee/chainsword_p1_m1",
+					secondary = "content/items/weapons/player/ranged/autogun_p1_m1",
+					primary_template = "chainsword_p1_m1",
+					secondary_template = "autogun_p1_m1",
+				},
+				cryptic_stance = {
+					primary = "content/items/weapons/player/melee/combatsword_p1_m1",
+					secondary = "content/items/weapons/player/ranged/galvanic_rifle_p1_m1",
+					primary_template = "combatsword_p1_m1",
+					secondary_template = "galvanic_rifle_p1_m1",
+				},
+				cryptic_chordclaw = {
+					primary = "content/items/weapons/player/melee/powersword_p3_m1",
+					secondary = "content/items/weapons/player/ranged/laspistol_p1_m1",
+					primary_template = "powersword_p3_m1",
+					secondary_template = "laspistol_p1_m1",
+				},
 			}
 
 			for class_name, expected in pairs(class_expectations) do
@@ -1186,6 +1236,13 @@ describe("bot_profiles", function()
 						adamant = (function()
 							local archetype = fake_archetype("adamant", "human")
 							archetype.companion_breed = "companion_dog"
+							return archetype
+						end)(),
+						broker = fake_archetype("broker", "human"),
+						-- companion_breed as in cryptic_archetype.lua:30.
+						cryptic = (function()
+							local archetype = fake_archetype("cryptic", "human")
+							archetype.companion_breed = "companion_servo_skull"
 							return archetype
 						end)(),
 					}
@@ -1291,15 +1348,19 @@ describe("bot_profiles", function()
 					-- (world_marker_template_nameplate_companion.lua:155).
 					if fake_archetypes[template.archetype].companion_breed then
 						local gear_full = resolved.visual_loadout.slot_companion_gear_full
-						assert.is_truthy(gear_full, class_name .. " needs companion gear or its dog is invisible")
+						assert.is_truthy(gear_full, class_name .. " needs companion gear or its companion is invisible")
 						assert.is_nil(
 							gear_full.name:find("/empty_", 1, true),
 							class_name .. " companion gear must not be the empty fallback"
 						)
-						assert.is_truthy(
-							resolved.visual_loadout.slot_companion_body_skin_color,
-							class_name .. " needs a companion skin color"
-						)
+						-- Only the dog has body slots; the base-game cryptic bots set the
+						-- servo skull's skin slot to nil (ingame_bot_profiles.lua:1186).
+						if fake_archetypes[template.archetype].companion_breed == "companion_dog" then
+							assert.is_truthy(
+								resolved.visual_loadout.slot_companion_body_skin_color,
+								class_name .. " needs a companion skin color"
+							)
+						end
 						local companion_name = resolved.companion and resolved.companion.name
 						assert.is_truthy(
 							companion_name and companion_name ~= "",

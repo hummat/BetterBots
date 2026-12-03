@@ -529,6 +529,24 @@ return {
 	bot_profile_adamant_drone = {
 		en = "Arbites (Nuncio-Aquila) - Combat Shotgun + Shock Maul & Shield",
 	},
+	bot_profile_broker_focus = {
+		en = "Hive Scum (Enhanced Desperado) - Infantry Autogun + Combat Knife",
+	},
+	bot_profile_broker_rage = {
+		en = "Hive Scum (Rampage) - Double-Barrel Shotgun + Chainaxe",
+	},
+	bot_profile_broker_stimm = {
+		en = "Hive Scum (Stimm Supply) - Needle Pistol + Duelling Sword",
+	},
+	bot_profile_cryptic_discharge = {
+		en = "Skitarii (Discharge) - Infantry Autogun + Chainsword",
+	},
+	bot_profile_cryptic_stance = {
+		en = "Skitarii (Precision Stance) - Galvanic Rifle + Duelling Sword",
+	},
+	bot_profile_cryptic_chordclaw = {
+		en = "Skitarii (Chordclaw) - Laspistol + Power Sword",
+	},
 	bot_weapon_quality = {
 		en = "Bot weapon quality",
 	},

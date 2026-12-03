@@ -64,7 +64,7 @@ This mod targets bot ability activation in three paths:
     - **DI pattern**: `init(deps)` receives `{ mod = mod }` from `BetterBots.lua`; all `mod:get()` calls are deferred to runtime so leaf modules can be unit-tested without a live DMF instance
     - Settings are reactive without restart: all gates call `mod:get()` on each evaluation, reading the current DMF setting value directly rather than caching
 11a. Bot profile replacement (#45, via `bot_profiles.lua` + `bot_profile_templates.lua`):
-    - `bot_profile_templates.lua` owns the authored loadout/talent tables, keyed by slot dropdown value: the four base classes plus `psyker_dome`, `adamant_charge`, and `adamant_drone`; each entry's `archetype` names its class
+    - `bot_profile_templates.lua` owns the authored loadout/talent tables, keyed by slot dropdown value: the four base classes plus `psyker_dome`, `adamant_charge`, `adamant_drone`, `broker_focus`, `broker_rage`, `broker_stimm`, `cryptic_discharge`, `cryptic_stance`, and `cryptic_chordclaw`; each entry's `archetype` names its class. `scripts/profile_talent_check.lua` (run by `make patch-check`) checks every template's talents against the decompiled tree layouts
     - `bot_profiles.lua` owns runtime item resolution, spawn-slot selection, reset state, and profile-overwrite protection hooks
 11b. Bot survivability compensation (via `bot_compensation.lua`):
     - hook `BotSpawning.get_bot_config_identifier`: optional fixed medium/high tier override for vanilla bot config selection and medium/high bot buffs

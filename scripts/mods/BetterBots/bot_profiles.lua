@@ -620,6 +620,9 @@ local function resolve_profile(profile)
 	-- Vanilla bot profiles have no companion; HumanPlayer.companion_name reads its name for
 	-- the dog's nameplate, which shows "<Missing Name>" without one.
 	profile.companion = resolved.companion and _deep_copy_profile(resolved.companion) or nil
+	-- Dialogue applies these vox filters to cryptic voices (dialogue_extension.lua:185-186,
+	-- 312-318); the base-game cryptic bots roll them per profile (ingame_bot_profiles.lua:1200-1204).
+	profile.voice_effects = resolved.voice_effects and _deep_copy_profile(resolved.voice_effects) or nil
 	-- ProfileUtils.get_bot_profile (utilities/profile_utils.lua:596-604) only
 	-- shallow-copies the cached profile from settings/bot_character_profiles.lua,
 	-- so these nested tables belong to the engine cache. Copy them before writing,

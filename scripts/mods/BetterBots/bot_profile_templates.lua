@@ -19,6 +19,18 @@ local function _dog_item(kind, name)
 	return "content/items/characters/companion/companion_dog/" .. kind .. "/" .. name
 end
 
+local function _servo_skull_item(kind, name)
+	return "content/items/characters/companion/companion_servo_skull/" .. kind .. "/" .. name
+end
+
+local function _player_item(kind, name)
+	return "content/items/characters/player/" .. kind .. "/" .. name
+end
+
+local function _human_item(kind, name)
+	return "content/items/characters/player/human/" .. kind .. "/" .. name
+end
+
 local function _trait_override(id)
 	return {
 		id = id,
@@ -65,6 +77,12 @@ end
 --   psyker_dome:    the psyker build with Telekine Dome in place of Scrier's Gaze
 --   adamant_charge: Break the Line + whistle + Execution Order + shield maul + combat shotgun
 --   adamant_drone:  Nuncio-Aquila + shock mine + Execution Order + shield maul + combat shotgun
+--   broker_focus:   Enhanced Desperado + Blackout + Gunslinger + Vulture's Mark + combat knife + Infantry autogun
+--   broker_rage:    Rampage + Chem Grenade + Ruffian + Adrenaline Frenzy + chainaxe + double-barrel shotgun
+--   broker_stimm:   Stimm Supply + Boom Bringer + Anarchist + Adrenaline Frenzy + duelling sword + needle pistol
+--   cryptic_discharge: Discharge + Arc Grenade + improved regen aura + Redline + chainsword + Infantry autogun
+--   cryptic_stance:    Precision Stance + base servo skull + Ammo aura + Overload + duelling sword + galvanic rifle
+--   cryptic_chordclaw: Chordclaw + Force Field + improved weapon aura + Dissector + power sword + laspistol
 -- Template keys are slot dropdown values; `archetype` names the class. The two
 -- Arbites builds follow hadrons-blessing builds 38 and 37, with the combat shotgun
 -- in place of build 37's shotpistol. Trait and perk paths are item ids from the
@@ -843,6 +861,657 @@ M.DEFAULT_PROFILE_TEMPLATES = {
 			-- Stat nodes (names verified against adamant_tree.lua)
 			base_toughness_damage_reduction_node_buff_medium_1 = 1,
 			base_cleave_node_buff_medium_1 = 1,
+		},
+	},
+	broker_focus = {
+		archetype = "broker",
+		current_level = 30,
+		gender = "male",
+		selected_voice = "broker_male_a",
+		loadout = {
+			slot_primary = "content/items/weapons/player/melee/combatknife_p1_m1",
+			slot_secondary = "content/items/weapons/player/ranged/autogun_p1_m2",
+		},
+		-- Body and gear from the base-game bot_broker_ma profile.
+		cosmetic_overrides = {
+			slot_body_arms = "content/items/characters/player/human/attachment_base/male_arms",
+			slot_body_eye_color = "content/items/characters/player/eye_colors/eye_color_green_01",
+			slot_body_face = "content/items/characters/player/human/faces/male_caucasian_face_01",
+			slot_body_face_hair = "content/items/characters/player/human/face_hair/facial_hair_b_mustache_sideburns",
+			slot_body_face_scar = "content/items/characters/player/human/face_scars/scar_face_23",
+			slot_body_face_tattoo = "content/items/characters/player/human/face_tattoo/face_tattoo_05",
+			slot_body_hair = "content/items/characters/player/human/hair/hair_short_c_02",
+			slot_body_hair_color = "content/items/characters/player/hair_colors/hair_color_blonde_02",
+			slot_body_legs = "content/items/characters/player/human/gear_legs/empty_legs",
+			slot_body_skin_color = "content/items/characters/player/skin_colors/skin_color_caucasian_01",
+			slot_body_tattoo = "content/items/characters/player/human/body_tattoo/body_tattoo_04",
+			slot_body_torso = "content/items/characters/player/human/gear_torso/empty_torso",
+			slot_gear_head = "content/items/characters/player/human/gear_head/empty_headgear",
+			slot_gear_lowerbody = "content/items/characters/player/human/gear_lowerbody/prisoner_lowerbody_d",
+			slot_gear_upperbody = "content/items/characters/player/human/gear_upperbody/prisoner_upperbody_d",
+		},
+		bot_gestalts = {
+			melee = "linesman",
+			ranged = "killshot",
+		},
+		weapon_overrides = {
+			slot_primary = {
+				traits = {
+					_trait_override(_trait_id("combatknife_p1", "stacking_rending_on_weakspot")),
+					_trait_override(_trait_id("combatknife_p1", "bleed_on_non_weakspot_hit")),
+				},
+				perks = {
+					_perk_override(_perk_id("melee_common", "wield_increase_elite_enemy_damage")),
+					_perk_override(_perk_id("melee_common", "wield_increase_resistant_damage")),
+				},
+			},
+			slot_secondary = {
+				traits = {
+					_trait_override(_trait_id("autogun_p1", "consecutive_hits_increases_close_damage")),
+					_trait_override(_trait_id("autogun_p1", "increase_close_damage_on_close_kill")),
+				},
+				perks = {
+					_perk_override(_perk_id("ranged_common", "wield_increase_elite_enemy_damage")),
+					_perk_override(_perk_id("ranged_common", "wield_increase_resistant_damage")),
+				},
+			},
+		},
+		curios = {
+			_default_curio_entry(),
+			_default_curio_entry(),
+			_default_curio_entry(),
+		},
+		-- Gun-focused Hive Scum after hadrons-blessing build 21 (Scumlinger), with Vulture's Mark
+		-- (procs on ranged elite/special kills, broker_buff_templates.lua:3360-3386) in place of
+		-- Chemical Dependency, which stacks on on_syringe_used (broker_buff_templates.lua:3478-3497).
+		talents = {
+			-- Combat ability, blitz, aura, keystone
+			broker_ability_focus_improved = 1,
+			broker_blitz_flash_grenade_improved = 1,
+			broker_aura_gunslinger_improved = 1,
+			broker_keystone_vultures_mark_on_kill = 1,
+			-- Class talents
+			broker_passive_restore_toughness_on_close_ranged_kill = 1,
+			broker_passive_close_ranged_damage = 1,
+			broker_passive_reduced_toughness_damage_during_reload = 1,
+			broker_passive_reload_speed_on_close_kill = 1,
+			broker_passive_replenish_toughness_on_ranged_toughness_damage = 1,
+			broker_passive_stimm_cd_on_kill = 1,
+			broker_passive_stimm_increased_duration = 1,
+			broker_passive_damage_on_reload = 1,
+			broker_passive_increased_weakspot_damage = 1,
+			broker_passive_crit_grants_damage = 1,
+			broker_passive_extended_mag = 1,
+			broker_passive_low_ammo_regen = 1,
+			broker_passive_damage_vs_elites_monsters = 1,
+			broker_passive_stun_immunity_on_toughness_broken = 1,
+			broker_passive_restore_toughness_on_weakspot_kill = 1,
+			broker_passive_stamina_grants_atk_speed = 1,
+			broker_passive_dr_damage_tradeoff_on_stamina = 1,
+			broker_passive_melee_crit_instakill = 1,
+			-- Ability and keystone modifiers
+			broker_ability_focus_sub_2 = 1,
+			broker_ability_focus_sub_3 = 1,
+			broker_keystone_vultures_mark_aoe_stagger = 1,
+			broker_keystone_vultures_mark_increased_duration = 1,
+			broker_keystone_vultures_mark_dodge_on_ranged_crit = 1,
+			-- Stat nodes (names verified against broker_tree.lua)
+			base_toughness_node_buff_medium_1 = 1,
+			base_crit_chance_node_buff_low_1 = 1,
+			base_melee_damage_node_buff_medium_1 = 1,
+		},
+	},
+	broker_rage = {
+		archetype = "broker",
+		current_level = 30,
+		gender = "female",
+		selected_voice = "broker_female_b",
+		loadout = {
+			slot_primary = "content/items/weapons/player/melee/chainaxe_p1_m1",
+			slot_secondary = "content/items/weapons/player/ranged/shotgun_p2_m1",
+		},
+		-- Body and gear from the base-game bot_broker_fb profile.
+		cosmetic_overrides = {
+			slot_body_arms = "content/items/characters/player/human/attachment_base/female_arms",
+			slot_body_eye_color = "content/items/characters/player/eye_colors/eye_color_brown_02_blind_left",
+			slot_body_face = "content/items/characters/player/human/faces/female_african_face_04",
+			slot_body_face_hair = "content/items/characters/player/human/face_hair/female_facial_hair_a",
+			slot_body_face_scar = "content/items/characters/player/human/face_scars/scar_face_22",
+			slot_body_face_tattoo = "content/items/characters/player/human/face_tattoo/face_tattoo_04",
+			slot_body_hair = "content/items/characters/player/human/hair/hair_short_c_02",
+			slot_body_hair_color = "content/items/characters/player/hair_colors/hair_color_gray_03",
+			slot_body_legs = "content/items/characters/player/human/gear_legs/empty_legs",
+			slot_body_skin_color = "content/items/characters/player/skin_colors/skin_color_african_02",
+			slot_body_tattoo = "content/items/characters/player/human/body_tattoo/empty_body_tattoo",
+			slot_body_torso = "content/items/characters/player/human/gear_torso/empty_torso",
+			slot_gear_head = "content/items/characters/player/human/gear_head/empty_headgear",
+			slot_gear_lowerbody = "content/items/characters/player/human/gear_lowerbody/prisoner_lowerbody_d",
+			slot_gear_upperbody = "content/items/characters/player/human/gear_upperbody/prisoner_upperbody_d",
+		},
+		bot_gestalts = {
+			melee = "linesman",
+			ranged = "killshot",
+		},
+		weapon_overrides = {
+			slot_primary = {
+				traits = {
+					_trait_override(_trait_id("chainaxe_p1", "increase_power_on_hit")),
+					_trait_override(_trait_id("chainaxe_p1", "armor_penetration_against_staggered")),
+				},
+				perks = {
+					_perk_override(_perk_id("melee_common", "wield_increase_elite_enemy_damage")),
+					_perk_override(_perk_id("melee_common", "wield_increase_super_armor_damage")),
+				},
+			},
+			slot_secondary = {
+				traits = {
+					_trait_override(_trait_id("shotgun_p2", "power_bonus_on_hitting_single_enemy_with_all")),
+					_trait_override(_trait_id("shotgun_p2", "crit_chance_on_hitting_multiple_with_one_shot")),
+				},
+				perks = {
+					_perk_override(_perk_id("ranged_common", "wield_increase_elite_enemy_damage")),
+					_perk_override(_perk_id("ranged_common", "wield_increase_armored_damage")),
+				},
+			},
+		},
+		curios = {
+			_default_curio_entry(),
+			_default_curio_entry(),
+			_default_curio_entry(),
+		},
+		-- Melee Hive Scum after hadrons-blessing builds 22 and 42 (Rampage), with build 41's
+		-- chainaxe and double-barrel shotgun. Adrenaline Frenzy builds stacks from melee hits
+		-- (broker_buff_templates.lua:3630).
+		talents = {
+			-- Combat ability, blitz, aura, keystone
+			broker_ability_punk_rage = 1,
+			broker_blitz_tox_grenade = 1,
+			broker_coherency_melee_damage = 1,
+			broker_keystone_adrenaline_junkie = 1,
+			-- Class talents
+			broker_passive_restore_toughness_on_weakspot_kill = 1,
+			broker_passive_first_target_damage = 1,
+			broker_passive_reduce_swap_time = 1,
+			broker_passive_replenish_toughness_on_ranged_toughness_damage = 1,
+			broker_passive_stimm_cd_on_kill = 1,
+			broker_passive_stimm_cleanse_on_kill = 1,
+			broker_passive_damage_vs_heavy_staggered = 1,
+			broker_passive_melee_cleave_on_melee_kill = 1,
+			broker_passive_cleave_on_cleave = 1,
+			broker_passive_dr_damage_tradeoff_on_stamina = 1,
+			broker_passive_damage_vs_elites_monsters = 1,
+			broker_passive_melee_damage_carry_over = 1,
+			broker_passive_knockback_on_taking_melee_damage = 1,
+			broker_passive_stamina_grants_atk_speed = 1,
+			broker_passive_melee_crit_instakill = 1,
+			broker_passive_stun_immunity_on_toughness_broken = 1,
+			broker_passive_increased_weakspot_damage = 1,
+			-- Ability and keystone modifiers
+			broker_ability_punk_rage_sub_2 = 1,
+			broker_ability_punk_rage_sub_4 = 1,
+			broker_ability_punk_rage_sub_1 = 1,
+			broker_keystone_adrenaline_junkie_sub_3 = 1,
+			broker_keystone_adrenaline_junkie_sub_4 = 1,
+			broker_keystone_adrenaline_junkie_sub_5 = 1,
+			-- Stat nodes (names verified against broker_tree.lua)
+			base_toughness_node_buff_medium_1 = 1,
+			base_melee_damage_node_buff_medium_1 = 1,
+			base_crit_chance_node_buff_low_1 = 1,
+		},
+	},
+	broker_stimm = {
+		archetype = "broker",
+		current_level = 30,
+		gender = "male",
+		selected_voice = "broker_male_c",
+		loadout = {
+			slot_primary = "content/items/weapons/player/melee/combatsword_p1_m3",
+			slot_secondary = "content/items/weapons/player/ranged/needlepistol_p1_m1",
+		},
+		-- Body and gear from the base-game bot_broker_mc profile.
+		cosmetic_overrides = {
+			slot_body_arms = "content/items/characters/player/human/attachment_base/male_arms",
+			slot_body_eye_color = "content/items/characters/player/eye_colors/eye_color_brown_01_blind_left",
+			slot_body_face = "content/items/characters/player/human/faces/male_south_american_face_02",
+			slot_body_face_hair = "content/items/characters/player/human/face_hair/facial_hair_a_goattee",
+			slot_body_face_scar = "content/items/characters/player/human/face_scars/scar_face_25",
+			slot_body_face_tattoo = "content/items/characters/player/human/face_tattoo/face_tattoo_01",
+			slot_body_hair = "content/items/characters/player/human/hair/hair_short_buzzcut_c",
+			slot_body_hair_color = "content/items/characters/player/hair_colors/hair_color_black_01",
+			slot_body_legs = "content/items/characters/player/human/gear_legs/empty_legs",
+			slot_body_skin_color = "content/items/characters/player/skin_colors/skin_color_hispanic_01",
+			slot_body_tattoo = "content/items/characters/player/human/body_tattoo/body_tattoo_10",
+			slot_body_torso = "content/items/characters/player/human/gear_torso/empty_torso",
+			slot_gear_head = "content/items/characters/player/human/gear_head/empty_headgear",
+			slot_gear_lowerbody = "content/items/characters/player/human/gear_lowerbody/prisoner_lowerbody_c",
+			slot_gear_upperbody = "content/items/characters/player/human/gear_upperbody/prisoner_upperbody_c",
+		},
+		bot_gestalts = {
+			melee = "linesman",
+			ranged = "killshot",
+		},
+		weapon_overrides = {
+			slot_primary = {
+				traits = {
+					_trait_override(_trait_id("combatsword_p1", "increased_melee_damage_on_multiple_hits")),
+					_trait_override(_trait_id("combatsword_p1", "staggered_targets_receive_increased_damage_debuff")),
+				},
+				perks = {
+					_perk_override(_perk_id("melee_common", "wield_increase_elite_enemy_damage")),
+					_perk_override(_perk_id("melee_common", "wield_increase_resistant_damage")),
+				},
+			},
+			slot_secondary = {
+				traits = {
+					_trait_override(_trait_id("needlepistol_p1", "crit_chance_on_chained_weakspot_hits")),
+					_trait_override(_trait_id("needlepistol_p1", "toughness_on_elite_kills")),
+				},
+				perks = {
+					_perk_override(_perk_id("ranged_common", "wield_increase_elite_enemy_damage")),
+					_perk_override(_perk_id("ranged_common", "wield_increase_super_armor_damage")),
+				},
+			},
+		},
+		curios = {
+			_default_curio_entry(),
+			_default_curio_entry(),
+			_default_curio_entry(),
+		},
+		-- Support Hive Scum: Stimm Supply, Boom Bringer and the toxin cluster, with hadrons-blessing
+		-- build 24's duelling sword and needle pistol. Adrenaline Frenzy keeps the melee loop.
+		talents = {
+			-- Combat ability, blitz, aura, keystone
+			broker_ability_stimm_field = 1,
+			broker_blitz_missile_launcher = 1,
+			broker_coherency_anarchist = 1,
+			broker_keystone_adrenaline_junkie = 1,
+			-- Class talents
+			broker_passive_restore_toughness_on_close_ranged_kill = 1,
+			broker_passive_stun_immunity_on_toughness_broken = 1,
+			broker_passive_replenish_toughness_on_ranged_toughness_damage = 1,
+			broker_passive_stimm_cd_on_kill = 1,
+			broker_passive_stimm_cleanse_on_kill = 1,
+			broker_passive_melee_attacks_apply_toxin = 1,
+			broker_passive_increased_blitz_ammo = 1,
+			broker_passive_blitz_inflicts_toxin = 1,
+			broker_passive_toxin_spread_on_kills = 1,
+			broker_passive_damage_after_toxined_enemies = 1,
+			broker_passive_replenish_toughness_while_toxined_enemies_in_proximity = 1,
+			broker_passive_damage_vs_heavy_staggered = 1,
+			broker_passive_melee_cleave_on_melee_kill = 1,
+			broker_passive_cleave_on_cleave = 1,
+			broker_passive_damage_vs_elites_monsters = 1,
+			broker_passive_dr_damage_tradeoff_on_stamina = 1,
+			broker_passive_knockback_on_taking_melee_damage = 1,
+			broker_passive_toxin_infected_enemies_take_increased_damage = 1,
+			-- Ability and keystone modifiers
+			broker_ability_stimm_field_sub_1 = 1,
+			broker_ability_stimm_field_sub_2 = 1,
+			broker_keystone_adrenaline_junkie_sub_3 = 1,
+			broker_keystone_adrenaline_junkie_sub_4 = 1,
+			broker_keystone_adrenaline_junkie_sub_5 = 1,
+			-- Stat nodes (names verified against broker_tree.lua)
+			base_toughness_node_buff_medium_1 = 1,
+			base_toxin_power_boost_1 = 1,
+			base_melee_damage_node_buff_medium_1 = 1,
+		},
+	},
+	cryptic_discharge = {
+		archetype = "cryptic",
+		current_level = 30,
+		gender = "male",
+		selected_voice = "cryptic_a",
+		loadout = {
+			slot_primary = "content/items/weapons/player/melee/chainsword_p1_m1",
+			slot_secondary = "content/items/weapons/player/ranged/autogun_p1_m1",
+		},
+		-- Body, gear and servo skull from the base-game bot_cryptic_a profile (the base-game cryptic
+		-- bots differ only in voice). The skull's nameplate reads profile.companion.name
+		-- (world_marker_template_nameplate_companion.lua:155), and dialogue applies the
+		-- voice_effects filter to cryptic voices (dialogue_extension.lua:185-186, 312-318).
+		companion = { name = "Theta-3" },
+		voice_effects = {
+			vox_effect_01 = 35,
+			vox_effect_02 = 60,
+			vox_effect_03 = 20,
+		},
+		cosmetic_overrides = {
+			slot_body_arms = "content/items/characters/player/human/cryptic_base_arms/base_arms_01",
+			slot_body_eye_color = "content/items/characters/player/lens_primary_colors/lens_primary_color_blue_01",
+			slot_body_eye_color_secondary = "content/items/characters/player/lens_secondary_colors/lens_secondary_color_blue_01",
+			slot_body_face = "content/items/characters/player/human/faces/empty_face",
+			slot_body_face_hair = "content/items/characters/player/human/face_hair/empty_face_hair",
+			slot_body_face_makeup = "content/items/characters/player/human/face_makeup/empty_face_makeup",
+			slot_body_face_scar = "content/items/characters/player/human/face_scars/empty_face_scar",
+			slot_body_face_tattoo = "content/items/characters/player/human/face_tattoo/empty_face_tattoo",
+			slot_body_hair = "content/items/characters/player/human/hair/empty_hair",
+			slot_body_hair_color = "content/items/characters/player/hair_colors/hair_color_empty",
+			slot_body_legs = "content/items/characters/player/human/cryptic_base_legs/base_legs_01",
+			slot_body_skin_color = "content/items/characters/player/metal_primary_colors/cryptic_metal_primary_color_steel_01",
+			slot_body_skin_color_secondary = _player_item(
+				"metal_secondary_colors",
+				"cryptic_metal_secondary_color_brass_01"
+			),
+			slot_body_skin_discoloration = _player_item("metal_oxidation_level", "cryptic_metal_oxidation_level_01"),
+			slot_body_tattoo = "content/items/characters/player/human/body_tattoo/empty_body_tattoo",
+			slot_body_torso = "content/items/characters/player/human/gear_torso/empty_torso",
+			slot_companion_gear_full = _servo_skull_item("gear_full", "cryptic_servo_skull_deluxe_var_01"),
+			slot_gear_extra_cosmetic = "content/items/characters/player/human/backpacks/cryptic_backpack_d_var_01",
+			slot_gear_head = "content/items/characters/player/human/gear_head/cryptic_headgear_01_var_01",
+			slot_gear_lowerbody = "content/items/characters/player/human/gear_lowerbody/cryptic_lowerbody_a_var_01",
+			slot_gear_material_override_decal = _human_item(
+				"gear_material_override_decal",
+				"empty_material_override_decal"
+			),
+			slot_gear_upperbody = "content/items/characters/player/human/gear_upperbody/cryptic_upperbody_a_var_01",
+		},
+		bot_gestalts = {
+			melee = "linesman",
+			ranged = "killshot",
+		},
+		weapon_overrides = {
+			slot_primary = {
+				traits = {
+					_trait_override(_trait_id("chainsword_p1", "increased_melee_damage_on_multiple_hits")),
+					_trait_override(_trait_id("chainsword_p1", "chained_hits_increases_crit_chance")),
+				},
+				perks = {
+					_perk_override(_perk_id("melee_common", "wield_increase_elite_enemy_damage")),
+					_perk_override(_perk_id("melee_common", "wield_increase_resistant_damage")),
+				},
+			},
+			slot_secondary = {
+				traits = {
+					_trait_override(_trait_id("autogun_p1", "followup_shots_ranged_damage")),
+					_trait_override(_trait_id("autogun_p1", "increase_power_on_close_kill")),
+				},
+				perks = {
+					_perk_override(_perk_id("ranged_common", "wield_increase_elite_enemy_damage")),
+					_perk_override(_perk_id("ranged_common", "wield_increase_resistant_damage")),
+				},
+			},
+		},
+		curios = {
+			_default_curio_entry(),
+			_default_curio_entry(),
+			_default_curio_entry(),
+		},
+		-- Close-range Skitarii: Discharge with its toughness, attack-speed and arc modifiers,
+		-- Arc Grenade and the Redline electrocution cluster. Arc Grenade disables the servo
+		-- skull (cryptic_talents.lua:920-961).
+		talents = {
+			-- Combat ability, blitz, aura, keystone
+			cryptic_discharge = 1,
+			cryptic_grenade_ability_arc_grenade = 1,
+			cryptic_coherency_regen_aura_improved = 1,
+			cryptic_redline = 1,
+			-- Class talents
+			cryptic_toughness_per_charge = 1,
+			cryptic_stun_dr_power = 1,
+			cryptic_afflicted_increased_damage = 1,
+			cryptic_damage_vs_electrocuted_scaling_on_charge = 1,
+			cryptic_electrocution_applies_brittleness = 1,
+			cryptic_crits_grant_tdr = 1,
+			cryptic_specials_marking = 1,
+			cryptic_strength_on_charge_gain = 1,
+			cryptic_ally_coherency_defenses = 1,
+			cryptic_electrocution_toughness = 1,
+			cryptic_electrocution_defense = 1,
+			cryptic_toughness_on_damage_taken = 1,
+			cryptic_melee_crits_electrocute_first = 1,
+			cryptic_tdr_based_on_charge = 1,
+			cryptic_revive_speed_and_dr = 1,
+			cryptic_multi_hits_restore_toughness = 1,
+			-- Ability and keystone modifiers
+			cryptic_discharge_toughness = 1,
+			cryptic_discharge_generates_arcs = 1,
+			cryptic_discharge_attack_speed_increase = 1,
+			cryptic_redline_strength = 1,
+			cryptic_redline_rending = 1,
+			cryptic_redline_extra_max_stacks = 1,
+			cryptic_redline_toughness = 1,
+			cryptic_arc_grenades_brittleness = 1,
+			cryptic_multi_hits_grant_power = 1,
+			cryptic_increased_passive_cooldown_regen = 1,
+		},
+	},
+	cryptic_stance = {
+		archetype = "cryptic",
+		current_level = 30,
+		gender = "male",
+		selected_voice = "cryptic_b",
+		loadout = {
+			slot_primary = "content/items/weapons/player/melee/combatsword_p1_m1",
+			slot_secondary = "content/items/weapons/player/ranged/galvanic_rifle_p1_m1",
+		},
+		-- Body, gear and servo skull from the base-game bot_cryptic_a profile (the base-game cryptic
+		-- bots differ only in voice). The skull's nameplate reads profile.companion.name
+		-- (world_marker_template_nameplate_companion.lua:155), and dialogue applies the
+		-- voice_effects filter to cryptic voices (dialogue_extension.lua:185-186, 312-318).
+		companion = { name = "Kappa-9" },
+		voice_effects = {
+			vox_effect_01 = 70,
+			vox_effect_02 = 25,
+			vox_effect_03 = 50,
+		},
+		cosmetic_overrides = {
+			slot_body_arms = "content/items/characters/player/human/cryptic_base_arms/base_arms_01",
+			slot_body_eye_color = "content/items/characters/player/lens_primary_colors/lens_primary_color_blue_01",
+			slot_body_eye_color_secondary = "content/items/characters/player/lens_secondary_colors/lens_secondary_color_blue_01",
+			slot_body_face = "content/items/characters/player/human/faces/empty_face",
+			slot_body_face_hair = "content/items/characters/player/human/face_hair/empty_face_hair",
+			slot_body_face_makeup = "content/items/characters/player/human/face_makeup/empty_face_makeup",
+			slot_body_face_scar = "content/items/characters/player/human/face_scars/empty_face_scar",
+			slot_body_face_tattoo = "content/items/characters/player/human/face_tattoo/empty_face_tattoo",
+			slot_body_hair = "content/items/characters/player/human/hair/empty_hair",
+			slot_body_hair_color = "content/items/characters/player/hair_colors/hair_color_empty",
+			slot_body_legs = "content/items/characters/player/human/cryptic_base_legs/base_legs_01",
+			slot_body_skin_color = "content/items/characters/player/metal_primary_colors/cryptic_metal_primary_color_steel_01",
+			slot_body_skin_color_secondary = _player_item(
+				"metal_secondary_colors",
+				"cryptic_metal_secondary_color_brass_01"
+			),
+			slot_body_skin_discoloration = _player_item("metal_oxidation_level", "cryptic_metal_oxidation_level_01"),
+			slot_body_tattoo = "content/items/characters/player/human/body_tattoo/empty_body_tattoo",
+			slot_body_torso = "content/items/characters/player/human/gear_torso/empty_torso",
+			slot_companion_gear_full = _servo_skull_item("gear_full", "cryptic_servo_skull_deluxe_var_01"),
+			slot_gear_extra_cosmetic = "content/items/characters/player/human/backpacks/cryptic_backpack_d_var_01",
+			slot_gear_head = "content/items/characters/player/human/gear_head/cryptic_headgear_01_var_01",
+			slot_gear_lowerbody = "content/items/characters/player/human/gear_lowerbody/cryptic_lowerbody_a_var_01",
+			slot_gear_material_override_decal = _human_item(
+				"gear_material_override_decal",
+				"empty_material_override_decal"
+			),
+			slot_gear_upperbody = "content/items/characters/player/human/gear_upperbody/cryptic_upperbody_a_var_01",
+		},
+		bot_gestalts = {
+			melee = "linesman",
+			ranged = "killshot",
+		},
+		weapon_overrides = {
+			slot_primary = {
+				traits = {
+					_trait_override(_trait_id("combatsword_p1", "increased_melee_damage_on_multiple_hits")),
+					_trait_override(_trait_id("combatsword_p1", "chained_hits_increases_cleave")),
+				},
+				perks = {
+					_perk_override(_perk_id("melee_common", "wield_increase_elite_enemy_damage")),
+					_perk_override(_perk_id("melee_common", "wield_increase_resistant_damage")),
+				},
+			},
+			slot_secondary = {
+				traits = {
+					_trait_override(_trait_id("galvanic_rifle_p1", "stacking_crit_chance_on_weakspot")),
+					_trait_override(_trait_id("galvanic_rifle_p1", "power_bonus_on_chained_weakspot_hits")),
+				},
+				perks = {
+					_perk_override(_perk_id("ranged_common", "wield_increase_elite_enemy_damage")),
+					_perk_override(_perk_id("ranged_common", "wield_increase_armored_damage")),
+				},
+			},
+		},
+		curios = {
+			_default_curio_entry(),
+			_default_curio_entry(),
+			_default_curio_entry(),
+		},
+		-- Ranged Skitarii: Precision Stance, Ammo aura and the Overload keystone, with the galvanic
+		-- rifle the base-game cryptic bots carry (ingame_bot_profiles.lua:1194). No blitz node, so
+		-- the base servo skull order applies (cryptic_archetype.lua:55-70) and the skull spawns
+		-- (spawn_companions_from_talent.lua:16).
+		talents = {
+			-- Combat ability, aura, keystone (blitz: base servo skull order)
+			cryptic_precision_stance = 1,
+			cryptic_ammo_aura = 1,
+			cryptic_overload_keystone = 1,
+			-- Class talents
+			cryptic_elite_kills_toughness = 1,
+			cryptic_ranged_kills_tdr = 1,
+			cryptic_ammo_reserve = 1,
+			cryptic_elite_kills_damage = 1,
+			cryptic_passive_ammo_replenishment = 1,
+			cryptic_ranged_vs_bfg = 1,
+			cryptic_ranged_stacking_toughness = 1,
+			cryptic_hybrid_damage = 1,
+			cryptic_stacking_ranged_damage = 1,
+			cryptic_auto_reload = 1,
+			cryptic_damage_on_ability = 1,
+			cryptic_no_braced_movement_penalty = 1,
+			cryptic_weakspot_kills_restore_toughness = 1,
+			cryptic_weakspot_damage = 1,
+			cryptic_crits_grant_tdr = 1,
+			cryptic_tdr_based_on_charge = 1,
+			cryptic_crit_chance_based_on_charge = 1,
+			-- Ability and keystone modifiers
+			cryptic_precision_stance_toughness_suppression = 1,
+			cryptic_precision_stance_fire_rate_increased = 1,
+			cryptic_precision_stance_damage_on_elite_kill = 1,
+			cryptic_precision_stance_crit_cleave = 1,
+			cryptic_overload_keystone_bigger_explosion = 1,
+			cryptic_overload_keystone_toughness_stamina = 1,
+			cryptic_overload_keystone_permastack = 1,
+			cryptic_overload_keystone_abilities = 1,
+			cryptic_increased_passive_cooldown_regen = 1,
+			cryptic_weakspot_kills_grant_power = 1,
+		},
+	},
+	cryptic_chordclaw = {
+		archetype = "cryptic",
+		current_level = 30,
+		gender = "male",
+		selected_voice = "cryptic_c",
+		loadout = {
+			slot_primary = "content/items/weapons/player/melee/powersword_p3_m1",
+			slot_secondary = "content/items/weapons/player/ranged/laspistol_p1_m1",
+		},
+		-- Body, gear and servo skull from the base-game bot_cryptic_a profile (the base-game cryptic
+		-- bots differ only in voice). The skull's nameplate reads profile.companion.name
+		-- (world_marker_template_nameplate_companion.lua:155), and dialogue applies the
+		-- voice_effects filter to cryptic voices (dialogue_extension.lua:185-186, 312-318).
+		companion = { name = "Sigma-12" },
+		voice_effects = {
+			vox_effect_01 = 15,
+			vox_effect_02 = 80,
+			vox_effect_03 = 65,
+		},
+		cosmetic_overrides = {
+			slot_body_arms = "content/items/characters/player/human/cryptic_base_arms/base_arms_01",
+			slot_body_eye_color = "content/items/characters/player/lens_primary_colors/lens_primary_color_blue_01",
+			slot_body_eye_color_secondary = "content/items/characters/player/lens_secondary_colors/lens_secondary_color_blue_01",
+			slot_body_face = "content/items/characters/player/human/faces/empty_face",
+			slot_body_face_hair = "content/items/characters/player/human/face_hair/empty_face_hair",
+			slot_body_face_makeup = "content/items/characters/player/human/face_makeup/empty_face_makeup",
+			slot_body_face_scar = "content/items/characters/player/human/face_scars/empty_face_scar",
+			slot_body_face_tattoo = "content/items/characters/player/human/face_tattoo/empty_face_tattoo",
+			slot_body_hair = "content/items/characters/player/human/hair/empty_hair",
+			slot_body_hair_color = "content/items/characters/player/hair_colors/hair_color_empty",
+			slot_body_legs = "content/items/characters/player/human/cryptic_base_legs/base_legs_01",
+			slot_body_skin_color = "content/items/characters/player/metal_primary_colors/cryptic_metal_primary_color_steel_01",
+			slot_body_skin_color_secondary = _player_item(
+				"metal_secondary_colors",
+				"cryptic_metal_secondary_color_brass_01"
+			),
+			slot_body_skin_discoloration = _player_item("metal_oxidation_level", "cryptic_metal_oxidation_level_01"),
+			slot_body_tattoo = "content/items/characters/player/human/body_tattoo/empty_body_tattoo",
+			slot_body_torso = "content/items/characters/player/human/gear_torso/empty_torso",
+			slot_companion_gear_full = _servo_skull_item("gear_full", "cryptic_servo_skull_deluxe_var_01"),
+			slot_gear_extra_cosmetic = "content/items/characters/player/human/backpacks/cryptic_backpack_d_var_01",
+			slot_gear_head = "content/items/characters/player/human/gear_head/cryptic_headgear_01_var_01",
+			slot_gear_lowerbody = "content/items/characters/player/human/gear_lowerbody/cryptic_lowerbody_a_var_01",
+			slot_gear_material_override_decal = _human_item(
+				"gear_material_override_decal",
+				"empty_material_override_decal"
+			),
+			slot_gear_upperbody = "content/items/characters/player/human/gear_upperbody/cryptic_upperbody_a_var_01",
+		},
+		bot_gestalts = {
+			melee = "linesman",
+			ranged = "killshot",
+		},
+		weapon_overrides = {
+			slot_primary = {
+				traits = {
+					_trait_override(_trait_id("powersword_p3", "elite_kills_grants_stackable_power")),
+					_trait_override(_trait_id("powersword_p3", "infinite_melee_cleave_on_crit")),
+				},
+				perks = {
+					_perk_override(_perk_id("melee_common", "wield_increase_elite_enemy_damage")),
+					_perk_override(_perk_id("melee_common", "wield_increase_super_armor_damage")),
+				},
+			},
+			slot_secondary = {
+				traits = {
+					_trait_override(_trait_id("laspistol_p1", "consecutive_hits_increases_close_damage")),
+					_trait_override(_trait_id("laspistol_p1", "crit_chance_on_chained_weakspot_hits")),
+				},
+				perks = {
+					_perk_override(_perk_id("ranged_common", "wield_increase_elite_enemy_damage")),
+					_perk_override(_perk_id("ranged_common", "wield_increase_resistant_damage")),
+				},
+			},
+		},
+		curios = {
+			_default_curio_entry(),
+			_default_curio_entry(),
+			_default_curio_entry(),
+		},
+		-- Melee Skitarii: Chordclaw, Force Field, the weapon aura and the Dissector keystone, with
+		-- the power sword the base-game cryptic bots carry (ingame_bot_profiles.lua:1193). Force Field
+		-- disables the servo skull (cryptic_talents.lua:780-831).
+		talents = {
+			-- Combat ability, blitz, aura, keystone
+			cryptic_chordclaw = 1,
+			cryptic_grenade_ability_force_field = 1,
+			cryptic_aura_weapon_improved = 1,
+			cryptic_dissector = 1,
+			-- Class talents
+			cryptic_crits_grant_tdr = 1,
+			cryptic_crit_chance_based_on_charge = 1,
+			cryptic_disabled_allies_defense = 1,
+			cryptic_coherency_toughness_on_ability = 1,
+			cryptic_weakspot_kills_restore_toughness = 1,
+			cryptic_stacking_tdr = 1,
+			cryptic_stacking_melee_damage = 1,
+			cryptic_melee_attacks_give_melee_attack_speed = 1,
+			cryptic_dr_on_toughness_break = 1,
+			cryptic_toughness_replenishment_on_kill_bonus = 1,
+			cryptic_better_heavies = 1,
+			cryptic_cleave_and_impact = 1,
+			cryptic_weakspot_damage = 1,
+			cryptic_tdr_based_on_charge = 1,
+			cryptic_multi_hits_restore_toughness = 1,
+			cryptic_stun_suppression_immune = 1,
+			cryptic_specials_marking = 1,
+			-- Ability and keystone modifiers
+			cryptic_chordclaw_capacitance_restoration = 1,
+			cryptic_chordclaw_horizontal_swipe = 1,
+			cryptic_force_field_duration_increase = 1,
+			cryptic_force_field_capacitance_restore = 1,
+			cryptic_dissector_crit_attack_speed = 1,
+			cryptic_dissector_power = 1,
+			cryptic_dissector_ability_stacks = 1,
+			cryptic_dissector_max_stacks = 1,
+			cryptic_crits_grant_power = 1,
 		},
 	},
 }
