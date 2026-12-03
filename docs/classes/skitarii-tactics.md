@@ -1,0 +1,268 @@
+# Skitarii — Bot Tactical Heuristics
+
+> Sources: decompiled source v1.13.4 (`Darktide-Source-Code` `e46b892`). Engine paths are relative to `scripts/` in that repo; BetterBots paths start with `scripts/mods/BetterBots/`. Mechanics, inputs and coverage per ability: `docs/classes/skitarii.md`. See bottom for links.
+
+## Key Class Traits: Charge Banking, Companion Skull
+
+All four combat abilities share a 3-charge pool with 50 s per charge (`settings/talent/talent_settings_cryptic.lua:3-4`; `settings/ability/player_abilities/abilities/cryptic_abilities.lua:70-168`). Kills refill 0.02 charge, and elite or special kills refill 0.04 (`talent_settings_cryptic.lua:19-22`).
+
+Discharge spends every available charge up to 3 in one press (`extension_systems/ability/player_unit_ability_extension.lua:1496-1521`). Its radius and effects scale with the charges spent. **Charge banking is the core decision:** fire at 3 charges unless the situation is an emergency.
+
+Health 150 and toughness 100 (`settings/archetype/archetypes/cryptic_archetype.lua:34`; `settings/toughness/archetype_toughness_templates.lua:110-113`).
+
+An untalented Skitarii bot (vanilla `bot_cryptic_*` ship `talents = {}`, `settings/bot_profiles/ingame_bot_profiles.lua:1205`) gets Discharge (base) plus the base servo-skull order with a shooting skull (`cryptic_archetype.lua:55-61`).
+
+None of the rules below has been validated in game yet; the DLC was not owned until 2026-12.
+
+---
+
+## Discharge (`cryptic_discharge_base`, `cryptic_discharge`)
+
+**Cooldown:** 50 s per charge, 3 charges (`cryptic_abilities.lua:70-115`) | **Effect:** 2 s electrocution in 6/9/12 m for 1/2/3 charges (base) or 12 m always (upgraded) (`extension_systems/ability/actions/action_cryptic_discharge.lua:92-99`; `settings/damage/explosion_templates/player_explosion_templates.lua:252-266`, `:322-335`; `settings/buff/weapon_buff_templates.lua:2882-2899`) | **Role:** AoE crowd control, peel, revive cover; anti-gunner at ≥2 charges (upgraded)
+
+The explosion itself deals no damage (`settings/damage/damage_profiles/archetypes/cryptic_damage_profile_templates.lua:551-595`). Value comes from stunning everything in range. The upgraded version adds a 30 m weapon malfunction at ≥2 charges (`action_cryptic_discharge.lua:121-123`; `player_explosion_templates.lua:267-277`) and a 15 s weapon-shock buff at 3 charges (`action_cryptic_discharge.lua:125-129`).
+
+### USE WHEN
+- 3 charges ready and a crowd is close: full radius
+- Emergency at any charge count: toughness low under melee pressure, or an ally being revived or rescued nearby. The stun covers the interaction.
+- Upgraded with ≥2 charges and several ranged enemies or gunner elites: the 30 m malfunction disarms them
+- Monster or elite in melee range with low toughness: the stun buys disengage time
+
+### DON'T USE WHEN
+- No enemies nearby: the press is wasted (all charges spent)
+- 1-2 charges, healthy, light pressure: wait to bank the 3-charge version
+- Precision Stance or Chordclaw build: these templates replace Discharge, so this does not apply to them
+
+### PROPOSED BOT RULES
+```
+BLOCK IF num_nearby == 0                                                (cryptic_discharge_block_no_enemies)
+IF ally_interacting AND num_nearby >= 1               THEN activate     (cryptic_discharge_protect_interactor)
+IF toughness_pct < 0.30 AND melee_count >= 2          THEN activate     (cryptic_discharge_emergency)
+IF combat_ability_charges >= 3 AND num_nearby >= 4    THEN activate     (cryptic_discharge_full_crowd)
+IF combat_ability_charges >= 3 AND (elite_count + monster_count) >= 1
+   AND target_enemy_distance <= 6                     THEN activate     (cryptic_discharge_full_elite)
+-- upgraded only:
+IF template == cryptic_discharge AND combat_ability_charges >= 2
+   AND ranged_count >= 3                              THEN activate     (cryptic_discharge_malfunction_ranged)
+ELSE hold                                                               (cryptic_discharge_hold)
+```
+Radius checks use the base 1-charge radius of 6 m (`player_explosion_templates.lua:252-266`) for the elite trigger. Category `enable_shouts`, team-cooldown class `aoe_shout`, revive-defensive: yes.
+
+### CURRENT BETTERBOTS RULES
+Generic fallback: `can_activate = num_nearby > 0`, rule `fallback_nearby` (`scripts/mods/BetterBots/heuristics.lua:292`). The template is unknown to `combat_ability_identity.lua:99-146`, so no category toggle gates it and no team cooldown applies.
+
+### NOT YET IMPLEMENTED
+- Everything above. It needs `context.combat_ability_charges`, which `heuristics_context.lua:470-667` does not build today.
+
+**Confidence:** MEDIUM (banking rule derived from charge scaling; thresholds untested)
+
+---
+
+## Precision Stance (`cryptic_precision_stance`)
+
+**Cost:** 0.25 charge on activation, 0.1 charge/s, 0.01 charge per shot; charge regen is net 0 while active (`talent_settings_cryptic.lua:98-132`; `cryptic_abilities.lua:126-127`, `:140`; `settings/buff/archetype_buff_templates/cryptic_buff_templates.lua:491-519`) | **Effect:** spread -0.9, recoil -0.6, auto-aim keyword (`cryptic_buff_templates.lua:361-379`) | **Role:** sustained ranged DPS
+
+Toggle semantics: a second press cancels it (`extension_systems/ability/actions/action_cryptic_precision_stance_toggle.lua:45-55`). It auto-wields `slot_secondary` (`:61-69`). It ends on any switch away from `slot_secondary` or at 0 charge (`cryptic_buff_templates.lua:521-529`).
+
+### USE WHEN
+- Ranged target (`target_enemy_type == "ranged"`), especially elites or specials at range
+- Several ranged enemies and little melee pressure
+- Toughness OK (with `..._toughness_suppression` it also clears suppression and regens 0.1 toughness/s, `talent_settings_cryptic.lua:107-109`)
+
+### DON'T USE WHEN
+- **Stance already active**: re-pressing turns it off
+- Melee pressure (`melee_count >= 3` within melee range): the bot will switch to melee and end the stance, wasting the 0.25 activation
+- Secondary weapon out of ammo [INFERENCE: no ammo check in the buff; reloading pauses drain, `cryptic_buff_templates.lua:505-519`]
+- No enemies nearby
+
+### PROPOSED BOT RULES
+```
+BLOCK IF combat_ability_active                                          (cryptic_precision_stance_block_active)
+BLOCK IF num_nearby == 0                                                (cryptic_precision_stance_block_no_enemies)
+BLOCK IF melee_count >= 3                                               (cryptic_precision_stance_block_melee_pressure)
+IF target_enemy_type == "ranged" AND (target_is_elite_special OR ranged_count >= 2)
+                                                      THEN activate     (cryptic_precision_stance_ranged_priority)
+IF ranged_count >= 4                                  THEN activate     (cryptic_precision_stance_ranged_density)
+ELSE hold                                                               (cryptic_precision_stance_hold)
+WHILE ACTIVE: prefer slot_secondary in target-type choice unless melee_count >= 3
+```
+Category `enable_stances`; team cooldown: none.
+
+### CURRENT BETTERBOTS RULES
+Generic fallback `num_nearby > 0` (`scripts/mods/BetterBots/heuristics.lua:292`). The queue does not check `combat_ability.active` (`ability_queue.lua:286-374`). With ≥1 full charge left, `can_use_ability` stays true during the stance (`player_unit_ability_extension.lua:641-665`). The generic rule therefore re-queues `stance_pressed` 1.5 s later and toggles the stance off [INFERENCE: derived from source, not observed].
+
+### NOT YET IMPLEMENTED
+- The active guard: a bug fix, unconditional
+- Dedicated heuristic
+- Slot retention on `slot_secondary` while active
+
+**Confidence:** MEDIUM
+
+---
+
+## Chordclaw (`cryptic_chordclaw`)
+
+**Cost:** 1 charge per use, 3 charges, 50 s each (`cryptic_abilities.lua:142-168`) | **Effect:** claw attack in place (big stab / chained stab / swipe by talent); 10 s buff with +0.3 melee damage, rending ×0.5, stun immunity (`settings/equipment/weapon_templates/combat_abilities/cryptic_transonic_claw.lua:553-581`; `cryptic_buff_templates.lua:882-945`) | **Role:** melee burst against elites and monsters
+
+`allow_dash` is never granted, so the claw does not lunge (`settings/equipment/weapon_action_handler_data.lua:673-682`): the target must already be in melee reach. With `..._consecutive_bonus` each use adds +0.2 claw damage for 5 s, up to 3 stacks (`talent_settings_cryptic.lua:158-162`). With `..._capacitance_restoration` a claw kill restores 0.25 charge (`:154-157`).
+
+### USE WHEN
+- Elite, special or monster as target within melee reach (≤3 m [INFERENCE: claw attack reach not measured])
+- Toughness low in melee: stun immunity for 10 s (`cryptic_buff_templates.lua:882-895`)
+- Chain uses within 5 s when the consecutive-bonus talent is present
+
+### DON'T USE WHEN
+- Target out of melee reach: no dash closes the gap
+- Only trash nearby and charges < 2
+- Ally interaction to protect: Chordclaw provides no AoE cover
+- Carrying a luggable: the claw drops it (`extension_systems/ability/actions/action_cryptic_chordclaw.lua:39-70`)
+
+### PROPOSED BOT RULES
+```
+BLOCK IF target_enemy == nil OR target_enemy_distance > 3               (cryptic_chordclaw_block_out_of_reach)
+IF (target_is_elite_special OR target_is_monster)     THEN activate     (cryptic_chordclaw_priority_target)
+IF toughness_pct < 0.35 AND melee_count >= 3          THEN activate     (cryptic_chordclaw_emergency)
+IF has_talent(cryptic_chordclaw_consecutive_bonus)
+   AND current_stacks(cryptic_chordclaw_consecutive_bonus) > 0
+   AND melee_count >= 2                               THEN activate     (cryptic_chordclaw_chain)
+ELSE hold                                                               (cryptic_chordclaw_hold)
+```
+Path: item sequence `wield` (raw `combat_ability_pressed`) → `instant_ability_use` (fallback `lunge_aim_end` once `action_lunge_aim` is running). The weapon then auto-chains to `attack_chain_end` → `unwield_to_previous` (`cryptic_transonic_claw.lua:331-370`, `:457-511`, `:639-642`). Lock the weapon switch while the claw is wielded. New setting `enable_chordclaw` (default `true`).
+
+### CURRENT BETTERBOTS RULES
+None. The ability has a template but no metadata, so the queue logs `fallback_missing_meta` (`ability_queue.lua:206-216`). The item path only runs for template `none` (`ability_queue.lua:108-171`; `item_fallback.lua:458-464`).
+
+### NOT YET IMPLEMENTED
+All of it.
+
+**Confidence:** LOW (input path untested; claw reach unmeasured)
+
+---
+
+## Servo-skull order, base (`cryptic_servo_skull_order_base`)
+
+**Cooldown:** 16 s, paused while the skull is buffed; 1 charge (`cryptic_abilities.lua:34-69`) | **Effect:** skull fires twice as often (shoot cooldown ×0.5) with +25% damage for 8 s (`talent_settings_cryptic.lua:50-59`; `cryptic_buff_templates.lua:1064-1076`) | **Role:** cheap, frequent DPS boost
+
+### USE WHEN
+- Skull alive (`context.companion_unit ~= nil`) and enemies engaged (`num_nearby >= 2`, or an elite, special or monster target)
+
+### DON'T USE WHEN
+- No live skull: the charge is spent for only a player dummy buff (`utilities/companion/companion_servo_skull_ability.lua:18-37`) [INFERENCE]
+- No enemies
+
+### PROPOSED BOT RULES
+```
+BLOCK IF companion_unit == nil                                          (cryptic_servo_skull_order_block_no_skull)
+BLOCK IF num_nearby == 0                                                (cryptic_servo_skull_order_block_no_enemies)
+IF num_nearby >= 2 OR target_is_elite_special OR target_is_monster
+                                                      THEN activate     (cryptic_servo_skull_order_engaged)
+ELSE hold                                                               (cryptic_servo_skull_order_hold)
+```
+Grenade component profile `aim_pressed` (no release). New setting `enable_servo_skull_order` (default `true`).
+
+### CURRENT BETTERBOTS RULES
+`grenade_generic` → no profile → `grenade_unsupported` (`grenade_fallback.lua:630`, `:673-684`).
+
+**Confidence:** MEDIUM
+
+---
+
+## Servo-skull order, full (`cryptic_servo_skull_order`: flamethrower / inject ally)
+
+Needs a ground-position or ally target through the target finder (`settings/ability/ability_templates/cryptic_servo_skull_order.lua:58-95`; `companion_servo_skull_ability.lua:266-292`).
+
+### PROPOSED BOT RULES (deferred)
+```
+HOLD always                                                             (cryptic_servo_skull_order_unsupported)
+-- future: flamethrower at horde centroid when num_nearby >= 6 and skull following;
+--         inject_ally on target_ally_needs_aid
+```
+
+### CURRENT BETTERBOTS RULES
+`grenade_unsupported`.
+
+---
+
+## Servo-skull order, inactive (`cryptic_servo_skull_order_base_inactive`)
+
+A passive: 0 charges, no template (`cryptic_abilities.lua:211-214`). Proposed rule `HOLD always (cryptic_servo_skull_order_inactive_passive)` to stop `grenade_unsupported` noise.
+
+---
+
+## Force Field (`cryptic_force_field`)
+
+**Cooldown:** 75 s, 3 charges (+1 with talent) (`talent_settings_cryptic.lua:164-184`) | **Duration:** 8 s, 12 s with talent | **Effect:** personal shield, suppression immunity, counts as dodge vs ranged; radius-5 explosion on start and end (`cryptic_buff_templates.lua:1251-1294`; `extension_systems/ability/actions/action_activate_force_shield.lua:49-141`) | **Role:** defensive vs ranged fire and suppression
+
+### USE WHEN
+- `ranged_count >= 3` or toughness < 0.5 under ranged fire
+- Ally interaction nearby while being shot (revive cover via start explosion stagger [INFERENCE: explosion damage profile `force_field_explosion_damage` not analysed])
+- 5+ enemies close: the start explosion clears space
+
+### DON'T USE WHEN
+- Shield already up (charge spent at start; buff active)
+- Pure melee trash at full toughness
+
+### PROPOSED BOT RULES
+```
+BLOCK IF num_nearby == 0                                                (cryptic_force_field_block_no_enemies)
+BLOCK IF current_stacks("cryptic_grenade_ability_force_field_active") > 0 (cryptic_force_field_block_active)
+IF ranged_count >= 3                                  THEN activate     (cryptic_force_field_ranged_pressure)
+IF toughness_pct < 0.40 AND num_nearby >= 3           THEN activate     (cryptic_force_field_low_toughness)
+IF ally_interacting AND num_nearby >= 2               THEN activate     (cryptic_force_field_protect_interactor)
+ELSE hold                                                               (cryptic_force_field_hold)
+```
+Grenade component profile `aim_pressed`; setting `enable_grenades`.
+
+### CURRENT BETTERBOTS RULES
+`grenade_unsupported`.
+
+**Confidence:** MEDIUM
+
+---
+
+## Arc Grenade (`arc_grenade`)
+
+**Charges:** 3, no cooldown, refilled by grenade pickups (`cryptic_abilities.lua:195-208`; `talent_settings_cryptic.lua:185-193`) | **Effect:** radius-10 explosion, chain lightning to 4 targets (+2 with talent) (`settings/damage/explosion_templates/player_grenade_explosion_templates.lua:482-510`) | **Role:** horde clear, elite stagger
+
+### USE WHEN
+- Horde: 6+ enemies clustered around the target
+- Elite group: 2+ elites near the target
+
+### DON'T USE WHEN
+- Single trash target
+- Last charge and no elites
+
+### PROPOSED BOT RULES
+```
+BLOCK IF num_nearby == 0                                                (arc_grenade_block_no_enemies)
+IF num_nearby >= 6                                    THEN throw        (arc_grenade_horde)
+IF elite_count >= 2                                   THEN throw        (arc_grenade_elites)
+ELSE hold                                                               (arc_grenade_hold)
+```
+Reuse `_grenade_horde` (`scripts/mods/BetterBots/heuristics_grenade.lua:100-115`) via `GRENADE_HEURISTICS` (`:730-796`). Profile `DEFAULT_THROW_DELAY_S`; setting `enable_grenades`.
+
+### CURRENT BETTERBOTS RULES
+`grenade_unsupported`.
+
+**Confidence:** HIGH (standard generator grenade)
+
+---
+
+## Companion tag
+
+`companion_tag.lua` tags with the Arbites template for any class with a live companion (`scripts/mods/BetterBots/companion_tag.lua:20`, `:80-97`). Proposed rule: gate it to archetype `adamant` (bug fix, unconditional). A Skitarii skull tag (`servo_skull_enemy_companion_target`, `settings/smart_tag/double_tag/cryptic_double_tag_settings.lua:4-38`) costs 0.3 combat charge with improved tagging (`companion_servo_skull_ability.lua:492-571`). It is a separate opt-in feature and is not part of #113.
+
+## Proposed settings
+
+| Key | Type | Default | Gates |
+|---|---|---|---|
+| `enable_shouts` (existing) | checkbox | true | `cryptic_discharge_base`, `cryptic_discharge` |
+| `enable_stances` (existing) | checkbox | true | `cryptic_precision_stance` |
+| `enable_chordclaw` (new) | checkbox | true | Chordclaw item path |
+| `enable_servo_skull_order` (new) | checkbox | true | Base servo-skull order |
+| `enable_grenades` (existing) | checkbox | true | `cryptic_force_field`, `arc_grenade` |
+
+## Sources
+
+- `docs/classes/skitarii.md` (all engine file:line references)
+- Decompiled source, `Darktide-Source-Code` `e46b892`: `settings/talent/talent_settings_cryptic.lua`, `settings/buff/archetype_buff_templates/cryptic_buff_templates.lua`, `settings/ability/player_abilities/abilities/cryptic_abilities.lua`, `extension_systems/ability/actions/action_cryptic_*.lua`
