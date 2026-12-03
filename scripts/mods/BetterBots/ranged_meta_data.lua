@@ -362,6 +362,14 @@ local ANTI_ARMOR_RANGED_POLICIES = {
 		family = "heavystubber",
 		min_target_distance_sq = meters_sq(12),
 	},
+	-- Skitarii galvanic rifle: ranged armored modifier 0.8 near / 0.7 far
+	-- (galvanic_rifle/settings_templates/galvanic_rifle_damage_profile_templates.lua:64-95),
+	-- on par with the stub revolver. Phosphor pistol, arc rifle, needle pistols and dual
+	-- stub pistols stay out: weaker armored profiles, near-zero super_armor.
+	galvanic_rifle = {
+		family = "galvanic_rifle",
+		min_target_distance_sq = meters_sq(12),
+	},
 }
 
 local function close_range_ranged_policy(weapon_template)
@@ -431,6 +439,10 @@ local function anti_armor_ranged_policy(weapon_template)
 
 	if has_keyword(weapon_template, "heavystubber") then
 		return ANTI_ARMOR_RANGED_POLICIES.heavystubber
+	end
+
+	if has_keyword(weapon_template, "galvanic_rifle") then
+		return ANTI_ARMOR_RANGED_POLICIES.galvanic_rifle
 	end
 
 	return nil

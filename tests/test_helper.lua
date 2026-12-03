@@ -313,6 +313,7 @@ function M.make_player_ability_extension(opts)
 		ability_name = true,
 		missing_ability_resource_until_next_charge = true,
 		max_regen_time_for_ability_charge = true,
+		has_ability_type = true,
 		_equipped_abilities = true,
 	})
 

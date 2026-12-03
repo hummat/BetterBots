@@ -361,6 +361,36 @@ local function _broker_syringe_action(unit, context, pickup_name, slot_name, ent
 	}
 end
 
+-- One-shot proof per bot that a Hive Scum carries the Cartel Special. It is a
+-- conditional base talent that only a Stimm Lab pick grants
+-- (settings/archetype/archetypes/broker_archetype.lua:72-90), and it equips the
+-- `pocketable_ability` (extension_systems/ability/player_unit_ability_extension.lua:684).
+local function _log_broker_syringe_carried(unit, state, inventory_component)
+	if state.broker_syringe_carried_logged or not (_debug_enabled and _debug_enabled()) then
+		return
+	end
+	state.broker_syringe_carried_logged = true
+
+	local unit_data_extension = _script_unit_has_extension(unit, "unit_data_system")
+	if not (unit_data_extension and unit_data_extension:archetype_name() == "broker") then
+		return
+	end
+
+	local ability_extension = _ability_extension(unit)
+	local has_ability = ability_extension ~= nil and ability_extension:has_ability_type(POCKETABLE_ABILITY)
+	local _, pickup_name = _carried_pickup_in_slot(unit, inventory_component, "slot_pocketable_small")
+	_log(
+		_event_key(BROKER_SYRINGE_PICKUP, "carried", unit),
+		"Cartel Special carried="
+			.. tostring(pickup_name == BROKER_SYRINGE_PICKUP)
+			.. " (pocketable_ability="
+			.. tostring(has_ability)
+			.. ", slot_pocketable_small="
+			.. tostring(pickup_name or inventory_component.slot_pocketable_small)
+			.. ")"
+	)
+end
+
 -- Corruption stims only restore HP locked by permanent corruption damage; burning
 -- one on a bot with clean corruption is pure waste regardless of current HP.
 local function _corruption_healing_needed(unit)
@@ -677,6 +707,8 @@ function M.try_queue(unit, blackboard)
 	if not (action_input_extension and inventory_component) then
 		return
 	end
+
+	_log_broker_syringe_carried(unit, state, inventory_component)
 
 	if state.stage == "waiting_consume" then
 		if state.pickup_name == BROKER_SYRINGE_PICKUP then

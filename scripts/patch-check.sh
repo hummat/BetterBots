@@ -690,6 +690,38 @@ check_anchor \
 	"scripts/foundation/utilities/class.lua" \
 	"self.__deleted = true" \
 	"class() delete marks destroyed objects"
+# Boom Bringer spends its grenade charge as ammunition, not through
+# consume_ability_usage_cost; charge_tracker hooks ActionShootProjectile._set_current_ammo.
+check_anchor \
+	"scripts/settings/equipment/weapon_templates/missile_launchers/missile_launcher.lua" \
+	"weapon_template.is_grenade_ability_weapon = true" \
+	"Boom Bringer is a grenade-ability weapon"
+check_anchor \
+	"scripts/extension_systems/weapon/actions/action_shoot.lua" \
+	"self:_set_current_ammo(new_ammunition, t, fire_config)" \
+	"shoot ammunition spend writes through _set_current_ammo"
+check_anchor \
+	"scripts/extension_systems/weapon/actions/action_shoot.lua" \
+	'current_ammo = self._ability_extension:set_ability_charges("grenade_ability", ammo)' \
+	"grenade-ability weapon ammo is the grenade charge"
+check_anchor \
+	"scripts/extension_systems/weapon/actions/action_shoot_projectile.lua" \
+	'local ActionShootProjectile = class("ActionShootProjectile", "ActionShoot")' \
+	"shoot_projectile inherits ActionShoot ammo spend"
+check_anchor \
+	"scripts/foundation/utilities/class.lua" \
+	"class_table[k] = v" \
+	"class() copies base methods into subclasses"
+# Galvanic rifle anti-armor family matches the template keyword.
+check_anchor_multiline \
+	"scripts/settings/equipment/weapon_templates/galvanic_rifle/galvanic_rifle_p1_m1.lua" \
+	'weapon_template\.keywords = \{\s*"ranged",\s*"galvanic_rifle",' \
+	"galvanic rifle family keyword"
+# One-shot broker_syringe:carried log reads the pocketable_ability slot.
+check_anchor \
+	"scripts/extension_systems/ability/player_unit_ability_extension.lua" \
+	"PlayerUnitAbilityExtension.has_ability_type = function (self, ability_type)" \
+	"ability type presence check"
 # Skitarii blitzes (#113). Force field and base skull order are one-press
 # grenade_ability_action profiles that spend the charge at start, so
 # grenade_fallback completes them on the charge event without a release input.

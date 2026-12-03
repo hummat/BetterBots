@@ -262,6 +262,11 @@ describe("ranged_meta_data", function()
 					},
 					min_distance_sq = 144,
 				},
+				{
+					family = "galvanic_rifle",
+					template = { name = "galvanic_rifle_p1_m1", keywords = { "ranged", "galvanic_rifle", "p1" } },
+					min_distance_sq = 144,
+				},
 			}
 
 			for i = 1, #cases do
@@ -281,6 +286,13 @@ describe("ranged_meta_data", function()
 				{ name = "autopistol_p1_m1", keywords = { "ranged", "autopistol", "p1" } },
 				{ name = "shotgun_p1_m1", keywords = { "ranged", "shotgun", "p1" } },
 				{ name = "ogryn_rippergun_p1_m1", keywords = { "ranged", "rippergun", "p1" } },
+				-- 1.13 Skitarii and Hive Scum guns with weak armor profiles
+				-- (phosphor_pistol/arc_rifle/needlepistol damage profile templates).
+				{ name = "phosphor_pistol_p1_m1", keywords = { "ranged", "phosphor_pistol", "p1" } },
+				{ name = "arc_rifle_p1_m1", keywords = { "ranged", "arc_rifle", "p1" } },
+				{ name = "needlepistol_p1_m2", keywords = { "ranged", "needlepistol", "p2" } },
+				-- Shares `stub_pistol` with the revolver (dual_stubpistols_p1_m1.lua:1129-1132).
+				{ name = "dual_stubpistols_p1_m1", keywords = { "ranged", "stub_pistol", "p1" } },
 			}
 
 			for i = 1, #excluded do

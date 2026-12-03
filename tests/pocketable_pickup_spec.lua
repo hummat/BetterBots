@@ -26,6 +26,7 @@ describe("pocketable_pickup", function()
 	local com_wheel
 	local pocketables_enabled
 	local broker_syringe_enabled
+	local archetype
 
 	local function init_module()
 		ok, PocketablePickup = load_module()
@@ -130,6 +131,7 @@ describe("pocketable_pickup", function()
 		com_wheel = nil
 		pocketables_enabled = true
 		broker_syringe_enabled = true
+		archetype = "veteran"
 		inventory_component = {
 			wielded_slot = "slot_primary",
 			slot_pocketable = "medical_item",
@@ -169,6 +171,10 @@ describe("pocketable_pickup", function()
 				}),
 				unit_data_system = test_helper.make_player_unit_data_extension({
 					inventory = inventory_component,
+				}, {
+					archetype_name = function()
+						return archetype
+					end,
 				}),
 				visual_loadout_system = {},
 			},
@@ -352,6 +358,7 @@ describe("pocketable_pickup", function()
 		-- stays in the slot (:27, :32), so only the ability charge shows the use.
 		local function setup_broker(opts)
 			opts = opts or {}
+			archetype = "broker"
 			syringe_charges = 1
 			syringe_ready = opts.syringe_ready ~= false
 			field_ready = opts.field_ready == true
@@ -381,6 +388,9 @@ describe("pocketable_pickup", function()
 					return ability_type == "pocketable_ability" and syringe_charges or 1
 				end,
 				overrides = {
+					has_ability_type = function(_, ability_type)
+						return ability_type == "pocketable_ability" and opts.has_syringe ~= false
+					end,
 					ability_name = function(_, ability_type)
 						if ability_type == "combat_ability" then
 							return opts.combat_ability or "broker_ability_stimm_field"
@@ -433,6 +443,55 @@ describe("pocketable_pickup", function()
 			tick(0.5)
 			assert.is_true(has_log("broker_syringe:used:bot_unit"))
 			assert.is_nil(state_by_unit[unit].stage)
+		end)
+
+		-- The syringe is a conditional base talent: only a Stimm Lab pick grants it
+		-- (broker_archetype.lua:72-90), and it equips the pocketable_ability.
+		local function carried_logs()
+			local found = {}
+			for i = 1, #debug_logs do
+				if debug_logs[i].key == "broker_syringe:carried:bot_unit" then
+					found[#found + 1] = debug_logs[i].message
+				end
+			end
+
+			return found
+		end
+
+		it("logs once at spawn that a Hive Scum bot carries the Cartel Special", function()
+			init_module()
+			setup_broker()
+
+			tick()
+			tick(5)
+
+			local logs = carried_logs()
+			assert.equals(1, #logs)
+			assert.matches("carried=true", logs[1], 1, true)
+			assert.matches("pocketable_ability=true", logs[1], 1, true)
+		end)
+
+		it("logs at spawn that a Hive Scum bot without a Stimm Lab pick carries no Cartel Special", function()
+			init_module()
+			setup_broker({ has_syringe = false })
+			inventory_component.slot_pocketable_small = "not_equipped"
+
+			tick()
+
+			local logs = carried_logs()
+			assert.equals(1, #logs)
+			assert.matches("carried=false", logs[1], 1, true)
+			assert.matches("pocketable_ability=false", logs[1], 1, true)
+		end)
+
+		it("skips the carried log for other archetypes", function()
+			init_module()
+			setup_broker()
+			archetype = "veteran"
+
+			tick()
+
+			assert.equals(0, #carried_logs())
 		end)
 
 		it("counts a charge spent by the auto-use before the bot queued use_self", function()
