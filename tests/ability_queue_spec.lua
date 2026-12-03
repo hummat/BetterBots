@@ -2593,14 +2593,14 @@ describe("ability_queue", function()
 			local item_calls, messages = run_item_tick({ interaction_unit = "ally_unit" })
 
 			assert.equals(0, item_calls)
-			assert.is_true(has_message(messages, "fallback item blocked (bot is interacting)"))
+			assert.is_true(has_message(messages, "fallback item blocked zealot_relic (bot is interacting)"))
 		end)
 
 		it("does not start a new item attempt while the bot is suppressed", function()
 			local item_calls, messages = run_item_tick({ suppressed = true })
 
 			assert.equals(0, item_calls)
-			assert.is_true(has_message(messages, "fallback item suppressed (daemonhost_nearby)"))
+			assert.is_true(has_message(messages, "fallback item suppressed zealot_relic (daemonhost_nearby)"))
 		end)
 
 		it("starts a new item attempt when neither gate applies", function()

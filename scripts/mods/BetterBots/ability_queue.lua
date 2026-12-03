@@ -131,7 +131,7 @@ local function _fallback_try_queue_combat_ability(unit, blackboard)
 						_debug_log(
 							"fallback_item_interacting:" .. _unit_label(unit),
 							fixed_t,
-							"fallback item blocked (bot is interacting)"
+							"fallback item blocked " .. _equipped_combat_ability_name(unit) .. " (bot is interacting)"
 						)
 					end
 					return
@@ -143,7 +143,11 @@ local function _fallback_try_queue_combat_ability(unit, blackboard)
 						_debug_log(
 							"fallback_item_suppress:" .. tostring(suppress_reason) .. ":" .. _unit_label(unit),
 							fixed_t,
-							"fallback item suppressed (" .. tostring(suppress_reason) .. ")"
+							"fallback item suppressed "
+								.. _equipped_combat_ability_name(unit)
+								.. " ("
+								.. tostring(suppress_reason)
+								.. ")"
 						)
 					end
 					return
