@@ -248,8 +248,8 @@ The following were removed/throttled to reduce chat spam during testing:
 
 - `fallback queued` without `charge consumed`:
   - the input was queued, but the activation pipeline failed later.
-- repeated `fallback skipped ... template_name=none`:
-  - bot is on item-based combat ability path.
+- `fallback skipped combat_ability_action (template_name=..., equipped=unknown)`:
+  - the combat ability has no usable template and no equipped combat ability for the item path to take over. Item abilities (Stimm Supply, Chordclaw, relic, force field, drone) skip the template path silently by design; their item path logs `fallback item ...` lines instead.
 - repeated `fallback item blocked ... unsupported weapon template`:
   - add a new item sequence mapping in `BetterBots.lua`.
 - repeated `fallback item continuing charge confirmation ... lost combat-ability wield ...`:

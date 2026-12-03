@@ -1946,6 +1946,109 @@ describe("ability_queue", function()
 			assert.equals(1, delegated)
 		end)
 
+		describe("template-path skip log", function()
+			local function run_skip_tick(template_name, equipped_name)
+				saved_script_unit = _G.ScriptUnit
+
+				local log_keys = {}
+				local ability_extension = test_helper.make_player_ability_extension()
+				local unit_data_extension = test_helper.make_player_unit_data_extension({
+					combat_ability_action = { template_name = template_name },
+				})
+
+				_G.ScriptUnit = {
+					has_extension = function(_, system_name)
+						if system_name == "unit_data_system" then
+							return unit_data_extension
+						end
+						if system_name == "ability_system" then
+							return ability_extension
+						end
+						return nil
+					end,
+				}
+
+				AbilityQueue.init({
+					mod = { echo = function() end, dump = function() end },
+					unit_label = tostring,
+					debug_log = function(key)
+						log_keys[#log_keys + 1] = key
+					end,
+					debug_enabled = function()
+						return true
+					end,
+					fixed_time = function()
+						return 10
+					end,
+					equipped_combat_ability = function()
+						if equipped_name then
+							return ability_extension, { name = equipped_name }
+						end
+						return nil, nil
+					end,
+					equipped_combat_ability_name = function()
+						return equipped_name or "unknown"
+					end,
+					is_suppressed = function()
+						return false
+					end,
+					fallback_state_by_unit = {},
+					fallback_queue_dumped_by_key = {},
+					DEBUG_SKIP_RELIC_LOG_INTERVAL_S = 20,
+					shared_rules = SharedRules,
+				})
+				AbilityQueue.wire({
+					Heuristics = {
+						resolve_decision = function()
+							error("should not reach template heuristics")
+						end,
+					},
+					MetaData = make_meta_data_stub(),
+					ItemFallback = {
+						try_queue_item = function() end,
+						reset_item_sequence_state = function() end,
+					},
+					Debug = {
+						bot_slot_for_unit = function()
+							return 1
+						end,
+					},
+					EventLog = {
+						is_enabled = function()
+							return false
+						end,
+					},
+					is_item_driven_template = dofile("scripts/mods/BetterBots/combat_ability_identity.lua").is_item_driven_template,
+					is_combat_template_enabled = function()
+						return true
+					end,
+				})
+
+				AbilityQueue.try_queue("bot_unit", {})
+
+				return table.concat(log_keys, "\n")
+			end
+
+			it("stays silent when the item path owns a template-bearing ability", function()
+				local logs = run_skip_tick("cryptic_chordclaw", "cryptic_chordclaw")
+
+				assert.is_nil(logs:find("fallback_none:", 1, true))
+			end)
+
+			it("stays silent for an item ability without a template", function()
+				-- Stimm Supply equips no ability template; its crate item carries the actions.
+				local logs = run_skip_tick("none", "broker_ability_stimm_field")
+
+				assert.is_nil(logs:find("fallback_none:", 1, true))
+			end)
+
+			it("still logs a skip when no combat ability is equipped to take the item path", function()
+				local logs = run_skip_tick("none", nil)
+
+				assert.is_truthy(logs:find("fallback_none:bot_unit", 1, true))
+			end)
+		end)
+
 		it("injects ability templates once across repeated fallback ticks", function()
 			saved_script_unit = _G.ScriptUnit
 			saved_require = require

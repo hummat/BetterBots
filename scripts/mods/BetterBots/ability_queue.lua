@@ -116,7 +116,11 @@ local function _fallback_try_queue_combat_ability(unit, blackboard)
 		and _is_item_driven_template ~= nil
 		and _is_item_driven_template(ability_template_name)
 	if not ability_template_name or ability_template_name == "none" or item_driven then
-		if _debug_enabled() then
+		local ability_extension, combat_ability = _equipped_combat_ability(unit)
+
+		-- Item abilities (no template, or a template only its item spends) are the item
+		-- path's by design; only a skip nothing else can take over is worth a log.
+		if not ability_extension and _debug_enabled() then
 			_debug_log(
 				"fallback_none:" .. _unit_label(unit),
 				fixed_t,
@@ -130,8 +134,6 @@ local function _fallback_try_queue_combat_ability(unit, blackboard)
 				DEBUG_SKIP_RELIC_LOG_INTERVAL_S
 			)
 		end
-
-		local ability_extension, combat_ability = _equipped_combat_ability(unit)
 		if ability_extension then
 			-- Interaction and suppression gates only block starting a new item
 			-- attempt; an in-progress sequence must keep advancing so its stages
