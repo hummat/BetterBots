@@ -421,7 +421,15 @@ Analysis via `bb-log events [summary|rules|holds|items|scenarios|trace|raw]`. Se
 
 It uses the same raw spawn path as Creature Spawner: `Managers.state.minion_spawn:spawn_minion(breed_name, position, rotation, side_id, spawn_params)`. Most scenarios spawn aggroed enemies with `optional_target_unit` set to the local player or first live bot; `poxburster_push` anchors on the first live bot when available so the burster targets a bot rather than the player. `daemonhost_passive_near` passes `optional_aggro_state = "passive"` and omits `optional_target_unit` so the daemonhost starts from the passive path, while `daemonhost_aggroed_control` forces the opposite control case. Scenario spawns can carry per-entry counts for mixed compositions; command-level repeat count is capped per scenario so mixed hordes cannot accidentally turn into very large stress tests.
 
+Each spawn point is the anchor's position offset forward and sideways, then clamped to the navmesh: the anchor is projected with `NavQueries.position_on_mesh_guaranteed` and `GwNavQueries.raycast` walks from there toward the offset point, stopping at the first navmesh border. Spawns therefore land on walkable ground on the anchor's side of any wall, closer than requested when a wall is in the way. `scenario_spawn` rows record `placement` = `nav_clear`, `nav_clamped`, or `unchecked` (no navmesh found, raw offset used), and the chat summary counts clamped spawns. **A `bad argument` error from `raycast` froze the game on the first spawn:** `NavMeshManager:client_traverse_logic()` is nil on the server (every SoloPlay host), and the raycast binding rejects an explicit nil; the harness drops the argument when it has no traverse logic.
+
 Each run emits `scenario_start`, `scenario_spawn`, `scenario_spawn_failed`, `scenario_result`, and `scenario_clear` JSONL events. Inspect them with `bb-log events scenarios`.
+
+## Unattended autopilot
+
+`autopilot.lua` drives a mission without input for `scripts/autopilot.sh`. It installs no engine hooks: BetterBots forwards DMF's per-frame `mod.update(dt)` and `mod.on_game_state_changed` to it. At init it reads `./betterbots_autopilot.txt` (the game's working directory, `binaries/`) through `Mods.lua.io` and deletes it, so the module is inert on every launch the script did not prepare.
+
+With a plan it triggers `event_state_title_continue` while `title_view` is open, calls `get_mod("SoloPlay").start_game("normal")` once `main_menu_view` has been open for 5 s (retrying every 10 s), waits 20 s after the local player unit spawns in a non-hub game mode, then optionally calls `set_invulnerable(true)` on the player's health extension and runs the planned `ScenarioHarness.run` scenarios on an interval. It calls `Application.quit()` when the planned duration elapses, when `GameplayStateRun` exits after the mission started, or at the plan timeout. No settings toggle: like `/bb_scenario`, it is dev tooling with no effect unless the plan file exists.
 
 ## Performance analysis
 

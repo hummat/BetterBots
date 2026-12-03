@@ -1,0 +1,92 @@
+#!/usr/bin/env bash
+# Unattended in-game validation run: writes a BetterBots autopilot plan, launches Darktide
+# through Steam, waits for the game to quit, then summarizes the new console log.
+# The mod side lives in scripts/mods/BetterBots/autopilot.lua.
+set -euo pipefail
+
+usage() {
+	cat <<'EOF'
+Usage: scripts/autopilot.sh [--duration S] [--scenarios a,b] [--interval S] [--invulnerable] [--timeout S]
+
+  --duration S      seconds in the mission before the game quits (default 600)
+  --scenarios a,b   /bb_scenario names to run in order, one per interval (default none)
+  --interval S      seconds between scenarios (default 60)
+  --invulnerable    make the local player invulnerable (default: mortal, so bots revive you)
+  --timeout S       quit after S seconds from launch no matter what (default 1200)
+
+Mission, difficulty, and bot lineup come from the current SoloPlay and Tertium settings.
+EOF
+}
+
+GAME_DIR="${DARKTIDE_DIR:-$HOME/.local/share/Steam/steamapps/common/Warhammer 40,000 DARKTIDE}"
+LOG_DIR="${BB_LOG_DIR:-$HOME/.local/share/Steam/steamapps/compatdata/1361210/pfx/drive_c/users/steamuser/AppData/Roaming/Fatshark/Darktide/console_logs}"
+PLAN_FILE="$GAME_DIR/binaries/betterbots_autopilot.txt"
+REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+
+duration=600
+scenarios=""
+interval=60
+invulnerable=false
+timeout=1200
+
+while [[ $# -gt 0 ]]; do
+	case "$1" in
+	--duration) duration="$2"; shift 2 ;;
+	--scenarios) scenarios="$2"; shift 2 ;;
+	--interval) interval="$2"; shift 2 ;;
+	--invulnerable) invulnerable=true; shift ;;
+	--timeout) timeout="$2"; shift 2 ;;
+	-h | --help) usage; exit 0 ;;
+	*) echo "unknown argument: $1" >&2; usage >&2; exit 2 ;;
+	esac
+done
+
+game_running() {
+	pgrep -f 'Darktide\.exe' >/dev/null
+}
+
+newest_log() {
+	find "$LOG_DIR" -maxdepth 1 -type f -name 'console-*.log' -printf '%T@ %p\n' 2>/dev/null \
+		| sort -rn | awk 'NR == 1 { sub(/^[^ ]+ /, ""); print }'
+}
+
+if game_running; then
+	echo "Darktide is already running; quit it first." >&2
+	exit 1
+fi
+
+trap 'rm -f "$PLAN_FILE"' EXIT
+printf 'duration_s=%s\nscenarios=%s\nscenario_interval_s=%s\ninvulnerable=%s\ntimeout_s=%s\n' \
+	"$duration" "$scenarios" "$interval" "$invulnerable" "$timeout" >"$PLAN_FILE"
+
+previous_log="$(newest_log)"
+echo "Launching Darktide (plan: duration=${duration}s scenarios=${scenarios:-none} interval=${interval}s invulnerable=$invulnerable timeout=${timeout}s)"
+steam -applaunch 1361210 >/dev/null 2>&1 &
+
+deadline=$((SECONDS + 300))
+until [[ "$(newest_log)" != "$previous_log" ]]; do
+	if ((SECONDS >= deadline)); then
+		echo "No new console log within 300 s; did the game start?" >&2
+		exit 1
+	fi
+	sleep 5
+done
+log="$(newest_log)"
+echo "Console log: $log"
+
+# The mod quits the game at its own timeout; allow 300 s on top for boot and shutdown.
+deadline=$((SECONDS + timeout + 300))
+until ! game_running; do
+	if ((SECONDS >= deadline)); then
+		echo "Game still running after $((timeout + 300)) s; killing it." >&2
+		pkill -f 'Darktide\.exe' || true
+		break
+	fi
+	sleep 10
+done
+
+echo
+echo "=== Autopilot lines ==="
+awk '/BetterBots autopilot:/ { sub(/^.*BetterBots autopilot: /, substr($0, 1, 12) " "); print }' "$log"
+echo
+"$REPO_DIR/bb-log" summary 0

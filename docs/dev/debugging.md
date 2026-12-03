@@ -264,7 +264,7 @@ These are implemented and intended for targeted diagnostics, not constant spam.
    - `daemonhost_passive_near` spawns `chaos_daemonhost` with `optional_aggro_state = "passive"` and no forced target; use it for `#17` dormant-classifier validation. Useful detection/suppression markers are `daemonhost scan source`, `daemonhost scan candidate`, `target near daemonhost scan`, `movement safety steered away from daemonhost`, `skipped ping for chaos_daemonhost (reason: dormant_daemonhost)`, `melee/ranged suppressed (... daemonhost ... dormant=true)`, `ranged suppressed (target near dormant daemonhost)`, `fallback blocked <charge_template> (charge_nav=daemonhost_target_near)`, `blocked foreign weapon action ... daemonhost_avoidance ... dormant=true`, and `daemonhost_nearby_target`; `ability allowed against daemonhost ... dormant=false` before real aggro is the failure marker.
    - `daemonhost_aggroed_control` spawns an aggroed daemonhost targeting the player; use it as the control case proving BetterBots still allows legitimate daemonhost combat once aggro is real.
    - `/bb_scenario_clear` despawns units created by the scenario harness via `MinionSpawnManager:despawn_minion`.
-   - Scenario start/spawn/result rows go to JSONL with requested and resolved distance/count fields and are summarized by `bb-log events scenarios`.
+   - Scenario start/spawn/result rows go to JSONL with requested and resolved distance/count fields and are summarized by `bb-log events scenarios`. Spawns are clamped to the navmesh between the anchor and the requested point, so a wall ahead shortens the distance; `placement=nav_clamped` marks those rows and the chat line ends with `N stopped at a wall`.
 
 ### Practical debug workflow
 
@@ -274,6 +274,21 @@ These are implemented and intended for targeted diagnostics, not constant spam.
 4. If decision logic is unclear, run `/bb_decide` once around the event.
 5. If still unclear, run `/bb_brain` once and inspect the dump.
 6. Correlate with log lines (`fallback held/queued`, `charge consumed`, `invalid action_input`).
+
+### Unattended runs (autopilot)
+
+`scripts/autopilot.sh` plays a mission with nobody at the keyboard on the Linux/Proton host. It writes `binaries/betterbots_autopilot.txt`, launches Darktide through Steam, waits for the game to exit, then prints the autopilot lines and `bb-log summary 0`. The game skips the title screen, starts the SoloPlay mission from the main menu, and quits itself at the end.
+
+```bash
+scripts/autopilot.sh --duration 600 --scenarios crusher_pack,mixed_horde_pressure --interval 90
+```
+
+- Mission, difficulty, and bot lineup come from the current SoloPlay and Tertium settings.
+- The local player stands at the spawn. Bots fight, revive, and rescue around it but never move through the level, so traversal, sprint catch-up, and airlock behavior still need a played run.
+- The player is mortal by default so downs and bot revives get exercised. The human dying fails the mission, which ends the run early; the game quits and the log covers everything up to that point. `--invulnerable` makes the player take no damage for long runs.
+- Scenarios start 20 s after the player spawns, one per `--interval`. `--timeout` (default 1200 s) quits from any state; the script kills the game 300 s after that.
+- Log lines (console log, `[MOD][BetterBots][ECHO]`): `BetterBots autopilot: plan loaded (...)`, `continuing past the title screen`, `starting the SoloPlay mission from the main menu`, `mission started`, `scenario <name> at <t>s (spawned=<bool>)`, `quitting (<reason>)`.
+- Without the plan file the module does nothing, so manual launches are unaffected. Run the script with Darktide closed; it refuses to start otherwise.
 
 ### Perf benchmark protocol (v1.0.0)
 

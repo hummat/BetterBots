@@ -218,6 +218,7 @@ scripts/mods/BetterBots/          # Mod source
   grenade_runtime.lua             #   Grenade context, state reset, locks, queueing, and events
   update_dispatcher.lua           #   BotBehaviorExtension.update dispatcher ordering and gating
   scenario_harness.lua            #   /bb_scenario scripted validation spawns + JSONL markers
+  autopilot.lua                   #   Plan-file driven unattended mission run (scripts/autopilot.sh)
   hazard_avoidance.lua            #   Fused-barrel, AoE, and dodge ledge safety
   settings.lua                    #   Presets, category/feature gates, slider readers
   bot_profile_templates.lua       #   Authored bot class loadout/talent templates

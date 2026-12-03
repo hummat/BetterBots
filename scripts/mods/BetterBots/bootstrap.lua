@@ -78,6 +78,7 @@ function M.load_and_init(ctx)
 	modules.Debug = load_module(mod, "debug")
 	modules.EventLog = load_module(mod, "event_log")
 	modules.ScenarioHarness = load_module(mod, "scenario_harness")
+	modules.Autopilot = load_module(mod, "autopilot")
 	modules.HazardAvoidance = load_module(mod, "hazard_avoidance")
 	modules.Perf = load_module(mod, "perf")
 	modules.Sprint = load_module(mod, "sprint")
@@ -144,6 +145,7 @@ function M.load_and_init(ctx)
 	local Debug = modules.Debug
 	local EventLog = modules.EventLog
 	local ScenarioHarness = modules.ScenarioHarness
+	local Autopilot = modules.Autopilot
 	local HazardAvoidance = modules.HazardAvoidance
 	local Perf = modules.Perf
 	local Sprint = modules.Sprint
@@ -357,6 +359,11 @@ function M.load_and_init(ctx)
 		event_log = EventLog,
 		fixed_time = ctx.fixed_time,
 		debug = Debug,
+	})
+
+	Autopilot.init({
+		mod = mod,
+		scenario_harness = ScenarioHarness,
 	})
 
 	HazardAvoidance.init({

@@ -64,6 +64,7 @@ Current status:
 | `BotGroup` | `BotGroup` | `_available_mule_pickups` | `scripts/extension_systems/group/bot_group.lua:32` | Server-only | |
 | `GroupSystem` | `GroupSystem` | `_bot_groups` | `scripts/extension_systems/group/group_system.lua:53` | **Yes** — only set inside `if is_server then` | Nil on dedicated-server clients; guard before access |
 | `GroupSystem` | `GroupSystem` | `_is_server` | Inherited from `ExtensionSystemBase` | Both | |
+| `NavMeshManager` | `NavMeshManager` | `nav_world()`, `client_traverse_logic()` | `scripts/managers/nav_mesh/nav_mesh_manager.lua:589`, `:579`; `_traverse_logic` built only in `if not is_server then` at `:78-83` | **`client_traverse_logic()` is client-only**: nil on the server, which includes every SoloPlay host | `GwNavQueries.raycast` raises a `bad argument` error on an explicit nil traverse logic (froze a SoloPlay run); server code uses the 3-argument form (`bt_shoot_liquid_beam_action.lua:598`). The scenario harness spec's raycast double enforces this |
 
 ## Audited engine globals and managers
 

@@ -8,6 +8,9 @@ local _debug
 local _spawned_units = {}
 
 local ENEMY_SIDE_ID = 2
+-- Projection window for finding the navmesh under a spawn anchor.
+local NAV_ABOVE = 2
+local NAV_BELOW = 2
 
 local SCENARIOS = {
 	poxburster_push = {
@@ -232,6 +235,35 @@ local function _relative_position(origin, rotation, forward_distance, right_dist
 	)
 end
 
+-- Walks the navmesh from the anchor toward the wanted point and stops at the first border,
+-- so a spawn lands on walkable ground on the anchor's side of any wall.
+local function _place_on_nav_mesh(origin, wanted_position)
+	local nav_mesh_manager = Managers and Managers.state and Managers.state.nav_mesh
+	local nav_world = nav_mesh_manager and nav_mesh_manager:nav_world()
+	if not nav_world then
+		return wanted_position, "unchecked"
+	end
+
+	local NavQueries = require("scripts/utilities/nav_queries")
+	-- nil on the server (SoloPlay host): NavMeshManager only builds it for clients.
+	local traverse_logic = nav_mesh_manager:client_traverse_logic()
+	local origin_on_mesh =
+		NavQueries.position_on_mesh_guaranteed(nav_world, origin, NAV_ABOVE, NAV_BELOW, traverse_logic)
+	if not origin_on_mesh then
+		return wanted_position, "unchecked"
+	end
+
+	-- The engine binding rejects an explicit nil traverse logic, so drop the argument instead.
+	local unobstructed, hit_position
+	if traverse_logic then
+		unobstructed, hit_position = GwNavQueries.raycast(nav_world, origin_on_mesh, wanted_position, traverse_logic)
+	else
+		unobstructed, hit_position = GwNavQueries.raycast(nav_world, origin_on_mesh, wanted_position)
+	end
+
+	return hit_position or origin_on_mesh, unobstructed and "nav_clear" or "nav_clamped"
+end
+
 local function _spawn_params(target_unit, spawn)
 	local params = {
 		optional_health_modifier = spawn.health_modifier,
@@ -319,6 +351,7 @@ local function _run_scenario(name, options)
 	local fixed_t = _now()
 	local run_id = name .. ":" .. tostring(math.floor(fixed_t * 1000))
 	local spawned_count = 0
+	local clamped_count = 0
 	local repeat_count = _spawn_repeat_count(options, scenario)
 
 	_emit({
@@ -345,7 +378,8 @@ local function _run_scenario(name, options)
 		local per_spawn_count = _spawn_count(spawn, repeat_count)
 		for repeat_i = 1, per_spawn_count do
 			local right_distance = _spawn_right(spawn, repeat_i, per_spawn_count)
-			local position = _relative_position(spawn_origin, spawn_rotation, forward_distance, right_distance)
+			local wanted_position = _relative_position(spawn_origin, spawn_rotation, forward_distance, right_distance)
+			local position, placement = _place_on_nav_mesh(spawn_origin, wanted_position)
 			local rotation = Quaternion.identity and Quaternion.identity() or spawn_rotation
 			local unit = minion_spawner:spawn_minion(
 				breed_name,
@@ -356,6 +390,9 @@ local function _run_scenario(name, options)
 			)
 			if unit then
 				spawned_count = spawned_count + 1
+				if placement == "nav_clamped" then
+					clamped_count = clamped_count + 1
+				end
 				_spawned_units[#_spawned_units + 1] = unit
 				_emit({
 					t = fixed_t,
@@ -372,6 +409,7 @@ local function _run_scenario(name, options)
 					right_distance = right_distance,
 					anchor = spawn.anchor,
 					target_unit = _debug.unit_label(target_unit),
+					placement = placement,
 				})
 			else
 				_emit({
@@ -395,7 +433,8 @@ local function _run_scenario(name, options)
 		spawned = spawned_count,
 		repeat_count = repeat_count,
 	})
-	_echo("BetterBots: scenario " .. name .. " spawned " .. tostring(spawned_count) .. " unit(s)")
+	local clamped_note = clamped_count > 0 and (", " .. tostring(clamped_count) .. " stopped at a wall") or ""
+	_echo("BetterBots: scenario " .. name .. " spawned " .. tostring(spawned_count) .. " unit(s)" .. clamped_note)
 
 	return spawned_count > 0
 end

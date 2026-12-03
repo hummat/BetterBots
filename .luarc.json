@@ -16,7 +16,9 @@
 			"Quaternion",
 			"Vector3",
 			"Managers",
-			"Unit"
+			"Unit",
+			"Application",
+			"GwNavQueries"
 		]
 	},
 	"workspace": {

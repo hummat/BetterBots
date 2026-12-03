@@ -487,6 +487,10 @@ local function make_bootstrap_harness(module_overrides)
 			}
 		end,
 	})
+	modules.Autopilot = make_runtime_module("Autopilot", install_calls, {
+		update = function() end,
+		on_game_state_changed = function() end,
+	})
 	modules.HazardAvoidance = make_runtime_module("HazardAvoidance", install_calls, {
 		install_hazard_prop_hooks = function(target)
 			record_install("HazardAvoidance", "install_hazard_prop_hooks", target)
@@ -733,6 +737,7 @@ local function make_bootstrap_harness(module_overrides)
 		["BetterBots/scripts/mods/BetterBots/debug"] = modules.Debug,
 		["BetterBots/scripts/mods/BetterBots/event_log"] = modules.EventLog,
 		["BetterBots/scripts/mods/BetterBots/scenario_harness"] = modules.ScenarioHarness,
+		["BetterBots/scripts/mods/BetterBots/autopilot"] = modules.Autopilot,
 		["BetterBots/scripts/mods/BetterBots/hazard_avoidance"] = modules.HazardAvoidance,
 		["BetterBots/scripts/mods/BetterBots/perf"] = modules.Perf,
 		["BetterBots/scripts/mods/BetterBots/sprint"] = modules.Sprint,

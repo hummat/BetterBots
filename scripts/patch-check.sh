@@ -388,6 +388,66 @@ check_anchor \
 	"ability_extension:consume_ability_usage_cost(self._ability_type)" \
 	"state-change usage-cost consume"
 check_anchor \
+	"scripts/extension_systems/weapon/actions/action_zealot_channel.lua" \
+	"ActionZealotChannel.finish = function (self, reason, data, t, time_in_action, action_settings)" \
+	"relic channel finish hook"
+check_anchor \
+	"scripts/utilities/action/action_handler.lua" \
+	"interrupting_action_data.new_action_kind = action_settings.kind" \
+	"interrupting action kind passed to finish"
+check_anchor \
+	"scripts/extension_systems/weapon/actions/action_base.lua" \
+	"self._is_human_controlled = action_context.is_human_controlled" \
+	"weapon action human-control flag"
+check_anchor \
+	"scripts/managers/player/player_unit_spawn_manager.lua" \
+	"PlayerUnitSpawnManager.owner = function (self, unit)" \
+	"player unit owner lookup for debug unit labels"
+check_anchor \
+	"scripts/game_states/game/state_title.lua" \
+	'Managers.event:register(self, "event_state_title_continue", "_continue_cb")' \
+	"autopilot title continue event"
+check_anchor \
+	"scripts/game_states/game/state_main_menu.lua" \
+	'event_manager:register(self, "event_state_main_menu_continue", "event_continue_cb")' \
+	"autopilot main menu continue event (SoloPlay start_game)"
+check_anchor \
+	"scripts/managers/ui/ui_manager.lua" \
+	"UIManager.view_active = function (self, view_name)" \
+	"autopilot menu view detection"
+check_anchor \
+	"scripts/managers/game_mode/game_mode_manager.lua" \
+	"GameModeManager.game_mode_name = function (self)" \
+	"autopilot mission detection"
+check_anchor \
+	"scripts/foundation/managers/player/player_manager.lua" \
+	"PlayerManager.local_player = function (self, local_player_id)" \
+	"autopilot local player lookup"
+check_anchor \
+	"scripts/extension_systems/health/player_unit_health_extension.lua" \
+	"PlayerUnitHealthExtension.set_invulnerable = function (self, should_be_invulnerable)" \
+	"autopilot invulnerable option"
+check_anchor \
+	"scripts/managers/nav_mesh/nav_mesh_manager.lua" \
+	"NavMeshManager.nav_world = function (self)" \
+	"scenario spawn nav world"
+check_anchor \
+	"scripts/managers/nav_mesh/nav_mesh_manager.lua" \
+	"NavMeshManager.client_traverse_logic = function (self)" \
+	"scenario spawn traverse logic"
+check_anchor \
+	"scripts/utilities/nav_queries.lua" \
+	"NavQueries.position_on_mesh_guaranteed = function (nav_world, position, above, below, traverse_logic, horizontal_search, distance_from_obstacle)" \
+	"scenario spawn anchor projection"
+check_anchor \
+	"scripts/extension_systems/character_state_machine/character_states/utilities/netted.lua" \
+	"local _, end_position = GwNavQueries.raycast(nav_world, latest_position_on_nav_mesh, sample_position, traverse_logic)" \
+	"GwNavQueries.raycast returns (success, end position) for scenario spawn clamping"
+check_anchor \
+	"scripts/extension_systems/behavior/nodes/actions/bt_shoot_liquid_beam_action.lua" \
+	"local _, raycast_position = GwNavQueries.raycast(nav_world, target_position_on_navmesh, shot_from_on_navmesh)" \
+	"3-argument GwNavQueries.raycast (no traverse logic) used by server-side scenario spawns"
+check_anchor \
 	"scripts/extension_systems/behavior/bot_behavior_extension.lua" \
 	"self._player:is_human_controlled()" \
 	"behavior human-control gate"

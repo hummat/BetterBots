@@ -32,6 +32,8 @@ local function reset()
 	_bot_unit = "bot_unit"
 	_bot_alive = true
 
+	package.loaded["scripts/utilities/nav_queries"] = nil
+	_G.GwNavQueries = nil
 	_G.Breeds = {
 		chaos_poxwalker_bomber = true,
 		chaos_ogryn_executor = true,
@@ -147,6 +149,7 @@ setup(function()
 	_saved_globals.Quaternion = rawget(_G, "Quaternion")
 	_saved_globals.Vector3 = rawget(_G, "Vector3")
 	_saved_globals.Breeds = rawget(_G, "Breeds")
+	_saved_globals.GwNavQueries = rawget(_G, "GwNavQueries")
 end)
 
 teardown(function()
@@ -155,6 +158,8 @@ teardown(function()
 	rawset(_G, "Quaternion", _saved_globals.Quaternion)
 	rawset(_G, "Vector3", _saved_globals.Vector3)
 	rawset(_G, "Breeds", _saved_globals.Breeds)
+	rawset(_G, "GwNavQueries", _saved_globals.GwNavQueries)
+	package.loaded["scripts/utilities/nav_queries"] = nil
 end)
 
 describe("scenario_harness", function()
@@ -221,6 +226,56 @@ describe("scenario_harness", function()
 		assert.equals(3, _events[#_events].spawned)
 		assert.equals(3, _events[#_events].repeat_count)
 		assert.equals("BetterBots: scenario mauler_weakspot spawned 3 unit(s)", _echoes[#_echoes])
+	end)
+
+	it("stops spawns at the first navmesh border between the anchor and the wanted point", function()
+		local WALL_X = 15
+		-- SoloPlay hosts are the server; NavMeshManager only builds _traverse_logic on clients
+		-- (nav_mesh_manager.lua:78-83), so client_traverse_logic() returns nil here.
+		_G.Managers.state.nav_mesh = {
+			nav_world = function()
+				return "nav_world"
+			end,
+			client_traverse_logic = function()
+				return nil
+			end,
+		}
+		package.loaded["scripts/utilities/nav_queries"] = {
+			position_on_mesh_guaranteed = function(nav_world, position, _above, _below, traverse_logic)
+				assert.equals("nav_world", nav_world)
+				assert.is_nil(traverse_logic)
+				return vec(position.x, position.y, 2.5)
+			end,
+		}
+		_G.GwNavQueries = {
+			-- The engine binding rejects an explicit nil traverse logic ("bad argument #4 to 'raycast'");
+			-- callers without one must use the 3-argument form.
+			raycast = function(...)
+				local nav_world, from, to, traverse_logic = ...
+				if select("#", ...) >= 4 and traverse_logic == nil then
+					error("bad argument #4 to 'raycast'")
+				end
+				assert.equals("nav_world", nav_world)
+				assert_vec(vec(10, 20, 2.5), from)
+				if to.x > WALL_X then
+					return false, vec(WALL_X, to.y, from.z)
+				end
+				return true, vec(to.x, to.y, from.z)
+			end,
+		}
+
+		ScenarioHarness.run("crusher_pack")
+
+		assert_vec(vec(15, 18, 2.5), _spawns[1].position)
+		assert_vec(vec(15, 20, 2.5), _spawns[2].position)
+		assert.equals("nav_clamped", _events[2].placement)
+		assert.equals("BetterBots: scenario crusher_pack spawned 3 unit(s), 3 stopped at a wall", _echoes[#_echoes])
+
+		ScenarioHarness.run("mauler_weakspot", { distance = 4 })
+
+		assert_vec(vec(14, 20, 2.5), _spawns[4].position)
+		assert.equals("nav_clear", _events[#_events - 1].placement)
+		assert.equals("BetterBots: scenario mauler_weakspot spawned 1 unit(s)", _echoes[#_echoes])
 	end)
 
 	it("spawns passive daemonhost without forcing a target", function()

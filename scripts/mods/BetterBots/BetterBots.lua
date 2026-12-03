@@ -383,7 +383,7 @@ Sprint = Modules.Sprint
 local MetaData, Heuristics, ItemFallback = Modules.MetaData, Modules.Heuristics, Modules.ItemFallback
 local ChargeTracker, GestaltInjector = Modules.ChargeTracker, Modules.GestaltInjector
 local UpdateDispatcher, Debug, EventLog, Perf = Modules.UpdateDispatcher, Modules.Debug, Modules.EventLog, Modules.Perf
-local ScenarioHarness = Modules.ScenarioHarness
+local ScenarioHarness, Autopilot = Modules.ScenarioHarness, Modules.Autopilot
 local MeleeMetaData, MeleeAttackChoice = Modules.MeleeMetaData, Modules.MeleeAttackChoice
 local RangedMetaData, TargetSelection, Poxburster = Modules.RangedMetaData, Modules.TargetSelection, Modules.Poxburster
 local SmartTargeting, AnimationGuard, AirlockGuard =
@@ -1010,7 +1010,13 @@ mod:command("bb_reset", "Reset all BetterBots settings to their default values",
 	end
 end)
 
+function mod.update(dt)
+	Autopilot.update(dt)
+end
+
 function mod.on_game_state_changed(status, state)
+	Autopilot.on_game_state_changed(status, state)
+
 	if status == "enter" and state == "GameplayStateRun" then
 		_refresh_debug_log_level()
 		Perf.enter_run()
