@@ -6,7 +6,7 @@ set -euo pipefail
 
 usage() {
 	cat <<'EOF'
-Usage: scripts/autopilot.sh [--duration S] [--scenarios a,b] [--interval S] [--invulnerable] [--timeout S] [--load-order first|last]
+Usage: scripts/autopilot.sh [--duration S] [--scenarios a,b] [--interval S] [--invulnerable] [--timeout S] [--load-order first|last] [--bots a,b,c]
 
   --duration S      seconds in the mission before the game quits (default 600)
   --scenarios a,b   /bb_scenario names to run in order, one per interval (default none)
@@ -15,8 +15,13 @@ Usage: scripts/autopilot.sh [--duration S] [--scenarios a,b] [--interval S] [--i
   --timeout S       quit after S seconds from launch no matter what (default 1200)
   --load-order X    load BetterBots first or last in mods/mod_load_order.txt for this run,
                     then restore the file (pre-release cold-boot test; default: unchanged)
+  --bots a,b,c      BetterBots profiles for bot slots 1..N (keys of DEFAULT_PROFILE_TEMPLATES,
+                    e.g. psyker_dome,adamant_charge,adamant_drone) for this run: sets the slot
+                    options, sets every Tertium character to none, then restores
+                    user_settings.config after the game exits (default: unchanged)
 
-Mission, difficulty, and bot lineup come from the current SoloPlay and Tertium settings.
+Mission and difficulty come from the current SoloPlay settings; without --bots, so does
+the bot lineup (Tertium characters, then the BetterBots slot options).
 EOF
 }
 
@@ -24,6 +29,7 @@ GAME_DIR="${DARKTIDE_DIR:-$HOME/.local/share/Steam/steamapps/common/Warhammer 40
 LOG_DIR="${BB_LOG_DIR:-$HOME/.local/share/Steam/steamapps/compatdata/1361210/pfx/drive_c/users/steamuser/AppData/Roaming/Fatshark/Darktide/console_logs}"
 PLAN_FILE="$GAME_DIR/binaries/betterbots_autopilot.txt"
 LOAD_ORDER_FILE="$GAME_DIR/mods/mod_load_order.txt"
+SETTINGS_FILE="${BB_SETTINGS_FILE:-$(dirname "$LOG_DIR")/user_settings.config}"
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 duration=600
@@ -33,6 +39,8 @@ invulnerable=false
 timeout=1200
 load_order=""
 load_order_backup=""
+bots=""
+settings_backup=""
 
 while [[ $# -gt 0 ]]; do
 	case "$1" in
@@ -42,6 +50,7 @@ while [[ $# -gt 0 ]]; do
 	--invulnerable) invulnerable=true; shift ;;
 	--timeout) timeout="$2"; shift 2 ;;
 	--load-order) load_order="$2"; shift 2 ;;
+	--bots) bots="$2"; shift 2 ;;
 	-h | --help) usage; exit 0 ;;
 	*) echo "unknown argument: $1" >&2; usage >&2; exit 2 ;;
 	esac
@@ -51,6 +60,21 @@ case "$load_order" in
 "" | first | last) ;;
 *) echo "--load-order takes first or last" >&2; exit 2 ;;
 esac
+
+if [[ -n "$bots" ]]; then
+	IFS=, read -ra bot_list <<<"$bots"
+	if ((${#bot_list[@]} > 5)); then
+		echo "--bots takes at most 5 profiles" >&2
+		exit 2
+	fi
+	for bot in "${bot_list[@]}"; do
+		if ! awk -v key="$bot" '$1 == key && $2 == "=" && $3 == "{" && /^\t[^\t]/ { found = 1 } END { exit !found }' \
+			"$REPO_DIR/scripts/mods/BetterBots/bot_profile_templates.lua"; then
+			echo "--bots: unknown profile '$bot' (see DEFAULT_PROFILE_TEMPLATES in bot_profile_templates.lua)" >&2
+			exit 2
+		fi
+	done
+fi
 
 game_running() {
 	pgrep -f 'Darktide\.exe' >/dev/null
@@ -72,6 +96,10 @@ cleanup() {
 		cp "$load_order_backup" "$LOAD_ORDER_FILE"
 		rm -f "$load_order_backup"
 	fi
+	if [[ -n "$settings_backup" ]]; then
+		cp "$settings_backup" "$SETTINGS_FILE"
+		rm -f "$settings_backup"
+	fi
 }
 trap cleanup EXIT
 
@@ -88,6 +116,35 @@ if [[ -n "$load_order" ]]; then
 	' "$load_order_backup" >"$LOAD_ORDER_FILE"
 fi
 echo "Mod load order: dmf, $(awk '!/^[[:space:]]*(--|$)/ { print $1 }' "$LOAD_ORDER_FILE" | paste -sd, - | sed 's/,/, /g')"
+
+if [[ -n "$bots" ]]; then
+	settings_backup="$(mktemp)"
+	cp "$SETTINGS_FILE" "$settings_backup"
+	# Rewrites bot_slot_<N>_profile inside the BetterBots block and character_<N> inside
+	# any Tertium block, so Tertium passes vanilla bots through for BetterBots to replace.
+	awk -v bots="$bots" '
+		BEGIN { n = split(bots, b, ",") }
+		/^\t[A-Za-z0-9_]+ = \{$/ { block = $1 }
+		/^\t\}$/ { block = "" }
+		block == "BetterBots" && $1 ~ /^bot_slot_[0-9]+_profile$/ {
+			slot = $1
+			gsub(/[^0-9]/, "", slot)
+			if (slot + 0 <= n) {
+				print "\t\t" $1 " = \"" b[slot + 0] "\""
+				written++
+				next
+			}
+		}
+		block ~ /^Tertium/ && $1 ~ /^character_[0-9]+$/ { print "\t\t" $1 " = \"none\""; next }
+		{ print }
+		END { if (written != n) exit 1 }
+	' "$settings_backup" >"$SETTINGS_FILE" || {
+		echo "--bots: $SETTINGS_FILE lacks bot_slot_1..${#bot_list[@]}_profile in the BetterBots block;" \
+			"set each slot once in the mod options" >&2
+		exit 1
+	}
+	echo "Bot lineup: $bots (Tertium characters set to none for this run)"
+fi
 
 printf 'duration_s=%s\nscenarios=%s\nscenario_interval_s=%s\ninvulnerable=%s\ntimeout_s=%s\n' \
 	"$duration" "$scenarios" "$interval" "$invulnerable" "$timeout" >"$PLAN_FILE"
