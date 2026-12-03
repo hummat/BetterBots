@@ -225,8 +225,8 @@ Run IDs: 2026-12-03-tower-autopilot-cold-boot-betterbots-first,
 2026-12-03-tower-autopilot-cold-boot-betterbots-last
 Date (local): 2026-12-03 (UTC+1)
 Date (UTC): 2026-12-03
-Git commit: b800ec0 plus the autopilot title gate and --load-order changes (committed
-right after this entry)
+Git commit: tree of 806d971 before it was rebased onto fix/review-2026-11 (the 2026-11
+review fixes were not in this build)
 Log files: console-2026-12-03-13.38.15-2185a4e8-d6f6-4a30-9d04-b080ac995ada.log (first),
 console-2026-12-03-13.43.32-8ecd96e4-f679-48fc-99f0-3ba05048ebc4.log (last)
 Machine: tower, same mod versions as the v1.2.4 tower runs below
@@ -258,7 +258,8 @@ Conclusion: PASS for both load orders.
 ```text
 Run ID: 2026-12-03-tower-autopilot-relic-node-exit
 Date (local): 2026-12-03 (UTC+1)
-Git commit: b800ec0 (relic node-exit fix) plus the first autopilot title gate
+Git commit: 49155e1 (relic node-exit fix) before the rebase onto fix/review-2026-11, plus
+the first autopilot title gate
 Log file: console-2026-12-03-13.27.01-2c89c34a-3f1a-4d10-8be7-bce0a69b4a11.log
 Load order: dmf, BetterBots, SoloPlay, Tertium4Or5 (BetterBots first)
 Command: scripts/autopilot.sh --load-order first --invulnerable --duration 600
