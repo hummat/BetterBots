@@ -14,9 +14,13 @@ The mod lives in `$GIT_ROOT/BetterBots/` and is symlinked into the Darktide mods
 ```
 mods/BetterBots -> $GIT_ROOT/BetterBots
 ```
-Darktide install: `/run/media/matthias/58ACC87DACC856E2/Program Files (x86)/Steam/steamapps/common/Warhammer 40,000 DARKTIDE/`
+Darktide install: `~/.local/share/Steam/steamapps/common/Warhammer 40,000 DARKTIDE/` (Proton prefix and console logs under `~/.local/share/Steam/steamapps/compatdata/1361210/`).
 
-After changes, re-run `toggle_darktide_mods.bat` (Windows) or `handle_darktide_mods.sh` (Linux) in the game root to re-patch. Mods are disabled after every game update.
+Mods are disabled after every game update. Re-patch from the game root with `toggle_darktide_mods.bat` (Windows) or `tools/dtkit-patch --patch bundle` (Linux). The mod loader ships only `dtkit-patch.exe`; the Linux binary comes from the [dtkit-patch releases](https://github.com/ManShanko/dtkit-patch/releases).
+
+**Fatshark launcher shows only a taskbar icon under Proton.** Its window never draws (Proton Experimental, KDE Wayland, NVIDIA). Skip it with the Steam launch option `bash -c 'cd "$HOME/.local/share/Steam/steamapps/common/Warhammer 40,000 DARKTIDE/binaries" && exec "${@/launcher\/Launcher.exe/binaries\/Darktide.exe}" -eac-untrusted --bundle-dir ../bundle --ini settings' -- %command%` (wrappers such as `gamemoderun` go before `%command%`). A SIGSEGV in the `renderer` thread after `[Log end]` on quit is Proton tearing the process down; the log is complete, so ignore it.
+
+**Mission load freezes on "READING DATA FROM DISK" with memory climbing.** The GPU device was lost (`NVRM: Xid ... 31 ... MMU Fault` in `journalctl -k`) with DLSS Frame Generation on under Proton (RTX 4070, nvidia-open 620). Turn frame generation off in the game's graphics settings; MangoHud is fine.
 
 ## Testing
 
@@ -249,7 +253,7 @@ cd ../Darktide-Source-Code && git pull && cd -
 ```
 If the clone doesn't exist, create it:
 ```bash
-gh repo clone Aussiemon/Darktide-Source-Code ../Darktide-Source-Code -- --depth 1
+gh repo clone Aussiemon/Darktide-Source-Code ../Darktide-Source-Code
 ```
 
 **Hard rule for patch analysis:** if the user mentions a version number (for example `1.11.4`), "Warband", "new path", patch notes, or asks whether a game change has implications for BetterBots, first:

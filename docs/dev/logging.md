@@ -19,7 +19,7 @@ Use DMF `Logging Mode = Custom` and set `Echo` to `Log` or `Log & Chat`.
 
 ### Linux (Steam Proton, this setup)
 
-`/run/media/matthias/58ACC87DACC856E2/Program Files (x86)/Steam/steamapps/compatdata/1361210/pfx/drive_c/users/steamuser/AppData/Roaming/Fatshark/Darktide/console_logs/console-*.log`
+`~/.local/share/Steam/steamapps/compatdata/1361210/pfx/drive_c/users/steamuser/AppData/Roaming/Fatshark/Darktide/console_logs/console-*.log`
 
 ## Timestamp timezone
 
@@ -43,7 +43,7 @@ When comparing in-game events with system time, convert to UTC or account for th
 ## Useful commands
 
 ```bash
-LOG_DIR="/run/media/matthias/58ACC87DACC856E2/Program Files (x86)/Steam/steamapps/compatdata/1361210/pfx/drive_c/users/steamuser/AppData/Roaming/Fatshark/Darktide/console_logs"
+LOG_DIR="$HOME/.local/share/Steam/steamapps/compatdata/1361210/pfx/drive_c/users/steamuser/AppData/Roaming/Fatshark/Darktide/console_logs"
 LATEST=$(ls -1t "$LOG_DIR" | head -n 1)
 rg -n "BetterBots|\\[MOD\\]\\[BetterBots\\]" "$LOG_DIR/$LATEST"
 ```

@@ -70,7 +70,7 @@ The repo does not modify your shell `PATH`. `make tool-info` prints exactly whic
 
 ### Installing from source
 
-Clone into `Darktide/mods/BetterBots`, add `BetterBots` to `mods/mod_load_order.txt` below `dmf`, then re-patch mods (`toggle_darktide_mods.bat` on Windows, `handle_darktide_mods.sh` on Linux). Mods are disabled after every game update; re-patching is required each time.
+Clone into `Darktide/mods/BetterBots`, add `BetterBots` to `mods/mod_load_order.txt` below `dmf`, then re-patch mods from the game root: `toggle_darktide_mods.bat` on Windows, `tools/dtkit-patch --patch bundle` on Linux. The mod loader ships only `dtkit-patch.exe`, so take the Linux binary from the [dtkit-patch releases](https://github.com/ManShanko/dtkit-patch/releases). Mods are disabled after every game update; re-patching is required each time.
 
 Verify in-game: start a Solo Play mission and look for `BetterBots loaded` in chat, plus `BetterBots: injected meta_data for ...` lines.
 

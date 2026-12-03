@@ -218,6 +218,83 @@ Conclusion:
 
 ## Recorded Runs
 
+### Run 2026-12-03-v1.2.4-tower-cold-boot-betterbots-last
+
+```text
+Run ID: 2026-12-03-v1.2.4-tower-cold-boot-betterbots-last
+Date (local): 2026-12-03 (UTC+1)
+Date (UTC): 2026-12-03
+Git commit: 8dc4405b8a1df1bb97fe3f64de8bcbca78ffc963 (v1.2.4 code + docs-only commits)
+Log file: console-2026-12-03-10.16.11-b54feb80-7109-44a6-8bbe-8d5567341efc.log
+Machine: fresh Linux install (Arch, RTX 4070, Proton Experimental), DML 26.06.24 +
+dtkit-patch 0.1.8, DMF 26.10.22, SoloPlay 2.6.11, Tertium4Or5 26.10.12
+Load order: dmf, SoloPlay, Tertium4Or5, BetterBots (BetterBots last)
+Bot lineup / abilities: bot 2 Zealot (relic + throwing knives), bot 3 Veteran
+(stance + krak), bot 4 Ogryn (charge + Big Friendly Rock)
+Map + difficulty: cm_archives, challenge 5 / resistance 4 (about 3 minutes in mission)
+
+Startup and error checks: PASS
+- `BetterBots loaded` at 10:16:18.000 after a full game restart, no hot reload
+- BB warnings: 0; only error line is DMF's `(developer console) could not get the
+  console system menu`; zero `rehook active`, `lua error`, `CRASH`; `[Log end]` present
+
+Ability smoke: PASS
+- consumes: 2 `zealot_throwing_knives`, 1 `zealot_relic`, 1 `veteran_krak_grenade`,
+  1 `veteran_combat_ability_stance`, 1 `ogryn_grenade_friend_rock`
+- 8 combat holds with expected rule names (Ogryn charge too-close/hold, Veteran
+  stance hold/surrounded)
+
+Findings:
+- Relic channel ended early: channel queued 10:20:14.992, charge consumed 15.014,
+  still active at 17.011 (`blocked weapon switch while keeping zealot_relic active`),
+  but at 17.393 the grenade gate let `zealot_throwing_knives` wield and a knife was
+  consumed at 17.665, about 2.7 s into a 3.67 s channel. Cause not yet pinned;
+  `ActionZealotChannel.finish` is now logged (`relic channel ended for bot ...`).
+- `tostring(unit)` gave every human player character the same
+  `[Unit '#ID[f888cbd0f5a35360]']`, so log lines could not name the bot and the
+  Veteran's krak `grenade_wield:<unit>` line was throttled behind the Zealot's knife
+  wield 0.3 s earlier. Fixed with `Debug.unit_label`.
+
+Conclusion: PASS for the BetterBots-last cold boot on the new machine.
+- Not exercised: `released grenade weapon lock for interaction`,
+  `released weapon lock for forced slot_unarmed`, BT-enter gate, relic double-spend,
+  Gunlugger stance, team cooldown stagger.
+```
+
+### Run 2026-12-03-v1.2.4-tower-cold-boot-betterbots-first
+
+```text
+Run ID: 2026-12-03-v1.2.4-tower-cold-boot-betterbots-first
+Date (local): 2026-12-03 (UTC+1)
+Date (UTC): 2026-12-03
+Git commit: 8dc4405b8a1df1bb97fe3f64de8bcbca78ffc963 (v1.2.4 code + docs-only commits)
+Log file: console-2026-12-03-10.01.19-6770802d-3526-481e-9fa4-3cbd45541526.log
+Machine: same as the BetterBots-last run above
+Load order: dmf, BetterBots, SoloPlay, Tertium4Or5 (BetterBots first)
+Bot lineup / abilities: bot 2 Psyker (force field dome + smite), bot 3 Veteran
+(shout + frag), bot 4 Ogryn (charge + Big Friendly Rock)
+Map + difficulty: cm_archives, challenge 5 / resistance 4
+
+Startup and error checks: PASS
+- `BetterBots loaded` at 10:01:26.630 after a full game restart; a second
+  `BetterBots loaded` at 10:11:36.561 is the deliberate Ctrl+Shift+R hot reload,
+  which also worked
+- BB warnings: 0; only error line is DMF's developer-console message; zero
+  `animation_event failed`, `airtime_bwd`, `mid_reload_finished`, `Lua Error`, `CRASH`
+- `/bb_state` printed without error
+
+Ability smoke: PASS
+- consumes: 14 `veteran_combat_ability_shout`, 12 `ogryn_grenade_friend_rock`,
+  2 `veteran_frag_grenade`, 1 `psyker_force_field_dome`
+- dome ran its full item sequence: wield, aim_force_field, place_force_field,
+  unwield_to_previous
+- 27 combat holds with expected rule names
+
+Conclusion: PASS for the BetterBots-first cold boot on the new machine.
+- Ogryn charge never fired: every evaluation held (`ogryn_charge_hold`,
+  `ogryn_charge_block_target_too_close`).
+```
+
 ### Run 2026-07-25-v1.2.3-airgpu-hardened-build
 
 ```text

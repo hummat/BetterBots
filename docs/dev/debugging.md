@@ -27,7 +27,7 @@
 
 **Location (Linux/Proton):**
 ```
-/run/media/matthias/58ACC87DACC856E2/Program Files (x86)/Steam/steamapps/compatdata/1361210/pfx/drive_c/users/steamuser/AppData/Roaming/Fatshark/Darktide/console_logs/
+~/.local/share/Steam/steamapps/compatdata/1361210/pfx/drive_c/users/steamuser/AppData/Roaming/Fatshark/Darktide/console_logs/
 ```
 
 **Real-time monitoring:**
@@ -197,7 +197,7 @@ use `docs/dev/core-regression-checks.md` as the checklist.
 
 **Manual grep recipes** (if bb-log unavailable):
 ```bash
-LOG_DIR="/run/media/matthias/58ACC87DACC856E2/Program Files (x86)/Steam/steamapps/compatdata/1361210/pfx/drive_c/users/steamuser/AppData/Roaming/Fatshark/Darktide/console_logs"
+LOG_DIR="$HOME/.local/share/Steam/steamapps/compatdata/1361210/pfx/drive_c/users/steamuser/AppData/Roaming/Fatshark/Darktide/console_logs"
 LATEST=$(ls -1t "$LOG_DIR"/console-*.log | head -n 1)
 
 # Activations only

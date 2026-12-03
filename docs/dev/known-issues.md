@@ -111,6 +111,7 @@ The v1.2.3 animation-slot fix still needs the mandatory cold-boot checks in both
 1. Tertium4Or5 profile selection can still be an external crash point depending on local patch state.
    - Symptom: crash while enumerating personalities/archetypes in Tertium profile collection (`fetch_all_profiles` path).
    - Local validation workaround: nil-guard invalid personality/archetype entries in `mods/Tertium4Or5/scripts/mods/Tertium4Or5/Tertium4Or5.lua`.
+   - Tertium4Or5 26.10.12 (Nexus mod 183) guards both lookups upstream and hooks `ProfileUtils.bot_character_name` instead of the `generate_random_name` that 1.13 removed. The workaround applies only to Tertium 6/7 and older Tertium4Or5 builds.
    - BetterBots should not vendor this patch; keep it as upstream Tertium4Or5 responsibility and document it as a compatibility note.
    - Release policy: Tertium4Or5 is optional/recommended for better bot profile UX, not required for BetterBots core ability logic.
 
