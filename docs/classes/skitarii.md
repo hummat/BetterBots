@@ -222,12 +222,12 @@ Granted by `cryptic_servo_skull_improved` (`cryptic_talents.lua:629-669`; tree `
 | `cryptic_discharge_base`, `cryptic_discharge` | Template path: native metadata resolves. Unknown template → no category gate. Generic fallback heuristic. | `ability_queue.lua:205-216`, `:364-374`; `meta_data.lua:144-151`; `combat_ability_identity.lua:99-146`; `heuristics.lua:223-225`, `:292` | Fires whenever `num_nearby > 0`. Usually spends 1 charge (small radius 6), never banks for 3. |
 | `cryptic_precision_stance` | Same generic route | as above | Fires when `num_nearby > 0`. After `next_try_t` the same generic rule re-queues `stance_pressed` while the stance runs, and the toggle turns it **off** (`action_cryptic_precision_stance_toggle.lua:45-55`). The queue has no `combat_ability.active` check (`ability_queue.lua:286-374`). Expected flapping on/off [INFERENCE: not observed in game]. The BT melee switch also ends it (`cryptic_buff_templates.lua:521-529`). |
 | `cryptic_chordclaw` | Template path: no metadata → `fallback_missing_meta`. Never reaches the item path, which requires `template_name == "none"`. | `ability_queue.lua:108-171`, `:206-216`; `item_fallback.lua:458-464` | Never used |
-| `cryptic_servo_skull_order_base` | `grenade_fallback.lua`: generic grenade heuristic, no profile | `grenade_fallback.lua:630`, `:673-684`; `grenade_profiles.lua:13-69` | `grenade_unsupported`, never used |
-| `cryptic_servo_skull_order_base_inactive` | same | `grenade_fallback.lua:603`, `:673-684` | Debug-log noise only |
-| `cryptic_servo_skull_order` | same | same | Never used |
-| `cryptic_force_field` | same | same | Never used |
-| `arc_grenade` | same | same | Never used |
-| Companion tag | `companion_tag.lua` tags with Arbites `enemy_companion_target` for any live companion (`companion_tag.lua:20`, `:80-97`, `:264-278`) | `update_dispatcher.lua:93` | Fires for servo-skull Skitarii builds with the wrong template: dog-bark VO/FX path, no skull order |
+| `cryptic_servo_skull_order_base` | `grenade_fallback.lua`: one-press `grenade_ability_action` profile, completes on the charge event; gated by `enable_servo_skull_order` | `grenade_profiles.lua:71-82`; `heuristics_grenade.lua:785-801`; `settings.lua:68` | Fires when the hacking skull is alive and `num_nearby >= 2`, an elite/special is targeted, or a monster is targeted |
+| `cryptic_servo_skull_order_base_inactive` | Explicit hold heuristic | `heuristics_grenade.lua:811`, `:895` | Held as `cryptic_servo_skull_order_inactive_passive`; no `grenade_unsupported` noise |
+| `cryptic_servo_skull_order` | Explicit hold heuristic | `heuristics_grenade.lua:803`, `:894` | Held as `cryptic_servo_skull_order_unsupported` (targeted order not supported yet) |
+| `cryptic_force_field` | `grenade_fallback.lua`: one-press `grenade_ability_action` profile | `grenade_profiles.lua:71-78`; `heuristics_grenade.lua:752-783` | Fires on ranged pressure, low toughness when surrounded, or to cover an interacting ally; blocked while the previous shield (8 s / 12 s) is still up |
+| `arc_grenade` | `grenade_fallback.lua`: standard aim/throw profile | `grenade_profiles.lua:69-70`; `heuristics_grenade.lua:729-750` | Fires into hordes (6+) or at 2+ elites; blocked in melee range |
+| Companion tag | `companion_tag.lua` places the Arbites `enemy_companion_target` order only for `adamant` bots (`companion_tag.lua:25`, `:107-125`, update guard near `:295-308`); `ping_system.lua` asks the same check before deferring a ping | `update_dispatcher.lua:93`; `bootstrap.lua` wires `commands_companion` into `PingSystem.init` | Skitarii bots with a live skull skip the companion tag (logged `companion_tag:wrong_archetype`) and normal-ping instead |
 
 ### Classification
 
@@ -237,11 +237,11 @@ Granted by `cryptic_servo_skull_improved` (`cryptic_talents.lua:629-669`; tree `
 | `cryptic_discharge` | works-generically | Same, plus the ≥2-charge anti-ranged malfunction rule |
 | `cryptic_precision_stance` | works-generically | Metadata is fine. **Required fix:** block re-queue while `combat_ability.active`. Also a dedicated heuristic and slot retention (stay on `slot_secondary`). |
 | `cryptic_chordclaw` | needs-new-path | A template-bearing ability driven by its item. Route it to `ItemFallback` despite the template: `wield` (raw `combat_ability_pressed`) → `instant_ability_use`, fallback `lunge_aim_end`. Lock the weapon switch while the claw is wielded. |
-| `cryptic_servo_skull_order_base` | needs-item-fallback | Grenade component profile `{component = "grenade_ability_action", aim_input = "aim_pressed"}` and a heuristic that requires a live skull |
-| `cryptic_servo_skull_order_base_inactive` | intentionally-unsupported | No template and no charges; its effect is a permanent passive skull buff. Give it an explicit hold heuristic to silence the `grenade_unsupported` noise. |
-| `cryptic_servo_skull_order` (flamethrower / inject ally) | needs-new-path | Ground-position or ally targeting through `servo_skull_order_target_finder` with an aimed hold/release on the order-point item. Defer within #113; until then hold it with a heuristic that returns false. |
-| `cryptic_force_field` | needs-item-fallback | Grenade component profile (single `aim_pressed`, consumed at start) and a defensive heuristic |
-| `arc_grenade` | needs-item-fallback | Standard generator throw profile (`DEFAULT_THROW_DELAY_S`) and a horde/elite heuristic |
+| `cryptic_servo_skull_order_base` | supported | Grenade component profile `{component = "grenade_ability_action", aim_input = "aim_pressed"}` and a heuristic that requires a live skull. Done. |
+| `cryptic_servo_skull_order_base_inactive` | intentionally-unsupported | No template and no charges; its effect is a permanent passive skull buff. Explicit hold heuristic. Done. |
+| `cryptic_servo_skull_order` (flamethrower / inject ally) | needs-new-path | Ground-position or ally targeting through `servo_skull_order_target_finder` with an aimed hold/release on the order-point item. Deferred; held by a heuristic that returns false. |
+| `cryptic_force_field` | supported | Grenade component profile (single `aim_pressed`, consumed at start) and a defensive heuristic. Done. |
+| `arc_grenade` | supported | Standard generator throw profile (`DEFAULT_THROW_DELAY_S`) and a horde/elite heuristic. Done. |
 
 ## Dormant / Hordes-only content at 1.13.4
 

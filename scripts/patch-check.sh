@@ -680,6 +680,58 @@ check_anchor \
 	"scripts/foundation/utilities/class.lua" \
 	"self.__deleted = true" \
 	"class() delete marks destroyed objects"
+# Skitarii blitzes (#113). Force field and base skull order are one-press
+# grenade_ability_action profiles that spend the charge at start, so
+# grenade_fallback completes them on the charge event without a release input.
+check_anchor \
+	"scripts/settings/ability/ability_templates/cryptic_servo_skull_order_base.lua" \
+	"ability_function = CompanionServoSkullAbility.start_order_ability_base," \
+	"base servo-skull order ability function"
+check_anchor_multiline \
+	"scripts/settings/ability/ability_templates/cryptic_servo_skull_order_base.lua" \
+	'input = "grenade_ability_pressed",[\s\S]*?consume_usage_cost_at_start = true,' \
+	"base servo-skull order is one press and consumes at start"
+check_anchor_multiline \
+	"scripts/settings/ability/ability_templates/cryptic_force_field.lua" \
+	'input = "grenade_ability_pressed",[\s\S]*?consume_usage_cost_at_start = true,\s+kind = "activate_force_shield",' \
+	"force field is one press and consumes at start"
+check_anchor \
+	"scripts/utilities/companion/companion_servo_skull_ability.lua" \
+	"spawned_unit_lookup(special_rules.cryptic_servo_skull_hack)" \
+	"base servo-skull order targets the hacking skull (BetterBots requires a live companion)"
+check_anchor \
+	"scripts/settings/ability/archetype_talents/talents/cryptic_talents.lua" \
+	"cryptic_force_field_duration_increase = {" \
+	"force field duration talent name (12 s active-shield window)"
+check_anchor \
+	"scripts/settings/ability/archetype_talents/talents/cryptic_talents.lua" \
+	'"cryptic_force_field_increased_duration_and_extra_explosion",' \
+	"force field duration talent special rule"
+check_anchor \
+	"scripts/settings/ability/player_abilities/abilities/cryptic_abilities.lua" \
+	"abilities.cryptic_servo_skull_order_base_inactive.max_charges = 0" \
+	"inactive servo-skull order has no charges (BetterBots holds it)"
+check_anchor \
+	"scripts/extension_systems/ability/player_unit_ability_extension.lua" \
+	"if self:max_ability_charges(ability_type) <= 0 then" \
+	"zero-max-charge abilities pass can_use_ability (inactive skull order needs its hold heuristic)"
+check_anchor \
+	"scripts/extension_systems/companion_spawner/companion_spawner_extension.lua" \
+	"local spawn_companions_from_talent_func = archetype.spawn_companions_from_talent_func" \
+	"archetype-specific companion spawning"
+check_anchor \
+	"scripts/utilities/spawn_companions_from_talent.lua" \
+	"SpawnCompanionsFromTalent.cryptic_spawn_companions_from_talent = function (unit)" \
+	"Skitarii servo-skull companion spawning"
+# companion_tag gates the Arbites double-tag order on this archetype name.
+check_anchor \
+	"scripts/extension_systems/unit_data/player_unit_data_extension.lua" \
+	"PlayerUnitDataExtension.archetype_name = function (self)" \
+	"player archetype name accessor"
+check_anchor \
+	"scripts/settings/equipment/weapon_templates/grenades/arc_grenade.lua" \
+	'local weapon_template = grenade_weapon_template_generator("grenade_ability")' \
+	"arc grenade uses the standard aim/throw grenade template"
 
 # Ability cooldown anchors — pin specific CDs our heuristics docs/tuning rely on.
 check_anchor_multiline \

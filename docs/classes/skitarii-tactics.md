@@ -158,10 +158,10 @@ IF num_nearby >= 2 OR target_is_elite_special OR target_is_monster
                                                       THEN activate     (cryptic_servo_skull_order_engaged)
 ELSE hold                                                               (cryptic_servo_skull_order_hold)
 ```
-Grenade component profile `aim_pressed` (no release). New setting `enable_servo_skull_order` (default `true`).
+Grenade component profile `aim_pressed` (no release). Setting `enable_servo_skull_order` (default `true`), nested under `enable_grenades`.
 
 ### CURRENT BETTERBOTS RULES
-`grenade_generic` → no profile → `grenade_unsupported` (`grenade_fallback.lua:630`, `:673-684`).
+Implemented as proposed in `_grenade_cryptic_servo_skull_order` (`scripts/mods/BetterBots/heuristics_grenade.lua:785-799`). The monster signal goes through `_is_monster_signal_allowed`, so a dormant daemonhost target does not count. Profile `grenade_profiles.lua:79-82`; the fallback queues one `aim_pressed` on `grenade_ability_action` and completes on the charge event. `context.companion_unit` is the live hacking skull: a base-order build spawns only that skull (`spawn_companions_from_talent.lua:14-19`). Known limit: the shared pre-flight still needs an aim target with line of sight before queuing.
 
 **Confidence:** MEDIUM
 
@@ -179,13 +179,13 @@ HOLD always                                                             (cryptic
 ```
 
 ### CURRENT BETTERBOTS RULES
-`grenade_unsupported`.
+`HOLD always` (`cryptic_servo_skull_order_unsupported`, `heuristics_grenade.lua:803-805`), logged through `grenade_decision_block` instead of `grenade_unsupported`.
 
 ---
 
 ## Servo-skull order, inactive (`cryptic_servo_skull_order_base_inactive`)
 
-A passive: 0 charges, no template (`cryptic_abilities.lua:211-214`). Proposed rule `HOLD always (cryptic_servo_skull_order_inactive_passive)` to stop `grenade_unsupported` noise.
+A passive: 0 charges, no template (`cryptic_abilities.lua:211-214`). `can_use_ability` still passes at 0 max charges (`player_unit_ability_extension.lua:636-639`), so BetterBots holds it explicitly: `HOLD always (cryptic_servo_skull_order_inactive_passive)` (`heuristics_grenade.lua:811-813`).
 
 ---
 
@@ -205,7 +205,7 @@ A passive: 0 charges, no template (`cryptic_abilities.lua:211-214`). Proposed ru
 ### PROPOSED BOT RULES
 ```
 BLOCK IF num_nearby == 0                                                (cryptic_force_field_block_no_enemies)
-BLOCK IF current_stacks("cryptic_grenade_ability_force_field_active") > 0 (cryptic_force_field_block_active)
+BLOCK IF seconds_since_last_grenade_charge < 8 (12 with talent)        (cryptic_force_field_block_active)
 IF ranged_count >= 3                                  THEN activate     (cryptic_force_field_ranged_pressure)
 IF toughness_pct < 0.40 AND num_nearby >= 3           THEN activate     (cryptic_force_field_low_toughness)
 IF ally_interacting AND num_nearby >= 2               THEN activate     (cryptic_force_field_protect_interactor)
@@ -214,7 +214,7 @@ ELSE hold                                                               (cryptic
 Grenade component profile `aim_pressed`; setting `enable_grenades`.
 
 ### CURRENT BETTERBOTS RULES
-`grenade_unsupported`.
+Implemented as proposed in `_grenade_cryptic_force_field` (`heuristics_grenade.lua:752-777`). The charge is spent when the shield starts, so "shield already up" is the time since the last grenade charge against the 8 s duration (12 s with `cryptic_force_field_duration_increase`), not a buff read. Profile `grenade_profiles.lua:75-78`, one `aim_pressed` on `grenade_ability_action`. The shared pre-flight still needs an aim target with line of sight before queuing.
 
 **Confidence:** MEDIUM
 
@@ -239,10 +239,10 @@ IF num_nearby >= 6                                    THEN throw        (arc_gre
 IF elite_count >= 2                                   THEN throw        (arc_grenade_elites)
 ELSE hold                                                               (arc_grenade_hold)
 ```
-Reuse `_grenade_horde` (`scripts/mods/BetterBots/heuristics_grenade.lua:100-115`) via `GRENADE_HEURISTICS` (`:730-796`). Profile `DEFAULT_THROW_DELAY_S`; setting `enable_grenades`.
+`_grenade_horde` (`scripts/mods/BetterBots/heuristics_grenade.lua:107-122`) via `GRENADE_HEURISTICS`. Profile `DEFAULT_THROW_DELAY_S`; setting `enable_grenades`.
 
 ### CURRENT BETTERBOTS RULES
-`grenade_unsupported`.
+Implemented in `_grenade_arc` (`heuristics_grenade.lua:729-750`). The horde rule follows the grenade preset offsets and is blocked when the target is under 4 m (`arc_grenade_block_melee_range`), and so is the elite rule. Profile `grenade_profiles.lua:70`, standard `aim_hold` → `aim_released` throw.
 
 **Confidence:** HIGH (standard generator grenade)
 
@@ -250,7 +250,7 @@ Reuse `_grenade_horde` (`scripts/mods/BetterBots/heuristics_grenade.lua:100-115`
 
 ## Companion tag
 
-`companion_tag.lua` tags with the Arbites template for any class with a live companion (`scripts/mods/BetterBots/companion_tag.lua:20`, `:80-97`). Proposed rule: gate it to archetype `adamant` (bug fix, unconditional). A Skitarii skull tag (`servo_skull_enemy_companion_target`, `settings/smart_tag/double_tag/cryptic_double_tag_settings.lua:4-38`) costs 0.3 combat charge with improved tagging (`companion_servo_skull_ability.lua:492-571`). It is a separate opt-in feature and is not part of #113.
+`companion_tag.lua` places the Arbites `enemy_companion_target` order only for archetype `adamant` (`scripts/mods/BetterBots/companion_tag.lua:25`, `:107-125`; unconditional bug fix). A Skitarii bot with a live skull skips it with the debug key `companion_tag:wrong_archetype:<unit>`, and `ping_system.lua` asks the same `commands_companion` check, so that bot normal-pings instead of deferring to a tag that never fires. A Skitarii skull tag (`servo_skull_enemy_companion_target`, `settings/smart_tag/double_tag/cryptic_double_tag_settings.lua:4-38`) costs 0.3 combat charge with improved tagging (`companion_servo_skull_ability.lua:492-571`). It is a separate opt-in feature and is not part of #113.
 
 ## Proposed settings
 
@@ -259,7 +259,7 @@ Reuse `_grenade_horde` (`scripts/mods/BetterBots/heuristics_grenade.lua:100-115`
 | `enable_shouts` (existing) | checkbox | true | `cryptic_discharge_base`, `cryptic_discharge` |
 | `enable_stances` (existing) | checkbox | true | `cryptic_precision_stance` |
 | `enable_chordclaw` (new) | checkbox | true | Chordclaw item path |
-| `enable_servo_skull_order` (new) | checkbox | true | Base servo-skull order |
+| `enable_servo_skull_order` (new) | checkbox | true | Base servo-skull order (also needs `enable_grenades`) |
 | `enable_grenades` (existing) | checkbox | true | `cryptic_force_field`, `arc_grenade` |
 
 ## Sources

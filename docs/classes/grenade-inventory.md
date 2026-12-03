@@ -7,6 +7,8 @@
 
 19 total grenade/blitz weapon templates exist across all classes — 18 live in the `grenades/` directory (including the expedition-only `expeditions_big_grenade`), and `broker_missile_launcher` sits in the missile-launcher inventory tree instead. **All lack an `ability_template` field** (except `adamant_whistle`), meaning none can be activated through the standard `bt_bot_conditions.can_activate_ability` BT path. All require an item-based fallback approach (wield -> use -> unwield), similar to Tier 3 combat abilities.
 
+Darktide 1.13 (Skitarii DLC) adds `arc_grenade` to the standard generator family and four Skitarii blitzes that are ability templates on `grenade_ability_action`, not grenade weapon templates (see "Skitarii ability-template blitzes" below).
+
 The BT node `activate_grenade_ability` exists at priority 9 with component `grenade_ability_action`, but it relies on `ability_meta_data` lookup via `ability_template` -- a field none of these templates define.
 
 **Source directory:** `../Darktide-Source-Code/scripts/settings/equipment/weapon_templates/grenades/`
@@ -17,7 +19,7 @@ The BT node `activate_grenade_ability` exists at priority 9 with component `gren
 
 ## Template Inventory
 
-### Standard Grenades (9 + 1 expedition-only)
+### Standard Grenades (10 + 1 expedition-only)
 
 Generated via `grenade_weapon_template_generator`. Default wield time ~1.5s. All use the same input pattern: `aim_hold` (`action_one_pressed`) -> hold -> `aim_released` (`action_one_hold` release). Action kind: `throw_grenade`.
 
@@ -32,6 +34,7 @@ Generated via `grenade_weapon_template_generator`. Default wield time ~1.5s. All
 | `ogryn_grenade_friend_rock` | `ogryn_grenade_friend_rock.lua` | Ogryn |
 | `smoke_grenade` | `smoke_grenade.lua` | Veteran |
 | `tox_grenade` | `tox_grenade.lua` | Hive Scum (via `broker_tox_grenade`) |
+| `arc_grenade` | `arc_grenade.lua` | Skitarii (`cryptic`) |
 | `expeditions_big_grenade` | `expeditions_big_grenade.lua` | Expedition mode only — gated on `game_mode:in_safe_zone()`, not in standard mission rotation |
 
 **Input sequence:**
@@ -70,6 +73,23 @@ Each has a unique action hierarchy and input pattern. These are the most complex
 | `zealot_throwing_knives` | `zealot_throwing_knives.lua` | Zealot | `throw_pressed` (`grenade_ability_pressed`) | `spawn_projectile` | Multiple charges |
 
 **Psyker blitz notes:** `psyker_chain_lightning` and `psyker_smite` have custom action hierarchies with warp charge costs. Activation requires checking `warp_charge.current_percentage` via `unit_data_extension:read_component("warp_charge")` to avoid self-damage from overcharge.
+
+### Skitarii ability-template blitzes (DLC 1.13)
+
+These have no grenade weapon template: the grenade slot holds an ability template that the
+`grenade_ability_action` component runs from the current weapon. Both are a single
+`aim_pressed` (`grenade_ability_pressed`) press that spends the charge at the start of the
+action (`consume_usage_cost_at_start = true`), so there is no release input.
+
+| Ability | Template file | Action kind | BetterBots |
+|---|---|---|---|
+| `cryptic_force_field` | `cryptic_force_field.lua:8-36` | `activate_force_shield` (8 s; 12 s with `cryptic_force_field_duration_increase`) | One-press component profile; heuristic `cryptic_force_field` |
+| `cryptic_servo_skull_order_base` | `cryptic_servo_skull_order_base.lua:10-38` | `CompanionServoSkullAbility.start_order_ability_base` buffs the hacking skull | One-press component profile; needs a live skull; `enable_servo_skull_order` toggle |
+| `cryptic_servo_skull_order` | `cryptic_servo_skull_order.lua` | Targeted full order | Held (`cryptic_servo_skull_order_unsupported`) |
+| `cryptic_servo_skull_order_base_inactive` | `cryptic_abilities.lua:212` (`max_charges = 0`) | Passive placeholder | Held (`cryptic_servo_skull_order_inactive_passive`) |
+
+`grenade_fallback` queues the press, enters `wait_unwield`, and completes when the charge
+event arrives (or after the 3 s timeout).
 
 ---
 

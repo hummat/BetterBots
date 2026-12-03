@@ -3715,6 +3715,178 @@ describe("heuristics", function()
 			end)
 		end)
 
+		describe("Skitarii blitz", function()
+			local evaluate_blitz = function(name, overrides)
+				return Heuristics.evaluate_grenade_heuristic(name, helper.make_context(overrides))
+			end
+
+			it("throws arc_grenade into a six-enemy horde", function()
+				local result, rule = evaluate_blitz("arc_grenade", {
+					num_nearby = 6,
+					challenge_rating_sum = 3,
+					target_enemy_distance = 8,
+				})
+				assert.is_true(result)
+				assert.equals("arc_grenade_horde", rule)
+			end)
+
+			it("throws arc_grenade at two nearby elites below horde density", function()
+				local result, rule = evaluate_blitz("arc_grenade", {
+					num_nearby = 3,
+					elite_count = 2,
+					target_enemy_distance = 6,
+				})
+				assert.is_true(result)
+				assert.equals("arc_grenade_elites", rule)
+			end)
+
+			it("holds arc_grenade for a small trash group", function()
+				local result, rule = evaluate_blitz("arc_grenade", {
+					num_nearby = 3,
+					elite_count = 1,
+					target_enemy_distance = 8,
+				})
+				assert.is_false(result)
+				assert.equals("arc_grenade_hold", rule)
+			end)
+
+			it("blocks arc_grenade when the target is in melee range", function()
+				local result, rule = evaluate_blitz("arc_grenade", {
+					num_nearby = 8,
+					elite_count = 3,
+					challenge_rating_sum = 6,
+					target_enemy_distance = 2,
+				})
+				assert.is_false(result)
+				assert.equals("arc_grenade_block_melee_range", rule)
+			end)
+
+			it("raises the force field under ranged pressure", function()
+				local result, rule = evaluate_blitz("cryptic_force_field", { num_nearby = 4, ranged_count = 3 })
+				assert.is_true(result)
+				assert.equals("cryptic_force_field_ranged_pressure", rule)
+			end)
+
+			it("raises the force field at low toughness when surrounded", function()
+				local result, rule = evaluate_blitz("cryptic_force_field", { num_nearby = 3, toughness_pct = 0.3 })
+				assert.is_true(result)
+				assert.equals("cryptic_force_field_low_toughness", rule)
+			end)
+
+			it("raises the force field to cover an interacting ally", function()
+				local result, rule = evaluate_blitz("cryptic_force_field", { num_nearby = 2, ally_interacting = true })
+				assert.is_true(result)
+				assert.equals("cryptic_force_field_protect_interactor", rule)
+			end)
+
+			it("holds the force field at full toughness against melee trash", function()
+				local result, rule = evaluate_blitz("cryptic_force_field", { num_nearby = 5, melee_count = 5 })
+				assert.is_false(result)
+				assert.equals("cryptic_force_field_hold", rule)
+			end)
+
+			it("blocks a second force field while the 8 s shield is still up", function()
+				local result, rule = evaluate_blitz("cryptic_force_field", {
+					num_nearby = 4,
+					ranged_count = 4,
+					seconds_since_last_grenade_charge = 7,
+				})
+				assert.is_false(result)
+				assert.equals("cryptic_force_field_block_active", rule)
+
+				result = evaluate_blitz("cryptic_force_field", {
+					num_nearby = 4,
+					ranged_count = 4,
+					seconds_since_last_grenade_charge = 9,
+				})
+				assert.is_true(result)
+			end)
+
+			it("extends the force field block to 12 s with the duration talent", function()
+				local result, rule = evaluate_blitz("cryptic_force_field", {
+					num_nearby = 4,
+					ranged_count = 4,
+					seconds_since_last_grenade_charge = 9,
+					talents = { cryptic_force_field_duration_increase = 1 },
+				})
+				assert.is_false(result)
+				assert.equals("cryptic_force_field_block_active", rule)
+			end)
+
+			it("blocks the force field with no enemies nearby", function()
+				local result, rule = evaluate_blitz("cryptic_force_field", { num_nearby = 0, toughness_pct = 0.1 })
+				assert.is_false(result)
+				assert.equals("cryptic_force_field_block_no_enemies", rule)
+			end)
+
+			it("orders the base servo-skull when it is alive and enemies are engaged", function()
+				local result, rule = evaluate_blitz("cryptic_servo_skull_order_base", {
+					num_nearby = 2,
+					companion_unit = "servo_skull",
+				})
+				assert.is_true(result)
+				assert.equals("cryptic_servo_skull_order_engaged", rule)
+			end)
+
+			it("orders the base servo-skull against a lone monster", function()
+				local result, rule = evaluate_blitz("cryptic_servo_skull_order_base", {
+					num_nearby = 1,
+					target_is_monster = true,
+					companion_unit = "servo_skull",
+				})
+				assert.is_true(result)
+				assert.equals("cryptic_servo_skull_order_engaged", rule)
+			end)
+
+			it("does not spend the base order without a live skull", function()
+				local result, rule = evaluate_blitz("cryptic_servo_skull_order_base", {
+					num_nearby = 6,
+					target_is_elite_special = true,
+				})
+				assert.is_false(result)
+				assert.equals("cryptic_servo_skull_order_block_no_skull", rule)
+			end)
+
+			it("holds the base order against a single trash enemy", function()
+				local result, rule = evaluate_blitz("cryptic_servo_skull_order_base", {
+					num_nearby = 1,
+					companion_unit = "servo_skull",
+				})
+				assert.is_false(result)
+				assert.equals("cryptic_servo_skull_order_hold", rule)
+			end)
+
+			it("always holds the unsupported full servo-skull order", function()
+				local result, rule = evaluate_blitz("cryptic_servo_skull_order", {
+					num_nearby = 10,
+					challenge_rating_sum = 10,
+					companion_unit = "servo_skull",
+				})
+				assert.is_false(result)
+				assert.equals("cryptic_servo_skull_order_unsupported", rule)
+			end)
+
+			it("always holds the passive inactive servo-skull order", function()
+				local result, rule = evaluate_blitz("cryptic_servo_skull_order_base_inactive", {
+					num_nearby = 10,
+					companion_unit = "servo_skull",
+				})
+				assert.is_false(result)
+				assert.equals("cryptic_servo_skull_order_inactive_passive", rule)
+			end)
+
+			it("keeps both servo-skull holds under the testing profile", function()
+				for _, name in ipairs({ "cryptic_servo_skull_order", "cryptic_servo_skull_order_base_inactive" }) do
+					local result = Heuristics.evaluate_grenade_heuristic(
+						name,
+						helper.make_context({ num_nearby = 10, challenge_rating_sum = 10, target_is_monster = true }),
+						{ preset = "testing" }
+					)
+					assert.is_false(result)
+				end
+			end)
+		end)
+
 		describe("grenade preset offsets", function()
 			local evaluate_grenade = Heuristics.evaluate_grenade_heuristic
 

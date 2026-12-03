@@ -6,6 +6,13 @@ local WHISTLE_COMPANION_HORDE_COUNT = 5
 local WHISTLE_COMPANION_PRIORITY_COUNT = 3
 local WHISTLE_COMPANION_MONSTER_COUNT = 1
 local DEFAULT_ASSAIL_PERIL_THRESHOLD = 0.85
+-- Force field lifetime: duration 8 s, 12 s with the duration talent
+-- (talent_settings_cryptic.lua:164-168; cryptic_force_field.lua:26-55;
+-- cryptic_talents.lua:832-855). The charge is spent at activation, so time since the
+-- last charge tells whether the shield is still up.
+local FORCE_FIELD_DURATION_S = 8
+local FORCE_FIELD_INCREASED_DURATION_S = 12
+local FORCE_FIELD_DURATION_TALENT = "cryptic_force_field_duration_increase"
 
 local GRENADE_HORDE_PRESETS = {
 	aggressive = { nearby_offset = -1, challenge_offset = -0.5 },
@@ -719,6 +726,92 @@ local function _grenade_chain_lightning(context)
 	return false, "grenade_chain_lightning_hold"
 end
 
+local function _grenade_arc(context, preset)
+	if context.num_nearby == 0 then
+		return false, "arc_grenade_block_no_enemies"
+	end
+
+	local horde_ok, horde_rule = _grenade_horde(context, 6, 0, "arc_grenade", preset)
+	if horde_ok then
+		return true, horde_rule
+	end
+	if horde_rule == "arc_grenade_block_melee_range" then
+		return false, horde_rule
+	end
+
+	-- elite_count covers aggroed elites within 5 m of the bot
+	-- (extension_systems/perception/bot_perception_extension.lua:8-10,166-185);
+	-- the 10 m arc explosion (player_grenade_explosion_templates.lua:482-510) covers them.
+	if (context.elite_count or 0) >= 2 then
+		return true, "arc_grenade_elites"
+	end
+
+	return false, horde_rule
+end
+
+local function _grenade_cryptic_force_field(context)
+	if context.num_nearby == 0 then
+		return false, "cryptic_force_field_block_no_enemies"
+	end
+
+	local duration = _has_talent(context, FORCE_FIELD_DURATION_TALENT) and FORCE_FIELD_INCREASED_DURATION_S
+		or FORCE_FIELD_DURATION_S
+	local since_last_charge = context.seconds_since_last_grenade_charge
+	if since_last_charge ~= nil and since_last_charge < duration then
+		return false, "cryptic_force_field_block_active"
+	end
+
+	if (context.ranged_count or 0) >= 3 then
+		return true, "cryptic_force_field_ranged_pressure"
+	end
+
+	if (context.toughness_pct or 1) < 0.40 and context.num_nearby >= 3 then
+		return true, "cryptic_force_field_low_toughness"
+	end
+
+	if context.ally_interacting and context.num_nearby >= 2 then
+		return true, "cryptic_force_field_protect_interactor"
+	end
+
+	return false, "cryptic_force_field_hold"
+end
+
+-- The base order buffs only the hacking skull (companion_servo_skull_ability.lua:18-37,
+-- looked up via spawned_unit_lookup(cryptic_servo_skull_hack)), but the charge is spent at
+-- start either way (cryptic_servo_skull_order_base.lua:28-38). A base-order build spawns
+-- only that skull (spawn_companions_from_talent.lua:14-19), and it registers in
+-- companion_units() (minion_companion_servo_skull_unit_template.lua:133, :220), so
+-- context.companion_unit is the live hacking skull.
+local function _grenade_cryptic_servo_skull_order(context)
+	if not context.companion_unit then
+		return false, "cryptic_servo_skull_order_block_no_skull"
+	end
+
+	if context.num_nearby == 0 then
+		return false, "cryptic_servo_skull_order_block_no_enemies"
+	end
+
+	if context.num_nearby >= 2 or context.target_is_elite_special or _is_monster_signal_allowed(context) then
+		return true, "cryptic_servo_skull_order_engaged"
+	end
+
+	return false, "cryptic_servo_skull_order_hold"
+end
+
+-- Full order (flamethrower / inject ally) needs ground or ally targeting through
+-- servo_skull_order_target_finder (cryptic_servo_skull_order.lua:58-95). Not supported yet.
+local function _grenade_cryptic_servo_skull_order_unsupported()
+	return false, "cryptic_servo_skull_order_unsupported"
+end
+
+-- Talent-granted inactive order: max_charges 0 and no template (cryptic_abilities.lua:211-214);
+-- the skull carries the order buff permanently (spawn_companions_from_talent.lua:29-40).
+-- can_use_ability is true at 0 max charges (player_unit_ability_extension.lua:636-639),
+-- so without this hold the fallback would reach profile resolution every evaluation.
+local function _grenade_cryptic_servo_skull_order_inactive()
+	return false, "cryptic_servo_skull_order_inactive_passive"
+end
+
 local BROKER_FLASH_DISRUPTION_OPTS = {
 	pack_nearby = 4,
 	pack_challenge = 3.5,
@@ -793,6 +886,13 @@ local GRENADE_HEURISTICS = {
 	psyker_throwing_knives = _grenade_assail,
 	psyker_smite = _grenade_smite,
 	psyker_chain_lightning = _grenade_chain_lightning,
+	arc_grenade = function(context)
+		return _grenade_arc(context, context.preset)
+	end,
+	cryptic_force_field = _grenade_cryptic_force_field,
+	cryptic_servo_skull_order_base = _grenade_cryptic_servo_skull_order,
+	cryptic_servo_skull_order = _grenade_cryptic_servo_skull_order_unsupported,
+	cryptic_servo_skull_order_base_inactive = _grenade_cryptic_servo_skull_order_inactive,
 }
 
 return {

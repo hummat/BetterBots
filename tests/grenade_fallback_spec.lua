@@ -3506,6 +3506,108 @@ describe("grenade_fallback", function()
 			assert.equals(0, #_recorded_inputs) -- no unwield queued
 			assert.is_nil(_grenade_state_by_unit[unit].stage) -- state reset
 		end)
+
+		describe("Skitarii blitz variants", function()
+			local function wire_grenade(grenade_name, evaluate)
+				GrenadeFallback.wire({
+					build_context = function()
+						return { target_enemy = "enemy_1", num_nearby = 3 }
+					end,
+					evaluate_grenade_heuristic = evaluate or function()
+						return true, "test_rule"
+					end,
+					equipped_grenade_ability = function()
+						return mock_ability_extension, { name = grenade_name }
+					end,
+				})
+			end
+
+			local function find_event(event_type, reason)
+				for i = 1, #_event_emissions do
+					local ev = _event_emissions[i]
+					if ev.event == event_type and ev.reason == reason then
+						return ev
+					end
+				end
+				return nil
+			end
+
+			-- Both templates expose only aim_pressed and consume at start
+			-- (cryptic_force_field.lua:8-36, cryptic_servo_skull_order_base.lua:10-38).
+			for _, grenade_name in ipairs({ "cryptic_force_field", "cryptic_servo_skull_order_base" }) do
+				it(grenade_name .. " queues one aim_pressed and completes on the charge without a release", function()
+					wire_grenade(grenade_name)
+
+					GrenadeFallback.try_queue(unit, blackboard)
+					assert.equals(1, #_recorded_inputs)
+					assert.equals("grenade_ability_action", _recorded_inputs[1].component)
+					assert.equals("aim_pressed", _recorded_inputs[1].input)
+					assert.equals("wait_unwield", _grenade_state_by_unit[unit].stage)
+					assert.equals("slot_secondary", _wielded_slot)
+
+					_mock_time = _mock_time + 0.1
+					GrenadeFallback.record_charge_event(unit, grenade_name, _mock_time)
+					_mock_time = _mock_time + 0.05
+					GrenadeFallback.try_queue(unit, blackboard)
+
+					assert.equals(1, #_recorded_inputs)
+					assert.is_nil(_grenade_state_by_unit[unit].stage)
+					assert.truthy(find_event("complete", "charge_confirmed"))
+				end)
+			end
+
+			it("resets a one-press component blitz on timeout when no charge is spent", function()
+				wire_grenade("cryptic_force_field")
+
+				GrenadeFallback.try_queue(unit, blackboard)
+				assert.equals("wait_unwield", _grenade_state_by_unit[unit].stage)
+
+				_mock_time = _mock_time + 1.0
+				GrenadeFallback.try_queue(unit, blackboard)
+				assert.equals("wait_unwield", _grenade_state_by_unit[unit].stage)
+
+				_mock_time = _mock_time + 2.5
+				GrenadeFallback.try_queue(unit, blackboard)
+				assert.equals(1, #_recorded_inputs)
+				assert.is_nil(_grenade_state_by_unit[unit].stage)
+				assert.truthy(find_event("blocked", "timeout"))
+			end)
+
+			it("throws arc_grenade with the standard aim_hold / aim_released chain", function()
+				wire_grenade("arc_grenade")
+
+				advance_to_stage("wait_unwield")
+
+				local inputs = {}
+				for i = 1, #_recorded_inputs do
+					inputs[i] = _recorded_inputs[i].input
+				end
+				assert.same({ "wield", "aim_hold", "aim_released" }, inputs)
+				assert.equals("wait_unwield", _grenade_state_by_unit[unit].stage)
+			end)
+
+			for _, case in ipairs({
+				{ name = "cryptic_servo_skull_order", rule = "cryptic_servo_skull_order_unsupported" },
+				{
+					name = "cryptic_servo_skull_order_base_inactive",
+					rule = "cryptic_servo_skull_order_inactive_passive",
+				},
+			}) do
+				it("holds " .. case.name .. " with an explicit rule instead of grenade_unsupported", function()
+					_debug_enabled_result = true
+					local Heuristics = test_helper.load_split_heuristics()
+					wire_grenade(case.name, Heuristics.evaluate_grenade_heuristic)
+
+					GrenadeFallback.try_queue(unit, blackboard)
+
+					assert.equals(0, #_recorded_inputs)
+					assert.is_nil(_grenade_state_by_unit[unit].stage)
+					assert.is_nil(find_debug_log("unsupported grenade template"))
+					assert.truthy(find_debug_log("grenade held " .. case.name))
+					assert.truthy(find_debug_log("rule=" .. case.rule))
+				end)
+			end
+		end)
 	end)
 
 	describe("event log emissions (#59)", function()

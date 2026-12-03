@@ -84,6 +84,13 @@ return {
 	enable_grenades_description = {
 		en = "Bots throw grenades and use blitz attacks such as Assail, Smite, and Chain Lightning.",
 	},
+	enable_servo_skull_order = {
+		en = "Skitarii servo-skull order",
+	},
+	enable_servo_skull_order_description = {
+		en = "Skitarii bots order their servo-skull to fire faster and harder while it is alive and enemies are engaged. "
+			.. "Needs Grenades & blitz.",
+	},
 	-- Behavior preset
 	behavior_profile = {
 		en = "Bot behavior preset",

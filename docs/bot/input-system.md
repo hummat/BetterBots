@@ -624,6 +624,8 @@ The BT has separate condition checks and nodes for each. The condition reads the
 
 For **Tier 3 grenades**, the problem is that many grenade templates have no `ability_template` field — `template_name` stays `"none"` — so the parser has no sequence configs to match against. Even if we inject `ability_meta_data`, the ActionInputParser cannot process the request because there are no `action_input_sequences` defined for `template_name == "none"`.
 
+Blitzes whose grenade slot holds an ability template (`adamant_whistle`, the Skitarii `cryptic_force_field` and `cryptic_servo_skull_order_base`) do parse on `grenade_ability_action`, so `grenade_fallback` queues them there without a slot switch. The whistle is a press/release pair (`aim_pressed` then `aim_released`). The two Skitarii templates expose only `aim_pressed` and spend the charge at action start (`consume_usage_cost_at_start = true`), so their profile has no `release_input`: the fallback queues one `aim_pressed`, goes straight to `wait_unwield`, and finishes when the charge event arrives or after a 3 s timeout.
+
 ### The Hold/Release Pattern (Charges and Shouts)
 
 For abilities like Zealot Dash (`aim_pressed` -> hold -> `aim_released`):

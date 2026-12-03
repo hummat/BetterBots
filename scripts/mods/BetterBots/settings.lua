@@ -55,6 +55,11 @@ local DEPLOYABLE_ITEMS = {
 	broker_ability_stimm_field = true,
 }
 
+-- Blitz sub-toggles under the enable_grenades master switch: grenade_name → feature_name
+local GRENADE_FEATURES = {
+	cryptic_servo_skull_order_base = "servo_skull_order",
+}
+
 -- Feature gates: feature_name → setting_id
 -- sprint and special_penalty replaced by slider-with-zero (#81).
 local FEATURE_GATES = {
@@ -77,6 +82,7 @@ local FEATURE_GATES = {
 	weakspot_aim = "enable_weakspot_aim",
 	charge_nav_validation = "enable_charge_nav_validation",
 	hazard_movement_avoidance = "enable_hazard_movement_avoidance",
+	servo_skull_order = "enable_servo_skull_order",
 }
 
 -- Preset system
@@ -103,6 +109,7 @@ M.DEFAULTS = {
 	enable_stealth = true,
 	enable_deployables = true,
 	enable_grenades = true,
+	enable_servo_skull_order = true,
 	behavior_profile = "balanced",
 	enable_pinging = true,
 	enable_poxburster = true,
@@ -668,8 +675,17 @@ function M.is_item_ability_enabled(ability_name)
 	return true
 end
 
-function M.is_grenade_enabled(_grenade_name)
-	return _setting_enabled("enable_grenades")
+function M.is_grenade_enabled(grenade_name)
+	if not _setting_enabled("enable_grenades") then
+		return false
+	end
+
+	local feature_name = GRENADE_FEATURES[grenade_name]
+	if feature_name then
+		return M.is_feature_enabled(feature_name)
+	end
+
+	return true
 end
 
 function M.is_bot_grimoire_pickup_enabled()

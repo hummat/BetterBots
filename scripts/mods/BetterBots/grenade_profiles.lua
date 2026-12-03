@@ -66,6 +66,20 @@ local SUPPORTED_THROW_TEMPLATES = {
 		aim_input = "shoot_charge",
 		auto_unwield = true,
 	},
+	-- Skitarii arc grenade: standard generator throw (arc_grenade.lua:5).
+	arc_grenade = DEFAULT_THROW_DELAY_S,
+	-- One-press component blitzes: the only action input is aim_pressed and the action
+	-- consumes its charge at start (cryptic_force_field.lua:8-36,
+	-- cryptic_servo_skull_order_base.lua:10-38). No release input exists, so the state
+	-- machine goes straight to wait_unwield and completes on the charge event.
+	cryptic_force_field = {
+		component = "grenade_ability_action",
+		aim_input = "aim_pressed",
+	},
+	cryptic_servo_skull_order_base = {
+		component = "grenade_ability_action",
+		aim_input = "aim_pressed",
+	},
 }
 
 local ASSAIL_FAST_PROFILE = {
