@@ -1182,7 +1182,12 @@ describe("bot_profiles", function()
 						zealot = fake_archetype("zealot", "human"),
 						psyker = fake_archetype("psyker", "human"),
 						ogryn = fake_archetype("ogryn", "ogryn"),
-						adamant = fake_archetype("adamant", "human"),
+						-- companion_breed as in adamant_archetype.lua:28.
+						adamant = (function()
+							local archetype = fake_archetype("adamant", "human")
+							archetype.companion_breed = "companion_dog"
+							return archetype
+						end)(),
 					}
 
 					local fake_weapon_templates = {
@@ -1280,6 +1285,27 @@ describe("bot_profiles", function()
 					)
 					assert.equals("instance", resolved.loadout.slot_primary.source)
 					assert.equals("instance", resolved.loadout.slot_secondary.source)
+					-- Vanilla bot profiles carry no companion slots or name. Without them the
+					-- dog falls back to empty_companion_gear_full (fallback_items.lua:30), which
+					-- renders nothing, and its nameplate reads "<Missing Name>"
+					-- (world_marker_template_nameplate_companion.lua:155).
+					if fake_archetypes[template.archetype].companion_breed then
+						local gear_full = resolved.visual_loadout.slot_companion_gear_full
+						assert.is_truthy(gear_full, class_name .. " needs companion gear or its dog is invisible")
+						assert.is_nil(
+							gear_full.name:find("/empty_", 1, true),
+							class_name .. " companion gear must not be the empty fallback"
+						)
+						assert.is_truthy(
+							resolved.visual_loadout.slot_companion_body_skin_color,
+							class_name .. " needs a companion skin color"
+						)
+						local companion_name = resolved.companion and resolved.companion.name
+						assert.is_truthy(
+							companion_name and companion_name ~= "",
+							class_name .. " companion needs a name for its nameplate"
+						)
+					end
 				end)
 
 				rawset(_G, "require", saved_require)

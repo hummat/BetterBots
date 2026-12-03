@@ -15,6 +15,10 @@ local function _perk_id(category, perk_name)
 	return "content/items/perks/" .. category .. "/" .. perk_name
 end
 
+local function _dog_item(kind, name)
+	return "content/items/characters/companion/companion_dog/" .. kind .. "/" .. name
+end
+
 local function _trait_override(id)
 	return {
 		id = id,
@@ -632,8 +636,14 @@ M.DEFAULT_PROFILE_TEMPLATES = {
 			slot_primary = "content/items/weapons/player/melee/powermaul_shield_p1_m1",
 			slot_secondary = "content/items/weapons/player/ranged/shotgun_p1_m2",
 		},
-		-- Body from the base-game bot_adamant_ma profile, gear from crimes_adamant.lua.
+		-- Body from the base-game bot_adamant_ma profile, gear from crimes_adamant.lua. Base-game
+		-- bot profiles carry no companion slots, and the empty fallback dog renders nothing.
+		companion = { name = "Warrant" },
 		cosmetic_overrides = {
+			slot_companion_body_coat_pattern = _dog_item("body_coat_patterns", "dog_coat_spots_01"),
+			slot_companion_body_fur_color = _dog_item("body_fur_colors", "dog_fur_color_black_01"),
+			slot_companion_body_skin_color = _dog_item("body_skin_colors", "dog_skin_color_dark_01"),
+			slot_companion_gear_full = _dog_item("gear_full", "companion_dog_set_03_var_01"),
 			slot_body_arms = "content/items/characters/player/human/attachment_base/male_arms",
 			slot_body_eye_color = "content/items/characters/player/eye_colors/eye_color_green_01",
 			slot_body_face = "content/items/characters/player/human/faces/male_caucasian_face_01",
@@ -730,7 +740,12 @@ M.DEFAULT_PROFILE_TEMPLATES = {
 			slot_secondary = "content/items/weapons/player/ranged/shotgun_p1_m2",
 		},
 		-- Body from the base-game bot_adamant_mb profile, gear from crimes_adamant.lua.
+		companion = { name = "Verdict" },
 		cosmetic_overrides = {
+			slot_companion_body_coat_pattern = _dog_item("body_coat_patterns", "dog_coat_dark_top_01"),
+			slot_companion_body_fur_color = _dog_item("body_fur_colors", "dog_fur_color_brown_01"),
+			slot_companion_body_skin_color = _dog_item("body_skin_colors", "dog_skin_color_tan_01"),
+			slot_companion_gear_full = _dog_item("gear_full", "companion_dog_set_03_var_01"),
 			slot_body_arms = "content/items/characters/player/human/attachment_base/male_arms",
 			slot_body_eye_color = "content/items/characters/player/eye_colors/eye_color_brown_02_blind_left",
 			slot_body_face = "content/items/characters/player/human/faces/male_african_face_02",

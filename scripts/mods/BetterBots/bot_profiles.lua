@@ -605,7 +605,7 @@ local function resolve_profile(profile)
 	-- Mutate the vanilla profile in-place rather than replacing it entirely.
 	-- The vanilla profile has cosmetic slots, body data, and visual_loadout already
 	-- set up correctly. We swap class identity fields (archetype, level, gender, voice,
-	-- weapons, talents, gestalts) and cosmetics. Other vanilla fields (trinkets, etc.)
+	-- weapons, talents, gestalts, companion) and cosmetics. Other vanilla fields (trinkets, etc.)
 	-- are preserved. Weapon item objects are MasterItems cache references — no copying.
 	profile.archetype = resolved.archetype
 	profile.current_level = resolved.current_level or 30
@@ -617,6 +617,9 @@ local function resolve_profile(profile)
 	for k, v in pairs(resolved.bot_gestalts or {}) do
 		profile.bot_gestalts[k] = v
 	end
+	-- Vanilla bot profiles have no companion; HumanPlayer.companion_name reads its name for
+	-- the dog's nameplate, which shows "<Missing Name>" without one.
+	profile.companion = resolved.companion and _deep_copy_profile(resolved.companion) or nil
 	-- ProfileUtils.get_bot_profile (utilities/profile_utils.lua:596-604) only
 	-- shallow-copies the cached profile from settings/bot_character_profiles.lua,
 	-- so these nested tables belong to the engine cache. Copy them before writing,
@@ -668,10 +671,21 @@ local function resolve_profile(profile)
 	_last_resolve_t = os.clock()
 
 	if _debug_enabled() then
+		local companion_gear = profile.visual_loadout.slot_companion_gear_full
 		_debug_log(
 			"bot_profiles:swap:" .. tostring(slot_index),
 			0,
-			"bot slot " .. tostring(slot_index) .. " → " .. tostring(choice)
+			"bot slot "
+				.. tostring(slot_index)
+				.. " → "
+				.. tostring(choice)
+				.. (
+					profile.companion
+						and (" (companion " .. tostring(profile.companion.name) .. ", gear " .. tostring(
+							companion_gear and companion_gear.name
+						) .. ")")
+					or ""
+				)
 		)
 	end
 
