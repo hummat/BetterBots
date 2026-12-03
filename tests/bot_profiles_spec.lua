@@ -621,6 +621,145 @@ describe("bot_profiles", function()
 			end
 		end)
 
+		it("puts a body mesh under every template's upperbody and lowerbody gear", function()
+			-- `slots` and `hide_slots` of the template body and gear items, transcribed from the
+			-- live backend item catalog (Darktide http_cache.db, `resources` row whose url contains
+			-- /items/versions/, version 139617; the same cache hadrons-blessing reads in
+			-- src/cli/build-item-trait-map.ts). An empty_* placeholder is a slot_gear_* item, so it
+			-- shows no body; the gear on top must then hide that body slot or the bot is see-through.
+			local P = "content/items/characters/player/"
+			local CATALOG = {
+				[P .. "human/gear_torso/empty_torso"] = { slots = { "slot_gear_torso" }, hide_slots = {} },
+				[P .. "human/gear_legs/empty_legs"] = { slots = { "slot_gear_legs" }, hide_slots = {} },
+				[P .. "human/cryptic_base_legs/base_legs_01"] = { slots = { "slot_body_legs" }, hide_slots = {} },
+				[P .. "human/attachment_base/female_torso"] = { slots = { "slot_body_torso" }, hide_slots = {} },
+				[P .. "human/attachment_base/male_torso"] = { slots = { "slot_body_torso" }, hide_slots = {} },
+				[P .. "ogryn/attachment_base/male_torso"] = { slots = { "slot_body_torso" }, hide_slots = {} },
+				[P .. "human/gear_upperbody/d7_veteran_m_upperbody"] = {
+					slots = { "slot_gear_upperbody" },
+					hide_slots = { "slot_body_arms", "slot_body_torso" },
+				},
+				[P .. "human/gear_lowerbody/d7_veteran_m_lowerbody"] = {
+					slots = { "slot_gear_lowerbody" },
+					hide_slots = { "slot_body_legs" },
+				},
+				[P .. "human/gear_upperbody/d7_zealot_f_upperbody"] = {
+					slots = { "slot_gear_upperbody" },
+					hide_slots = { "slot_body_torso" },
+				},
+				[P .. "human/gear_lowerbody/d7_zealot_f_lowerbody"] = {
+					slots = { "slot_gear_lowerbody" },
+					hide_slots = { "slot_body_legs" },
+				},
+				[P .. "human/gear_upperbody/d7_psyker_m_upperbody"] = {
+					slots = { "slot_gear_upperbody" },
+					hide_slots = { "slot_body_torso" },
+				},
+				[P .. "human/gear_lowerbody/d7_psyker_m_lowerbody"] = {
+					slots = { "slot_gear_lowerbody" },
+					hide_slots = { "slot_body_legs" },
+				},
+				[P .. "ogryn/gear_upperbody/d7_ogryn_upperbody"] = {
+					slots = { "slot_gear_upperbody" },
+					hide_slots = {},
+				},
+				[P .. "ogryn/gear_lowerbody/d7_ogryn_lowerbody"] = {
+					slots = { "slot_gear_lowerbody" },
+					hide_slots = { "slot_body_legs" },
+				},
+				[P .. "human/gear_upperbody/adamant_upperbody_a_var_01"] = {
+					slots = { "slot_gear_upperbody" },
+					hide_slots = { "slot_body_arms", "slot_body_torso" },
+				},
+				[P .. "human/gear_lowerbody/adamant_lowerbody_a_var_01"] = {
+					slots = { "slot_gear_lowerbody" },
+					hide_slots = { "slot_body_legs" },
+				},
+				[P .. "human/gear_upperbody/broker_upperbody_progression_d_var_03"] = {
+					slots = { "slot_gear_upperbody" },
+					hide_slots = {},
+				},
+				[P .. "human/gear_lowerbody/broker_lowerbody_progression_d_var_03"] = {
+					slots = { "slot_gear_lowerbody" },
+					hide_slots = { "slot_body_legs" },
+				},
+				[P .. "human/gear_upperbody/broker_upperbody_progression_c_var_04"] = {
+					slots = { "slot_gear_upperbody" },
+					hide_slots = {},
+				},
+				[P .. "human/gear_lowerbody/broker_lowerbody_progression_c_var_04"] = {
+					slots = { "slot_gear_lowerbody" },
+					hide_slots = { "slot_body_legs" },
+				},
+				[P .. "human/gear_upperbody/cryptic_upperbody_c_var_02"] = {
+					slots = { "slot_gear_upperbody" },
+					hide_slots = { "slot_body_torso" },
+				},
+				[P .. "human/gear_lowerbody/cryptic_lowerbody_c_var_02"] = {
+					slots = { "slot_gear_lowerbody" },
+					hide_slots = {},
+				},
+				[P .. "human/gear_upperbody/cryptic_upperbody_d_var_01"] = {
+					slots = { "slot_gear_upperbody" },
+					hide_slots = { "slot_body_torso" },
+				},
+				[P .. "human/gear_lowerbody/cryptic_lowerbody_d_var_01"] = {
+					slots = { "slot_gear_lowerbody" },
+					hide_slots = {},
+				},
+			}
+			local BODY_UNDER_GEAR = { slot_body_torso = "slot_gear_upperbody", slot_body_legs = "slot_gear_lowerbody" }
+
+			local function catalog_entry(class_name, slot_name, item_id)
+				local entry = CATALOG[item_id]
+				assert.is_not_nil(
+					entry,
+					class_name .. " " .. slot_name .. " " .. item_id .. " is missing from the transcribed catalog table"
+				)
+				return entry
+			end
+
+			local function has(list, value)
+				for _, v in ipairs(list) do
+					if v == value then
+						return true
+					end
+				end
+				return false
+			end
+
+			for class_name, profile in pairs(BotProfiles._get_profiles()) do
+				local cosmetics = profile.cosmetic_overrides or {}
+				for _, slot_name in ipairs({ "slot_gear_upperbody", "slot_gear_lowerbody" }) do
+					if cosmetics[slot_name] then
+						catalog_entry(class_name, slot_name, cosmetics[slot_name])
+					end
+				end
+
+				for body_slot, gear_slot in pairs(BODY_UNDER_GEAR) do
+					local body_item = cosmetics[body_slot]
+					if body_item and not has(catalog_entry(class_name, body_slot, body_item).slots, body_slot) then
+						local gear_item = cosmetics[gear_slot]
+						local gear = gear_item and catalog_entry(class_name, gear_slot, gear_item)
+						assert.is_true(
+							gear ~= nil and has(gear.hide_slots, body_slot),
+							class_name
+								.. " has no "
+								.. body_slot
+								.. " mesh ("
+								.. body_item
+								.. ") and its "
+								.. gear_slot
+								.. " "
+								.. tostring(gear_item)
+								.. " does not hide "
+								.. body_slot
+						)
+					end
+				end
+			end
+		end)
+
 		it("authors every trait and perk override as an item catalog path", function()
 			-- MasterItems keys traits and perks by content path (master_items.lua:92 _validate_overrides);
 			-- any other id is dropped when the bot spawns.
