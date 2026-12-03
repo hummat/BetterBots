@@ -508,6 +508,7 @@ function M.make_player_buff_extension(opts)
 
 	_apply_audited_overrides("make_player_buff_extension", ext, opts.overrides, {
 		current_stacks = true,
+		remove_externally_controlled_buff_with_linger = true,
 	})
 
 	return ext

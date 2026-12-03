@@ -668,6 +668,18 @@ check_anchor \
 	"scripts/utilities/attack/suppression.lua" \
 	'Unit.world_position(attacking_unit, Unit.node(attacking_unit, "enemy_aim_target_03"))' \
 	"suppression attacker enemy aim node lookup"
+check_anchor \
+	"scripts/extension_systems/proximity/side_relation_gameplay_logic/proximity_broker_stimm_field.lua" \
+	"ProximityBrokerStimmField._make_linger = function (self, unit, t, linger_time)" \
+	"Stimm Field linger teardown hook"
+check_anchor \
+	"scripts/extension_systems/proximity/side_relation_gameplay_logic/proximity_broker_stimm_field.lua" \
+	"buff_extension:remove_externally_controlled_buff_with_linger(local_id, nil, t, linger_time)" \
+	"Stimm Field linger removal on the stored buff extension"
+check_anchor \
+	"scripts/foundation/utilities/class.lua" \
+	"self.__deleted = true" \
+	"class() delete marks destroyed objects"
 
 # Ability cooldown anchors — pin specific CDs our heuristics docs/tuning rely on.
 check_anchor_multiline \
