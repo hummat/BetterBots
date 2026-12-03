@@ -218,6 +218,120 @@ Conclusion:
 
 ## Recorded Runs
 
+### Run 2026-12-03-tower-autopilot-arbites-dome
+
+```text
+Run IDs: 2026-12-03-tower-autopilot-arbites-dome-balanced,
+2026-12-03-tower-autopilot-arbites-dome-testing,
+2026-12-03-tower-autopilot-arbites-dogs
+Date (local): 2026-12-03 (UTC+1)
+Git commits: 92219ff (balanced), 2d627fc (testing: catalog item ids), 9374950 (dogs)
+Log files: console-2026-12-03-16.10.57-ef7148b0-ed3e-4d7c-ae74-f95a79182970.log (balanced),
+console-2026-12-03-16.28.04-5abe76ad-beef-4788-ad6e-0c35b269bdce.log (testing),
+console-2026-12-03-16.35.16-5863500f-012c-4c4e-bedb-2f5a4776d1b7.log (dogs)
+Machine: tower; load order dmf, SoloPlay, Tertium4Or5, BetterBots
+Commands: scripts/autopilot.sh --bots psyker_dome,adamant_charge,adamant_drone
+--invulnerable --duration 300 --interval 40 --timeout 800 --scenarios
+mixed_horde_pressure,crusher_pack,mixed_horde_pressure,mauler_weakspot,
+mixed_horde_pressure,crusher_pack (balanced; the second run adds --preset testing);
+scripts/autopilot.sh --bots adamant_charge,adamant_drone,psyker_dome --invulnerable
+--duration 150 --interval 60 --timeout 600 --scenarios mixed_horde_pressure,crusher_pack
+Bot lineup / abilities: BetterBots profiles psyker_dome (Telekine Dome + Smite),
+adamant_charge (charge + whistle), adamant_drone (drone + shock mine)
+
+Startup and error checks: PASS (all three)
+- BB warnings: 0; zero [ERROR], `rehook active`, `lua error`, `CRASH`; `[Log end]` present.
+
+Ability smoke, balanced / testing:
+- 6 / 12 Arbites charge, 5 / 6 whistle, 3 / 5 drone, 2 / 2 shock mine, 0 / 5 dome
+- The balanced dome never fired: `force_field_block_safe` holds while toughness is
+  above 0.80. The testing preset turned it into `testing_profile_priority` and
+  `testing_profile_crowd` casts. The `fallback item blocked psyker_force_field_dome
+  (grenade sequence active for psyker_smite)` lines are logged before the heuristic
+  runs and do not mean the dome wanted to fire.
+
+Review findings (docs/dev/review-2026-11.md), balanced / testing:
+- F05 PASS (Arbites): `fallback validated adamant_charge (charge_nav=clear, ...)` 6 / 12,
+  one of them `endpoint=lunge_forward_wall`. Testing also logged 17
+  `charge_nav=projection_failed` blocks (plus 16 cached), one every 2 s from 16:31:11
+  to 16:31:42, then a clear validation. Positions are not logged; it reads as one bot
+  facing a drop.
+- F07 PASS (companion): `deferred companion tag` 20 / 11, engine rejections 25 / 12
+- F13 PASS: zero `redirected wield_slot` across 8 drone and 5 dome casts
+- R6 PASS: zero `blocked weapon switch while keeping adamant_whistle`
+- F20 PASS: `patched opportunity reaction times` at load (min=2, max=4) and at mission
+  entry (min=1, max=3) in both runs
+
+Profile fixes:
+- Balanced run: Arbites melee resolved traits=0 and traits=1, every default Blessed
+  Bullet curio traits=0 perks=0. The template ids were trait names, not item ids
+  (fixed in 0806097). Testing run: every weapon traits=2 perks=2, every curio
+  traits=1 perks=3.
+- Arbites dogs were invisible with `<Missing Name>` nameplates in the first two runs
+  (no companion slots or name in the base-game bot profile). The dogs run, after
+  9374950: `bot slot 1 → adamant_charge (companion Warrant, gear
+  .../companion_dog_set_03_var_01)`; dogs visible and named (checked by eye).
+
+Conclusion: PASS. F05 (Arbites), F07 companion, F13, R6 and F20 validated. The
+Ogryn F05 path is still unexercised.
+```
+
+### Run 2026-12-03-tower-autopilot-review-fixes
+
+```text
+Run IDs: 2026-12-03-tower-autopilot-review-fixes-first,
+2026-12-03-tower-autopilot-review-fixes-last
+Date (local): 2026-12-03 (UTC+1)
+Git commit: 1b9843e (main with the 2026-11 review fixes merged)
+Log files: console-2026-12-03-15.20.21-eb523035-f484-4b57-a1be-e4ff68ed0d9e.log (first),
+console-2026-12-03-15.31.33-4e410184-3b99-4783-b86d-bc4a20fac23b.log (last)
+Machine: tower, same mod versions as the v1.2.4 tower runs below
+Commands: scripts/autopilot.sh --load-order first --invulnerable --duration 600
+--interval 75 --scenarios crusher_pack,mixed_horde_pressure,mauler_weakspot,
+poxburster_push,mixed_horde_pressure,crusher_pack,daemonhost_passive_near;
+scripts/autopilot.sh --load-order last --invulnerable --duration 240 --interval 40
+--scenarios poxburster_push,mixed_horde_pressure,crusher_pack,mauler_weakspot,
+mixed_horde_pressure
+Bot lineup / abilities: bot 2 Zealot (relic + throwing knives), bot 3 Veteran
+(stance + krak), bot 4 Ogryn (charge + Big Friendly Rock)
+
+Startup and error checks: PASS (both orders)
+- BB warnings: 0; zero `rehook active`, `lua error`, `CRASH`; `[Log end]` present.
+  The first run's only [ERROR] is DMF's developer-console line; the option was off
+  for the second run, which has no [ERROR] line.
+
+Ability smoke: PASS
+- first: 15 Veteran stance, 14 knives, 13 rock, 5 krak, 3 relic
+- last: 13 knives, 7 rock, 6 Veteran stance, 4 relic, 3 krak
+
+Review findings (docs/dev/review-2026-11.md), first / last:
+- F01 PASS: every Veteran stance consume follows `fallback queued
+  veteran_combat_ability` (15/15, 6/6)
+- F03 PASS: `melee defend kept for high-threat attacker` 2 / 0
+- F04 PASS: Krak rules seen are hold, block_melee_range and priority_target; no Krak
+  `_priority_pack`
+- F07 PARTIAL: 44 pings / 193 engine rejections (first), 16 / 18 (last); repeated
+  rejections for one bot are at least 1.99 s apart. No companion deferral (no Arbites).
+- F09 PASS: `zealot_relic_hazard` 2 / 1, each 5-9 s after mixed_horde_pressure's
+  grenadier fire
+- F11 PASS: `ledge_no_mesh` 2 / 3
+- F14 PASS: `health station interaction skipped: ally needs aid` 9 / 0
+- R1 PASS: `poxburster suppressed, retargeted` 2 / 0
+- R2 PASS: `policy re-check on kept target` 2 / 1
+- R5 PASS: `fallback item blocked (bot is interacting)` 8 / 0,
+  `fallback item suppressed` 76 / 9
+- R7 PASS: knives `no_los` 130 / 50
+- F17 INCONCLUSIVE: the live speed is read in the first aim frames, while
+  AimProjectile still lerps speed_initial to speed_maximal (rock 33.3/34.9 live vs 47.1
+  modelled; Krak 26.0 vs 30.0)
+- F20: one `patched opportunity reaction times` line per run at mod load; the
+  mission-entry line was dropped by the debug throttle (fixed in 482399d)
+
+Conclusion: PASS for both load orders. F05, F13, R6 and the F07 companion path need the
+dome/Arbites lineup run; Ogryn F05 was never exercised (the Ogryn charge was held as
+`target_too_close`).
+```
+
 ### Run 2026-12-03-tower-autopilot-cold-boot-pair
 
 ```text
