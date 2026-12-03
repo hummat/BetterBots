@@ -509,8 +509,17 @@ return {
 	bot_profile_psyker = {
 		en = "Psyker - Recon Lasgun + Force Greatsword",
 	},
+	bot_profile_psyker_dome = {
+		en = "Psyker (Telekine Dome) - Recon Lasgun + Force Greatsword",
+	},
 	bot_profile_ogryn = {
 		en = "Ogryn - Kickback + Latrine Shovel",
+	},
+	bot_profile_adamant_charge = {
+		en = "Arbites (Break the Line) - Combat Shotgun + Shock Maul & Shield",
+	},
+	bot_profile_adamant_drone = {
+		en = "Arbites (Nuncio-Aquila) - Combat Shotgun + Shock Maul & Shield",
 	},
 	bot_weapon_quality = {
 		en = "Bot weapon quality",

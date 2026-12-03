@@ -57,14 +57,20 @@ end
 -- These get resolved to full item objects at hook time via MasterItems.
 --
 -- Current shipped lineup:
---   veteran: Voice of Command + Focus Target + power sword + plasma gun
---   zealot:  Redoubled Zeal + Martyrdom + thunder hammer + boltgun
---   psyker:  Scrier's Gaze + Disrupt Destiny + force greatsword + recon lasgun
---   ogryn:   Loyal Protector + Heavy Hitter + latrine shovel + kickback
--- Experimental backlog picks once the profile UI/export surface widens past the
--- core 4 classes:
---   adamant: [Havoc 40 Meta] Hyper Carry Dog Build
---   broker:  Lihoe's Havoc 40 Scumlinger build.
+--   veteran:        Voice of Command + Focus Target + power sword + plasma gun
+--   zealot:         Redoubled Zeal + Martyrdom + thunder hammer + boltgun
+--   psyker:         Scrier's Gaze + Disrupt Destiny + force greatsword + recon lasgun
+--   ogryn:          Loyal Protector + Heavy Hitter + latrine shovel + kickback
+--   psyker_dome:    the psyker build with Telekine Dome in place of Scrier's Gaze
+--   adamant_charge: Break the Line + whistle + Execution Order + shield maul + combat shotgun
+--   adamant_drone:  Nuncio-Aquila + shock mine + Execution Order + shield maul + combat shotgun
+-- Template keys are slot dropdown values; `archetype` names the class. The two
+-- Arbites builds follow hadrons-blessing builds 38 and 37, with the combat shotgun
+-- in place of build 37's shotpistol. Arbites blessing and perk item paths follow
+-- docs/bot/profile-authoring-reference.md and are not yet confirmed by a live dump:
+-- MasterItems drops unknown ids, and the bot_profiles weapon debug line counts
+-- the traits and perks that survived.
+-- Backlog: broker (Lihoe's Havoc 40 Scumlinger build).
 -- All talent keys verified against decompiled tree layouts.
 -- Stat node names verified against class-specific tree files.
 -- Mapping: see docs/knowledge/talent-system.md for entity ID → engine key rules.
@@ -392,6 +398,118 @@ M.DEFAULT_PROFILE_TEMPLATES = {
 			base_crit_chance_node_buff_low_1 = 1,
 		},
 	},
+	psyker_dome = {
+		archetype = "psyker",
+		current_level = 30,
+		gender = "male",
+		selected_voice = "psyker_male_a",
+		loadout = {
+			slot_primary = "content/items/weapons/player/melee/forcesword_2h_p1_m1",
+			slot_secondary = "content/items/weapons/player/ranged/lasgun_p3_m3",
+		},
+		cosmetic_overrides = {
+			slot_body_arms = "content/items/characters/player/human/attachment_base/male_arms",
+			slot_body_eye_color = "content/items/characters/player/eye_colors/eye_color_psyker_02",
+			slot_body_face = "content/items/characters/player/human/faces/male_african_face_01",
+			slot_body_face_hair = "content/items/characters/player/human/face_hair/empty_face_hair",
+			slot_body_face_scar = "content/items/characters/player/human/face_scars/empty_face_scar",
+			slot_body_face_tattoo = "content/items/characters/player/human/face_tattoo/face_tattoo_psyker_05",
+			slot_body_hair = "content/items/characters/player/human/hair/empty_hair",
+			slot_body_hair_color = "content/items/characters/player/hair_colors/hair_color_black_01",
+			slot_body_skin_color = "content/items/characters/player/skin_colors/skin_color_african_02",
+			slot_body_tattoo = "content/items/characters/player/human/body_tattoo/empty_body_tattoo",
+			slot_body_torso = "content/items/characters/player/human/gear_torso/empty_torso",
+			slot_gear_head = "content/items/characters/player/human/gear_head/d7_psyker_m_headgear",
+			slot_gear_lowerbody = "content/items/characters/player/human/gear_lowerbody/d7_psyker_m_lowerbody",
+			slot_gear_upperbody = "content/items/characters/player/human/gear_upperbody/d7_psyker_m_upperbody",
+		},
+		bot_gestalts = {
+			melee = "linesman",
+			ranged = "killshot",
+		},
+		weapon_overrides = {
+			slot_primary = {
+				traits = {
+					_trait_override(_trait_id("forcesword_2h_p1", "dodge_grants_crit_chance")),
+					_trait_override(_trait_id("forcesword_2h_p1", "warp_charge_power_bonus")),
+				},
+				perks = {
+					_perk_override(_perk_id("melee_common", "wield_increase_resistant_damage")),
+					_perk_override(_perk_id("melee_common", "wield_increase_super_armor_damage")),
+				},
+			},
+			slot_secondary = {
+				traits = {
+					_trait_override(_trait_id("lasgun_p3", "burninating_on_crit")),
+					_trait_override(_trait_id("lasgun_p3", "consecutive_hits_increases_close_damage")),
+				},
+				perks = {
+					_perk_override(_perk_id("ranged_common", "wield_increase_armored_damage")),
+					_perk_override(_perk_id("ranged_common", "wield_increase_crit_chance")),
+				},
+			},
+		},
+		curios = {
+			_curio_entry("Herald's Seal (Reliquary)", "content/items/gadgets/defensive_gadget_14", {
+				{ id = "content/items/traits/gadget_inate_trait/trait_inate_gadget_toughness", rarity = 3 },
+			}, {
+				_perk_override(_perk_id("gadget_common", "trait_gadget_cooldown")),
+				_perk_override(_perk_id("gadget_common", "trait_gadget_revive_speed")),
+				_perk_override(_perk_id("gadget_common", "trait_gadget_dr_vs_gunners")),
+			}),
+			_curio_entry("Mechanicus Icon Illustrious (Casket)", "content/items/gadgets/defensive_gadget_18", {
+				{ id = "content/items/traits/gadget_inate_trait/trait_inate_gadget_toughness", rarity = 3 },
+			}, {
+				_perk_override(_perk_id("gadget_common", "trait_gadget_cooldown")),
+				_perk_override(_perk_id("gadget_common", "trait_gadget_toughness_increase")),
+				_perk_override(_perk_id("gadget_common", "trait_gadget_dr_vs_gunners")),
+			}),
+			_curio_entry("Guardian of the Lost (Casket)", "content/items/gadgets/defensive_gadget_19", {
+				{ id = "content/items/traits/gadget_inate_trait/trait_inate_gadget_toughness", rarity = 3 },
+			}, {
+				_perk_override(_perk_id("gadget_common", "trait_gadget_dr_vs_gunners")),
+				_perk_override(_perk_id("gadget_common", "trait_gadget_revive_speed")),
+				_perk_override(_perk_id("gadget_common", "trait_gadget_cooldown")),
+			}),
+		},
+		-- The psyker build with Telekine Dome (force field + Sphere Shield + Boost
+		-- Allies in Sphere) in place of Scrier's Gaze and its two modifiers.
+		talents = {
+			-- Combat ability, aura, keystone, and dumped path nodes
+			psyker_combat_ability_force_field = 1,
+			psyker_sphere_shield = 1,
+			psyker_boost_allies_in_sphere = 1,
+			psyker_aura_crit_chance_aura = 1,
+			psyker_new_mark_passive = 1,
+			-- Class talents
+			psyker_toughness_on_vent = 1,
+			psyker_toughness_on_melee = 1,
+			psyker_crits_regen_toughness_movement_speed = 1,
+			psyker_elite_kills_add_warpfire = 1,
+			psyker_crits_empower_next_attack = 1,
+			psyker_smite_on_hit = 1,
+			psyker_brain_burst_improved = 1,
+			psyker_2_tier_3_name_2 = 1,
+			psyker_warp_charge_reduces_toughness_damage_taken = 1,
+			psyker_improved_dodge = 1,
+			psyker_damage_based_on_warp_charge = 1,
+			psyker_block_costs_warp_charge = 1,
+			psyker_mark_increased_max_stacks = 1,
+			psyker_mark_weakspot_kills = 1,
+			psyker_melee_attack_speed = 1,
+			psyker_cleave_from_peril = 1,
+			psyker_damage_vs_ogryns_and_monsters = 1,
+			psyker_stat_mix = 1,
+			-- Stat nodes (names verified against psyker_tree.lua)
+			base_toughness_node_buff_medium_5 = 1,
+			base_melee_damage_node_buff_medium_4 = 1,
+			base_stamina_node_buff_low_1 = 1,
+			base_movement_speed_node_buff_low_1 = 1,
+			base_toughness_node_buff_medium_4 = 1,
+			base_toughness_damage_reduction_node_buff_medium_1 = 1,
+			base_crit_chance_node_buff_low_1 = 1,
+		},
+	},
 	ogryn = {
 		archetype = "ogryn",
 		current_level = 30,
@@ -506,6 +624,199 @@ M.DEFAULT_PROFILE_TEMPLATES = {
 			base_toughness_node_buff_medium_1 = 1,
 			base_melee_damage_node_buff_medium_2 = 1,
 			base_toughness_damage_reduction_node_buff_low_5 = 1,
+		},
+	},
+	adamant_charge = {
+		archetype = "adamant",
+		current_level = 30,
+		gender = "male",
+		selected_voice = "adamant_male_a",
+		loadout = {
+			slot_primary = "content/items/weapons/player/melee/powermaul_shield_p1_m1",
+			slot_secondary = "content/items/weapons/player/ranged/shotgun_p1_m2",
+		},
+		-- Body from the base-game bot_adamant_ma profile, gear from crimes_adamant.lua.
+		cosmetic_overrides = {
+			slot_body_arms = "content/items/characters/player/human/attachment_base/male_arms",
+			slot_body_eye_color = "content/items/characters/player/eye_colors/eye_color_green_01",
+			slot_body_face = "content/items/characters/player/human/faces/male_caucasian_face_01",
+			slot_body_face_hair = "content/items/characters/player/human/face_hair/facial_hair_b_mustache_sideburns",
+			slot_body_face_scar = "content/items/characters/player/human/face_scars/scar_face_23",
+			slot_body_face_tattoo = "content/items/characters/player/human/face_tattoo/face_tattoo_05",
+			slot_body_hair = "content/items/characters/player/human/hair/hair_short_c_02",
+			slot_body_hair_color = "content/items/characters/player/hair_colors/hair_color_blonde_02",
+			slot_body_legs = "content/items/characters/player/human/gear_legs/empty_legs",
+			slot_body_skin_color = "content/items/characters/player/skin_colors/skin_color_caucasian_01",
+			slot_body_tattoo = "content/items/characters/player/human/body_tattoo/body_tattoo_04",
+			slot_body_torso = "content/items/characters/player/human/gear_torso/empty_torso",
+			slot_gear_head = "content/items/characters/player/human/gear_head/adamant_headgear_01_var_01",
+			slot_gear_lowerbody = "content/items/characters/player/human/gear_lowerbody/adamant_lowerbody_a_var_01",
+			slot_gear_upperbody = "content/items/characters/player/human/gear_upperbody/adamant_upperbody_a_var_01",
+		},
+		bot_gestalts = {
+			melee = "linesman",
+			ranged = "killshot",
+		},
+		weapon_overrides = {
+			slot_primary = {
+				traits = {
+					_trait_override(_trait_id("powermaul_shield_p1", "damage_bonus_vs_electrocuted")),
+					_trait_override(_trait_id("powermaul_shield_p1", "rending_vs_staggered")),
+				},
+				perks = {
+					_perk_override(_perk_id("melee_common", "wield_increase_super_armor_damage")),
+					_perk_override(_perk_id("melee_common", "wield_increase_elite_enemy_damage")),
+				},
+			},
+			slot_secondary = {
+				traits = {
+					_trait_override(_trait_id("shotgun_p1", "power_bonus_on_hitting_single_enemy_with_all")),
+					_trait_override(_trait_id("shotgun_p1", "crit_chance_on_hitting_multiple_with_one_shot")),
+				},
+				perks = {
+					_perk_override(_perk_id("ranged_common", "wield_increase_armored_damage")),
+					_perk_override(_perk_id("ranged_common", "wield_increase_berserker_damage")),
+				},
+			},
+		},
+		curios = {
+			_default_curio_entry(),
+			_default_curio_entry(),
+			_default_curio_entry(),
+		},
+		-- hadrons-blessing build 38 (Allrounder massive CC): Break the Line without the
+		-- longer-distance modifier, which the charge nav check does not model.
+		talents = {
+			-- Combat ability, blitz, aura, keystone
+			adamant_charge = 1,
+			adamant_whistle = 1,
+			adamant_companion_coherency = 1,
+			adamant_execution_order = 1,
+			-- Class talents
+			adamant_close_kills_restore_toughness = 1,
+			adamant_staggers_replenish_toughness = 1,
+			adamant_dog_attacks_electrocute = 1,
+			adamant_stamina_spent_replenish_toughness = 1,
+			adamant_limit_dmg_taken_from_hits = 1,
+			adamant_armor = 1,
+			adamant_dog_pounces_bleed_nearby = 1,
+			adamant_damage_reduction_after_elite_kill = 1,
+			adamant_staggers_reduce_damage_taken = 1,
+			adamant_plasteel_plates = 1,
+			adamant_dodge_grants_damage = 1,
+			adamant_elite_special_kills_offensive_boost = 1,
+			adamant_heavy_attacks_increase_damage = 1,
+			adamant_crit_chance_on_kill = 1,
+			adamant_dodge_improvement = 1,
+			adamant_monster_hunter = 1,
+			adamant_first_melee_hit_increased_damage = 1,
+			adamant_stacking_damage = 1,
+			adamant_melee_weakspot_hits_count_as_stagger = 1,
+			adamant_staggering_enemies_take_more_damage = 1,
+			-- Ability and keystone modifiers
+			adamant_charge_toughness = 1,
+			adamant_charge_cooldown_reduction = 1,
+			adamant_execution_order_crit = 1,
+			adamant_execution_order_cdr = 1,
+			-- Stat nodes (names verified against adamant_tree.lua)
+			base_toughness_damage_reduction_node_buff_medium_1 = 1,
+			base_impact_node_buff_medium_1 = 1,
+		},
+	},
+	adamant_drone = {
+		archetype = "adamant",
+		current_level = 30,
+		gender = "male",
+		selected_voice = "adamant_male_b",
+		loadout = {
+			slot_primary = "content/items/weapons/player/melee/powermaul_shield_p1_m1",
+			slot_secondary = "content/items/weapons/player/ranged/shotgun_p1_m2",
+		},
+		-- Body from the base-game bot_adamant_mb profile, gear from crimes_adamant.lua.
+		cosmetic_overrides = {
+			slot_body_arms = "content/items/characters/player/human/attachment_base/male_arms",
+			slot_body_eye_color = "content/items/characters/player/eye_colors/eye_color_brown_02_blind_left",
+			slot_body_face = "content/items/characters/player/human/faces/male_african_face_02",
+			slot_body_face_hair = "content/items/characters/player/human/face_hair/facial_hair_c_goattee_mustache",
+			slot_body_face_scar = "content/items/characters/player/human/face_scars/scar_face_28",
+			slot_body_face_tattoo = "content/items/characters/player/human/face_tattoo/face_tattoo_09",
+			slot_body_hair = "content/items/characters/player/human/hair/hair_short_modular_a_03",
+			slot_body_hair_color = "content/items/characters/player/hair_colors/hair_color_black_01",
+			slot_body_legs = "content/items/characters/player/human/gear_legs/empty_legs",
+			slot_body_skin_color = "content/items/characters/player/skin_colors/skin_color_african_02",
+			slot_body_tattoo = "content/items/characters/player/human/body_tattoo/body_tattoo_10",
+			slot_body_torso = "content/items/characters/player/human/gear_torso/empty_torso",
+			slot_gear_head = "content/items/characters/player/human/gear_head/adamant_headgear_01_var_01",
+			slot_gear_lowerbody = "content/items/characters/player/human/gear_lowerbody/adamant_lowerbody_a_var_01",
+			slot_gear_upperbody = "content/items/characters/player/human/gear_upperbody/adamant_upperbody_a_var_01",
+		},
+		bot_gestalts = {
+			melee = "linesman",
+			ranged = "killshot",
+		},
+		weapon_overrides = {
+			slot_primary = {
+				traits = {
+					_trait_override(_trait_id("powermaul_shield_p1", "damage_bonus_vs_electrocuted")),
+					_trait_override(_trait_id("powermaul_shield_p1", "toughness_recovery_on_chained_attacks")),
+				},
+				perks = {
+					_perk_override(_perk_id("melee_common", "wield_increase_berserker_damage")),
+					_perk_override(_perk_id("melee_common", "wield_increase_super_armor_damage")),
+				},
+			},
+			slot_secondary = {
+				traits = {
+					_trait_override(_trait_id("shotgun_p1", "power_bonus_on_hitting_single_enemy_with_all")),
+					_trait_override(_trait_id("shotgun_p1", "increase_close_damage_on_close_kill")),
+				},
+				perks = {
+					_perk_override(_perk_id("ranged_common", "wield_increase_berserker_damage")),
+					_perk_override(_perk_id("ranged_common", "wield_increase_armored_damage")),
+				},
+			},
+		},
+		curios = {
+			_default_curio_entry(),
+			_default_curio_entry(),
+			_default_curio_entry(),
+		},
+		-- hadrons-blessing build 37 (Nuncio-Aquila Arbites).
+		talents = {
+			-- Combat ability, blitz, aura, keystones
+			adamant_area_buff_drone_improved = 1,
+			adamant_shock_mine = 1,
+			adamant_companion_coherency = 1,
+			adamant_execution_order = 1,
+			adamant_companion_focus_elite = 1,
+			-- Class talents
+			adamant_toughness_regen_near_companion = 1,
+			adamant_damage_after_reloading = 1,
+			adamant_close_kills_restore_toughness = 1,
+			adamant_staggers_replenish_toughness = 1,
+			adamant_stamina_spent_replenish_toughness = 1,
+			adamant_armor = 1,
+			adamant_ammo_belt = 1,
+			adamant_hitting_multiple_gives_tdr = 1,
+			adamant_damage_reduction_after_elite_kill = 1,
+			adamant_staggers_reduce_damage_taken = 1,
+			adamant_plasteel_plates = 1,
+			adamant_dodge_grants_damage = 1,
+			adamant_shield_plates = 1,
+			adamant_crit_chance_on_kill = 1,
+			adamant_stacking_damage = 1,
+			adamant_staggered_enemies_deal_less_damage = 1,
+			adamant_melee_weakspot_hits_count_as_stagger = 1,
+			adamant_staggering_enemies_take_more_damage = 1,
+			-- Ability and keystone modifiers
+			adamant_drone_buff_talent = 1,
+			adamant_drone_debuff_talent = 1,
+			adamant_execution_order_cdr = 1,
+			adamant_execution_order_rending = 1,
+			adamant_execution_order_permastack = 1,
+			-- Stat nodes (names verified against adamant_tree.lua)
+			base_toughness_damage_reduction_node_buff_medium_1 = 1,
+			base_cleave_node_buff_medium_1 = 1,
 		},
 	},
 }

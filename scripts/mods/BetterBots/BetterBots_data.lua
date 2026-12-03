@@ -7,7 +7,10 @@ local BOT_PROFILE_OPTIONS = {
 	{ text = "bot_profile_veteran", value = "veteran" },
 	{ text = "bot_profile_zealot", value = "zealot" },
 	{ text = "bot_profile_psyker", value = "psyker" },
+	{ text = "bot_profile_psyker_dome", value = "psyker_dome" },
 	{ text = "bot_profile_ogryn", value = "ogryn" },
+	{ text = "bot_profile_adamant_charge", value = "adamant_charge" },
+	{ text = "bot_profile_adamant_drone", value = "adamant_drone" },
 }
 
 -- DMF mutates option.text in place during localization. Sharing the options

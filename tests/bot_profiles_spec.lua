@@ -155,7 +155,18 @@ local EXPECTED_CURIOS_BY_CLASS = {
 		{ name = "Laurel of the Just (Reliquary)", master_item_id = "content/items/gadgets/defensive_gadget_16" },
 		{ name = "Herald's Seal (Reliquary)", master_item_id = "content/items/gadgets/defensive_gadget_14" },
 	},
+	adamant_charge = {
+		{ name = EXPECTED_CURIO_NAME, master_item_id = EXPECTED_CURIO_MASTER_ITEM_ID },
+		{ name = EXPECTED_CURIO_NAME, master_item_id = EXPECTED_CURIO_MASTER_ITEM_ID },
+		{ name = EXPECTED_CURIO_NAME, master_item_id = EXPECTED_CURIO_MASTER_ITEM_ID },
+	},
+	adamant_drone = {
+		{ name = EXPECTED_CURIO_NAME, master_item_id = EXPECTED_CURIO_MASTER_ITEM_ID },
+		{ name = EXPECTED_CURIO_NAME, master_item_id = EXPECTED_CURIO_MASTER_ITEM_ID },
+		{ name = EXPECTED_CURIO_NAME, master_item_id = EXPECTED_CURIO_MASTER_ITEM_ID },
+	},
 }
+EXPECTED_CURIOS_BY_CLASS.psyker_dome = EXPECTED_CURIOS_BY_CLASS.psyker
 
 local function all_expected_curio_defs(extra)
 	local defs = extra or {}
@@ -366,7 +377,12 @@ describe("bot_profiles", function()
 		it("every template has required fields", function()
 			local profiles = BotProfiles._get_profiles()
 			for class_name, profile in pairs(profiles) do
-				assert.equals(class_name, profile.archetype, class_name .. " archetype mismatch")
+				-- Keys are dropdown values: the archetype itself or an `<archetype>_<variant>`.
+				assert.is_truthy(
+					class_name == profile.archetype
+						or string.sub(class_name, 1, #profile.archetype + 1) == profile.archetype .. "_",
+					class_name .. " key does not name its archetype " .. tostring(profile.archetype)
+				)
 				assert.is_not_nil(profile.gender, class_name .. " missing gender")
 				assert.is_not_nil(profile.selected_voice, class_name .. " missing voice")
 				assert.is_not_nil(profile.loadout, class_name .. " missing loadout")
@@ -388,6 +404,7 @@ describe("bot_profiles", function()
 				zealot = { "zealot_", "base_" },
 				psyker = { "psyker_", "base_" },
 				ogryn = { "ogryn_", "base_" },
+				adamant = { "adamant_", "base_" },
 			}
 			-- Other classes whose prefixes should NEVER appear in a profile
 			local WRONG_PREFIXES = {
@@ -395,10 +412,11 @@ describe("bot_profiles", function()
 				zealot = { "veteran_", "psyker_", "ogryn_", "adamant_", "broker_" },
 				psyker = { "veteran_", "zealot_", "ogryn_", "adamant_", "broker_" },
 				ogryn = { "veteran_", "zealot_", "psyker_", "adamant_", "broker_" },
+				adamant = { "veteran_", "zealot_", "psyker_", "ogryn_", "broker_" },
 			}
 			for class_name, profile in pairs(profiles) do
-				local valid_prefixes = CLASS_PREFIXES[class_name]
-				local wrong_prefixes = WRONG_PREFIXES[class_name]
+				local valid_prefixes = CLASS_PREFIXES[profile.archetype]
+				local wrong_prefixes = WRONG_PREFIXES[profile.archetype]
 				for talent_name, _ in pairs(profile.talents) do
 					-- Must match at least one valid prefix
 					local has_valid = false
@@ -1093,6 +1111,24 @@ describe("bot_profiles", function()
 					primary_template = "ogryn_club_p1_m3",
 					secondary_template = "ogryn_thumper_p1_m1",
 				},
+				psyker_dome = {
+					primary = "content/items/weapons/player/melee/forcesword_2h_p1_m1",
+					secondary = "content/items/weapons/player/ranged/lasgun_p3_m3",
+					primary_template = "forcesword_2h_p1_m1",
+					secondary_template = "lasgun_p3_m3",
+				},
+				adamant_charge = {
+					primary = "content/items/weapons/player/melee/powermaul_shield_p1_m1",
+					secondary = "content/items/weapons/player/ranged/shotgun_p1_m2",
+					primary_template = "powermaul_shield_p1_m1",
+					secondary_template = "shotgun_p1_m2",
+				},
+				adamant_drone = {
+					primary = "content/items/weapons/player/melee/powermaul_shield_p1_m1",
+					secondary = "content/items/weapons/player/ranged/shotgun_p1_m2",
+					primary_template = "powermaul_shield_p1_m1",
+					secondary_template = "shotgun_p1_m2",
+				},
 			}
 
 			for class_name, expected in pairs(class_expectations) do
@@ -1122,6 +1158,7 @@ describe("bot_profiles", function()
 						zealot = fake_archetype("zealot", "human"),
 						psyker = fake_archetype("psyker", "human"),
 						ogryn = fake_archetype("ogryn", "ogryn"),
+						adamant = fake_archetype("adamant", "human"),
 					}
 
 					local fake_weapon_templates = {

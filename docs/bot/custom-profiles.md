@@ -25,7 +25,9 @@ make profile-authoring-reference
 ## Editing A Profile
 
 1. Open `scripts/mods/BetterBots/bot_profile_templates.lua`.
-2. Pick the class entry under `M.DEFAULT_PROFILE_TEMPLATES`.
+2. Pick an entry under `M.DEFAULT_PROFILE_TEMPLATES`. Entries are keyed by their slot dropdown value (`psyker`,
+   `psyker_dome`, `adamant_charge`, ...); `archetype` names the class. A new entry also needs an option in
+   `BetterBots_data.lua` and a label in `BetterBots_localization.lua`.
 3. Change only one part at a time: weapons, weapon overrides, or talents.
 4. Copy exact paths and keys from `docs/bot/profile-authoring-reference.md`.
 5. If you are editing from a source checkout, run the local checks before launching:
