@@ -188,14 +188,31 @@ local function _deep_copy_profile(source)
 end
 
 local TALENT_LAYOUT_PATH_FIELDS = { "talent_layout_file_path", "specialization_talent_layout_file_path" }
+-- Profile field holding each layout's point budget, as ProfileUtils.character_to_profile
+-- fills it from backend progression (utilities/profile_utils.lua:655-663).
+local LAYOUT_POINT_FIELDS = {
+	talent_layout_file_path = "talent_points",
+	specialization_talent_layout_file_path = "expertise_points",
+}
+
+-- Specialization (Stimm Lab) points each resolved template spends, keyed by template name.
+local _specialization_points = {}
 
 -- Darktide 1.13 stores profile talents as { tier, target_slot, node_name }
 -- (PlayerTalents.add_archetype_base_talents indexes talent_data.target_slot). Templates
 -- list `name = tier`; slot and node come from the archetype's talent tree, the same way
 -- TalentLayoutParser.selected_talents_from_selected_nodes builds them for real characters.
 -- target_slot matters: it keeps the archetype's base ability out of a slot the template fills.
+--
+-- Real profiles also carry selected_nodes (widget_name -> tier for both trees,
+-- profile_utils.lua:36-58) and the trees' point budgets. LocalProfileBackendParser leaves
+-- them at {} and 0 (local_profile_backend_parser.lua:24-29), and the Cartel Special recharge
+-- lerps on exactly these (broker_abilities.lua:177-194 via talent_layout_parser.lua:761-783),
+-- so a bot without them always recharged in the full 75 s.
 local function _talents_from_template(class_name, archetype, template_talents)
 	local node_by_talent = {}
+	local field_by_talent = {}
+	local points = {}
 
 	for i = 1, #TALENT_LAYOUT_PATH_FIELDS do
 		local layout_path = archetype[TALENT_LAYOUT_PATH_FIELDS[i]]
@@ -205,9 +222,13 @@ local function _talents_from_template(class_name, archetype, template_talents)
 		end
 
 		if ok and type(layout) == "table" and layout.nodes then
+			local point_field = LAYOUT_POINT_FIELDS[TALENT_LAYOUT_PATH_FIELDS[i]]
+			-- A max-level character's budget is the full tree (`node_points`, 30 for every tree).
+			points[point_field] = layout.node_points
 			for _, node in ipairs(layout.nodes) do
 				if node.talent and not node_by_talent[node.talent] then
 					node_by_talent[node.talent] = node
+					field_by_talent[node.talent] = point_field
 				end
 			end
 		end
@@ -215,6 +236,8 @@ local function _talents_from_template(class_name, archetype, template_talents)
 
 	local known_talents = archetype.talents
 	local talents = {}
+	local selected_nodes = {}
+	local specialization_spent = 0
 	for talent_name, tier in pairs(template_talents or {}) do
 		local node = node_by_talent[talent_name]
 		if known_talents and not known_talents[talent_name] then
@@ -236,9 +259,17 @@ local function _talents_from_template(class_name, archetype, template_talents)
 			target_slot = node and node.target_slot,
 			node_name = node and node.widget_name,
 		}
+		if node then
+			selected_nodes[node.widget_name] = tier
+			if field_by_talent[talent_name] == "expertise_points" then
+				-- Same sum as TalentLayoutParser.profile_specialization_node_points_spent.
+				specialization_spent = specialization_spent + tier * (node.cost or 0)
+			end
+		end
 	end
+	_specialization_points[class_name] = points.expertise_points and specialization_spent or nil
 
-	return talents
+	return talents, selected_nodes, points
 end
 
 local function _resolve_profile_template(class_name)
@@ -540,7 +571,12 @@ local function _resolve_profile_template(class_name)
 		end
 	end
 
-	profile.talents = _talents_from_template(class_name, archetype_table, template.talents)
+	local talents, selected_nodes, points = _talents_from_template(class_name, archetype_table, template.talents)
+	profile.talents = talents
+	-- parse_profile keeps these when already set (local_profile_backend_parser.lua:24-29).
+	profile.selected_nodes = selected_nodes
+	profile.talent_points = points.talent_points or 0
+	profile.expertise_points = points.expertise_points or 0
 
 	-- Run parse_profile to inject base talents and build loadout metadata.
 	-- Note: parse_profile reads profile.archetype as a string for the archetype name,
@@ -661,6 +697,9 @@ local function resolve_profile(profile)
 	profile.selected_voice = resolved.selected_voice
 	-- Deep-copy: same-class bots must not share mutable talent entries
 	profile.talents = _deep_copy_profile(resolved.talents or {})
+	profile.selected_nodes = _deep_copy_profile(resolved.selected_nodes or {})
+	profile.talent_points = resolved.talent_points
+	profile.expertise_points = resolved.expertise_points
 	profile.bot_gestalts = {}
 	for k, v in pairs(resolved.bot_gestalts or {}) do
 		profile.bot_gestalts[k] = v
@@ -738,6 +777,33 @@ local function resolve_profile(profile)
 					or ""
 				)
 		)
+
+		local stimm_points = _specialization_points[choice]
+		if stimm_points then
+			-- The engine's own lerp, so the log shows what the ability extension charges
+			-- (player_unit_ability_extension.lua:1457-1460).
+			local ok_pa, PlayerAbilities = pcall(require, "scripts/settings/ability/player_abilities/player_abilities")
+			local syringe = ok_pa and type(PlayerAbilities) == "table" and PlayerAbilities.broker_ability_syringe
+			local cost = syringe and syringe.resource_cost_per_charge
+			local recharge
+			if syringe and type(cost) == "table" and syringe.resource_cost_per_charge_lerp_func then
+				local ok_lerp, value = pcall(syringe.resource_cost_per_charge_lerp_func, profile, cost.min, cost.max)
+				recharge = ok_lerp and value or nil
+			end
+			_debug_log(
+				"bot_profiles:stimm_points:" .. tostring(slot_index),
+				0,
+				"bot slot "
+					.. tostring(slot_index)
+					.. " Stimm Lab points "
+					.. tostring(stimm_points)
+					.. "/"
+					.. tostring(profile.expertise_points)
+					.. (recharge and (", Cartel Special recharge " .. tostring(recharge) .. " s") or ""),
+				nil,
+				"info"
+			)
+		end
 	end
 
 	return profile, true
@@ -856,6 +922,9 @@ local function reset()
 	-- Clear resolved cache — item catalog may have changed between missions
 	for k in pairs(_resolved_profiles) do
 		_resolved_profiles[k] = nil
+	end
+	for k in pairs(_specialization_points) do
+		_specialization_points[k] = nil
 	end
 	for k in pairs(_used_fallback_names) do
 		_used_fallback_names[k] = nil

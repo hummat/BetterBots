@@ -626,6 +626,25 @@ check_anchor_multiline \
 	"scripts/ui/views/talent_builder_view/utilities/talent_layout_parser.lua" \
 	'TalentLayoutParser\.selected_talents_from_selected_nodes = function[\s\S]*?local node_slot = node\.target_slot[\s\S]*?talent_data\.node_name = node\.widget_name' \
 	"real characters take target_slot and node_name from layout nodes"
+# bot_profiles sets selected_nodes and the tree point budgets before parse_profile, which
+# keeps preset values; the Cartel Special recharge lerps on them, and
+# tests/bot_profiles_spec.lua transcribes the lerp.
+check_anchor_multiline \
+	"scripts/utilities/local_profile_backend_parser.lua" \
+	'if not profile\.selected_nodes then\s+profile\.selected_nodes = \{\}\s+end\s+profile\.talent_points = profile\.talent_points or 0\s+profile\.expertise_points = profile\.expertise_points or 0' \
+	"local profile parser keeps preset selected_nodes and point budgets"
+check_anchor_multiline \
+	"scripts/ui/views/talent_builder_view/utilities/talent_layout_parser.lua" \
+	'TalentLayoutParser\.profile_specialization_node_points_spent = function \(profile, optional_node_tiers\)[\s\S]*?local node_tiers = optional_node_tiers or profile\.selected_nodes[\s\S]*?total_points = total_points \+ selection_data \* node\.cost[\s\S]*?max_points = profile\.expertise_points' \
+	"specialization points come from selected_nodes and expertise_points"
+check_anchor_multiline \
+	"scripts/settings/ability/player_abilities/abilities/broker_abilities.lua" \
+	'resource_cost_per_charge = \{\s+max = 75,\s+min = 15,\s+\},\s+resource_cost_per_charge_lerp_func = function \(profile, min, max, override_viscosity\)[\s\S]*?TalentLayoutParser\.profile_specialization_node_points_spent\(profile\)[\s\S]*?if used_points <= 0 then\s+min = 0[\s\S]*?math\.clamp01\(\(used_points - 1\) / \(max_points - 1\)\)\s+return math\.ceil\(math\.lerp\(min, max, viscosity\)\)' \
+	"Cartel Special recharge lerps 15-75 s on Stimm Lab points"
+check_anchor \
+	"scripts/extension_systems/ability/player_unit_ability_extension.lua" \
+	"resource_cost_per_charge = ability.resource_cost_per_charge_lerp_func(self._player:profile(), min, max)" \
+	"ability extension charges the lerp from the player's profile"
 check_anchor \
 	"scripts/extension_systems/input/bot_unit_input.lua" \
 	"BotUnitInput.set_aim_position = function" \

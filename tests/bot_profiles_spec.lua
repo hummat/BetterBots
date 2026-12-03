@@ -48,6 +48,11 @@ local function engine_profile_parser(archetypes)
 	return {
 		parse_profile = function(profile, character_id)
 			profile.character_id = character_id
+			if not profile.selected_nodes then
+				profile.selected_nodes = {}
+			end
+			profile.talent_points = profile.talent_points or 0
+			profile.expertise_points = profile.expertise_points or 0
 			profile.talents = profile.talents or {}
 
 			local talents = profile.talents
@@ -1542,6 +1547,122 @@ describe("bot_profiles", function()
 					first.talents.zealot_martyrdom == second.talents.zealot_martyrdom,
 					"same-class bots must not share talent entries"
 				)
+			end)
+
+			rawset(_G, "require", saved_require)
+			assert.is_true(ok, err)
+		end)
+
+		it("gives Hive Scum bots the Cartel Special recharge their Stimm Lab points earn", function()
+			local saved_require = require
+			local main_path = "scripts/ui/views/talent_builder_view/layouts/broker_tree"
+			local stimm_path = "scripts/ui/views/broker_stimm_builder_view/layouts/broker_stimm_tree"
+
+			-- TalentLayoutParser.profile_specialization_node_points_spent and the
+			-- broker_ability_syringe resource_cost_per_charge_lerp_func, transcribed from
+			-- ../Darktide-Source-Code talent_layout_parser.lua:761-783 and
+			-- settings/ability/player_abilities/abilities/broker_abilities.lua:173-194.
+			local function syringe_recharge(profile, stimm_layout)
+				local used_points, max_points = 0, profile.expertise_points
+				for _, node in ipairs(stimm_layout.nodes) do
+					local selection_data = profile.selected_nodes[node.widget_name]
+					if selection_data then
+						used_points = used_points + selection_data * node.cost
+					end
+				end
+				local min, max = 15, 75
+				if used_points <= 0 then
+					min = 0
+				end
+				local viscosity = math.min(math.max((used_points - 1) / (max_points - 1), 0), 1)
+				return math.ceil(min + (max - min) * viscosity), used_points
+			end
+
+			local ok, err = pcall(function()
+				local template = BotProfileTemplates.DEFAULT_PROFILE_TEMPLATES.broker_stimm
+				local main_layout = { node_points = 30, nodes = {} }
+				-- Real stimm tree shape: a free start node, then paid nodes
+				-- (broker_stimm_tree.lua:7-60).
+				local stimm_layout = {
+					node_points = 30,
+					nodes = {
+						{ widget_name = "node_stimm_start", talent = "broker_stimm_activation_talent", cost = 0 },
+					},
+				}
+				for talent_name in pairs(template.talents) do
+					if BROKER_STIMM_TALENTS[talent_name] then
+						stimm_layout.nodes[#stimm_layout.nodes + 1] =
+							{ widget_name = "node_" .. talent_name, talent = talent_name, cost = 2 }
+					else
+						main_layout.nodes[#main_layout.nodes + 1] =
+							{ widget_name = "node_" .. talent_name, talent = talent_name, cost = 1 }
+					end
+				end
+
+				local broker = fake_archetype("broker", "human")
+				broker.talent_layout_file_path = main_path
+				broker.specialization_talent_layout_file_path = stimm_path
+				local fake_archetypes = { broker = broker }
+
+				rawset(_G, "require", function(modname)
+					if modname == "scripts/backend/master_items" then
+						return {
+							get_cached = function()
+								return all_expected_curio_defs()
+							end,
+							get_item_or_fallback = function(item_id)
+								return { name = item_id }
+							end,
+							get_item_instance = function(gear)
+								return { name = gear.masterDataInstance.id }
+							end,
+						}
+					end
+					if modname == "scripts/utilities/local_profile_backend_parser" then
+						return engine_profile_parser(fake_archetypes)
+					end
+					if modname == "scripts/settings/archetype/archetypes" then
+						return fake_archetypes
+					end
+					if modname == "scripts/settings/equipment/weapon_templates/weapon_templates" then
+						return {
+							saw_p1_m1 = { base_stats = { damage_stat = {} } },
+							needlepistol_p1_m2 = { base_stats = { damage_stat = {} } },
+						}
+					end
+					if modname == main_path then
+						return main_layout
+					end
+					if modname == stimm_path then
+						return stimm_layout
+					end
+					return saved_require(modname)
+				end)
+
+				local Profiles = dofile("scripts/mods/BetterBots/bot_profiles.lua")
+				Profiles.init({
+					mod = mock_mod,
+					debug_log = function() end,
+					debug_enabled = function()
+						return false
+					end,
+					profile_templates = BotProfileTemplates,
+				})
+				Profiles.reset()
+				_mock_settings.bot_slot_1_profile = "broker_stimm"
+
+				local vanilla = { archetype = "veteran", loadout = {}, talents = {}, selected_nodes = {} }
+				local resolved = Profiles.resolve_profile(vanilla)
+				local recharge, used_points = syringe_recharge(resolved, stimm_layout)
+
+				assert.equals(30, resolved.expertise_points)
+				assert.equals(30, resolved.talent_points)
+				assert.equals(1, resolved.selected_nodes["node_broker_stimm_combat_1"])
+				assert.equals(2 * (#stimm_layout.nodes - 1), used_points)
+				assert.is_true(recharge < 75, "Stimm Lab points must shorten the Cartel Special recharge")
+				-- The same picks a human would make give the same recharge as the engine lerp.
+				local expected_viscosity = (used_points - 1) / 29
+				assert.equals(math.ceil(15 + 60 * expected_viscosity), recharge)
 			end)
 
 			rawset(_G, "require", saved_require)
