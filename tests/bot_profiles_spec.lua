@@ -183,6 +183,42 @@ for _, class_name in ipairs({
 	EXPECTED_CURIOS_BY_CLASS[class_name] = EXPECTED_CURIOS_BY_CLASS.adamant_charge
 end
 
+-- Keys of TalentSettings.broker_stimm, transcribed from the _generate_stimm_talent calls in
+-- ../Darktide-Source-Code scripts/settings/talent/talent_settings_broker.lua:499-769 (1.13.4).
+-- broker_archetype.lua:72-90 grants the Cartel Special syringe only when the profile selects
+-- one of these; scripts/profile_talent_check.lua checks template picks against the live tree.
+local BROKER_STIMM_TALENTS = {
+	broker_stimm_celerity_1 = true,
+	broker_stimm_celerity_2 = true,
+	broker_stimm_celerity_3 = true,
+	broker_stimm_celerity_4 = true,
+	broker_stimm_celerity_5a = true,
+	broker_stimm_celerity_5b = true,
+	broker_stimm_celerity_5c = true,
+	broker_stimm_combat_1 = true,
+	broker_stimm_combat_2 = true,
+	broker_stimm_combat_3 = true,
+	broker_stimm_combat_4a = true,
+	broker_stimm_combat_5a = true,
+	broker_stimm_combat_4b = true,
+	broker_stimm_combat_5b = true,
+	broker_stimm_combat_4c = true,
+	broker_stimm_combat_5c = true,
+	broker_stimm_durability_1 = true,
+	broker_stimm_durability_2 = true,
+	broker_stimm_durability_3 = true,
+	broker_stimm_durability_4 = true,
+	broker_stimm_durability_5a = true,
+	broker_stimm_durability_5b = true,
+	broker_stimm_concentration_1 = true,
+	broker_stimm_concentration_2 = true,
+	broker_stimm_concentration_3 = true,
+	broker_stimm_concentration_4 = true,
+	broker_stimm_concentration_5a = true,
+	broker_stimm_concentration_5b = true,
+	broker_stimm_concentration_5c = true,
+}
+
 local function all_expected_curio_defs(extra)
 	local defs = extra or {}
 
@@ -526,6 +562,56 @@ describe("bot_profiles", function()
 							class_name .. " curio " .. index .. " perk " .. perk_index .. " rarity"
 						)
 					end
+				end
+			end
+		end)
+
+		it("gives every Hive Scum template a Stimm Lab talent so the bot gets the Cartel Special syringe", function()
+			local profiles = BotProfiles._get_profiles()
+			local broker_count = 0
+
+			for class_name, profile in pairs(profiles) do
+				if profile.archetype == "broker" then
+					broker_count = broker_count + 1
+					local stimm_picks = 0
+					for talent_name in pairs(profile.talents) do
+						if BROKER_STIMM_TALENTS[talent_name] then
+							stimm_picks = stimm_picks + 1
+						end
+					end
+					assert.is_true(
+						stimm_picks > 0,
+						class_name .. " selects no Stimm Lab talent, so broker_archetype.lua:72-90 grants no syringe"
+					)
+				end
+			end
+
+			assert.is_true(broker_count > 0, "expected at least one Hive Scum template")
+		end)
+
+		it("dresses every Hive Scum and Skitarius template in its own class gear", function()
+			local profiles = BotProfiles._get_profiles()
+			local outfit_owner = {}
+
+			for class_name, profile in pairs(profiles) do
+				local archetype = profile.archetype
+				if archetype == "broker" or archetype == "cryptic" then
+					local gear = {}
+					for _, slot_name in ipairs({ "slot_gear_head", "slot_gear_upperbody", "slot_gear_lowerbody" }) do
+						local item_id = profile.cosmetic_overrides[slot_name]
+						assert.is_truthy(
+							item_id and item_id:find("/" .. archetype .. "_", 1, true),
+							class_name .. " " .. slot_name .. " is not " .. archetype .. " gear: " .. tostring(item_id)
+						)
+						gear[#gear + 1] = item_id
+					end
+
+					local outfit = table.concat(gear, "|")
+					assert.is_nil(
+						outfit_owner[outfit],
+						class_name .. " wears the same outfit as " .. tostring(outfit_owner[outfit])
+					)
+					outfit_owner[outfit] = class_name
 				end
 			end
 		end)

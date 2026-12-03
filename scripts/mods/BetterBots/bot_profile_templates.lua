@@ -871,7 +871,8 @@ M.DEFAULT_PROFILE_TEMPLATES = {
 			slot_primary = "content/items/weapons/player/melee/saw_p1_m1",
 			slot_secondary = "content/items/weapons/player/ranged/dual_stubpistols_p1_m1",
 		},
-		-- Body and gear from the base-game bot_broker_fb profile.
+		-- Body from the base-game bot_broker_fb profile. Gear is the Hive Scum Iron Riders set:
+		-- Spiked Kettle Helm, Cartel Proud and Reinforced Combat Trews.
 		cosmetic_overrides = {
 			slot_body_arms = "content/items/characters/player/human/attachment_base/female_arms",
 			slot_body_eye_color = "content/items/characters/player/eye_colors/eye_color_brown_02_blind_left",
@@ -885,9 +886,9 @@ M.DEFAULT_PROFILE_TEMPLATES = {
 			slot_body_skin_color = "content/items/characters/player/skin_colors/skin_color_african_02",
 			slot_body_tattoo = "content/items/characters/player/human/body_tattoo/empty_body_tattoo",
 			slot_body_torso = "content/items/characters/player/human/gear_torso/empty_torso",
-			slot_gear_head = "content/items/characters/player/human/gear_head/empty_headgear",
-			slot_gear_lowerbody = "content/items/characters/player/human/gear_lowerbody/prisoner_lowerbody_d",
-			slot_gear_upperbody = "content/items/characters/player/human/gear_upperbody/prisoner_upperbody_d",
+			slot_gear_head = _human_item("gear_head", "broker_headgear_10_var_03"),
+			slot_gear_lowerbody = _human_item("gear_lowerbody", "broker_lowerbody_progression_d_var_03"),
+			slot_gear_upperbody = _human_item("gear_upperbody", "broker_upperbody_progression_d_var_03"),
 		},
 		bot_gestalts = {
 			melee = "linesman",
@@ -1002,7 +1003,8 @@ M.DEFAULT_PROFILE_TEMPLATES = {
 			slot_primary = "content/items/weapons/player/melee/saw_p1_m1",
 			slot_secondary = "content/items/weapons/player/ranged/needlepistol_p1_m2",
 		},
-		-- Body and gear from the base-game bot_broker_mc profile.
+		-- Body from the base-game bot_broker_mc profile. Gear is the Hive Scum Water Cartel set:
+		-- Spark Mask, Cartel Thug and Studded Combat Trews.
 		cosmetic_overrides = {
 			slot_body_arms = "content/items/characters/player/human/attachment_base/male_arms",
 			slot_body_eye_color = "content/items/characters/player/eye_colors/eye_color_brown_01_blind_left",
@@ -1016,9 +1018,9 @@ M.DEFAULT_PROFILE_TEMPLATES = {
 			slot_body_skin_color = "content/items/characters/player/skin_colors/skin_color_hispanic_01",
 			slot_body_tattoo = "content/items/characters/player/human/body_tattoo/body_tattoo_10",
 			slot_body_torso = "content/items/characters/player/human/gear_torso/empty_torso",
-			slot_gear_head = "content/items/characters/player/human/gear_head/empty_headgear",
-			slot_gear_lowerbody = "content/items/characters/player/human/gear_lowerbody/prisoner_lowerbody_c",
-			slot_gear_upperbody = "content/items/characters/player/human/gear_upperbody/prisoner_upperbody_c",
+			slot_gear_head = _human_item("gear_head", "broker_headgear_09_var_04"),
+			slot_gear_lowerbody = _human_item("gear_lowerbody", "broker_lowerbody_progression_c_var_04"),
+			slot_gear_upperbody = _human_item("gear_upperbody", "broker_upperbody_progression_c_var_04"),
 		},
 		bot_gestalts = {
 			melee = "linesman",
@@ -1135,9 +1137,9 @@ M.DEFAULT_PROFILE_TEMPLATES = {
 			slot_primary = "content/items/weapons/player/melee/powermaul_p3_m1",
 			slot_secondary = "content/items/weapons/player/ranged/arc_rifle_p1_m1",
 		},
-		-- Body, gear and servo skull from the base-game bot_cryptic_a profile (the base-game cryptic
-		-- bots differ only in voice). The skull's nameplate reads profile.companion.name
-		-- (world_marker_template_nameplate_companion.lua:155), and dialogue applies the
+		-- Body from the base-game bot_cryptic_a profile. Gear is the Skitarius Ryza set: Vanguard Helm,
+		-- Omicron Carapace and Undersuit, Voltaic Pack, VX-754 Alpha skull. The skull's nameplate reads
+		-- profile.companion.name (world_marker_template_nameplate_companion.lua:155), and dialogue applies the
 		-- voice_effects filter to cryptic voices (dialogue_extension.lua:185-186, 312-318).
 		companion = { name = "Theta-3" },
 		voice_effects = {
@@ -1165,15 +1167,15 @@ M.DEFAULT_PROFILE_TEMPLATES = {
 			slot_body_skin_discoloration = _player_item("metal_oxidation_level", "cryptic_metal_oxidation_level_01"),
 			slot_body_tattoo = "content/items/characters/player/human/body_tattoo/empty_body_tattoo",
 			slot_body_torso = "content/items/characters/player/human/gear_torso/empty_torso",
-			slot_companion_gear_full = _servo_skull_item("gear_full", "cryptic_servo_skull_deluxe_var_01"),
-			slot_gear_extra_cosmetic = "content/items/characters/player/human/backpacks/cryptic_backpack_d_var_01",
-			slot_gear_head = "content/items/characters/player/human/gear_head/cryptic_headgear_01_var_01",
-			slot_gear_lowerbody = "content/items/characters/player/human/gear_lowerbody/cryptic_lowerbody_a_var_01",
+			slot_companion_gear_full = _servo_skull_item("gear_full", "cryptic_servo_skull_scanning_var_02"),
+			slot_gear_extra_cosmetic = _human_item("backpacks", "cryptic_backpack_b_var_01"),
+			slot_gear_head = _human_item("gear_head", "cryptic_headgear_06_var_02"),
+			slot_gear_lowerbody = _human_item("gear_lowerbody", "cryptic_lowerbody_c_var_02"),
 			slot_gear_material_override_decal = _human_item(
 				"gear_material_override_decal",
 				"empty_material_override_decal"
 			),
-			slot_gear_upperbody = "content/items/characters/player/human/gear_upperbody/cryptic_upperbody_a_var_01",
+			slot_gear_upperbody = _human_item("gear_upperbody", "cryptic_upperbody_c_var_02"),
 		},
 		bot_gestalts = {
 			melee = "linesman",
@@ -1276,8 +1278,9 @@ M.DEFAULT_PROFILE_TEMPLATES = {
 			slot_primary = "content/items/weapons/player/melee/transonic_sword_transonic_knife_p1_m1",
 			slot_secondary = "content/items/weapons/player/ranged/phosphor_pistol_p1_m1",
 		},
-		-- Body, gear and servo skull from the base-game bot_cryptic_a profile (the base-game cryptic
-		-- bots differ only in voice). The skull's nameplate reads profile.companion.name
+		-- Body from the base-game bot_cryptic_a profile with red lenses and iron/copper plating. Gear is the
+		-- Skitarius Mars set: Alpha Primus Helm, Omega Carapace and Undersuit, Vanguard Pack Alpha, Dorian GH-9
+		-- skull. The skull's nameplate reads profile.companion.name
 		-- (world_marker_template_nameplate_companion.lua:155), and dialogue applies the
 		-- voice_effects filter to cryptic voices (dialogue_extension.lua:185-186, 312-318).
 		companion = { name = "Sigma-12" },
@@ -1288,8 +1291,8 @@ M.DEFAULT_PROFILE_TEMPLATES = {
 		},
 		cosmetic_overrides = {
 			slot_body_arms = "content/items/characters/player/human/cryptic_base_arms/base_arms_01",
-			slot_body_eye_color = "content/items/characters/player/lens_primary_colors/lens_primary_color_blue_01",
-			slot_body_eye_color_secondary = "content/items/characters/player/lens_secondary_colors/lens_secondary_color_blue_01",
+			slot_body_eye_color = _player_item("lens_primary_colors", "lens_primary_color_red_01"),
+			slot_body_eye_color_secondary = _player_item("lens_secondary_colors", "lens_secondary_color_red_01"),
 			slot_body_face = "content/items/characters/player/human/faces/empty_face",
 			slot_body_face_hair = "content/items/characters/player/human/face_hair/empty_face_hair",
 			slot_body_face_makeup = "content/items/characters/player/human/face_makeup/empty_face_makeup",
@@ -1298,23 +1301,23 @@ M.DEFAULT_PROFILE_TEMPLATES = {
 			slot_body_hair = "content/items/characters/player/human/hair/empty_hair",
 			slot_body_hair_color = "content/items/characters/player/hair_colors/hair_color_empty",
 			slot_body_legs = "content/items/characters/player/human/cryptic_base_legs/base_legs_01",
-			slot_body_skin_color = "content/items/characters/player/metal_primary_colors/cryptic_metal_primary_color_steel_01",
+			slot_body_skin_color = _player_item("metal_primary_colors", "cryptic_metal_primary_color_iron_01"),
 			slot_body_skin_color_secondary = _player_item(
 				"metal_secondary_colors",
-				"cryptic_metal_secondary_color_brass_01"
+				"cryptic_metal_secondary_color_copper_01"
 			),
-			slot_body_skin_discoloration = _player_item("metal_oxidation_level", "cryptic_metal_oxidation_level_01"),
+			slot_body_skin_discoloration = _player_item("metal_oxidation_level", "cryptic_metal_oxidation_level_02"),
 			slot_body_tattoo = "content/items/characters/player/human/body_tattoo/empty_body_tattoo",
 			slot_body_torso = "content/items/characters/player/human/gear_torso/empty_torso",
-			slot_companion_gear_full = _servo_skull_item("gear_full", "cryptic_servo_skull_deluxe_var_01"),
-			slot_gear_extra_cosmetic = "content/items/characters/player/human/backpacks/cryptic_backpack_d_var_01",
-			slot_gear_head = "content/items/characters/player/human/gear_head/cryptic_headgear_01_var_01",
-			slot_gear_lowerbody = "content/items/characters/player/human/gear_lowerbody/cryptic_lowerbody_a_var_01",
+			slot_companion_gear_full = _servo_skull_item("gear_full", "cryptic_servo_skull_scanning_var_03"),
+			slot_gear_extra_cosmetic = _human_item("backpacks", "cryptic_backpack_f_var_01"),
+			slot_gear_head = _human_item("gear_head", "cryptic_headgear_04_var_01"),
+			slot_gear_lowerbody = _human_item("gear_lowerbody", "cryptic_lowerbody_d_var_01"),
 			slot_gear_material_override_decal = _human_item(
 				"gear_material_override_decal",
 				"empty_material_override_decal"
 			),
-			slot_gear_upperbody = "content/items/characters/player/human/gear_upperbody/cryptic_upperbody_a_var_01",
+			slot_gear_upperbody = _human_item("gear_upperbody", "cryptic_upperbody_d_var_01"),
 		},
 		bot_gestalts = {
 			melee = "linesman",
