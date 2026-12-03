@@ -77,15 +77,14 @@ end
 --   psyker_dome:    the psyker build with Telekine Dome in place of Scrier's Gaze
 --   adamant_charge: Break the Line + whistle + Execution Order + shield maul + combat shotgun
 --   adamant_drone:  Nuncio-Aquila + shock mine + Execution Order + shield maul + combat shotgun
---   broker_focus:   Enhanced Desperado + Blackout + Gunslinger + Vulture's Mark + combat knife + Infantry autogun
---   broker_rage:    Rampage + Chem Grenade + Ruffian + Adrenaline Frenzy + chainaxe + double-barrel shotgun
---   broker_stimm:   Stimm Supply + Boom Bringer + Anarchist + Adrenaline Frenzy + duelling sword + needle pistol
---   cryptic_discharge: Discharge + Arc Grenade + improved regen aura + Redline + chainsword + Infantry autogun
---   cryptic_stance:    Precision Stance + base servo skull + Ammo aura + Overload + duelling sword + galvanic rifle
---   cryptic_chordclaw: Chordclaw + Force Field + improved weapon aura + Dissector + power sword + laspistol
+--   broker_rage:    Rampage! + Chem Grenade + Anarchist + Chemical Dependency + bone saw + dual stub pistols
+--   broker_stimm:   Stimm Supply + Boom Bringer + Anarchist + Chemical Dependency + bone saw + needle pistol
+--   cryptic_discharge: Voltaic Emitter + Artificer skull + Foe-Render + Power Overload + arc maul + arc rifle
+--   cryptic_chordclaw: Chordclaw Strike + Artificer skull + Foe-Render + Redline + transonic blades + phosphor pistol
 -- Template keys are slot dropdown values; `archetype` names the class. The two
 -- Arbites builds follow hadrons-blessing builds 38 and 37, with the combat shotgun
--- in place of build 37's shotpistol. Trait and perk paths are item ids from the
+-- in place of build 37's shotpistol. The Hive Scum and Skitarius builds follow the
+-- Games Lantern builds cited in each entry. Trait and perk paths are item ids from the
 -- game's item catalog, which can differ from the trait template name (High Voltage
 -- is `damage_bonus_vs_electrocuded`); MasterItems drops unknown ids, and
 -- bot_profiles warns about each one.
@@ -863,112 +862,14 @@ M.DEFAULT_PROFILE_TEMPLATES = {
 			base_cleave_node_buff_medium_1 = 1,
 		},
 	},
-	broker_focus = {
-		archetype = "broker",
-		current_level = 30,
-		gender = "male",
-		selected_voice = "broker_male_a",
-		loadout = {
-			slot_primary = "content/items/weapons/player/melee/combatknife_p1_m1",
-			slot_secondary = "content/items/weapons/player/ranged/autogun_p1_m2",
-		},
-		-- Body and gear from the base-game bot_broker_ma profile.
-		cosmetic_overrides = {
-			slot_body_arms = "content/items/characters/player/human/attachment_base/male_arms",
-			slot_body_eye_color = "content/items/characters/player/eye_colors/eye_color_green_01",
-			slot_body_face = "content/items/characters/player/human/faces/male_caucasian_face_01",
-			slot_body_face_hair = "content/items/characters/player/human/face_hair/facial_hair_b_mustache_sideburns",
-			slot_body_face_scar = "content/items/characters/player/human/face_scars/scar_face_23",
-			slot_body_face_tattoo = "content/items/characters/player/human/face_tattoo/face_tattoo_05",
-			slot_body_hair = "content/items/characters/player/human/hair/hair_short_c_02",
-			slot_body_hair_color = "content/items/characters/player/hair_colors/hair_color_blonde_02",
-			slot_body_legs = "content/items/characters/player/human/gear_legs/empty_legs",
-			slot_body_skin_color = "content/items/characters/player/skin_colors/skin_color_caucasian_01",
-			slot_body_tattoo = "content/items/characters/player/human/body_tattoo/body_tattoo_04",
-			slot_body_torso = "content/items/characters/player/human/gear_torso/empty_torso",
-			slot_gear_head = "content/items/characters/player/human/gear_head/empty_headgear",
-			slot_gear_lowerbody = "content/items/characters/player/human/gear_lowerbody/prisoner_lowerbody_d",
-			slot_gear_upperbody = "content/items/characters/player/human/gear_upperbody/prisoner_upperbody_d",
-		},
-		bot_gestalts = {
-			melee = "linesman",
-			ranged = "killshot",
-		},
-		weapon_overrides = {
-			slot_primary = {
-				traits = {
-					_trait_override(_trait_id("combatknife_p1", "stacking_rending_on_weakspot")),
-					_trait_override(_trait_id("combatknife_p1", "bleed_on_non_weakspot_hit")),
-				},
-				perks = {
-					_perk_override(_perk_id("melee_common", "wield_increase_elite_enemy_damage")),
-					_perk_override(_perk_id("melee_common", "wield_increase_resistant_damage")),
-				},
-			},
-			slot_secondary = {
-				traits = {
-					_trait_override(_trait_id("autogun_p1", "consecutive_hits_increases_close_damage")),
-					_trait_override(_trait_id("autogun_p1", "increase_close_damage_on_close_kill")),
-				},
-				perks = {
-					_perk_override(_perk_id("ranged_common", "wield_increase_elite_enemy_damage")),
-					_perk_override(_perk_id("ranged_common", "wield_increase_resistant_damage")),
-				},
-			},
-		},
-		curios = {
-			_default_curio_entry(),
-			_default_curio_entry(),
-			_default_curio_entry(),
-		},
-		-- Gun-focused Hive Scum after hadrons-blessing build 21 (Scumlinger), with Vulture's Mark
-		-- (procs on ranged elite/special kills, broker_buff_templates.lua:3360-3386) in place of
-		-- Chemical Dependency, which stacks on on_syringe_used (broker_buff_templates.lua:3478-3497).
-		talents = {
-			-- Combat ability, blitz, aura, keystone
-			broker_ability_focus_improved = 1,
-			broker_blitz_flash_grenade_improved = 1,
-			broker_aura_gunslinger_improved = 1,
-			broker_keystone_vultures_mark_on_kill = 1,
-			-- Class talents
-			broker_passive_restore_toughness_on_close_ranged_kill = 1,
-			broker_passive_close_ranged_damage = 1,
-			broker_passive_reduced_toughness_damage_during_reload = 1,
-			broker_passive_reload_speed_on_close_kill = 1,
-			broker_passive_replenish_toughness_on_ranged_toughness_damage = 1,
-			broker_passive_stimm_cd_on_kill = 1,
-			broker_passive_stimm_increased_duration = 1,
-			broker_passive_damage_on_reload = 1,
-			broker_passive_increased_weakspot_damage = 1,
-			broker_passive_crit_grants_damage = 1,
-			broker_passive_extended_mag = 1,
-			broker_passive_low_ammo_regen = 1,
-			broker_passive_damage_vs_elites_monsters = 1,
-			broker_passive_stun_immunity_on_toughness_broken = 1,
-			broker_passive_restore_toughness_on_weakspot_kill = 1,
-			broker_passive_stamina_grants_atk_speed = 1,
-			broker_passive_dr_damage_tradeoff_on_stamina = 1,
-			broker_passive_melee_crit_instakill = 1,
-			-- Ability and keystone modifiers
-			broker_ability_focus_sub_2 = 1,
-			broker_ability_focus_sub_3 = 1,
-			broker_keystone_vultures_mark_aoe_stagger = 1,
-			broker_keystone_vultures_mark_increased_duration = 1,
-			broker_keystone_vultures_mark_dodge_on_ranged_crit = 1,
-			-- Stat nodes (names verified against broker_tree.lua)
-			base_toughness_node_buff_medium_1 = 1,
-			base_crit_chance_node_buff_low_1 = 1,
-			base_melee_damage_node_buff_medium_1 = 1,
-		},
-	},
 	broker_rage = {
 		archetype = "broker",
 		current_level = 30,
 		gender = "female",
 		selected_voice = "broker_female_b",
 		loadout = {
-			slot_primary = "content/items/weapons/player/melee/chainaxe_p1_m1",
-			slot_secondary = "content/items/weapons/player/ranged/shotgun_p2_m1",
+			slot_primary = "content/items/weapons/player/melee/saw_p1_m1",
+			slot_secondary = "content/items/weapons/player/ranged/dual_stubpistols_p1_m1",
 		},
 		-- Body and gear from the base-game bot_broker_fb profile.
 		cosmetic_overrides = {
@@ -995,68 +896,101 @@ M.DEFAULT_PROFILE_TEMPLATES = {
 		weapon_overrides = {
 			slot_primary = {
 				traits = {
-					_trait_override(_trait_id("chainaxe_p1", "increase_power_on_hit")),
-					_trait_override(_trait_id("chainaxe_p1", "armor_penetration_against_staggered")),
+					_trait_override(_trait_id("saw_p1", "chained_hits_increases_power")),
+					_trait_override(_trait_id("saw_p1", "hit_mass_consumption_reduction_on_kill")),
 				},
 				perks = {
-					_perk_override(_perk_id("melee_common", "wield_increase_elite_enemy_damage")),
-					_perk_override(_perk_id("melee_common", "wield_increase_super_armor_damage")),
+					_perk_override(_perk_id("melee_common", "wield_increase_resistant_damage")),
+					_perk_override(_perk_id("melee_common", "wield_increase_armored_damage")),
 				},
 			},
 			slot_secondary = {
 				traits = {
-					_trait_override(_trait_id("shotgun_p2", "power_bonus_on_hitting_single_enemy_with_all")),
-					_trait_override(_trait_id("shotgun_p2", "crit_chance_on_hitting_multiple_with_one_shot")),
+					_trait_override(_trait_id("dual_stubpistols_p1", "stacking_power_bonus_on_staggering_enemies")),
+					_trait_override(_trait_id("dual_stubpistols_p1", "allow_hipfire_while_sprinting")),
 				},
 				perks = {
-					_perk_override(_perk_id("ranged_common", "wield_increase_elite_enemy_damage")),
 					_perk_override(_perk_id("ranged_common", "wield_increase_armored_damage")),
+					_perk_override(_perk_id("ranged_common", "wield_increase_berserker_damage")),
 				},
 			},
 		},
 		curios = {
-			_default_curio_entry(),
-			_default_curio_entry(),
-			_default_curio_entry(),
+			_curio_entry("Gilded Inquisitorial Rosette (Reliquary)", "content/items/gadgets/defensive_gadget_10", {
+				_trait_override("content/items/traits/gadget_inate_trait/trait_inate_gadget_stamina"),
+			}, {
+				_perk_override(_perk_id("gadget_common", "trait_gadget_toughness_increase")),
+				_perk_override(_perk_id("gadget_common", "trait_gadget_revive_speed")),
+				_perk_override(_perk_id("gadget_common", "trait_gadget_stamina_regeneration")),
+			}),
+			_curio_entry("Scrap of Scripture (Reliquary)", "content/items/gadgets/defensive_gadget_8", {
+				_trait_override("content/items/traits/gadget_inate_trait/trait_inate_gadget_stamina"),
+			}, {
+				_perk_override(_perk_id("gadget_common", "trait_gadget_toughness_increase")),
+				_perk_override(_perk_id("gadget_common", "trait_gadget_revive_speed")),
+				_perk_override(_perk_id("gadget_common", "trait_gadget_dr_vs_gunners")),
+			}),
+			_curio_entry("Laurel of the Righteous (Reliquary)", "content/items/gadgets/defensive_gadget_15", {
+				_trait_override("content/items/traits/gadget_inate_trait/trait_inate_gadget_toughness"),
+			}, {
+				_perk_override(_perk_id("gadget_common", "trait_gadget_health_increase")),
+				_perk_override(_perk_id("gadget_common", "trait_gadget_revive_speed")),
+				_perk_override(_perk_id("gadget_common", "trait_gadget_dr_vs_gunners")),
+			}),
 		},
-		-- Melee Hive Scum after hadrons-blessing builds 22 and 42 (Rampage), with build 41's
-		-- chainaxe and double-barrel shotgun. Adrenaline Frenzy builds stacks from melee hits
-		-- (broker_buff_templates.lua:3630).
+		-- Games Lantern "Reginald's Melee Build (v2 update)" by Reginald, modified 2026-09-29 (1.13):
+		-- https://darktide.gameslantern.com/builds/a07c16c1-4370-4657-9f6b-33e714ca67c5/reginalds-melee-build-v2-update
+		-- Bone Saw (Decimator, Shock & Awe), Dual Stub Pistols (Pinning Fire, Run 'n' Gun), perks, curios
+		-- and Stimm Lab picks as published. Bot swaps, dodge talents a bot cannot time:
+		--   Float Like a Butterfly (crit on Perfect Block / Dodge) -> Toxic Renewal
+		--   Nimble (dodge speed and linger) -> Toxin Mania
+		--   Jittery (dodge recovery) -> Cheap Shots
+		-- Any Stimm Lab talent also grants the cartel syringe (broker_archetype.lua:72-90).
 		talents = {
 			-- Combat ability, blitz, aura, keystone
 			broker_ability_punk_rage = 1,
 			broker_blitz_tox_grenade = 1,
-			broker_coherency_melee_damage = 1,
-			broker_keystone_adrenaline_junkie = 1,
+			broker_coherency_anarchist = 1,
+			broker_keystone_chemical_dependency = 1,
 			-- Class talents
 			broker_passive_restore_toughness_on_weakspot_kill = 1,
-			broker_passive_first_target_damage = 1,
-			broker_passive_reduce_swap_time = 1,
-			broker_passive_replenish_toughness_on_ranged_toughness_damage = 1,
-			broker_passive_stimm_cd_on_kill = 1,
-			broker_passive_stimm_cleanse_on_kill = 1,
-			broker_passive_damage_vs_heavy_staggered = 1,
-			broker_passive_melee_cleave_on_melee_kill = 1,
-			broker_passive_cleave_on_cleave = 1,
-			broker_passive_dr_damage_tradeoff_on_stamina = 1,
-			broker_passive_damage_vs_elites_monsters = 1,
-			broker_passive_melee_damage_carry_over = 1,
-			broker_passive_knockback_on_taking_melee_damage = 1,
 			broker_passive_stamina_grants_atk_speed = 1,
+			broker_passive_replenish_toughness_on_ranged_toughness_damage = 1,
+			broker_passive_dr_damage_tradeoff_on_stamina = 1,
+			broker_passive_melee_cleave_on_melee_kill = 1,
+			broker_passive_stimm_cd_on_kill = 1,
+			broker_passive_increased_blitz_ammo = 1,
+			broker_passive_melee_attacks_apply_toxin = 1,
 			broker_passive_melee_crit_instakill = 1,
+			broker_passive_damage_vs_elites_monsters = 1,
+			broker_passive_stimm_cleanse_on_kill = 1,
 			broker_passive_stun_immunity_on_toughness_broken = 1,
-			broker_passive_increased_weakspot_damage = 1,
-			-- Ability and keystone modifiers
+			broker_passive_low_ammo_regen = 1,
+			broker_passive_knockback_on_taking_melee_damage = 1,
+			broker_passive_toxin_spread_on_kills = 1,
+			broker_passive_replenish_toughness_while_toxined_enemies_in_proximity = 1,
+			broker_passive_damage_after_toxined_enemies = 1,
+			broker_passive_damage_vs_heavy_staggered = 1,
+			-- Ability, blitz and keystone modifiers
+			broker_keystone_chemical_dependency_sub_1 = 1,
+			broker_keystone_chemical_dependency_sub_2 = 1,
 			broker_ability_punk_rage_sub_2 = 1,
 			broker_ability_punk_rage_sub_4 = 1,
-			broker_ability_punk_rage_sub_1 = 1,
-			broker_keystone_adrenaline_junkie_sub_3 = 1,
-			broker_keystone_adrenaline_junkie_sub_4 = 1,
-			broker_keystone_adrenaline_junkie_sub_5 = 1,
-			-- Stat nodes (names verified against broker_tree.lua)
+			-- Stat nodes
 			base_toughness_node_buff_medium_1 = 1,
-			base_melee_damage_node_buff_medium_1 = 1,
 			base_crit_chance_node_buff_low_1 = 1,
+			base_melee_damage_node_buff_medium_1 = 1,
+			base_toxin_power_boost_1 = 1,
+			-- Stimm Lab (broker_stimm_tree.lua)
+			broker_stimm_combat_1 = 1,
+			broker_stimm_combat_2 = 1,
+			broker_stimm_combat_3 = 1,
+			broker_stimm_combat_4b = 1,
+			broker_stimm_combat_5b = 1,
+			broker_stimm_concentration_1 = 1,
+			broker_stimm_concentration_2 = 1,
+			broker_stimm_concentration_3 = 1,
+			broker_stimm_celerity_1 = 1,
 		},
 	},
 	broker_stimm = {
@@ -1065,8 +999,8 @@ M.DEFAULT_PROFILE_TEMPLATES = {
 		gender = "male",
 		selected_voice = "broker_male_c",
 		loadout = {
-			slot_primary = "content/items/weapons/player/melee/combatsword_p1_m3",
-			slot_secondary = "content/items/weapons/player/ranged/needlepistol_p1_m1",
+			slot_primary = "content/items/weapons/player/melee/saw_p1_m1",
+			slot_secondary = "content/items/weapons/player/ranged/needlepistol_p1_m2",
 		},
 		-- Body and gear from the base-game bot_broker_mc profile.
 		cosmetic_overrides = {
@@ -1093,67 +1027,103 @@ M.DEFAULT_PROFILE_TEMPLATES = {
 		weapon_overrides = {
 			slot_primary = {
 				traits = {
-					_trait_override(_trait_id("combatsword_p1", "increased_melee_damage_on_multiple_hits")),
-					_trait_override(_trait_id("combatsword_p1", "staggered_targets_receive_increased_damage_debuff")),
+					_trait_override(_trait_id("saw_p1", "chained_hits_increases_power")),
+					_trait_override(_trait_id("saw_p1", "hit_mass_consumption_reduction_on_kill")),
 				},
 				perks = {
-					_perk_override(_perk_id("melee_common", "wield_increase_elite_enemy_damage")),
 					_perk_override(_perk_id("melee_common", "wield_increase_resistant_damage")),
+					_perk_override(_perk_id("melee_common", "wield_increase_armored_damage")),
 				},
 			},
 			slot_secondary = {
 				traits = {
-					_trait_override(_trait_id("needlepistol_p1", "crit_chance_on_chained_weakspot_hits")),
-					_trait_override(_trait_id("needlepistol_p1", "toughness_on_elite_kills")),
+					_trait_override(_trait_id("needlepistol_p1", "allow_hipfire_while_sprinting")),
+					_trait_override(_trait_id("needlepistol_p1", "increased_sprint_speed")),
 				},
 				perks = {
-					_perk_override(_perk_id("ranged_common", "wield_increase_elite_enemy_damage")),
+					_perk_override(_perk_id("ranged_common", "wield_increase_resistant_damage")),
 					_perk_override(_perk_id("ranged_common", "wield_increase_super_armor_damage")),
 				},
 			},
 		},
 		curios = {
-			_default_curio_entry(),
-			_default_curio_entry(),
-			_default_curio_entry(),
+			_curio_entry(BLESSED_BULLET_DISPLAY_NAME, BLESSED_BULLET_GADGET_ID, {
+				_trait_override("content/items/traits/gadget_inate_trait/trait_inate_gadget_stamina"),
+			}, {
+				_perk_override(_perk_id("gadget_common", "trait_gadget_health_increase")),
+				_perk_override(_perk_id("gadget_common", "trait_gadget_revive_speed")),
+				_perk_override(_perk_id("gadget_common", "trait_gadget_dr_vs_gunners")),
+			}),
+			_curio_entry(BLESSED_BULLET_DISPLAY_NAME, BLESSED_BULLET_GADGET_ID, {
+				_trait_override("content/items/traits/gadget_inate_trait/trait_inate_gadget_stamina"),
+			}, {
+				_perk_override(_perk_id("gadget_common", "trait_gadget_toughness_increase")),
+				_perk_override(_perk_id("gadget_common", "trait_gadget_revive_speed")),
+				_perk_override(_perk_id("gadget_common", "trait_gadget_dr_vs_gunners")),
+			}),
+			_curio_entry(BLESSED_BULLET_DISPLAY_NAME, BLESSED_BULLET_GADGET_ID, {
+				_trait_override("content/items/traits/gadget_inate_trait/trait_inate_gadget_toughness"),
+			}, {
+				_perk_override(_perk_id("gadget_common", "trait_gadget_toughness_increase")),
+				_perk_override(_perk_id("gadget_common", "trait_gadget_revive_speed")),
+				_perk_override(_perk_id("gadget_common", "trait_gadget_stamina_regeneration")),
+			}),
 		},
-		-- Support Hive Scum: Stimm Supply, Boom Bringer and the toxin cluster, with hadrons-blessing
-		-- build 24's duelling sword and needle pistol. Adrenaline Frenzy keeps the melee loop.
+		-- Games Lantern "The Chemist (v5)" by Reginald, modified 2026-09-26:
+		-- https://darktide.gameslantern.com/builds/a0aaf6c0-6b02-4472-b679-1a93866ad0a2/the-chemist-v5
+		-- Bone Saw (Decimator, Shock & Awe), Needle Pistol Mk II (Run 'n' Gun, Stripped Down), perks,
+		-- curios and Stimm Lab picks as published. Bot swaps, dodge talents a bot cannot time:
+		--   Float Like a Butterfly (crit on Perfect Block / Dodge) -> Toxic Renewal
+		--   Nimble (dodge speed and linger) -> Toxin Mania
+		--   Jittery (dodge recovery) -> Cheap Shots
+		-- The Stimm Lab picks grant the cartel syringe (broker_archetype.lua:72-90); a Stimm Supply
+		-- field spends its charge to carry those picks (proximity_broker_stimm_field.lua:87-104).
 		talents = {
 			-- Combat ability, blitz, aura, keystone
 			broker_ability_stimm_field = 1,
 			broker_blitz_missile_launcher = 1,
 			broker_coherency_anarchist = 1,
-			broker_keystone_adrenaline_junkie = 1,
+			broker_keystone_chemical_dependency = 1,
 			-- Class talents
-			broker_passive_restore_toughness_on_close_ranged_kill = 1,
-			broker_passive_stun_immunity_on_toughness_broken = 1,
+			broker_passive_restore_toughness_on_weakspot_kill = 1,
+			broker_passive_stamina_grants_atk_speed = 1,
 			broker_passive_replenish_toughness_on_ranged_toughness_damage = 1,
-			broker_passive_stimm_cd_on_kill = 1,
-			broker_passive_stimm_cleanse_on_kill = 1,
-			broker_passive_melee_attacks_apply_toxin = 1,
-			broker_passive_increased_blitz_ammo = 1,
-			broker_passive_blitz_inflicts_toxin = 1,
-			broker_passive_toxin_spread_on_kills = 1,
-			broker_passive_damage_after_toxined_enemies = 1,
-			broker_passive_replenish_toughness_while_toxined_enemies_in_proximity = 1,
-			broker_passive_damage_vs_heavy_staggered = 1,
-			broker_passive_melee_cleave_on_melee_kill = 1,
-			broker_passive_cleave_on_cleave = 1,
-			broker_passive_damage_vs_elites_monsters = 1,
 			broker_passive_dr_damage_tradeoff_on_stamina = 1,
-			broker_passive_knockback_on_taking_melee_damage = 1,
+			broker_passive_melee_cleave_on_melee_kill = 1,
+			broker_passive_stimm_cd_on_kill = 1,
+			broker_passive_increased_blitz_ammo = 1,
+			broker_passive_melee_attacks_apply_toxin = 1,
+			broker_passive_melee_crit_instakill = 1,
+			broker_passive_damage_vs_elites_monsters = 1,
+			broker_passive_stimm_cleanse_on_kill = 1,
+			broker_passive_stun_immunity_on_toughness_broken = 1,
+			broker_passive_low_ammo_regen = 1,
 			broker_passive_toxin_infected_enemies_take_increased_damage = 1,
-			-- Ability and keystone modifiers
+			broker_passive_toxin_spread_on_kills = 1,
+			broker_passive_replenish_toughness_while_toxined_enemies_in_proximity = 1,
+			broker_passive_damage_after_toxined_enemies = 1,
+			broker_passive_damage_vs_heavy_staggered = 1,
+			-- Ability, blitz and keystone modifiers
+			broker_keystone_chemical_dependency_sub_1 = 1,
+			broker_keystone_chemical_dependency_sub_2 = 1,
 			broker_ability_stimm_field_sub_1 = 1,
 			broker_ability_stimm_field_sub_2 = 1,
-			broker_keystone_adrenaline_junkie_sub_3 = 1,
-			broker_keystone_adrenaline_junkie_sub_4 = 1,
-			broker_keystone_adrenaline_junkie_sub_5 = 1,
-			-- Stat nodes (names verified against broker_tree.lua)
+			-- Stat nodes
 			base_toughness_node_buff_medium_1 = 1,
-			base_toxin_power_boost_1 = 1,
+			base_crit_chance_node_buff_low_1 = 1,
 			base_melee_damage_node_buff_medium_1 = 1,
+			base_toxin_power_boost_1 = 1,
+			-- Stimm Lab (broker_stimm_tree.lua)
+			broker_stimm_combat_1 = 1,
+			broker_stimm_combat_2 = 1,
+			broker_stimm_combat_3 = 1,
+			broker_stimm_combat_4b = 1,
+			broker_stimm_combat_5b = 1,
+			broker_stimm_concentration_1 = 1,
+			broker_stimm_concentration_2 = 1,
+			broker_stimm_concentration_3 = 1,
+			broker_stimm_celerity_1 = 1,
+			broker_stimm_celerity_2 = 1,
 		},
 	},
 	cryptic_discharge = {
@@ -1162,8 +1132,8 @@ M.DEFAULT_PROFILE_TEMPLATES = {
 		gender = "male",
 		selected_voice = "cryptic_a",
 		loadout = {
-			slot_primary = "content/items/weapons/player/melee/chainsword_p1_m1",
-			slot_secondary = "content/items/weapons/player/ranged/autogun_p1_m1",
+			slot_primary = "content/items/weapons/player/melee/powermaul_p3_m1",
+			slot_secondary = "content/items/weapons/player/ranged/arc_rifle_p1_m1",
 		},
 		-- Body, gear and servo skull from the base-game bot_cryptic_a profile (the base-game cryptic
 		-- bots differ only in voice). The skull's nameplate reads profile.companion.name
@@ -1212,187 +1182,89 @@ M.DEFAULT_PROFILE_TEMPLATES = {
 		weapon_overrides = {
 			slot_primary = {
 				traits = {
-					_trait_override(_trait_id("chainsword_p1", "increased_melee_damage_on_multiple_hits")),
-					_trait_override(_trait_id("chainsword_p1", "chained_hits_increases_crit_chance")),
+					_trait_override(_trait_id("powermaul_p3", "enhanced_arc_jumps_angle")),
+					_trait_override(_trait_id("powermaul_p3", "damage_vs_stagger")),
 				},
 				perks = {
-					_perk_override(_perk_id("melee_common", "wield_increase_elite_enemy_damage")),
-					_perk_override(_perk_id("melee_common", "wield_increase_resistant_damage")),
+					_perk_override(_perk_id("melee_common", "wield_increase_super_armor_damage")),
+					_perk_override(_perk_id("melee_common", "wield_increase_berserker_damage")),
 				},
 			},
 			slot_secondary = {
 				traits = {
-					_trait_override(_trait_id("autogun_p1", "followup_shots_ranged_damage")),
-					_trait_override(_trait_id("autogun_p1", "increase_power_on_close_kill")),
+					_trait_override(_trait_id("arc_rifle_p1", "enhanced_arc_jumps_angle")),
+					_trait_override(_trait_id("arc_rifle_p1", "consecutive_hits_increases_close_damage")),
 				},
 				perks = {
-					_perk_override(_perk_id("ranged_common", "wield_increase_elite_enemy_damage")),
-					_perk_override(_perk_id("ranged_common", "wield_increase_resistant_damage")),
-				},
-			},
-		},
-		curios = {
-			_default_curio_entry(),
-			_default_curio_entry(),
-			_default_curio_entry(),
-		},
-		-- Close-range Skitarii: Discharge with its toughness, attack-speed and arc modifiers,
-		-- Arc Grenade and the Redline electrocution cluster. Arc Grenade disables the servo
-		-- skull (cryptic_talents.lua:920-961).
-		talents = {
-			-- Combat ability, blitz, aura, keystone
-			cryptic_discharge = 1,
-			cryptic_grenade_ability_arc_grenade = 1,
-			cryptic_coherency_regen_aura_improved = 1,
-			cryptic_redline = 1,
-			-- Class talents
-			cryptic_toughness_per_charge = 1,
-			cryptic_stun_dr_power = 1,
-			cryptic_afflicted_increased_damage = 1,
-			cryptic_damage_vs_electrocuted_scaling_on_charge = 1,
-			cryptic_electrocution_applies_brittleness = 1,
-			cryptic_crits_grant_tdr = 1,
-			cryptic_specials_marking = 1,
-			cryptic_strength_on_charge_gain = 1,
-			cryptic_ally_coherency_defenses = 1,
-			cryptic_electrocution_toughness = 1,
-			cryptic_electrocution_defense = 1,
-			cryptic_toughness_on_damage_taken = 1,
-			cryptic_melee_crits_electrocute_first = 1,
-			cryptic_tdr_based_on_charge = 1,
-			cryptic_revive_speed_and_dr = 1,
-			cryptic_multi_hits_restore_toughness = 1,
-			-- Ability and keystone modifiers
-			cryptic_discharge_toughness = 1,
-			cryptic_discharge_generates_arcs = 1,
-			cryptic_discharge_attack_speed_increase = 1,
-			cryptic_redline_strength = 1,
-			cryptic_redline_rending = 1,
-			cryptic_redline_extra_max_stacks = 1,
-			cryptic_redline_toughness = 1,
-			cryptic_arc_grenades_brittleness = 1,
-			cryptic_multi_hits_grant_power = 1,
-			cryptic_increased_passive_cooldown_regen = 1,
-		},
-	},
-	cryptic_stance = {
-		archetype = "cryptic",
-		current_level = 30,
-		gender = "male",
-		selected_voice = "cryptic_b",
-		loadout = {
-			slot_primary = "content/items/weapons/player/melee/combatsword_p1_m1",
-			slot_secondary = "content/items/weapons/player/ranged/galvanic_rifle_p1_m1",
-		},
-		-- Body, gear and servo skull from the base-game bot_cryptic_a profile (the base-game cryptic
-		-- bots differ only in voice). The skull's nameplate reads profile.companion.name
-		-- (world_marker_template_nameplate_companion.lua:155), and dialogue applies the
-		-- voice_effects filter to cryptic voices (dialogue_extension.lua:185-186, 312-318).
-		companion = { name = "Kappa-9" },
-		voice_effects = {
-			vox_effect_01 = 70,
-			vox_effect_02 = 25,
-			vox_effect_03 = 50,
-		},
-		cosmetic_overrides = {
-			slot_body_arms = "content/items/characters/player/human/cryptic_base_arms/base_arms_01",
-			slot_body_eye_color = "content/items/characters/player/lens_primary_colors/lens_primary_color_blue_01",
-			slot_body_eye_color_secondary = "content/items/characters/player/lens_secondary_colors/lens_secondary_color_blue_01",
-			slot_body_face = "content/items/characters/player/human/faces/empty_face",
-			slot_body_face_hair = "content/items/characters/player/human/face_hair/empty_face_hair",
-			slot_body_face_makeup = "content/items/characters/player/human/face_makeup/empty_face_makeup",
-			slot_body_face_scar = "content/items/characters/player/human/face_scars/empty_face_scar",
-			slot_body_face_tattoo = "content/items/characters/player/human/face_tattoo/empty_face_tattoo",
-			slot_body_hair = "content/items/characters/player/human/hair/empty_hair",
-			slot_body_hair_color = "content/items/characters/player/hair_colors/hair_color_empty",
-			slot_body_legs = "content/items/characters/player/human/cryptic_base_legs/base_legs_01",
-			slot_body_skin_color = "content/items/characters/player/metal_primary_colors/cryptic_metal_primary_color_steel_01",
-			slot_body_skin_color_secondary = _player_item(
-				"metal_secondary_colors",
-				"cryptic_metal_secondary_color_brass_01"
-			),
-			slot_body_skin_discoloration = _player_item("metal_oxidation_level", "cryptic_metal_oxidation_level_01"),
-			slot_body_tattoo = "content/items/characters/player/human/body_tattoo/empty_body_tattoo",
-			slot_body_torso = "content/items/characters/player/human/gear_torso/empty_torso",
-			slot_companion_gear_full = _servo_skull_item("gear_full", "cryptic_servo_skull_deluxe_var_01"),
-			slot_gear_extra_cosmetic = "content/items/characters/player/human/backpacks/cryptic_backpack_d_var_01",
-			slot_gear_head = "content/items/characters/player/human/gear_head/cryptic_headgear_01_var_01",
-			slot_gear_lowerbody = "content/items/characters/player/human/gear_lowerbody/cryptic_lowerbody_a_var_01",
-			slot_gear_material_override_decal = _human_item(
-				"gear_material_override_decal",
-				"empty_material_override_decal"
-			),
-			slot_gear_upperbody = "content/items/characters/player/human/gear_upperbody/cryptic_upperbody_a_var_01",
-		},
-		bot_gestalts = {
-			melee = "linesman",
-			ranged = "killshot",
-		},
-		weapon_overrides = {
-			slot_primary = {
-				traits = {
-					_trait_override(_trait_id("combatsword_p1", "increased_melee_damage_on_multiple_hits")),
-					_trait_override(_trait_id("combatsword_p1", "chained_hits_increases_cleave")),
-				},
-				perks = {
-					_perk_override(_perk_id("melee_common", "wield_increase_elite_enemy_damage")),
-					_perk_override(_perk_id("melee_common", "wield_increase_resistant_damage")),
-				},
-			},
-			slot_secondary = {
-				traits = {
-					_trait_override(_trait_id("galvanic_rifle_p1", "stacking_crit_chance_on_weakspot")),
-					_trait_override(_trait_id("galvanic_rifle_p1", "power_bonus_on_chained_weakspot_hits")),
-				},
-				perks = {
-					_perk_override(_perk_id("ranged_common", "wield_increase_elite_enemy_damage")),
+					_perk_override(_perk_id("ranged_common", "wield_increase_super_armor_damage")),
 					_perk_override(_perk_id("ranged_common", "wield_increase_armored_damage")),
 				},
 			},
 		},
 		curios = {
-			_default_curio_entry(),
-			_default_curio_entry(),
-			_default_curio_entry(),
+			_curio_entry(BLESSED_BULLET_DISPLAY_NAME, BLESSED_BULLET_GADGET_ID, {
+				_trait_override("content/items/traits/gadget_inate_trait/trait_inate_gadget_toughness"),
+			}, {
+				_perk_override(_perk_id("gadget_common", "trait_gadget_toughness_increase")),
+				_perk_override(_perk_id("gadget_common", "trait_gadget_cooldown")),
+				_perk_override(_perk_id("gadget_common", "trait_gadget_stamina_regeneration")),
+			}),
+			_curio_entry(BLESSED_BULLET_DISPLAY_NAME, BLESSED_BULLET_GADGET_ID, {
+				_trait_override("content/items/traits/gadget_inate_trait/trait_inate_gadget_toughness"),
+			}, {
+				_perk_override(_perk_id("gadget_common", "trait_gadget_toughness_increase")),
+				_perk_override(_perk_id("gadget_common", "trait_gadget_cooldown")),
+				_perk_override(_perk_id("gadget_common", "trait_gadget_stamina_regeneration")),
+			}),
+			_curio_entry(BLESSED_BULLET_DISPLAY_NAME, BLESSED_BULLET_GADGET_ID, {
+				_trait_override("content/items/traits/gadget_inate_trait/trait_inate_gadget_toughness"),
+			}, {
+				_perk_override(_perk_id("gadget_common", "trait_gadget_toughness_increase")),
+				_perk_override(_perk_id("gadget_common", "trait_gadget_cooldown")),
+				_perk_override(_perk_id("gadget_common", "trait_gadget_stamina_regeneration")),
+			}),
 		},
-		-- Ranged Skitarii: Precision Stance, Ammo aura and the Overload keystone, with the galvanic
-		-- rifle the base-game cryptic bots carry (ingame_bot_profiles.lua:1194). No blitz node, so
-		-- the base servo skull order applies (cryptic_archetype.lua:55-70) and the skull spawns
-		-- (spawn_companions_from_talent.lua:16).
+		-- Games Lantern "META Voltaic Mauler" by Wolfnacht, modified 2026-09-30 (1.13):
+		-- https://darktide.gameslantern.com/builds/a2118fdf-ca77-4118-b1da-50a382e9c59f/meta-voltaic-mauler
+		-- Arc Maul (Enhanced Voltaic Arcs, Execution), Arc Rifle (Enhanced Voltaic Arcs, Dumdum), perks
+		-- and curios as published. Bot swaps, weakspot talents (bots only aim at weakspots for a few breeds):
+		--   Sureshot Cogitator Sync (weakspot damage) -> Weakness Analysis Doctrine
+		--   Reactor Coil Recharge (weakspot kills) -> Binary Ballistics Protocol, which also links the
+		--   start node to the Ammo-Cell Augury / Power Overload branch that Reactor Coil Recharge linked.
 		talents = {
-			-- Combat ability, aura, keystone (blitz: base servo skull order)
-			cryptic_precision_stance = 1,
-			cryptic_ammo_aura = 1,
+			-- Combat ability, blitz, aura, keystone
+			cryptic_discharge = 1,
+			cryptic_servo_skull_improved = 1,
+			cryptic_aura_weapon_improved = 1,
 			cryptic_overload_keystone = 1,
 			-- Class talents
-			cryptic_elite_kills_toughness = 1,
-			cryptic_ranged_kills_tdr = 1,
-			cryptic_ammo_reserve = 1,
-			cryptic_elite_kills_damage = 1,
-			cryptic_passive_ammo_replenishment = 1,
-			cryptic_ranged_vs_bfg = 1,
-			cryptic_ranged_stacking_toughness = 1,
-			cryptic_hybrid_damage = 1,
-			cryptic_stacking_ranged_damage = 1,
-			cryptic_auto_reload = 1,
-			cryptic_damage_on_ability = 1,
-			cryptic_no_braced_movement_penalty = 1,
-			cryptic_weakspot_kills_restore_toughness = 1,
-			cryptic_weakspot_damage = 1,
 			cryptic_crits_grant_tdr = 1,
+			cryptic_electrocution_toughness = 1,
+			cryptic_stacking_tdr = 1,
+			cryptic_damage_vs_electrocuted_scaling_on_charge = 1,
+			cryptic_toughness_per_charge = 1,
+			cryptic_hybrid_damage = 1,
+			cryptic_melee_attacks_give_melee_attack_speed = 1,
+			cryptic_auto_reload = 1,
+			cryptic_electrocution_applies_brittleness = 1,
+			cryptic_ammo_reserve = 1,
+			cryptic_stacking_melee_damage = 1,
+			cryptic_stun_dr_power = 1,
+			cryptic_damage_on_ability = 1,
+			cryptic_weakspot_kills_restore_toughness = 1,
 			cryptic_tdr_based_on_charge = 1,
-			cryptic_crit_chance_based_on_charge = 1,
-			-- Ability and keystone modifiers
-			cryptic_precision_stance_toughness_suppression = 1,
-			cryptic_precision_stance_fire_rate_increased = 1,
-			cryptic_precision_stance_damage_on_elite_kill = 1,
-			cryptic_precision_stance_crit_cleave = 1,
-			cryptic_overload_keystone_bigger_explosion = 1,
-			cryptic_overload_keystone_toughness_stamina = 1,
+			cryptic_ranged_stacking_toughness = 1,
+			cryptic_strength_on_charge_gain = 1,
+			cryptic_ranged_kills_tdr = 1,
+			cryptic_elite_kills_toughness = 1,
+			cryptic_afflicted_increased_damage = 1,
+			-- Ability, blitz and keystone modifiers
 			cryptic_overload_keystone_permastack = 1,
-			cryptic_overload_keystone_abilities = 1,
+			cryptic_discharge_attack_speed_increase = 1,
+			cryptic_discharge_toughness = 1,
 			cryptic_increased_passive_cooldown_regen = 1,
-			cryptic_weakspot_kills_grant_power = 1,
+			cryptic_servo_skull_inject_ally = 1,
+			cryptic_overload_keystone_abilities = 1,
 		},
 	},
 	cryptic_chordclaw = {
@@ -1401,8 +1273,8 @@ M.DEFAULT_PROFILE_TEMPLATES = {
 		gender = "male",
 		selected_voice = "cryptic_c",
 		loadout = {
-			slot_primary = "content/items/weapons/player/melee/powersword_p3_m1",
-			slot_secondary = "content/items/weapons/player/ranged/laspistol_p1_m1",
+			slot_primary = "content/items/weapons/player/melee/transonic_sword_transonic_knife_p1_m1",
+			slot_secondary = "content/items/weapons/player/ranged/phosphor_pistol_p1_m1",
 		},
 		-- Body, gear and servo skull from the base-game bot_cryptic_a profile (the base-game cryptic
 		-- bots differ only in voice). The skull's nameplate reads profile.companion.name
@@ -1451,67 +1323,96 @@ M.DEFAULT_PROFILE_TEMPLATES = {
 		weapon_overrides = {
 			slot_primary = {
 				traits = {
-					_trait_override(_trait_id("powersword_p3", "elite_kills_grants_stackable_power")),
-					_trait_override(_trait_id("powersword_p3", "infinite_melee_cleave_on_crit")),
+					_trait_override(
+						_trait_id("transonic_sword_transonic_knife_p1", "chained_hits_increases_crit_chance")
+					),
+					_trait_override(
+						_trait_id("transonic_sword_transonic_knife_p1", "elite_kills_grants_stackable_power")
+					),
 				},
 				perks = {
-					_perk_override(_perk_id("melee_common", "wield_increase_elite_enemy_damage")),
 					_perk_override(_perk_id("melee_common", "wield_increase_super_armor_damage")),
+					_perk_override(_perk_id("melee_common", "wield_increase_resistant_damage")),
 				},
 			},
 			slot_secondary = {
 				traits = {
-					_trait_override(_trait_id("laspistol_p1", "consecutive_hits_increases_close_damage")),
-					_trait_override(_trait_id("laspistol_p1", "crit_chance_on_chained_weakspot_hits")),
+					_trait_override(_trait_id("phosphor_pistol_p1", "burninating_on_crit")),
+					_trait_override(_trait_id("phosphor_pistol_p1", "crit_chance_based_on_ammo_left")),
 				},
 				perks = {
-					_perk_override(_perk_id("ranged_common", "wield_increase_elite_enemy_damage")),
+					_perk_override(_perk_id("ranged_common", "wield_increase_armored_damage")),
 					_perk_override(_perk_id("ranged_common", "wield_increase_resistant_damage")),
 				},
 			},
 		},
 		curios = {
-			_default_curio_entry(),
-			_default_curio_entry(),
-			_default_curio_entry(),
+			_curio_entry(BLESSED_BULLET_DISPLAY_NAME, BLESSED_BULLET_GADGET_ID, {
+				_trait_override("content/items/traits/gadget_inate_trait/trait_inate_gadget_toughness"),
+			}, {
+				_perk_override(_perk_id("gadget_common", "trait_gadget_health_increase")),
+				_perk_override(_perk_id("gadget_common", "trait_gadget_dr_vs_gunners")),
+				_perk_override(_perk_id("gadget_common", "trait_gadget_revive_speed")),
+			}),
+			_curio_entry(BLESSED_BULLET_DISPLAY_NAME, BLESSED_BULLET_GADGET_ID, {
+				_trait_override("content/items/traits/gadget_inate_trait/trait_inate_gadget_toughness"),
+			}, {
+				_perk_override(_perk_id("gadget_common", "trait_gadget_cooldown")),
+				_perk_override(_perk_id("gadget_common", "trait_gadget_dr_vs_gunners")),
+				_perk_override(_perk_id("gadget_common", "trait_gadget_revive_speed")),
+			}),
+			_curio_entry(BLESSED_BULLET_DISPLAY_NAME, BLESSED_BULLET_GADGET_ID, {
+				_trait_override("content/items/traits/gadget_inate_trait/trait_inate_gadget_stamina"),
+			}, {
+				_perk_override(_perk_id("gadget_common", "trait_gadget_stamina_regeneration")),
+				_perk_override(_perk_id("gadget_common", "trait_gadget_cooldown")),
+				_perk_override(_perk_id("gadget_common", "trait_gadget_revive_speed")),
+			}),
 		},
-		-- Melee Skitarii: Chordclaw, Force Field, the weapon aura and the Dissector keystone, with
-		-- the power sword the base-game cryptic bots carry (ingame_bot_profiles.lua:1193). Force Field
-		-- disables the servo skull (cryptic_talents.lua:780-831).
+		-- Games Lantern "The Alpha Primus (v5)" by Reginald, modified 2026-09-29 (1.13):
+		-- https://darktide.gameslantern.com/builds/a212115b-2592-4d29-917b-1e9354aeaef9/the-alpha-primus-v5
+		-- Paired Transonic Blades, Phosphor Blast Pistol, perks and curios as published. Bot swaps follow
+		-- Wolfnacht's CHUDCLAW (modified 2026-10-18), the same skeleton without dodge, aim and skull orders:
+		-- https://darktide.gameslantern.com/builds/a211a234-8612-430d-b331-3c4cf03b0e8b/chudclaw
+		--   Riposte (crit on Dodge) -> Superiority; Shred kept
+		--   Man-Stopper + Surgical (crit while aiming) -> Infernus + Crucian Roulette
+		--   Noospheric Command (manual skull attack orders) -> Surge-Extension
+		--   Sureshot Cogitator Sync (weakspot damage) -> Weakness Analysis Doctrine
+		--   Reactor Coil Recharge (weakspot kills) -> Shockline Breach Protocol
 		talents = {
 			-- Combat ability, blitz, aura, keystone
 			cryptic_chordclaw = 1,
-			cryptic_grenade_ability_force_field = 1,
+			cryptic_servo_skull_improved = 1,
 			cryptic_aura_weapon_improved = 1,
-			cryptic_dissector = 1,
+			cryptic_redline = 1,
 			-- Class talents
 			cryptic_crits_grant_tdr = 1,
-			cryptic_crit_chance_based_on_charge = 1,
-			cryptic_disabled_allies_defense = 1,
-			cryptic_coherency_toughness_on_ability = 1,
-			cryptic_weakspot_kills_restore_toughness = 1,
+			cryptic_stamina_increases_damage = 1,
 			cryptic_stacking_tdr = 1,
-			cryptic_stacking_melee_damage = 1,
-			cryptic_melee_attacks_give_melee_attack_speed = 1,
-			cryptic_dr_on_toughness_break = 1,
-			cryptic_toughness_replenishment_on_kill_bonus = 1,
+			cryptic_toughness_per_charge = 1,
+			cryptic_crit_chance_based_on_charge = 1,
 			cryptic_better_heavies = 1,
-			cryptic_cleave_and_impact = 1,
-			cryptic_weakspot_damage = 1,
+			cryptic_melee_attacks_give_melee_attack_speed = 1,
+			cryptic_melee_crits_electrocute_first = 1,
+			cryptic_coherency_toughness_on_ability = 1,
+			cryptic_stacking_melee_damage = 1,
+			cryptic_stun_dr_power = 1,
+			cryptic_weakspot_kills_restore_toughness = 1,
 			cryptic_tdr_based_on_charge = 1,
-			cryptic_multi_hits_restore_toughness = 1,
-			cryptic_stun_suppression_immune = 1,
-			cryptic_specials_marking = 1,
-			-- Ability and keystone modifiers
-			cryptic_chordclaw_capacitance_restoration = 1,
+			cryptic_ally_coherency_defenses = 1,
+			cryptic_strength_on_charge_gain = 1,
+			cryptic_afflicted_increased_damage = 1,
+			cryptic_pushing_grants_cleave = 1,
+			-- Ability, blitz and keystone modifiers
+			cryptic_flamethrower = 1,
 			cryptic_chordclaw_horizontal_swipe = 1,
-			cryptic_force_field_duration_increase = 1,
-			cryptic_force_field_capacitance_restore = 1,
-			cryptic_dissector_crit_attack_speed = 1,
-			cryptic_dissector_power = 1,
-			cryptic_dissector_ability_stacks = 1,
-			cryptic_dissector_max_stacks = 1,
+			cryptic_redline_strength = 1,
+			cryptic_redline_extra_max_stacks = 1,
 			cryptic_crits_grant_power = 1,
+			cryptic_increased_passive_cooldown_regen = 1,
+			cryptic_servo_skull_inject_ally = 1,
+			cryptic_chordclaw_consecutive_bonus = 1,
+			cryptic_redline_toughness = 1,
 		},
 	},
 }

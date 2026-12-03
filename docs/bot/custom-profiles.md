@@ -29,9 +29,9 @@ make profile-authoring-reference
 
 1. Open `scripts/mods/BetterBots/bot_profile_templates.lua`.
 2. Pick an entry under `M.DEFAULT_PROFILE_TEMPLATES`. Entries are keyed by their slot dropdown value (`veteran`,
-   `zealot`, `psyker`, `psyker_dome`, `ogryn`, `adamant_charge`, `adamant_drone`, `broker_focus`, `broker_rage`,
-   `broker_stimm`, `cryptic_discharge`, `cryptic_stance`, `cryptic_chordclaw`); `archetype` names the class. A new
-   entry also needs an option in `BetterBots_data.lua` and a label in `BetterBots_localization.lua`.
+   `zealot`, `psyker`, `psyker_dome`, `ogryn`, `adamant_charge`, `adamant_drone`, `broker_rage`, `broker_stimm`,
+   `cryptic_discharge`, `cryptic_chordclaw`); `archetype` names the class. A new entry also needs an option in
+   `BetterBots_data.lua` and a label in `BetterBots_localization.lua`.
 3. Change only one part at a time: weapons, weapon overrides, or talents.
 4. Copy exact paths and keys from `docs/bot/profile-authoring-reference.md`.
 5. If you are editing from a source checkout, run the local checks before launching. `make patch-check` fails when a

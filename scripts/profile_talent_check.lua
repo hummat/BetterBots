@@ -59,37 +59,14 @@ local function sorted_keys(map)
 	return keys
 end
 
--- Checks one template's talents against its archetype's main tree: every name must
--- be a node, the nodes must connect to the start node through chosen parents, at most
--- one node per exclusive group, and the costs must fit the tree's talent_points.
--- Names found only in the specialization layout (Hive Scum stimm tree) are accepted
--- and left out of the main-tree budget.
-function M.check_template(name, talents, layout, specialization_layout)
-	local errors = {}
-	local node_by_talent, special_talents = {}, {}
+-- Checks the picks that fall in one layout: the nodes must connect to the start node
+-- through chosen parents, at most one node per exclusive group, and the costs must fit
+-- the layout's talent_points.
+local function check_layout(name, chosen, layout, errors)
 	local start_widget
-
 	for _, node in ipairs(layout.nodes) do
-		if node.talent and not node_by_talent[node.talent] then
-			node_by_talent[node.talent] = node
-		end
 		if node.type == "start" then
 			start_widget = node.widget_name
-		end
-	end
-	for _, node in ipairs(specialization_layout and specialization_layout.nodes or {}) do
-		if node.talent then
-			special_talents[node.talent] = true
-		end
-	end
-
-	local chosen = {}
-	for _, talent_name in ipairs(sorted_keys(talents)) do
-		local node = node_by_talent[talent_name]
-		if node then
-			chosen[node.widget_name] = node
-		elseif not special_talents[talent_name] then
-			errors[#errors + 1] = name .. ": talent " .. talent_name .. " is not in " .. layout.name
 		end
 	end
 
@@ -138,7 +115,46 @@ function M.check_template(name, talents, layout, specialization_layout)
 		errors[#errors + 1] = name .. ": talents cost " .. cost .. " points, " .. layout.name .. " has " .. budget
 	end
 
-	return errors, cost
+	return cost
+end
+
+local function nodes_by_talent(layout)
+	local by_talent = {}
+	for _, node in ipairs(layout and layout.nodes or {}) do
+		if node.talent and not by_talent[node.talent] then
+			by_talent[node.talent] = node
+		end
+	end
+	return by_talent
+end
+
+-- Checks one template's talents against its archetype's main tree and, for talents
+-- found only there, the specialization tree (Hive Scum stimm lab). Every name must be
+-- a node of one of them; each tree is then checked on its own with check_layout.
+-- Returns errors, main-tree cost, and specialization cost (nil without picks there).
+function M.check_template(name, talents, layout, specialization_layout)
+	local errors = {}
+	local main_nodes, special_nodes = nodes_by_talent(layout), nodes_by_talent(specialization_layout)
+	local chosen_main, chosen_special = {}, {}
+	local has_special = false
+
+	for _, talent_name in ipairs(sorted_keys(talents)) do
+		local node = main_nodes[talent_name]
+		if node then
+			chosen_main[node.widget_name] = node
+		elseif special_nodes[talent_name] then
+			node = special_nodes[talent_name]
+			chosen_special[node.widget_name] = node
+			has_special = true
+		else
+			errors[#errors + 1] = name .. ": talent " .. talent_name .. " is not in " .. layout.name
+		end
+	end
+
+	local cost = check_layout(name, chosen_main, layout, errors)
+	local special_cost = has_special and check_layout(name, chosen_special, specialization_layout, errors) or nil
+
+	return errors, cost, special_cost
 end
 
 function M.run(repo_root, decompile_root)
@@ -171,11 +187,16 @@ function M.run(repo_root, decompile_root)
 		if entry.err then
 			errors[#errors + 1] = name .. ": " .. entry.err
 		else
-			local template_errors, cost = M.check_template(name, template.talents or {}, entry.main, entry.special)
+			local template_errors, cost, special_cost =
+				M.check_template(name, template.talents or {}, entry.main, entry.special)
 			for _, message in ipairs(template_errors) do
 				errors[#errors + 1] = message
 			end
-			summaries[#summaries + 1] = name .. " " .. cost .. "/" .. tostring(entry.main.talent_points)
+			local summary = name .. " " .. cost .. "/" .. tostring(entry.main.talent_points)
+			if special_cost then
+				summary = summary .. " + " .. special_cost .. "/" .. tostring(entry.special.talent_points)
+			end
+			summaries[#summaries + 1] = summary
 		end
 	end
 

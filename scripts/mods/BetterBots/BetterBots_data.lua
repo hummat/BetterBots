@@ -11,11 +11,9 @@ local BOT_PROFILE_OPTIONS = {
 	{ text = "bot_profile_ogryn", value = "ogryn" },
 	{ text = "bot_profile_adamant_charge", value = "adamant_charge" },
 	{ text = "bot_profile_adamant_drone", value = "adamant_drone" },
-	{ text = "bot_profile_broker_focus", value = "broker_focus" },
 	{ text = "bot_profile_broker_rage", value = "broker_rage" },
 	{ text = "bot_profile_broker_stimm", value = "broker_stimm" },
 	{ text = "bot_profile_cryptic_discharge", value = "cryptic_discharge" },
-	{ text = "bot_profile_cryptic_stance", value = "cryptic_stance" },
 	{ text = "bot_profile_cryptic_chordclaw", value = "cryptic_chordclaw" },
 }
 

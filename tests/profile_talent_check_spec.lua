@@ -71,10 +71,35 @@ describe("profile_talent_check", function()
 		assert.same({ "t: talents cost 4 points, test_tree has 3" }, errors)
 	end)
 
-	it("accepts talents from the specialization layout outside the main budget", function()
-		local special = { name = "test_special", nodes = { { widget_name = "s_1", talent = "test_stimm" } } }
-		local errors = ProfileTalentCheck.check_template("t", { test_a = 1, test_stimm = 1 }, layout(), special)
-		assert.same({}, errors)
+	-- Stimm-lab shape: start -> s_1 -> s_2, budget 3.
+	local function special_layout()
+		return {
+			name = "test_special",
+			talent_points = 3,
+			nodes = {
+				{ widget_name = "s_start", talent = "test_activation", type = "start", cost = 0, parents = {} },
+				{ widget_name = "s_1", talent = "test_stimm_1", cost = 1, parents = { "s_start" } },
+				{ widget_name = "s_2", talent = "test_stimm_2", cost = 2, parents = { "s_1" } },
+			},
+		}
+	end
+
+	it("checks specialization talents against their own tree and budget", function()
+		local errors, cost, special_cost = ProfileTalentCheck.check_template(
+			"t",
+			{ test_c = 1, test_d = 1, test_stimm_1 = 1, test_stimm_2 = 1 },
+			layout(),
+			special_layout()
+		)
+		assert.same({ "t: talents cost 4 points, test_tree has 3" }, errors)
+		assert.equals(4, cost)
+		assert.equals(3, special_cost)
+	end)
+
+	it("flags a specialization talent whose parent is not chosen", function()
+		local errors =
+			ProfileTalentCheck.check_template("t", { test_a = 1, test_stimm_2 = 1 }, layout(), special_layout())
+		assert.same({ "t: talent test_stimm_2 is unreachable from the start node" }, errors)
 	end)
 
 	it("reads the templates and the archetype's layout from the source checkouts", function()

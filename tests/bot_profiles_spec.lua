@@ -165,14 +165,19 @@ local EXPECTED_CURIOS_BY_CLASS = {
 		{ name = EXPECTED_CURIO_NAME, master_item_id = EXPECTED_CURIO_MASTER_ITEM_ID },
 		{ name = EXPECTED_CURIO_NAME, master_item_id = EXPECTED_CURIO_MASTER_ITEM_ID },
 	},
+	broker_rage = {
+		{
+			name = "Gilded Inquisitorial Rosette (Reliquary)",
+			master_item_id = "content/items/gadgets/defensive_gadget_10",
+		},
+		{ name = "Scrap of Scripture (Reliquary)", master_item_id = "content/items/gadgets/defensive_gadget_8" },
+		{ name = "Laurel of the Righteous (Reliquary)", master_item_id = "content/items/gadgets/defensive_gadget_15" },
+	},
 }
 EXPECTED_CURIOS_BY_CLASS.psyker_dome = EXPECTED_CURIOS_BY_CLASS.psyker
 for _, class_name in ipairs({
-	"broker_focus",
-	"broker_rage",
 	"broker_stimm",
 	"cryptic_discharge",
-	"cryptic_stance",
 	"cryptic_chordclaw",
 }) do
 	EXPECTED_CURIOS_BY_CLASS[class_name] = EXPECTED_CURIOS_BY_CLASS.adamant_charge
@@ -1167,41 +1172,29 @@ describe("bot_profiles", function()
 					primary_template = "powermaul_shield_p1_m1",
 					secondary_template = "shotgun_p1_m2",
 				},
-				broker_focus = {
-					primary = "content/items/weapons/player/melee/combatknife_p1_m1",
-					secondary = "content/items/weapons/player/ranged/autogun_p1_m2",
-					primary_template = "combatknife_p1_m1",
-					secondary_template = "autogun_p1_m2",
-				},
 				broker_rage = {
-					primary = "content/items/weapons/player/melee/chainaxe_p1_m1",
-					secondary = "content/items/weapons/player/ranged/shotgun_p2_m1",
-					primary_template = "chainaxe_p1_m1",
-					secondary_template = "shotgun_p2_m1",
+					primary = "content/items/weapons/player/melee/saw_p1_m1",
+					secondary = "content/items/weapons/player/ranged/dual_stubpistols_p1_m1",
+					primary_template = "saw_p1_m1",
+					secondary_template = "dual_stubpistols_p1_m1",
 				},
 				broker_stimm = {
-					primary = "content/items/weapons/player/melee/combatsword_p1_m3",
-					secondary = "content/items/weapons/player/ranged/needlepistol_p1_m1",
-					primary_template = "combatsword_p1_m3",
-					secondary_template = "needlepistol_p1_m1",
+					primary = "content/items/weapons/player/melee/saw_p1_m1",
+					secondary = "content/items/weapons/player/ranged/needlepistol_p1_m2",
+					primary_template = "saw_p1_m1",
+					secondary_template = "needlepistol_p1_m2",
 				},
 				cryptic_discharge = {
-					primary = "content/items/weapons/player/melee/chainsword_p1_m1",
-					secondary = "content/items/weapons/player/ranged/autogun_p1_m1",
-					primary_template = "chainsword_p1_m1",
-					secondary_template = "autogun_p1_m1",
-				},
-				cryptic_stance = {
-					primary = "content/items/weapons/player/melee/combatsword_p1_m1",
-					secondary = "content/items/weapons/player/ranged/galvanic_rifle_p1_m1",
-					primary_template = "combatsword_p1_m1",
-					secondary_template = "galvanic_rifle_p1_m1",
+					primary = "content/items/weapons/player/melee/powermaul_p3_m1",
+					secondary = "content/items/weapons/player/ranged/arc_rifle_p1_m1",
+					primary_template = "powermaul_p3_m1",
+					secondary_template = "arc_rifle_p1_m1",
 				},
 				cryptic_chordclaw = {
-					primary = "content/items/weapons/player/melee/powersword_p3_m1",
-					secondary = "content/items/weapons/player/ranged/laspistol_p1_m1",
-					primary_template = "powersword_p3_m1",
-					secondary_template = "laspistol_p1_m1",
+					primary = "content/items/weapons/player/melee/transonic_sword_transonic_knife_p1_m1",
+					secondary = "content/items/weapons/player/ranged/phosphor_pistol_p1_m1",
+					primary_template = "transonic_sword_transonic_knife_p1_m1",
+					secondary_template = "phosphor_pistol_p1_m1",
 				},
 			}
 
