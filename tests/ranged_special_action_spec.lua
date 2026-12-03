@@ -47,6 +47,7 @@ local function reset(opts)
 	_debug_logs = {}
 
 	RangedSpecialAction.init({
+		unit_label = tostring,
 		debug_log = function(key, fixed_t, message)
 			_debug_logs[#_debug_logs + 1] = {
 				key = key,

@@ -4,6 +4,7 @@ local M = {}
 
 local _mod
 local _debug_log
+local _unit_label
 local _debug_enabled
 local _fixed_time
 local _bot_slot_for_unit
@@ -217,7 +218,7 @@ function M.log_weakspot_aim_selection(unit, weapon_template, scratchpad)
 
 	_weakspot_aim_logged_scratchpads[scratchpad] = true
 	_debug_log(
-		"weakspot_aim:" .. tostring(unit),
+		"weakspot_aim:" .. _unit_label(unit),
 		_fixed_time(),
 		"weakspot aim selected "
 			.. tostring(context.selected_node)
@@ -336,7 +337,7 @@ function M.log_bot_weapon_action(unit, action_input, raw_input)
 		.. ":"
 		.. tostring(target_slot)
 		.. ":"
-		.. tostring(target_unit)
+		.. _unit_label(target_unit)
 		.. ":"
 		.. tostring(target_alive)
 	if not _weapon_logged_combos[combo_key] then
@@ -359,7 +360,7 @@ function M.log_bot_weapon_action(unit, action_input, raw_input)
 				.. " target_slot="
 				.. tostring(target_slot)
 				.. " target="
-				.. tostring(target_unit)
+				.. _unit_label(target_unit)
 				.. " target_alive="
 				.. tostring(target_alive)
 				.. " target_breed="
@@ -375,6 +376,7 @@ function M.init(deps)
 	deps = deps or {}
 	_mod = deps.mod
 	_debug_log = deps.debug_log
+	_unit_label = deps.unit_label
 	_debug_enabled = deps.debug_enabled
 	_fixed_time = deps.fixed_time
 	_bot_slot_for_unit = deps.bot_slot_for_unit

@@ -215,6 +215,7 @@ local function init_module(opts)
 			hook = function() end,
 			hook_require = function() end,
 		},
+		unit_label = tostring,
 		debug_log = function(key, fixed_t, message)
 			_debug_logs[#_debug_logs + 1] = { key = key, fixed_t = fixed_t, message = message }
 		end,
@@ -566,6 +567,7 @@ describe("revive_ability", function()
 					_fallback_state = {}
 					ReviveAbility.init({
 						mod = { echo = function() end, hook = function() end, hook_require = function() end },
+						unit_label = tostring,
 						debug_log = function() end,
 						debug_enabled = function()
 							return false
@@ -1318,6 +1320,7 @@ describe("revive_ability", function()
 		local function init_with_mod(fake_mod, opts)
 			ReviveAbility.init({
 				mod = fake_mod,
+				unit_label = tostring,
 				debug_log = function(key, fixed_t, message)
 					_debug_logs[#_debug_logs + 1] = { key = key, fixed_t = fixed_t, message = message }
 				end,
@@ -1501,6 +1504,7 @@ describe("revive_ability", function()
 				local Reloaded = dofile("scripts/mods/BetterBots/revive_ability.lua")
 				Reloaded.init({
 					mod = make_hooking_mod(),
+					unit_label = tostring,
 					debug_log = function() end,
 					debug_enabled = function()
 						return false

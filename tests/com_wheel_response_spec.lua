@@ -37,6 +37,7 @@ describe("com_wheel_response", function()
 					}
 				end,
 			},
+			unit_label = tostring,
 			debug_log = function() end,
 			debug_enabled = function()
 				return false

@@ -212,6 +212,7 @@ describe("ability_queue", function()
 
 			AbilityQueue.init({
 				mod = { echo = function() end, dump = function() end },
+				unit_label = tostring,
 				debug_log = function(_, _, message)
 					debug_messages[#debug_messages + 1] = message
 				end,
@@ -360,6 +361,7 @@ describe("ability_queue", function()
 			local state_by_unit = {}
 			AbilityQueue.init({
 				mod = { echo = function() end, dump = function() end },
+				unit_label = tostring,
 				debug_log = function() end,
 				debug_enabled = function()
 					return false
@@ -486,6 +488,7 @@ describe("ability_queue", function()
 
 			AbilityQueue.init({
 				mod = { echo = function() end, dump = function() end },
+				unit_label = tostring,
 				debug_log = function() end,
 				debug_enabled = function()
 					return false
@@ -650,6 +653,7 @@ describe("ability_queue", function()
 
 			AbilityQueue.init({
 				mod = { echo = function() end, dump = function() end },
+				unit_label = tostring,
 				debug_log = function() end,
 				debug_enabled = function()
 					return false
@@ -791,6 +795,7 @@ describe("ability_queue", function()
 
 			AbilityQueue.init({
 				mod = { echo = function() end, dump = function() end },
+				unit_label = tostring,
 				debug_log = function() end,
 				debug_enabled = function()
 					return false
@@ -902,6 +907,7 @@ describe("ability_queue", function()
 
 			AbilityQueue.init({
 				mod = { echo = function() end, dump = function() end },
+				unit_label = tostring,
 				debug_log = function() end,
 				debug_enabled = function()
 					return false
@@ -1114,6 +1120,7 @@ describe("ability_queue", function()
 
 			AbilityQueue.init({
 				mod = { echo = function() end, dump = function() end },
+				unit_label = tostring,
 				debug_log = function() end,
 				debug_enabled = function()
 					return false
@@ -1315,6 +1322,7 @@ describe("ability_queue", function()
 
 			AbilityQueue.init({
 				mod = { echo = function() end, dump = function() end },
+				unit_label = tostring,
 				debug_log = function() end,
 				debug_enabled = function()
 					return false
@@ -1478,6 +1486,7 @@ describe("ability_queue", function()
 
 			AbilityQueue.init({
 				mod = { echo = function() end, dump = function() end },
+				unit_label = tostring,
 				debug_log = function() end,
 				debug_enabled = function()
 					return false
@@ -1607,6 +1616,7 @@ describe("ability_queue", function()
 
 			AbilityQueue.init({
 				mod = { echo = function() end, dump = function() end },
+				unit_label = tostring,
 				debug_log = function() end,
 				debug_enabled = function()
 					return false
@@ -1745,6 +1755,7 @@ describe("ability_queue", function()
 
 			AbilityQueue.init({
 				mod = { echo = function() end, dump = function() end },
+				unit_label = tostring,
 				debug_log = function() end,
 				debug_enabled = function()
 					return false
@@ -1901,6 +1912,7 @@ describe("ability_queue", function()
 
 			AbilityQueue.init({
 				mod = { echo = function() end, dump = function() end },
+				unit_label = tostring,
 				debug_log = function() end,
 				debug_enabled = function()
 					return false
@@ -2056,6 +2068,7 @@ describe("ability_queue", function()
 
 			AbilityQueue.init({
 				mod = { echo = function() end, dump = function() end },
+				unit_label = tostring,
 				debug_log = function() end,
 				debug_enabled = function()
 					return false
@@ -2232,6 +2245,7 @@ describe("ability_queue", function()
 
 			AbilityQueue.init({
 				mod = { echo = function() end, dump = function() end },
+				unit_label = tostring,
 				debug_log = function() end,
 				debug_enabled = function()
 					return false
@@ -2512,6 +2526,7 @@ describe("ability_queue", function()
 
 			AbilityQueue.init({
 				mod = { echo = function() end, dump = function() end },
+				unit_label = tostring,
 				debug_log = function(_, _, message)
 					debug_messages[#debug_messages + 1] = message
 				end,

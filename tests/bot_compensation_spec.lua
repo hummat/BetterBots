@@ -39,6 +39,7 @@ local function setup_module(opts)
 
 	BotCompensation.init({
 		mod = stub_mod,
+		unit_label = tostring,
 		debug_log = function(key, fixed_t, message, interval, level)
 			logs[#logs + 1] = {
 				key = key,

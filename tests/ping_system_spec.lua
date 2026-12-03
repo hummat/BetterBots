@@ -11,6 +11,7 @@ describe("ping_system", function()
 		opts = opts or {}
 		PingSystem.init({
 			mod = mod_mock,
+			unit_label = tostring,
 			debug_log = debug_log_mock,
 			debug_enabled = function()
 				return enabled
@@ -612,6 +613,7 @@ describe("ping_system", function()
 
 		PingSystem.init({
 			mod = mod_mock,
+			unit_label = tostring,
 			debug_log = debug_log_mock,
 			debug_enabled = function()
 				return true
@@ -673,6 +675,7 @@ describe("ping_system", function()
 
 		PingSystem.init({
 			mod = mod_mock,
+			unit_label = tostring,
 			debug_log = debug_log_mock,
 			debug_enabled = function()
 				return false
@@ -735,6 +738,7 @@ describe("ping_system", function()
 
 		PingSystem.init({
 			mod = mod_mock,
+			unit_label = tostring,
 			debug_log = debug_log_mock,
 			debug_enabled = function()
 				return true

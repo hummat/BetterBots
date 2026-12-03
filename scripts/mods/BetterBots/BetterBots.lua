@@ -910,7 +910,7 @@ mod:hook_require_now("scripts/extension_systems/behavior/bot_behavior_extension"
 			gestalts_or_nil, injected = GestaltInjector.inject(gestalts_or_nil, unit)
 			if injected then
 				_debug_log(
-					"gestalt_inject:" .. tostring(unit),
+					"gestalt_inject:" .. Debug.unit_label(unit),
 					0,
 					"injected default bot_gestalts (ranged=killshot, melee=linesman)",
 					nil,
@@ -918,7 +918,7 @@ mod:hook_require_now("scripts/extension_systems/behavior/bot_behavior_extension"
 				)
 			elseif had_ranged then
 				_debug_log(
-					"gestalt_skip:" .. tostring(unit),
+					"gestalt_skip:" .. Debug.unit_label(unit),
 					0,
 					"bot already has gestalts (ranged=" .. tostring(gestalts_or_nil.ranged) .. ")"
 				)

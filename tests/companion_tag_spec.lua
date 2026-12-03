@@ -11,6 +11,7 @@ describe("companion_tag", function()
 		opts = opts or {}
 		CompanionTag.init({
 			mod = mod_mock,
+			unit_label = tostring,
 			debug_log = debug_log_mock,
 			debug_enabled = function()
 				return opts.debug or false
@@ -481,6 +482,7 @@ describe("companion_tag", function()
 
 		CompanionTag.init({
 			mod = mod_mock,
+			unit_label = tostring,
 			debug_log = debug_log_mock,
 			debug_enabled = function()
 				return true
@@ -523,6 +525,7 @@ describe("companion_tag", function()
 
 		CompanionTag.init({
 			mod = mod_mock,
+			unit_label = tostring,
 			debug_log = debug_log_mock,
 			debug_enabled = function()
 				return false
@@ -567,6 +570,7 @@ describe("companion_tag", function()
 
 		CompanionTag.init({
 			mod = mod_mock,
+			unit_label = tostring,
 			debug_log = debug_log_mock,
 			debug_enabled = function()
 				return true

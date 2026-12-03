@@ -3,6 +3,7 @@
 local M = {}
 
 local _debug_log
+local _unit_label
 local _debug_enabled
 local _fixed_time
 local _event_log
@@ -61,11 +62,11 @@ local function augment_grenade_context(unit, context, grenade_name)
 			if ok then
 				prepared.grenade_charges_remaining = charges
 			elseif _debug_enabled() then
-				local combo_key = tostring(unit) .. ":" .. tostring(grenade_name)
+				local combo_key = _unit_label(unit) .. ":" .. tostring(grenade_name)
 				if not _grenade_charge_query_failure_logged[combo_key] then
 					_grenade_charge_query_failure_logged[combo_key] = true
 					_debug_log(
-						"grenade_charge_query_failed:" .. tostring(unit),
+						"grenade_charge_query_failed:" .. _unit_label(unit),
 						_fixed_time(),
 						"grenade charge query failed for " .. tostring(grenade_name) .. " (" .. tostring(charges) .. ")"
 					)
@@ -105,7 +106,7 @@ function M.reset_state(unit, state, next_try_t)
 	local cleared_aim, clear_reason = _grenade_aim.clear_bot_aim(unit)
 	if not cleared_aim and _debug_enabled() and state and state.stage then
 		_debug_log(
-			"grenade_clear_aim:" .. tostring(unit),
+			"grenade_clear_aim:" .. _unit_label(unit),
 			_fixed_time(),
 			"grenade aim cleanup skipped (" .. tostring(clear_reason) .. ")"
 		)
@@ -280,7 +281,7 @@ function M.should_lock_weapon_switch(unit)
 			state.interaction_unlock_target = interaction_target
 			local interaction_grenade_name = state.grenade_name or "grenade_ability"
 			_debug_log(
-				"grenade_interaction_unlock:" .. tostring(unit),
+				"grenade_interaction_unlock:" .. _unit_label(unit),
 				_fixed_time(),
 				"released grenade weapon lock for interaction during " .. interaction_grenade_name
 			)
@@ -364,7 +365,7 @@ function M.queue_weapon_input(unit, input_name, component)
 	if not ext then
 		if _debug_enabled() then
 			_debug_log(
-				"grenade_no_ext:" .. input_name .. ":" .. tostring(unit),
+				"grenade_no_ext:" .. input_name .. ":" .. _unit_label(unit),
 				_fixed_time(),
 				"grenade _queue_weapon_input skipped: no action_input_extension for " .. input_name
 			)
@@ -379,7 +380,7 @@ end
 function M.abort_missing_action_input(unit, state, fixed_t, input_name, stage_t0)
 	if _debug_enabled() then
 		_debug_log(
-			"grenade_queue_missing:" .. tostring(state.stage) .. ":" .. tostring(unit),
+			"grenade_queue_missing:" .. tostring(state.stage) .. ":" .. _unit_label(unit),
 			fixed_t,
 			"grenade blocked during "
 				.. tostring(state.stage)
@@ -402,7 +403,7 @@ end
 function M.abort_slot_locked(unit, state, fixed_t, blocking_ability, lock_reason, held_slot, perf_tag, start_clock)
 	if _debug_enabled() then
 		_debug_log(
-			"grenade_slot_locked:" .. tostring(unit),
+			"grenade_slot_locked:" .. _unit_label(unit),
 			fixed_t,
 			"grenade blocked during "
 				.. tostring(state.stage)
@@ -504,7 +505,7 @@ function M.handle_wait_unwield(unit, state, fixed_t, unit_data_extension, wielde
 				local reason = charge_ok and "charge confirmed" or "timeout"
 				local component_state = M.describe_action_component_state(unit, state.component)
 				_debug_log(
-					"grenade_ability_complete:" .. tostring(unit),
+					"grenade_ability_complete:" .. _unit_label(unit),
 					fixed_t,
 					"ability blitz complete (" .. reason .. ")" .. component_state
 				)
@@ -530,7 +531,7 @@ function M.handle_wait_unwield(unit, state, fixed_t, unit_data_extension, wielde
 		if wielded_slot ~= "slot_grenade_ability" then
 			if _debug_enabled() then
 				_debug_log(
-					"grenade_external_cleanup_slot:" .. tostring(unit),
+					"grenade_external_cleanup_slot:" .. _unit_label(unit),
 					fixed_t,
 					"grenade released cleanup lock without explicit unwield (slot changed)"
 				)
@@ -550,14 +551,14 @@ function M.handle_wait_unwield(unit, state, fixed_t, unit_data_extension, wielde
 		if _debug_enabled() and action_confirmed and not state.confirmation_logged then
 			state.confirmation_logged = true
 			_debug_log(
-				"grenade_external_action:" .. tostring(unit),
+				"grenade_external_action:" .. _unit_label(unit),
 				fixed_t,
 				"grenade external action confirmed for "
 					.. tostring(state.grenade_name)
 					.. " (action="
 					.. tostring(state.confirmation_action)
 					.. ", aim_target="
-					.. tostring(state.aim_unit or "none")
+					.. _unit_label(state.aim_unit or "none")
 					.. ", dist_bucket="
 					.. M.distance_bucket(state.aim_distance)
 					.. ")"
@@ -568,7 +569,7 @@ function M.handle_wait_unwield(unit, state, fixed_t, unit_data_extension, wielde
 			if _debug_enabled() then
 				state.confirmation_logged = true
 				_debug_log(
-					"grenade_external_cleanup_action:" .. tostring(unit),
+					"grenade_external_cleanup_action:" .. _unit_label(unit),
 					fixed_t,
 					"grenade released cleanup lock without explicit unwield (action confirmed)"
 				)
@@ -582,7 +583,7 @@ function M.handle_wait_unwield(unit, state, fixed_t, unit_data_extension, wielde
 		if M.has_confirmed_charge(state, unit) then
 			if _debug_enabled() then
 				_debug_log(
-					"grenade_external_cleanup_charge:" .. tostring(unit),
+					"grenade_external_cleanup_charge:" .. _unit_label(unit),
 					fixed_t,
 					"grenade released cleanup lock without explicit unwield (charge confirmed)"
 				)
@@ -596,7 +597,7 @@ function M.handle_wait_unwield(unit, state, fixed_t, unit_data_extension, wielde
 		if fixed_t >= (state.deadline_t or 0) then
 			if _debug_enabled() then
 				_debug_log(
-					"grenade_external_cleanup_timeout:" .. tostring(unit),
+					"grenade_external_cleanup_timeout:" .. _unit_label(unit),
 					fixed_t,
 					"grenade released cleanup lock without explicit unwield (timeout)"
 				)
@@ -611,7 +612,7 @@ function M.handle_wait_unwield(unit, state, fixed_t, unit_data_extension, wielde
 	if wielded_slot ~= "slot_grenade_ability" then
 		if _debug_enabled() then
 			_debug_log(
-				"grenade_unwield_ok:" .. tostring(unit),
+				"grenade_unwield_ok:" .. _unit_label(unit),
 				fixed_t,
 				"grenade throw complete, slot returned to " .. tostring(wielded_slot)
 			)
@@ -632,7 +633,7 @@ function M.handle_wait_unwield(unit, state, fixed_t, unit_data_extension, wielde
 		state.unwield_requested_t = fixed_t
 		if _debug_enabled() then
 			_debug_log(
-				"grenade_force_unwield:" .. tostring(unit),
+				"grenade_force_unwield:" .. _unit_label(unit),
 				fixed_t,
 				"grenade forced unwield_to_previous (no auto-unwield)"
 			)
@@ -649,7 +650,7 @@ function M.handle_wait_unwield(unit, state, fixed_t, unit_data_extension, wielde
 		state.unwield_requested_t = fixed_t
 		if _debug_enabled() then
 			_debug_log(
-				"grenade_unwield_requested:" .. tostring(unit),
+				"grenade_unwield_requested:" .. _unit_label(unit),
 				fixed_t,
 				"grenade queued unwield_to_previous after charge confirmation"
 			)
@@ -665,7 +666,7 @@ function M.handle_wait_unwield(unit, state, fixed_t, unit_data_extension, wielde
 		end
 		if _debug_enabled() then
 			_debug_log(
-				"grenade_unwield_forced:" .. tostring(unit),
+				"grenade_unwield_forced:" .. _unit_label(unit),
 				fixed_t,
 				"grenade forced unwield_to_previous on timeout"
 			)
@@ -680,6 +681,7 @@ end
 function M.init(deps)
 	deps = deps or {}
 	_debug_log = deps.debug_log
+	_unit_label = deps.unit_label
 	_debug_enabled = deps.debug_enabled or function()
 		return false
 	end

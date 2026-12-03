@@ -204,6 +204,7 @@ local function run_hooked_selection(opts)
 				warnings[#warnings + 1] = message
 			end,
 		},
+		unit_label = tostring,
 		debug_log = function(key, fixed_t, message)
 			debug_logs[#debug_logs + 1] = {
 				key = key,
@@ -338,6 +339,7 @@ local function run_inventory_switch_enter_hook(opts)
 			end,
 			warning = function() end,
 		},
+		unit_label = tostring,
 		debug_log = function(key, fixed_t, message)
 			debug_logs[#debug_logs + 1] = {
 				key = key,

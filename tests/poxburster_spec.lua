@@ -101,6 +101,7 @@ describe("poxburster", function()
 					hook_safe = function() end,
 					hook = function() end,
 				},
+				unit_label = tostring,
 				debug_log = function(key, fixed_t, message, _interval, level)
 					debug_logs[#debug_logs + 1] = {
 						key = key,
@@ -164,6 +165,7 @@ describe("poxburster", function()
 						end
 					end,
 				},
+				unit_label = tostring,
 				debug_log = function() end,
 				debug_enabled = function()
 					return false
@@ -207,6 +209,7 @@ describe("poxburster", function()
 						end
 					end,
 				},
+				unit_label = tostring,
 				debug_log = function() end,
 				debug_enabled = function()
 					return false
@@ -240,6 +243,7 @@ describe("poxburster", function()
 						}
 					end,
 				},
+				unit_label = tostring,
 				debug_log = function() end,
 				debug_enabled = function()
 					return false
@@ -270,6 +274,7 @@ describe("poxburster", function()
 						end
 					end,
 				},
+				unit_label = tostring,
 				debug_log = function() end,
 				debug_enabled = function()
 					return false
@@ -317,6 +322,7 @@ describe("poxburster", function()
 						end
 					end,
 				},
+				unit_label = tostring,
 				debug_log = function() end,
 				debug_enabled = function()
 					return false
@@ -353,6 +359,7 @@ describe("poxburster", function()
 						end
 					end,
 				},
+				unit_label = tostring,
 				debug_log = function() end,
 				debug_enabled = function()
 					return false
@@ -395,6 +402,7 @@ describe("poxburster", function()
 						end
 					end,
 				},
+				unit_label = tostring,
 				debug_log = function() end,
 				debug_enabled = function()
 					return false
@@ -439,6 +447,7 @@ describe("poxburster", function()
 						end
 					end,
 				},
+				unit_label = tostring,
 				debug_log = function(key, fixed_t, message, _interval, level)
 					logged[#logged + 1] = {
 						key = key,
@@ -564,6 +573,7 @@ describe("poxburster", function()
 						hook_safe = function() end,
 						hook = function() end,
 					},
+					unit_label = tostring,
 					debug_log = function(key, _fixed_t, message, _interval, level)
 						debug_logs[#debug_logs + 1] = { key = key, message = message, level = level }
 					end,

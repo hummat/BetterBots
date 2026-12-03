@@ -17,6 +17,7 @@ local function _hook_require_now(path, callback)
 end
 
 local _debug_log
+local _unit_label
 local _debug_enabled
 local _fixed_time
 local _is_suppressed
@@ -157,6 +158,7 @@ function M.init(deps)
 	assert(deps.combat_ability_identity, "revive_ability: combat_ability_identity dep required")
 	_mod = deps.mod
 	_debug_log = deps.debug_log
+	_unit_label = deps.unit_label
 	_debug_enabled = deps.debug_enabled
 	_fixed_time = deps.fixed_time
 	_is_suppressed = deps.is_suppressed
@@ -200,7 +202,7 @@ local function _format_bot_id(unit)
 	if slot then
 		return "bot=" .. tostring(slot)
 	end
-	return "unit=" .. tostring(unit)
+	return "unit=" .. _unit_label(unit)
 end
 
 local function _human_revive_priority_enabled()
@@ -411,12 +413,12 @@ local function _select_rescue_from_units(units, self_unit, self_position, bot_gr
 				if _rescue_covered_by_other(self_unit, ally_unit, distance, bot_group) then
 					if _debug_enabled and _debug_enabled() then
 						_debug_log(
-							"rescue_candidate_covered:" .. tostring(ally_unit) .. ":" .. tostring(self_unit),
+							"rescue_candidate_covered:" .. _unit_label(ally_unit) .. ":" .. _unit_label(self_unit),
 							_fixed_time(),
 							"["
 								.. _format_bot_id(self_unit)
 								.. "] rescue candidate left to another bot: target="
-								.. tostring(ally_unit)
+								.. _unit_label(ally_unit)
 								.. " need_type="
 								.. tostring(need_type)
 						)
@@ -492,12 +494,12 @@ local function _clear_human_revive_priority(unit, behavior_component, perception
 
 	if previous_disabler and _debug_enabled and _debug_enabled() and not _rescue_need_type(previous_target) then
 		_debug_log(
-			"rescue_disabled_clear:" .. tostring(unit) .. ":" .. tostring(previous_target),
+			"rescue_disabled_clear:" .. _unit_label(unit) .. ":" .. _unit_label(previous_target),
 			_fixed_time(),
 			"["
 				.. _format_bot_id(unit)
 				.. "] rescue disabled state cleared: target="
-				.. tostring(previous_target)
+				.. _unit_label(previous_target)
 				.. " need_type="
 				.. tostring(previous_need_type)
 		)
@@ -557,12 +559,12 @@ local function _open_reachable_rescue_interaction(unit, behavior_component, targ
 
 	if _debug_enabled and _debug_enabled() then
 		_debug_log(
-			"human_revive_interact_ready:" .. tostring(unit) .. ":" .. tostring(target_ally),
+			"human_revive_interact_ready:" .. _unit_label(unit) .. ":" .. _unit_label(target_ally),
 			_fixed_time(),
 			"["
 				.. _format_bot_id(unit)
 				.. "] rescue interaction opened: target="
-				.. tostring(target_ally)
+				.. _unit_label(target_ally)
 				.. " need_type="
 				.. tostring(need_type)
 				.. " interaction="
@@ -632,12 +634,12 @@ function M.apply_human_revive_priority(self, unit)
 		local reason = target_kind == "human" and ally_count == 1 and "mission_critical" or "ally_rescue"
 		local mode = disabler_unit and "disabler" or "interaction"
 		_debug_log(
-			"human_revive_priority:" .. tostring(unit) .. ":" .. tostring(target_ally),
+			"human_revive_priority:" .. _unit_label(unit) .. ":" .. _unit_label(target_ally),
 			_fixed_time(),
 			"["
 				.. _format_bot_id(unit)
 				.. "] rescue priority assigned: target="
-				.. tostring(target_ally)
+				.. _unit_label(target_ally)
 				.. " reason="
 				.. reason
 				.. " need_type="
@@ -648,7 +650,7 @@ function M.apply_human_revive_priority(self, unit)
 				.. tostring(target_kind)
 				.. " distance="
 				.. tostring(distance)
-				.. (disabler_unit and " disabler=" .. tostring(disabler_unit) or "")
+				.. (disabler_unit and " disabler=" .. _unit_label(disabler_unit) or "")
 		)
 	end
 
@@ -682,7 +684,7 @@ function M.log_revive_candidate(unit, behavior_component, perception_component)
 
 	local log_name = effective_ability_name or ability_template_name or "unknown"
 	_debug_log(
-		"revive_candidate:" .. log_name .. ":" .. tostring(unit),
+		"revive_candidate:" .. log_name .. ":" .. _unit_label(unit),
 		_fixed_time(),
 		"["
 			.. _format_bot_id(unit)
@@ -709,7 +711,7 @@ function M.try_pre_revive(unit, _blackboard, action_data) -- luacheck: ignore 21
 	-- Throttle keys still use the stringified unit for uniqueness; the
 	-- visible log message uses the slot-aware identifier so operators can
 	-- correlate candidate/skip/queue lines against the party roster.
-	local bot_id = tostring(unit)
+	local bot_id = _unit_label(unit)
 	local bot_tag = "[" .. _format_bot_id(unit) .. "] "
 
 	local perception_extension = ScriptUnit.has_extension(unit, "perception_system")
@@ -941,7 +943,7 @@ function M.try_pre_revive(unit, _blackboard, action_data) -- luacheck: ignore 21
 
 	if _debug_enabled() then
 		_debug_log(
-			"revive_ability:" .. tostring(effective_ability_name or ability_template_name) .. ":" .. tostring(unit),
+			"revive_ability:" .. tostring(effective_ability_name or ability_template_name) .. ":" .. _unit_label(unit),
 			fixed_t,
 			bot_tag
 				.. "revive ability queued: "
@@ -993,16 +995,16 @@ function M.install_interaction_success_hooks(Interaction, interaction_type)
 
 				_debug_log(
 					"rescue_interaction_success:"
-						.. tostring(interactor_unit)
+						.. _unit_label(interactor_unit)
 						.. ":"
-						.. tostring(target_unit)
+						.. _unit_label(target_unit)
 						.. ":"
 						.. tostring(interaction_type),
 					_fixed_time(),
 					"["
 						.. _format_bot_id(interactor_unit)
 						.. "] rescue interaction succeeded: target="
-						.. tostring(target_unit)
+						.. _unit_label(target_unit)
 						.. " need_type="
 						.. tostring(RESCUE_NEED_BY_INTERACTION_TYPE[interaction_type])
 						.. " interaction="
@@ -1030,7 +1032,7 @@ function M.register_hooks()
 					local ok, err = pcall(M.try_pre_revive, unit, blackboard, action_data)
 					if not ok and _debug_enabled and _debug_enabled() then
 						_debug_log(
-							"revive_ability_error:" .. tostring(unit),
+							"revive_ability_error:" .. _unit_label(unit),
 							_fixed_time(),
 							"try_pre_revive error: " .. tostring(err)
 						)

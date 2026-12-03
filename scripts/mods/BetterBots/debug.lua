@@ -190,6 +190,36 @@ local function bot_slot_for_unit(unit)
 	return nil
 end
 
+local _unit_labels = setmetatable({}, { __mode = "k" })
+local _unit_label_count = 0
+
+-- An engine unit stringifies to its resource ID, which every instance of a model shares:
+-- all human player characters print the same ID. Log messages and throttle keys need one
+-- label per unit, so player units are named by slot and other units numbered on first sight.
+local function unit_label(unit)
+	local unit_type = type(unit)
+	if unit_type ~= "userdata" and unit_type ~= "table" then
+		return tostring(unit)
+	end
+
+	local manager_table = rawget(_G, "Managers")
+	local state_managers = manager_table and manager_table.state
+	local player_unit_spawn = state_managers and state_managers.player_unit_spawn
+	local owner = player_unit_spawn and player_unit_spawn:owner(unit)
+	if owner then
+		return (owner:is_human_controlled() and "player" or "bot") .. tostring(owner:slot())
+	end
+
+	local label = _unit_labels[unit]
+	if not label then
+		_unit_label_count = _unit_label_count + 1
+		label = "unit#" .. _unit_label_count
+		_unit_labels[unit] = label
+	end
+
+	return label
+end
+
 local function _bot_blackboard(unit)
 	local behavior_extension = ScriptUnit.has_extension(unit, "behavior_system")
 	local brain = behavior_extension and behavior_extension._brain
@@ -266,10 +296,10 @@ local function _log_combat_utility(unit, blackboard, t, self_node, leaf_node, ev
 	local slot = bot_slot_for_unit(unit) or "?"
 	local weapon_label = _combat_weapon_label(unit)
 	local log_key = table.concat({
-		tostring(unit),
+		unit_label(unit),
 		branch_name,
 		leaf_name,
-		tostring(target_unit),
+		unit_label(target_unit),
 		tostring(perception and perception.target_enemy_type or "none"),
 		weapon_label,
 	}, ":")
@@ -285,7 +315,7 @@ local function _log_combat_utility(unit, blackboard, t, self_node, leaf_node, ev
 	}
 
 	_debug_log(
-		"combat_utility:" .. tostring(unit),
+		"combat_utility:" .. unit_label(unit),
 		t,
 		"combat utility selected "
 			.. tostring(branch_name)
@@ -431,7 +461,7 @@ local function register_commands()
 			local dump_payload = {
 				fixed_t = fixed_t,
 				bot = _player_debug_label(player),
-				unit = tostring(unit),
+				unit = unit_label(unit),
 				ability = {
 					name = ability_name,
 					template_name = ability_action_component and ability_action_component.template_name or "none",
@@ -642,6 +672,7 @@ M = {
 	enemy_unit_label = enemy_unit_label,
 	bot_blackboard = _bot_blackboard,
 	bot_slot_for_unit = bot_slot_for_unit,
+	unit_label = unit_label,
 	collect_alive_bots = _collect_alive_bots,
 }
 

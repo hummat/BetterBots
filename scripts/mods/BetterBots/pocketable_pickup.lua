@@ -1,6 +1,7 @@
 local M = {}
 
 local _debug_log
+local _unit_label
 local _debug_enabled
 local _fixed_time
 local _state_by_unit
@@ -430,6 +431,7 @@ end
 
 function M.init(deps)
 	_debug_log = deps.debug_log
+	_unit_label = deps.unit_label
 	_debug_enabled = deps.debug_enabled
 	_fixed_time = deps.fixed_time
 	_state_by_unit = deps.state_by_unit or setmetatable({}, { __mode = "k" })
@@ -556,12 +558,12 @@ function M.try_queue(unit, blackboard)
 		if _slot_is_empty(inventory_component, state.slot_name) then
 			if _use_success_confirmed(state.use_snapshot, inventory_component) then
 				_log(
-					"pocketable_pickup_success:" .. tostring(unit),
+					"pocketable_pickup_success:" .. _unit_label(unit),
 					"pocketable use completed for " .. tostring(state.pickup_name)
 				)
 			else
 				_log(
-					"pocketable_pickup_uncertain:" .. tostring(unit),
+					"pocketable_pickup_uncertain:" .. _unit_label(unit),
 					"pocketable ended without confirmation for " .. tostring(state.pickup_name)
 				)
 			end
@@ -571,7 +573,7 @@ function M.try_queue(unit, blackboard)
 
 		if fixed_t >= (state.deadline_t or 0) then
 			_log(
-				"pocketable_pickup_timeout:" .. tostring(unit),
+				"pocketable_pickup_timeout:" .. _unit_label(unit),
 				"pocketable use timed out for " .. tostring(state.pickup_name)
 			)
 			_reset_state(state, fixed_t + RETRY_DELAY_S)
@@ -585,7 +587,7 @@ function M.try_queue(unit, blackboard)
 		if wielded_slot ~= state.slot_name then
 			if fixed_t >= (state.deadline_t or 0) then
 				_log(
-					"pocketable_pickup_wield_timeout:" .. tostring(unit),
+					"pocketable_pickup_wield_timeout:" .. _unit_label(unit),
 					"pocketable wield timed out for " .. tostring(state.pickup_name)
 				)
 				_reset_state(state, fixed_t + RETRY_DELAY_S)
@@ -636,7 +638,7 @@ function M.try_queue(unit, blackboard)
 		state.stage = "waiting_wield"
 		state.deadline_t = fixed_t + WIELD_TIMEOUT_S
 		_log(
-			"pocketable_pickup_wield:" .. tostring(unit),
+			"pocketable_pickup_wield:" .. _unit_label(unit),
 			"queued pocketable wield " .. tostring(desired.wield_input) .. " for " .. tostring(desired.pickup_name)
 		)
 		return
@@ -652,7 +654,7 @@ function M.try_queue(unit, blackboard)
 	state.deadline_t = fixed_t + USE_TIMEOUT_S
 	state.use_snapshot = _capture_use_snapshot(desired.slot_name, inventory_component)
 	_log(
-		"pocketable_pickup_use:" .. tostring(unit),
+		"pocketable_pickup_use:" .. _unit_label(unit),
 		"queued pocketable input " .. tostring(desired.use_input) .. " for " .. tostring(desired.pickup_name)
 	)
 end

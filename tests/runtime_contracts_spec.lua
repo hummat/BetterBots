@@ -38,6 +38,7 @@ describe("runtime contracts", function()
 			fixed_time = function()
 				return 10
 			end,
+			unit_label = tostring,
 			debug_log = function() end,
 			debug_enabled = function()
 				return false
@@ -75,6 +76,7 @@ describe("runtime contracts", function()
 
 		ItemFallback.init({
 			mod = { echo = function() end, dump = function() end },
+			unit_label = tostring,
 			debug_log = function() end,
 			debug_enabled = function()
 				return false

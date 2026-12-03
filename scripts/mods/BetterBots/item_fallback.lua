@@ -2,6 +2,7 @@ local M = {}
 
 local _mod
 local _debug_log
+local _unit_label
 local _debug_enabled
 local _fixed_time
 local _equipped_combat_ability_name
@@ -194,7 +195,7 @@ end
 local function _block_item_for_slot_lock(unit, state, ability_name, fixed_t, blocking_ability, lock_reason, held_slot)
 	if _debug_enabled() then
 		_debug_log(
-			"fallback_item_slot_locked:" .. ability_name .. ":" .. tostring(unit),
+			"fallback_item_slot_locked:" .. ability_name .. ":" .. _unit_label(unit),
 			fixed_t,
 			"fallback item blocked "
 				.. ability_name
@@ -430,7 +431,7 @@ local function try_queue_item(unit, unit_data_extension, ability_extension, stat
 		if grenade_active then
 			if _debug_enabled() then
 				_debug_log(
-					"fallback_item_grenade_active:" .. ability_name .. ":" .. tostring(unit),
+					"fallback_item_grenade_active:" .. ability_name .. ":" .. _unit_label(unit),
 					fixed_t,
 					"fallback item blocked "
 						.. ability_name
@@ -623,7 +624,7 @@ local function try_queue_item(unit, unit_data_extension, ability_extension, stat
 			if state.item_charge_confirmed then
 				if _debug_enabled() then
 					_debug_log(
-						"fallback_item_followup_engine_exit:" .. ability_name .. ":" .. tostring(unit),
+						"fallback_item_followup_engine_exit:" .. ability_name .. ":" .. _unit_label(unit),
 						fixed_t,
 						"fallback item "
 							.. ability_name
@@ -857,6 +858,7 @@ end
 M.init = function(deps)
 	_mod = deps.mod
 	_debug_log = deps.debug_log
+	_unit_label = deps.unit_label
 	_debug_enabled = deps.debug_enabled
 	_fixed_time = deps.fixed_time
 	_equipped_combat_ability_name = deps.equipped_combat_ability_name

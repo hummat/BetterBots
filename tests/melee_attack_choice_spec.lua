@@ -54,6 +54,7 @@ local function install_enter_handler(MeleeAttackChoice)
 
 	MeleeAttackChoice.init({
 		mod = stub_mod,
+		unit_label = tostring,
 		debug_log = function() end,
 		debug_enabled = function()
 			return false
@@ -88,6 +89,7 @@ local function install_choose_attack_handler(MeleeAttackChoice, target_armor)
 
 	MeleeAttackChoice.init({
 		mod = stub_mod,
+		unit_label = tostring,
 		debug_log = function() end,
 		debug_enabled = function()
 			return false
@@ -119,6 +121,7 @@ local function init_defend_suppression(MeleeAttackChoice, target_armor, opts)
 
 	MeleeAttackChoice.init({
 		mod = stub_mod,
+		unit_label = tostring,
 		debug_log = function(key, fixed_t, message)
 			debug_logs[#debug_logs + 1] = {
 				key = key,
@@ -333,6 +336,7 @@ describe("melee_attack_choice", function()
 
 		MeleeAttackChoice.init({
 			mod = stub_mod,
+			unit_label = tostring,
 			debug_log = function() end,
 			debug_enabled = function()
 				return false
@@ -364,6 +368,7 @@ describe("melee_attack_choice", function()
 
 		MeleeAttackChoice.init({
 			mod = stub_mod,
+			unit_label = tostring,
 			debug_log = function() end,
 			debug_enabled = function()
 				return false
@@ -398,6 +403,7 @@ describe("melee_attack_choice", function()
 			local MeleeAttackChoice = load_module()
 			MeleeAttackChoice.init({
 				mod = stub_mod,
+				unit_label = tostring,
 				debug_log = function() end,
 				debug_enabled = function()
 					return false
@@ -477,6 +483,7 @@ describe("melee_attack_choice", function()
 
 			MeleeAttackChoice.init({
 				mod = stub_mod,
+				unit_label = tostring,
 				debug_log = function() end,
 				debug_enabled = function()
 					return false
@@ -675,6 +682,7 @@ describe("melee_attack_choice", function()
 
 		MeleeAttackChoice.init({
 			mod = stub_mod,
+			unit_label = tostring,
 			debug_log = function(key, fixed_t, message)
 				debug_logs[#debug_logs + 1] = {
 					key = key,
@@ -734,6 +742,7 @@ describe("melee_attack_choice", function()
 
 		MeleeAttackChoice.init({
 			mod = stub_mod,
+			unit_label = tostring,
 			debug_log = function() end,
 			debug_enabled = function()
 				return false
@@ -807,6 +816,7 @@ describe("melee_attack_choice", function()
 
 		MeleeAttackChoice.init({
 			mod = stub_mod,
+			unit_label = tostring,
 			debug_log = function() end,
 			debug_enabled = function()
 				return false
@@ -872,6 +882,7 @@ describe("melee_attack_choice", function()
 
 		MeleeAttackChoice.init({
 			mod = stub_mod,
+			unit_label = tostring,
 			debug_log = function() end,
 			debug_enabled = function()
 				return false
@@ -931,6 +942,7 @@ describe("melee_attack_choice", function()
 
 		MeleeAttackChoice.init({
 			mod = stub_mod,
+			unit_label = tostring,
 			debug_log = function() end,
 			debug_enabled = function()
 				return false
@@ -1001,6 +1013,7 @@ describe("melee_attack_choice", function()
 
 		MeleeAttackChoice.init({
 			mod = stub_mod,
+			unit_label = tostring,
 			debug_log = function() end,
 			debug_enabled = function()
 				return false
@@ -1072,6 +1085,7 @@ describe("melee_attack_choice", function()
 
 		MeleeAttackChoice.init({
 			mod = stub_mod,
+			unit_label = tostring,
 			debug_log = function() end,
 			debug_enabled = function()
 				return false
@@ -1142,6 +1156,7 @@ describe("melee_attack_choice", function()
 
 		MeleeAttackChoice.init({
 			mod = stub_mod,
+			unit_label = tostring,
 			debug_log = function() end,
 			debug_enabled = function()
 				return false
@@ -1212,6 +1227,7 @@ describe("melee_attack_choice", function()
 
 		MeleeAttackChoice.init({
 			mod = stub_mod,
+			unit_label = tostring,
 			debug_log = function() end,
 			debug_enabled = function()
 				return false
@@ -1286,6 +1302,7 @@ describe("melee_attack_choice", function()
 
 		MeleeAttackChoice.init({
 			mod = stub_mod,
+			unit_label = tostring,
 			debug_log = function() end,
 			debug_enabled = function()
 				return false
@@ -1362,6 +1379,7 @@ describe("melee_attack_choice", function()
 
 		MeleeAttackChoice.init({
 			mod = stub_mod,
+			unit_label = tostring,
 			debug_log = function() end,
 			debug_enabled = function()
 				return false
@@ -1436,6 +1454,7 @@ describe("melee_attack_choice", function()
 
 		MeleeAttackChoice.init({
 			mod = stub_mod,
+			unit_label = tostring,
 			debug_log = function() end,
 			debug_enabled = function()
 				return false
@@ -1507,6 +1526,7 @@ describe("melee_attack_choice", function()
 
 		MeleeAttackChoice.init({
 			mod = stub_mod,
+			unit_label = tostring,
 			debug_log = function() end,
 			debug_enabled = function()
 				return false
@@ -1583,6 +1603,7 @@ describe("melee_attack_choice", function()
 
 		MeleeAttackChoice.init({
 			mod = stub_mod,
+			unit_label = tostring,
 			debug_log = function() end,
 			debug_enabled = function()
 				return false
@@ -1672,6 +1693,7 @@ describe("melee_attack_choice", function()
 
 		MeleeAttackChoice.init({
 			mod = stub_mod,
+			unit_label = tostring,
 			debug_log = function() end,
 			debug_enabled = function()
 				return false
@@ -1743,6 +1765,7 @@ describe("melee_attack_choice", function()
 
 		MeleeAttackChoice.init({
 			mod = stub_mod,
+			unit_label = tostring,
 			debug_log = function(key, fixed_t, message)
 				debug_logs[#debug_logs + 1] = {
 					key = key,
@@ -1805,6 +1828,7 @@ describe("melee_attack_choice", function()
 
 		MeleeAttackChoice.init({
 			mod = stub_mod,
+			unit_label = tostring,
 			debug_log = function() end,
 			debug_enabled = function()
 				return false
@@ -1865,6 +1889,7 @@ describe("melee_attack_choice", function()
 
 		MeleeAttackChoice.init({
 			mod = stub_mod,
+			unit_label = tostring,
 			debug_log = function() end,
 			debug_enabled = function()
 				return false
@@ -1935,6 +1960,7 @@ describe("melee_attack_choice", function()
 
 		MeleeAttackChoice.init({
 			mod = stub_mod,
+			unit_label = tostring,
 			debug_log = function() end,
 			debug_enabled = function()
 				return false
@@ -2003,6 +2029,7 @@ describe("melee_attack_choice", function()
 
 		MeleeAttackChoice.init({
 			mod = stub_mod,
+			unit_label = tostring,
 			debug_log = function() end,
 			debug_enabled = function()
 				return false
@@ -2063,6 +2090,7 @@ describe("melee_attack_choice", function()
 
 		MeleeAttackChoice.init({
 			mod = stub_mod,
+			unit_label = tostring,
 			debug_log = function() end,
 			debug_enabled = function()
 				return false
@@ -2137,6 +2165,7 @@ describe("melee_attack_choice", function()
 
 			MeleeAttackChoice.init({
 				mod = stub_mod,
+				unit_label = tostring,
 				debug_log = function() end,
 				debug_enabled = function()
 					return false
@@ -2210,6 +2239,7 @@ describe("melee_attack_choice", function()
 
 		MeleeAttackChoice.init({
 			mod = stub_mod,
+			unit_label = tostring,
 			debug_log = function() end,
 			debug_enabled = function()
 				return false
@@ -2280,6 +2310,7 @@ describe("melee_attack_choice", function()
 
 		MeleeAttackChoice.init({
 			mod = stub_mod,
+			unit_label = tostring,
 			debug_log = function() end,
 			debug_enabled = function()
 				return false
@@ -2349,6 +2380,7 @@ describe("melee_attack_choice", function()
 
 		MeleeAttackChoice.init({
 			mod = stub_mod,
+			unit_label = tostring,
 			debug_log = function() end,
 			debug_enabled = function()
 				return false
@@ -2408,6 +2440,7 @@ describe("melee_attack_choice", function()
 
 		MeleeAttackChoice.init({
 			mod = stub_mod,
+			unit_label = tostring,
 			debug_log = function() end,
 			debug_enabled = function()
 				return false
@@ -2637,6 +2670,7 @@ describe("melee_attack_choice", function()
 
 		MeleeAttackChoice.init({
 			mod = stub_mod,
+			unit_label = tostring,
 			debug_log = function(key, _, message)
 				debug_logs[#debug_logs + 1] = {
 					key = key,
@@ -2739,6 +2773,7 @@ describe("melee_attack_choice", function()
 
 		MeleeAttackChoice.init({
 			mod = stub_mod,
+			unit_label = tostring,
 			debug_log = function() end,
 			debug_enabled = function()
 				return true
@@ -3077,6 +3112,7 @@ describe("melee_attack_choice", function()
 
 		MeleeAttackChoice.init({
 			mod = stub_mod,
+			unit_label = tostring,
 			debug_log = function() end,
 			debug_enabled = function()
 				return false
@@ -3135,6 +3171,7 @@ describe("melee_attack_choice", function()
 
 		MeleeAttackChoice.init({
 			mod = stub_mod,
+			unit_label = tostring,
 			debug_log = function() end,
 			debug_enabled = function()
 				return false
@@ -3194,6 +3231,7 @@ describe("melee_attack_choice", function()
 
 		MeleeAttackChoice.init({
 			mod = stub_mod,
+			unit_label = tostring,
 			debug_log = function() end,
 			debug_enabled = function()
 				return false
@@ -3243,6 +3281,7 @@ describe("melee_attack_choice", function()
 
 		MeleeAttackChoice.init({
 			mod = stub_mod,
+			unit_label = tostring,
 			debug_log = function() end,
 			debug_enabled = function()
 				return false
@@ -3314,6 +3353,7 @@ describe("melee_attack_choice", function()
 
 		MeleeAttackChoice.init({
 			mod = stub_mod,
+			unit_label = tostring,
 			debug_log = function() end,
 			debug_enabled = function()
 				return false
@@ -3370,6 +3410,7 @@ describe("melee_attack_choice", function()
 		local MeleeAttackChoice = load_module()
 		MeleeAttackChoice.init({
 			mod = nil,
+			unit_label = tostring,
 			debug_log = function() end,
 			debug_enabled = function()
 				return false

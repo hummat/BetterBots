@@ -333,7 +333,7 @@ Regression coverage:
 ```lua
 local ok, err = pcall(M.optional_enhancement, unit, args)
 if not ok and _debug_enabled and _debug_enabled() then
-    _debug_log("module_error:" .. tostring(unit), _fixed_time(), "error: " .. tostring(err))
+    _debug_log("module_error:" .. _unit_label(unit), _fixed_time(), "error: " .. tostring(err))
 end
 return orig_function(self, unit, args)
 ```

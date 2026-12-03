@@ -19,6 +19,7 @@ local function _hook_require_now(path, callback)
 end
 
 local _debug_log
+local _unit_label
 local _debug_enabled
 local _fixed_time
 local _is_daemonhost_avoidance_enabled
@@ -236,7 +237,7 @@ local function _override_ranged_ammo_condition_args(unit, condition_args)
 
 	if _debug_enabled() then
 		_debug_log(
-			"ranged_ammo_threshold_override:" .. tostring(unit),
+			"ranged_ammo_threshold_override:" .. _unit_label(unit),
 			_fixed_time(),
 			"ranged ammo gate lowered from "
 				.. string.format("%.0f%%", NORMAL_RANGED_AMMO_THRESHOLD * 100)
@@ -303,7 +304,7 @@ local function _install_condition_patch(conditions, patched_set, patch_label)
 				if _debug_enabled() then
 					local details = _format_daemonhost_target_details(_daemonhost_target_details(blackboard))
 					_debug_log(
-						"dh_suppress_melee:" .. tostring(unit),
+						"dh_suppress_melee:" .. _unit_label(unit),
 						_fixed_time(),
 						"melee suppressed (target is dormant daemonhost" .. (details and ", " .. details or "") .. ")"
 					)
@@ -320,7 +321,7 @@ local function _install_condition_patch(conditions, patched_set, patch_label)
 			if _is_close_to_dormant_daemonhost(unit) then
 				if _debug_enabled() then
 					_debug_log(
-						"dh_suppress_ranged_nearby:" .. tostring(unit),
+						"dh_suppress_ranged_nearby:" .. _unit_label(unit),
 						_fixed_time(),
 						"ranged suppressed (daemonhost nearby)"
 					)
@@ -331,7 +332,7 @@ local function _install_condition_patch(conditions, patched_set, patch_label)
 				if _debug_enabled() then
 					local details = _format_daemonhost_target_details(_daemonhost_target_details(blackboard))
 					_debug_log(
-						"dh_suppress_ranged:" .. tostring(unit),
+						"dh_suppress_ranged:" .. _unit_label(unit),
 						_fixed_time(),
 						"ranged suppressed (target is dormant daemonhost" .. (details and ", " .. details or "") .. ")"
 					)
@@ -341,7 +342,7 @@ local function _install_condition_patch(conditions, patched_set, patch_label)
 			if _is_target_near_dormant_daemonhost(unit, blackboard) then
 				if _debug_enabled() then
 					_debug_log(
-						"dh_suppress_ranged_target_near:" .. tostring(unit),
+						"dh_suppress_ranged_target_near:" .. _unit_label(unit),
 						_fixed_time(),
 						"ranged suppressed (target near dormant daemonhost)"
 					)
@@ -353,7 +354,7 @@ local function _install_condition_patch(conditions, patched_set, patch_label)
 				orig_has_target_and_ammo(unit, blackboard, scratchpad, adjusted_args, action_data, is_running)
 			if result and adjusted_args ~= condition_args and _debug_enabled() then
 				_debug_log(
-					"ranged_ammo_override_active:" .. tostring(unit),
+					"ranged_ammo_override_active:" .. _unit_label(unit),
 					_fixed_time(),
 					"ranged permitted with lowered ammo gate (threshold="
 						.. string.format("%.0f%%", adjusted_args.ammo_percentage * 100)
@@ -381,7 +382,7 @@ local function _install_condition_patch(conditions, patched_set, patch_label)
 							or "unknown"
 						_debug_log(
 							"target_type_switch_debounce:"
-								.. tostring(unit)
+								.. _unit_label(unit)
 								.. ":"
 								.. tostring(previous_target_type)
 								.. "->"
@@ -417,7 +418,7 @@ local function _install_condition_patch(conditions, patched_set, patch_label)
 				local bot_slot = _Debug and _Debug.bot_slot_for_unit and _Debug.bot_slot_for_unit(unit) or "unknown"
 
 				_debug_log(
-					"wrong_slot_for_target_type:" .. tostring(unit),
+					"wrong_slot_for_target_type:" .. _unit_label(unit),
 					_fixed_time(),
 					"bot "
 						.. tostring(bot_slot)
@@ -453,6 +454,7 @@ local M = {}
 function M.init(deps)
 	_mod = deps.mod
 	_debug_log = deps.debug_log
+	_unit_label = deps.unit_label
 	_debug_enabled = deps.debug_enabled
 	_fixed_time = deps.fixed_time
 	_patched_bt_bot_conditions = deps.patched_bt_bot_conditions

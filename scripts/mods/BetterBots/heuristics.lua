@@ -5,6 +5,7 @@ local _veteran_module
 local _is_monster_signal_allowed
 local _fixed_time
 local _debug_log
+local _unit_label
 local _debug_enabled
 local _resolve_decision_cache
 local _resolve_decision_cache_hits_logged
@@ -152,9 +153,9 @@ local function _log_resolve_decision_cache_hit(unit, ability_template_name, fixe
 
 	logged_for_unit[ability_template_name] = true
 	_debug_log(
-		"resolve_decision_cache_hit:" .. ability_template_name .. ":" .. tostring(unit),
+		"resolve_decision_cache_hit:" .. ability_template_name .. ":" .. _unit_label(unit),
 		fixed_t or 0,
-		"resolve_decision cache hit " .. tostring(ability_template_name) .. " (unit=" .. tostring(unit) .. ")",
+		"resolve_decision cache hit " .. tostring(ability_template_name) .. " (unit=" .. _unit_label(unit) .. ")",
 		nil,
 		"debug"
 	)
@@ -408,6 +409,7 @@ return {
 		_veteran_module = deps.veteran_module
 		_fixed_time = deps.fixed_time
 		_debug_log = deps.debug_log
+		_unit_label = deps.unit_label
 		_debug_enabled = deps.debug_enabled
 		_resolve_decision_cache = deps.resolve_decision_cache or {}
 		_resolve_decision_cache_hits_logged = deps.resolve_decision_cache_hits_logged or {}
@@ -422,6 +424,7 @@ return {
 			ARMOR_TYPE_SUPER_ARMOR = deps.ARMOR_TYPE_SUPER_ARMOR,
 			resolve_preset = deps.resolve_preset,
 			debug_log = deps.debug_log,
+			unit_label = deps.unit_label,
 			debug_enabled = deps.debug_enabled,
 			shared_rules = deps.shared_rules,
 			is_daemonhost_avoidance_enabled = deps.is_daemonhost_avoidance_enabled,

@@ -195,6 +195,7 @@ describe("smart_tag_orders", function()
 					}
 				end,
 			},
+			unit_label = tostring,
 			debug_log = function(key, fixed_t, message)
 				debug_logs[#debug_logs + 1] = {
 					key = key,

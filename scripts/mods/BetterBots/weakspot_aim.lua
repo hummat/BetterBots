@@ -11,6 +11,7 @@
 
 local _mod -- luacheck: ignore 231
 local _debug_log
+local _unit_label
 local _debug_enabled
 local _is_enabled
 
@@ -29,6 +30,7 @@ local _missing_shield_api_logged_by_unit = setmetatable({}, { __mode = "k" })
 function M.init(deps)
 	_mod = deps.mod
 	_debug_log = deps.debug_log
+	_unit_label = deps.unit_label
 	_debug_enabled = deps.debug_enabled
 	_is_enabled = deps.is_enabled
 end
@@ -181,7 +183,7 @@ local function log_missing_shield_api_once(target_unit)
 
 	_missing_shield_api_logged_by_unit[target_unit] = true
 	_debug_log(
-		"weakspot_aim:shield_api_missing:" .. tostring(target_unit),
+		"weakspot_aim:shield_api_missing:" .. _unit_label(target_unit),
 		0,
 		"weakspot shield API missing; leaving Bulwark on vanilla aim"
 	)
@@ -355,7 +357,7 @@ function M.apply_override(target_unit, scratchpad, self_unit)
 	if _debug_enabled and _debug_enabled() and _debug_log then
 		local shooter_unit = self_unit or scratchpad.__bb_weakspot_self_unit
 		_debug_log(
-			"weakspot_aim:" .. tostring(target_unit) .. ":" .. tostring(shooter_unit),
+			"weakspot_aim:" .. _unit_label(target_unit) .. ":" .. _unit_label(shooter_unit),
 			0,
 			"weakspot override applied (breed=" .. breed_name .. ", node=" .. override .. ")"
 		)

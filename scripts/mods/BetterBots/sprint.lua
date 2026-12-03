@@ -1,5 +1,6 @@
 local _mod
 local _debug_log
+local _unit_label
 local _debug_enabled
 local _fixed_time
 local _perf
@@ -155,12 +156,12 @@ local function _log_daemonhost_scan_candidate(
 	per_unit[key] = true
 	local position = POSITION_LOOKUP and POSITION_LOOKUP[enemy_unit] ~= nil
 	_debug_log(
-		"daemonhost_scan_candidate:" .. tostring(source) .. ":" .. tostring(enemy_unit),
+		"daemonhost_scan_candidate:" .. tostring(source) .. ":" .. _unit_label(enemy_unit),
 		_fixed_time(),
 		"daemonhost scan candidate source="
 			.. tostring(source)
 			.. " unit="
-			.. tostring(enemy_unit)
+			.. _unit_label(enemy_unit)
 			.. " breed="
 			.. _format_optional(breed_name)
 			.. " alive="
@@ -436,7 +437,7 @@ local function _log_daemonhost_keepout_move(unit, dist_sq, strength)
 
 	per_unit[bucket] = true
 	_debug_log(
-		"dh_keepout_move:" .. tostring(unit) .. ":" .. bucket,
+		"dh_keepout_move:" .. _unit_label(unit) .. ":" .. bucket,
 		_fixed_time(),
 		string.format(
 			"movement safety steered away from daemonhost bucket=%s dist=%.2f steer=%.2f keepout=%.2f strength=%.2f",
@@ -658,7 +659,7 @@ local function on_update_movement(func, self, unit, input, dt, t)
 			if _debug_enabled() then
 				local fixed_t = _fixed_time and _fixed_time() or 0
 				_debug_log(
-					"sprint:" .. tostring(unit),
+					"sprint:" .. _unit_label(unit),
 					fixed_t,
 					"sprint " .. (should and "START" or "STOP") .. " (" .. tostring(dominated_reason) .. ")",
 					nil,
@@ -682,6 +683,7 @@ local Sprint = {}
 Sprint.init = function(deps)
 	_mod = deps.mod
 	_debug_log = deps.debug_log
+	_unit_label = deps.unit_label
 	_debug_enabled = deps.debug_enabled
 	_fixed_time = deps.fixed_time
 	_perf = deps.perf

@@ -5,6 +5,7 @@ local M = {}
 
 local _mod
 local _debug_log
+local _unit_label
 local _debug_enabled
 local _fixed_time
 local _wrap_engine_field
@@ -79,7 +80,7 @@ local function _log_dedup_state(attacking_unit)
 		return _logged_missing_node_by_attacker, attacking_unit
 	end
 
-	return _logged_missing_node_by_label, tostring(attacking_unit)
+	return _logged_missing_node_by_label, _unit_label(attacking_unit)
 end
 
 local function _log_guard(attacking_unit, label, detail)
@@ -87,7 +88,7 @@ local function _log_guard(attacking_unit, label, detail)
 		return
 	end
 
-	local key = "suppression_guard:" .. tostring(attacking_unit)
+	local key = "suppression_guard:" .. _unit_label(attacking_unit)
 	local logged_by_unit, log_key = _log_dedup_state(attacking_unit)
 	if logged_by_unit[log_key] then
 		return
@@ -97,7 +98,7 @@ local function _log_guard(attacking_unit, label, detail)
 	_debug_log(
 		key,
 		_fixed_time and _fixed_time() or 0,
-		label .. " (attacker=" .. tostring(attacking_unit) .. ", detail=" .. tostring(detail) .. ")",
+		label .. " (attacker=" .. _unit_label(attacking_unit) .. ", detail=" .. tostring(detail) .. ")",
 		nil,
 		"warning"
 	)
@@ -190,6 +191,7 @@ end
 function M.init(deps)
 	_mod = deps.mod
 	_debug_log = deps.debug_log
+	_unit_label = deps.unit_label
 	_debug_enabled = deps.debug_enabled
 	_fixed_time = deps.fixed_time
 	_wrap_engine_field = deps.wrap_engine_field

@@ -131,6 +131,7 @@ local function reset()
 			return _mock_time
 		end,
 		debug = {
+			unit_label = tostring,
 			collect_alive_bots = function()
 				return {
 					{ unit = _bot_unit },

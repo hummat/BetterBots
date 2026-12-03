@@ -27,6 +27,7 @@ local function _hook_require_now(path, callback)
 end
 
 local _debug_log
+local _unit_label
 local _debug_enabled
 local _fixed_time
 local _is_enabled
@@ -510,6 +511,7 @@ end
 function M.init(deps)
 	_mod = deps.mod
 	_debug_log = deps.debug_log
+	_unit_label = deps.unit_label
 	_debug_enabled = deps.debug_enabled
 	_fixed_time = deps.fixed_time
 	_is_enabled = deps.is_enabled
@@ -583,7 +585,7 @@ local function _log_anti_armor_ranged_skip(unit, stabilized, t)
 
 	_debug_log(
 		"anti_armor_ranged_skip:"
-			.. tostring(unit)
+			.. _unit_label(unit)
 			.. ":"
 			.. tostring(diagnostic.breed)
 			.. ":"
@@ -624,7 +626,7 @@ local function _log_close_range_ranged_skip(unit, stabilized, t)
 	local bot_slot = _bot_slot_for_unit and _bot_slot_for_unit(unit) or "unknown"
 	_debug_log(
 		"close_range_ranged_skip:"
-			.. tostring(unit)
+			.. _unit_label(unit)
 			.. ":"
 			.. tostring(diagnostic.family)
 			.. ":"
@@ -755,7 +757,7 @@ function M.post_update_target_enemy(
 
 		if previous_target_type ~= stabilized.target_enemy_type and _debug_enabled and _debug_enabled() then
 			_debug_log(
-				"target_type_flip:" .. tostring(self_unit),
+				"target_type_flip:" .. _unit_label(self_unit),
 				_fixed_time and _fixed_time() or t or 0,
 				"type flip "
 					.. tostring(previous_target_type)
@@ -767,7 +769,7 @@ function M.post_update_target_enemy(
 			)
 		elseif stabilized.suppressed_raw_flip and previous_target_type and _debug_enabled and _debug_enabled() then
 			_debug_log(
-				"target_type_hold:" .. tostring(self_unit),
+				"target_type_hold:" .. _unit_label(self_unit),
 				_fixed_time and _fixed_time() or t or 0,
 				"type hold "
 					.. tostring(previous_target_type)
@@ -790,7 +792,7 @@ function M.post_update_target_enemy(
 			and _debug_enabled()
 		then
 			_debug_log(
-				"close_range_ranged_family:" .. tostring(self_unit),
+				"close_range_ranged_family:" .. _unit_label(self_unit),
 				_fixed_time and _fixed_time() or t or 0,
 				"close-range ranged family kept ranged target type (family="
 					.. tostring(stabilized.close_range_ranged_family)
@@ -813,7 +815,7 @@ function M.post_update_target_enemy(
 			and _debug_enabled()
 		then
 			_debug_log(
-				"anti_armor_ranged_target:" .. tostring(self_unit),
+				"anti_armor_ranged_target:" .. _unit_label(self_unit),
 				_fixed_time and _fixed_time() or t or 0,
 				"anti-armor ranged family kept ranged target type (family="
 					.. tostring(stabilized.anti_armor_ranged_family)
@@ -846,7 +848,7 @@ function M.post_update_target_enemy(
 		end
 		if _debug_enabled and _debug_enabled() then
 			_debug_log(
-				"target_type_hysteresis_error:" .. tostring(self_unit),
+				"target_type_hysteresis_error:" .. _unit_label(self_unit),
 				_fixed_time and _fixed_time() or t or 0,
 				key,
 				nil,
@@ -894,7 +896,7 @@ function M.register_hooks()
 					end
 
 					_debug_log(
-						"inventory_switch_enter:" .. tostring(unit),
+						"inventory_switch_enter:" .. _unit_label(unit),
 						_fixed_time and _fixed_time() or t or 0,
 						"bot "
 							.. tostring(bot_slot)

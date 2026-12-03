@@ -229,6 +229,7 @@ describe("sprint", function()
 		Sprint = dofile("scripts/mods/BetterBots/sprint.lua")
 		Sprint.init({
 			mod = { echo = function() end },
+			unit_label = tostring,
 			debug_log = function() end,
 			debug_enabled = function()
 				return false
@@ -539,6 +540,7 @@ describe("sprint", function()
 		it("skips catch-up sprint when sprint_follow_distance=0", function()
 			Sprint.init({
 				mod = { echo = function() end },
+				unit_label = tostring,
 				debug_log = function() end,
 				debug_enabled = function()
 					return false
@@ -571,6 +573,7 @@ describe("sprint", function()
 			-- Restore default
 			Sprint.init({
 				mod = { echo = function() end },
+				unit_label = tostring,
 				debug_log = function() end,
 				debug_enabled = function()
 					return false
@@ -584,6 +587,7 @@ describe("sprint", function()
 		it("uses configurable sprint follow distance", function()
 			Sprint.init({
 				mod = { echo = function() end },
+				unit_label = tostring,
 				debug_log = function() end,
 				debug_enabled = function()
 					return false
@@ -615,6 +619,7 @@ describe("sprint", function()
 
 			Sprint.init({
 				mod = { echo = function() end },
+				unit_label = tostring,
 				debug_log = function() end,
 				debug_enabled = function()
 					return false
@@ -628,6 +633,7 @@ describe("sprint", function()
 		it("allows sprint near daemonhost when avoidance is disabled", function()
 			Sprint.init({
 				mod = { echo = function() end },
+				unit_label = tostring,
 				debug_log = function() end,
 				debug_enabled = function()
 					return false
@@ -657,6 +663,7 @@ describe("sprint", function()
 
 			Sprint.init({
 				mod = { echo = function() end },
+				unit_label = tostring,
 				debug_log = function() end,
 				debug_enabled = function()
 					return false
@@ -805,6 +812,7 @@ describe("sprint", function()
 		it("logs daemonhost candidate classification details in debug mode", function()
 			Sprint.init({
 				mod = { echo = function() end },
+				unit_label = tostring,
 				debug_log = function(key, _fixed_t, message)
 					_debug_logs[#_debug_logs + 1] = {
 						key = key,
@@ -846,6 +854,7 @@ describe("sprint", function()
 		it("logs each daemonhost scan source once even when enemy counts change", function()
 			Sprint.init({
 				mod = { echo = function() end },
+				unit_label = tostring,
 				debug_log = function(key, _fixed_t, message)
 					_debug_logs[#_debug_logs + 1] = {
 						key = key,
@@ -948,6 +957,7 @@ describe("sprint", function()
 		before_each(function()
 			Sprint.init({
 				mod = { echo = function() end },
+				unit_label = tostring,
 				debug_log = function() end,
 				debug_enabled = function()
 					return false
@@ -1023,6 +1033,7 @@ describe("sprint", function()
 		it("logs daemonhost movement steering once per unit and strength bucket", function()
 			Sprint.init({
 				mod = { echo = function() end },
+				unit_label = tostring,
 				debug_log = function(key, _fixed_t, message)
 					_debug_logs[#_debug_logs + 1] = {
 						key = key,
@@ -1143,6 +1154,7 @@ describe("sprint", function()
 		it("short-circuits and does not mutate input when follow_distance = 0", function()
 			Sprint.init({
 				mod = { echo = function() end },
+				unit_label = tostring,
 				debug_log = function() end,
 				debug_enabled = function()
 					return false
@@ -1175,6 +1187,7 @@ describe("sprint", function()
 
 			Sprint.init({
 				mod = { echo = function() end },
+				unit_label = tostring,
 				debug_log = function() end,
 				debug_enabled = function()
 					return false

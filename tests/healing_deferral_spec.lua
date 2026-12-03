@@ -338,6 +338,7 @@ describe("healing_deferral", function()
 						hook_handler = handler
 					end,
 				},
+				unit_label = tostring,
 				debug_log = function(_, _, message)
 					debug_logs[#debug_logs + 1] = message
 				end,
@@ -438,6 +439,7 @@ describe("healing_deferral", function()
 						hook_handler = handler
 					end,
 				},
+				unit_label = tostring,
 				debug_log = function() end,
 				debug_enabled = function()
 					return true
@@ -533,6 +535,7 @@ describe("healing_deferral", function()
 						hook_handler = handler
 					end,
 				},
+				unit_label = tostring,
 				debug_log = function() end,
 				debug_enabled = function()
 					return true
@@ -614,6 +617,7 @@ describe("healing_deferral", function()
 						hook_handler = handler
 					end,
 				},
+				unit_label = tostring,
 				debug_log = function() end,
 				debug_enabled = function()
 					return false
@@ -665,6 +669,7 @@ describe("healing_deferral", function()
 						hook_handler = handler
 					end,
 				},
+				unit_label = tostring,
 				debug_log = function(_, _, message)
 					debug_logs[#debug_logs + 1] = message
 				end,
@@ -702,6 +707,7 @@ describe("healing_deferral", function()
 						hook_handler = handler
 					end,
 				},
+				unit_label = tostring,
 				debug_log = function(_, _, message)
 					debug_logs[#debug_logs + 1] = message
 				end,
@@ -774,6 +780,7 @@ describe("healing_deferral", function()
 						hook_handler = handler
 					end,
 				},
+				unit_label = tostring,
 				debug_log = function() end,
 				debug_enabled = function()
 					return false
@@ -827,6 +834,7 @@ describe("healing_deferral", function()
 						installed_target = target
 					end,
 				},
+				unit_label = tostring,
 				debug_log = function() end,
 				debug_enabled = function()
 					return false
@@ -980,6 +988,7 @@ describe("healing_deferral", function()
 				fixed_time = function()
 					return 0
 				end,
+				unit_label = tostring,
 				debug_log = function(_, _, message)
 					debug_logs[#debug_logs + 1] = message
 				end,

@@ -31,6 +31,7 @@ local function init_module(logs, opts)
 		debug_enabled = function()
 			return opts.debug_enabled ~= false
 		end,
+		unit_label = tostring,
 		debug_log = function(_key, _t, message)
 			logs[#logs + 1] = message
 		end,

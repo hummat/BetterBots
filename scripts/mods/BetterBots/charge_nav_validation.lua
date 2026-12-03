@@ -2,6 +2,7 @@ local M = {}
 
 local _fixed_time
 local _debug_log
+local _unit_label
 local _debug_enabled
 local _is_enabled
 local _NavQueries
@@ -169,7 +170,7 @@ local function _log_block(unit, source, template_name, fixed_t, reason)
 			.. ":"
 			.. tostring(reason)
 			.. ":"
-			.. tostring(unit),
+			.. _unit_label(unit),
 		fixed_t,
 		tostring(source) .. " blocked " .. tostring(template_name) .. " (charge_nav=" .. tostring(reason) .. ")"
 	)
@@ -181,7 +182,7 @@ local function _log_validated(unit, source, template_name, fixed_t, endpoint_kin
 	end
 
 	_debug_log(
-		"charge_nav:validated:" .. tostring(template_name) .. ":" .. tostring(unit),
+		"charge_nav:validated:" .. tostring(template_name) .. ":" .. _unit_label(unit),
 		fixed_t,
 		tostring(source)
 			.. " validated "
@@ -387,6 +388,7 @@ end
 function M.init(deps)
 	_fixed_time = deps.fixed_time
 	_debug_log = deps.debug_log
+	_unit_label = deps.unit_label
 	_debug_enabled = deps.debug_enabled
 	_is_enabled = deps.is_enabled
 	_NavQueries = deps.nav_queries or require("scripts/utilities/nav_queries")

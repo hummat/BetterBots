@@ -100,6 +100,7 @@ describe("TargetSelection", function()
 
 		TargetSelection.init({
 			mod = _mod,
+			unit_label = tostring,
 			debug_log = function() end,
 			debug_enabled = function()
 				return false
@@ -278,6 +279,7 @@ describe("TargetSelection", function()
 
 		TargetSelection.init({
 			mod = _mod,
+			unit_label = tostring,
 			debug_log = function() end,
 			debug_enabled = function()
 				return false
@@ -326,6 +328,7 @@ describe("TargetSelection", function()
 
 		TargetSelection.init({
 			mod = _mod,
+			unit_label = tostring,
 			debug_log = function() end,
 			debug_enabled = function()
 				return false
@@ -361,6 +364,7 @@ describe("TargetSelection", function()
 
 		TargetSelection.init({
 			mod = _mod,
+			unit_label = tostring,
 			debug_log = function() end,
 			debug_enabled = function()
 				return false
@@ -516,6 +520,7 @@ describe("TargetSelection", function()
 
 		TargetSelection.init({
 			mod = _mod,
+			unit_label = tostring,
 			debug_log = function() end,
 			debug_enabled = function()
 				return false
@@ -551,6 +556,7 @@ describe("TargetSelection", function()
 
 		TargetSelection.init({
 			mod = _mod,
+			unit_label = tostring,
 			debug_log = function() end,
 			debug_enabled = function()
 				return false
@@ -588,6 +594,7 @@ describe("TargetSelection", function()
 
 		TargetSelection.init({
 			mod = _mod,
+			unit_label = tostring,
 			debug_log = function() end,
 			debug_enabled = function()
 				return false
@@ -638,6 +645,7 @@ describe("TargetSelection", function()
 
 			TargetSelection.init({
 				mod = _mod,
+				unit_label = tostring,
 				debug_log = function() end,
 				debug_enabled = function()
 					return false
@@ -660,6 +668,7 @@ describe("TargetSelection", function()
 		it("disables special chase penalty when special_chase_penalty_range=0", function()
 			TargetSelection.init({
 				mod = _mod,
+				unit_label = tostring,
 				debug_log = function() end,
 				debug_enabled = function()
 					return false
@@ -682,6 +691,7 @@ describe("TargetSelection", function()
 		it("uses configurable chase range", function()
 			TargetSelection.init({
 				mod = _mod,
+				unit_label = tostring,
 				debug_log = function() end,
 				debug_enabled = function()
 					return false
@@ -816,6 +826,7 @@ describe("TargetSelection", function()
 			local logs = {}
 			TargetSelection.init({
 				mod = _mod,
+				unit_label = tostring,
 				debug_log = function(key, fixed_t, message)
 					logs[#logs + 1] = {
 						key = key,
@@ -855,6 +866,7 @@ describe("TargetSelection", function()
 			local logs = {}
 			TargetSelection.init({
 				mod = _mod,
+				unit_label = tostring,
 				debug_log = function(key, fixed_t, message)
 					logs[#logs + 1] = {
 						key = key,

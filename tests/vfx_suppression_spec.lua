@@ -30,6 +30,7 @@ describe("vfx_suppression", function()
 
 		VfxSuppression.init({
 			mod = stub_mod,
+			unit_label = tostring,
 			debug_log = function() end,
 			debug_enabled = function()
 				return false
@@ -81,6 +82,7 @@ describe("vfx_suppression", function()
 
 		VfxSuppression.init({
 			mod = stub_mod,
+			unit_label = tostring,
 			debug_log = function(key, fixed_t, message, interval, level)
 				debug_logs[#debug_logs + 1] = {
 					key = key,

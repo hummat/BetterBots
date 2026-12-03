@@ -10,6 +10,7 @@ local NAV_CHECK_BELOW = 1.5
 
 local _mod
 local _debug_log
+local _unit_label
 local _debug_enabled
 local _is_hazard_movement_avoidance_enabled
 local _hazard_avoidance_buffer
@@ -112,7 +113,7 @@ local function _unit_name(unit)
 		end
 	end
 
-	return tostring(unit)
+	return _unit_label(unit)
 end
 
 local function _unbox(value)
@@ -255,12 +256,12 @@ local function _log_hazard_prop_trigger(self)
 	local explosion_delta = position and explosion and _flat_distance(position, explosion) or nil
 
 	_debug_log(
-		"hazard_prop_triggered:" .. tostring(unit),
+		"hazard_prop_triggered:" .. _unit_label(unit),
 		_fixed_time(),
 		string.format(
 			"hazard_prop triggered unit=%s radius=%s duration=%.2f "
 				.. "position=%s broadphase=%s explosion=%s delta_broadphase=%s delta_explosion=%s",
-			tostring(unit),
+			_unit_label(unit),
 			tostring(radius),
 			TRIGGER_DURATION_S,
 			_fmt_vec(position),
@@ -311,7 +312,7 @@ local function _log_bot_group_results(self, before, shape, size, duration)
 		end
 
 		_debug_log(
-			"aoe_threat:" .. status .. ":" .. tostring(unit) .. ":" .. tostring(expected_expires),
+			"aoe_threat:" .. status .. ":" .. _unit_label(unit) .. ":" .. tostring(expected_expires),
 			t,
 			string.format(
 				"aoe_threat %s unit=%s shape=%s size=%s duration=%.2f old_expires=%.2f new_expires=%.2f escape=%s",
@@ -370,11 +371,11 @@ local function _emit_hazard_prop_threat(self)
 
 	if _is_debug_enabled() then
 		_debug_log(
-			"hazard_prop_buffered_threat:" .. tostring(unit),
+			"hazard_prop_buffered_threat:" .. _unit_label(unit),
 			_fixed_time(),
 			string.format(
 				"hazard_prop buffered threat unit=%s radius=%.2f buffer=%.2f duration=%.2f position=%s",
-				tostring(unit),
+				_unit_label(unit),
 				radius,
 				math.max(buffer or 0, 0),
 				TRIGGER_DURATION_S,
@@ -496,7 +497,7 @@ local function _apply_endpoint_safety(self, unit)
 
 		per_unit[reason] = true
 		_debug_log(
-			"movement_safety:" .. tostring(reason) .. ":" .. tostring(unit),
+			"movement_safety:" .. tostring(reason) .. ":" .. _unit_label(unit),
 			_fixed_time(),
 			"movement safety blocked unit=" .. _unit_name(unit) .. " reason=" .. tostring(reason),
 			nil,
@@ -523,7 +524,7 @@ local function _log_consumed_threat(self, unit)
 	end
 
 	unit = unit or self._betterbots_player_unit or self._unit
-	local key = tostring(unit) .. ":" .. tostring(threat.expires)
+	local key = _unit_label(unit) .. ":" .. tostring(threat.expires)
 	if _last_consumed_key_by_input[self] == key then
 		return
 	end
@@ -532,7 +533,7 @@ local function _log_consumed_threat(self, unit)
 
 	local now = _fixed_time()
 	_debug_log(
-		"aoe_threat_consumed:" .. tostring(unit) .. ":" .. tostring(threat.expires),
+		"aoe_threat_consumed:" .. _unit_label(unit) .. ":" .. tostring(threat.expires),
 		now,
 		string.format(
 			"aoe_threat consumed unit=%s remaining=%.2f move=%s escape=%s",
@@ -550,6 +551,7 @@ function M.init(deps)
 	deps = deps or {}
 	_mod = deps.mod
 	_debug_log = deps.debug_log
+	_unit_label = deps.unit_label
 	_debug_enabled = deps.debug_enabled
 	_is_hazard_movement_avoidance_enabled = deps.is_hazard_movement_avoidance_enabled
 	_hazard_avoidance_buffer = deps.hazard_avoidance_buffer

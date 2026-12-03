@@ -3,6 +3,7 @@
 
 local _mod
 local _debug_log
+local _unit_label
 local _debug_enabled
 local _fixed_time = function()
 	return 0
@@ -218,7 +219,7 @@ local function _log_arm(unit, template_name, target_breed_name, fire_input)
 	end
 
 	_debug_log(
-		"shotgun_special_arm:" .. tostring(unit) .. ":" .. tostring(template_name),
+		"shotgun_special_arm:" .. _unit_label(unit) .. ":" .. tostring(template_name),
 		_fixed_time(),
 		"armed shotgun special for "
 			.. tostring(template_name)
@@ -238,7 +239,7 @@ local function _log_spend(unit, template_name, target_breed_name, fire_input)
 	end
 
 	_debug_log(
-		"shotgun_special_spend:" .. tostring(unit) .. ":" .. tostring(template_name),
+		"shotgun_special_spend:" .. _unit_label(unit) .. ":" .. tostring(template_name),
 		_fixed_time(),
 		"spent shotgun special for "
 			.. tostring(template_name)
@@ -258,7 +259,7 @@ local function _log_bayonet(unit, template_name, target_breed_name, fire_input)
 	end
 
 	_debug_log(
-		"rippergun_bayonet:" .. tostring(unit) .. ":" .. tostring(template_name),
+		"rippergun_bayonet:" .. _unit_label(unit) .. ":" .. tostring(template_name),
 		_fixed_time(),
 		"queued rippergun bayonet for "
 			.. tostring(template_name)
@@ -278,7 +279,7 @@ local function _log_ranged_bash(unit, template_name, target_breed_name, fire_inp
 	end
 
 	_debug_log(
-		"ranged_bash:" .. tostring(unit) .. ":" .. tostring(template_name),
+		"ranged_bash:" .. _unit_label(unit) .. ":" .. tostring(template_name),
 		_fixed_time(),
 		"queued ranged bash for "
 			.. tostring(template_name)
@@ -295,6 +296,7 @@ end
 function M.init(deps)
 	_mod = deps.mod
 	_debug_log = deps.debug_log
+	_unit_label = deps.unit_label
 	_debug_enabled = deps.debug_enabled
 	_fixed_time = deps.fixed_time or function()
 		return 0

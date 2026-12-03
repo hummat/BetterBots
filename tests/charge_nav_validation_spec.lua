@@ -74,6 +74,7 @@ describe("charge_nav_validation", function()
 			fixed_time = function()
 				return fixed_t
 			end,
+			unit_label = tostring,
 			debug_log = function() end,
 			debug_enabled = function()
 				return false
@@ -117,6 +118,7 @@ describe("charge_nav_validation", function()
 			fixed_time = function()
 				return fixed_t
 			end,
+			unit_label = tostring,
 			debug_log = function() end,
 			debug_enabled = function()
 				return false
@@ -288,6 +290,7 @@ describe("charge_nav_validation", function()
 			fixed_time = function()
 				return fixed_t
 			end,
+			unit_label = tostring,
 			debug_log = function() end,
 			debug_enabled = function()
 				return false
@@ -333,6 +336,7 @@ describe("charge_nav_validation", function()
 			fixed_time = function()
 				return fixed_t
 			end,
+			unit_label = tostring,
 			debug_log = function() end,
 			debug_enabled = function()
 				return false

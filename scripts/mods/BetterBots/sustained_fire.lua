@@ -3,6 +3,7 @@ local TEMPLATE_REFRESH_INTERVAL_S = 0.10
 
 local _mod
 local _debug_log
+local _unit_label
 local _debug_enabled
 local _fixed_time = function()
 	return 0
@@ -109,7 +110,7 @@ local function _live_weapon_template_name(unit, state, current_template_name)
 end
 
 local function _debug_key(prefix, unit, template_name)
-	return prefix .. ":" .. tostring(unit) .. ":" .. tostring(template_name or "none")
+	return prefix .. ":" .. _unit_label(unit) .. ":" .. tostring(template_name or "none")
 end
 
 local function _log_arm(unit, state)
@@ -170,6 +171,7 @@ end
 function M.init(deps)
 	_mod = deps.mod
 	_debug_log = deps.debug_log
+	_unit_label = deps.unit_label
 	_debug_enabled = deps.debug_enabled
 	_fixed_time = deps.fixed_time or function()
 		return 0
@@ -298,7 +300,7 @@ function M.install_bot_unit_input_hooks(BotUnitInput)
 				_mod:warning("SustainedFire hook error (reported once per unique error): " .. key)
 			end
 			if _debug_enabled and _debug_enabled() then
-				_debug_log("sustained_fire_error:" .. tostring(self._betterbots_player_unit), _fixed_time(), key)
+				_debug_log("sustained_fire_error:" .. _unit_label(self._betterbots_player_unit), _fixed_time(), key)
 			end
 		end
 	end)

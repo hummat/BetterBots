@@ -15,6 +15,7 @@ local function _hook_require_now(path, callback)
 end
 
 local _debug_log
+local _unit_label
 local _debug_enabled
 local _fixed_time
 local _perf
@@ -108,7 +109,7 @@ local function _log_grenade_skip_once(unit, reason, message, ability_extension)
 	end
 
 	_last_grenade_skip_log_state_by_unit[unit] = state
-	_log("grenade_pickup_skip_" .. tostring(reason) .. ":" .. tostring(unit), message)
+	_log("grenade_pickup_skip_" .. tostring(reason) .. ":" .. _unit_label(unit), message)
 end
 
 local function _clear_grenade_pickup_log_state(unit)
@@ -597,7 +598,7 @@ local function _log_pickup_success(interactor_unit, target_unit, pickup_name, be
 
 	if before.ammo_pct ~= nil and after.ammo_pct ~= nil and after.ammo_pct > before.ammo_pct then
 		_log(
-			"ammo_pickup_success:" .. tostring(interactor_unit) .. ":" .. tostring(target_unit),
+			"ammo_pickup_success:" .. _unit_label(interactor_unit) .. ":" .. _unit_label(target_unit),
 			"ammo pickup success: "
 				.. tostring(pickup_name)
 				.. " (bot="
@@ -614,7 +615,7 @@ local function _log_pickup_success(interactor_unit, target_unit, pickup_name, be
 		and after.grenade_current > before.grenade_current
 	then
 		_log(
-			"grenade_pickup_success:" .. tostring(interactor_unit) .. ":" .. tostring(target_unit),
+			"grenade_pickup_success:" .. _unit_label(interactor_unit) .. ":" .. _unit_label(target_unit),
 			"grenade pickup success: "
 				.. tostring(pickup_name)
 				.. " (bot="
@@ -633,6 +634,7 @@ end
 function M.init(deps)
 	_mod = deps.mod
 	_debug_log = deps.debug_log
+	_unit_label = deps.unit_label
 	_debug_enabled = deps.debug_enabled
 	_fixed_time = deps.fixed_time
 	_perf = deps.perf
@@ -719,7 +721,7 @@ function M.install_behavior_ext_hooks(BotBehaviorExtension)
 			if _clear_reserved_grenade_pickup_if_present(bot_group, unit, pickup_component) then
 				_clear_grenade_pickup_log_state(unit)
 				_log(
-					"grenade_pickup_release_disabled:" .. tostring(unit),
+					"grenade_pickup_release_disabled:" .. _unit_label(unit),
 					"released reserved grenade pickup because ammo policy was disabled"
 				)
 			end
@@ -731,7 +733,7 @@ function M.install_behavior_ext_hooks(BotBehaviorExtension)
 			_clear_ammo_pickup_log_state(unit)
 			_clear_grenade_skip_log_state(unit)
 			_clear_grenade_pickup_log_state(unit)
-			_log("ammo_pickup_skip_no_component:" .. tostring(unit), "ammo policy skipped: no pickup_component")
+			_log("ammo_pickup_skip_no_component:" .. _unit_label(unit), "ammo policy skipped: no pickup_component")
 			if perf_t0 then
 				_perf.finish("ammo_policy.update_ammo", perf_t0)
 			end
@@ -748,7 +750,7 @@ function M.install_behavior_ext_hooks(BotBehaviorExtension)
 			_clear_grenade_skip_log_state(unit)
 			_clear_grenade_pickup_log_state(unit)
 			pickup_component.needs_ammo = true
-			_log("ammo_pickup_order:" .. tostring(unit), "ammo pickup preserved due to explicit order")
+			_log("ammo_pickup_order:" .. _unit_label(unit), "ammo pickup preserved due to explicit order")
 			if perf_t0 then
 				_perf.finish("ammo_policy.update_ammo", perf_t0)
 			end
@@ -768,7 +770,10 @@ function M.install_behavior_ext_hooks(BotBehaviorExtension)
 			pickup_component.needs_ammo = false
 			_clear_ammo_pickup_target(pickup_component)
 			if _ammo_pickup_log_state_changed(unit, "tag_required") then
-				_log("ammo_pickup_tag_required:" .. tostring(unit), "ammo pickup deferred until a human smart-tags it")
+				_log(
+					"ammo_pickup_tag_required:" .. _unit_label(unit),
+					"ammo pickup deferred until a human smart-tags it"
+				)
 			end
 		end
 		local bot_needs_ammo = bot_needs_regular_ammo or bot_needs_grenade_refill
@@ -781,7 +786,10 @@ function M.install_behavior_ext_hooks(BotBehaviorExtension)
 		elseif humans_ok then
 			pickup_component.needs_ammo = true
 			if _ammo_pickup_log_state_changed(unit, "allow") then
-				_log("ammo_pickup_allow:" .. tostring(unit), "ammo pickup permitted: all eligible humans above reserve")
+				_log(
+					"ammo_pickup_allow:" .. _unit_label(unit),
+					"ammo pickup permitted: all eligible humans above reserve"
+				)
 			end
 		else
 			local bot_threshold = _bot_threshold()
@@ -790,12 +798,12 @@ function M.install_behavior_ext_hooks(BotBehaviorExtension)
 			if bot_desperate and _ammo_pickup_log_state_changed(unit, "desperate") then
 				if human_request_active then
 					_log(
-						"ammo_pickup_desperate:" .. tostring(unit),
+						"ammo_pickup_desperate:" .. _unit_label(unit),
 						"ammo pickup permitted: bot desperate despite human request"
 					)
 				else
 					_log(
-						"ammo_pickup_desperate:" .. tostring(unit),
+						"ammo_pickup_desperate:" .. _unit_label(unit),
 						"ammo pickup permitted: bot desperate ("
 							.. string.format("%.0f%% <= %.0f%%", bot_ammo_percentage * 100, bot_threshold * 100)
 							.. ") despite human reserve low"
@@ -803,10 +811,10 @@ function M.install_behavior_ext_hooks(BotBehaviorExtension)
 				end
 			elseif not bot_desperate and _ammo_pickup_log_state_changed(unit, "defer") then
 				if human_request_active then
-					_log("ammo_pickup_defer:" .. tostring(unit), "ammo pickup deferred to human request")
+					_log("ammo_pickup_defer:" .. _unit_label(unit), "ammo pickup deferred to human request")
 				else
 					_log(
-						"ammo_pickup_defer:" .. tostring(unit),
+						"ammo_pickup_defer:" .. _unit_label(unit),
 						"ammo pickup deferred to human ("
 							.. string.format("bot %.0f%% > %.0f%%", bot_ammo_percentage * 100, bot_threshold * 100)
 							.. ")"
@@ -830,7 +838,7 @@ function M.install_behavior_ext_hooks(BotBehaviorExtension)
 				elseif _clear_reserved_grenade_pickup(bot_group, unit, pickup_component, reserved_grenade_pickup) then
 					_clear_grenade_pickup_log_state(unit)
 					_log(
-						"grenade_pickup_release_range:" .. tostring(unit),
+						"grenade_pickup_release_range:" .. _unit_label(unit),
 						"released reserved grenade pickup after leaving range"
 					)
 				end
@@ -847,7 +855,7 @@ function M.install_behavior_ext_hooks(BotBehaviorExtension)
 					local pickup_state = "tag_required:" .. tostring(grenade_pickup)
 					if _grenade_pickup_log_state_changed(unit, pickup_state) then
 						_log(
-							"grenade_pickup_tag_required:" .. tostring(unit),
+							"grenade_pickup_tag_required:" .. _unit_label(unit),
 							"grenade pickup deferred until a human smart-tags it"
 						)
 					end
@@ -857,11 +865,11 @@ function M.install_behavior_ext_hooks(BotBehaviorExtension)
 					local pickup_state = "reserved_explicit:" .. tostring(grenade_pickup)
 					if _grenade_pickup_log_state_changed(unit, pickup_state) then
 						_log(
-							"grenade_pickup_allow:" .. tostring(unit),
+							"grenade_pickup_allow:" .. _unit_label(unit),
 							"grenade pickup permitted: human smart-tag order"
 						)
 						_log(
-							"grenade_pickup_bind:" .. tostring(unit),
+							"grenade_pickup_bind:" .. _unit_label(unit),
 							"grenade pickup bound into ammo slot from human smart-tag"
 						)
 					end
@@ -875,27 +883,30 @@ function M.install_behavior_ext_hooks(BotBehaviorExtension)
 					local pickup_state = "reserved:" .. tostring(grenade_pickup)
 					if _grenade_pickup_log_state_changed(unit, pickup_state) then
 						_log(
-							"grenade_pickup_allow:" .. tostring(unit),
+							"grenade_pickup_allow:" .. _unit_label(unit),
 							"grenade pickup permitted: all eligible humans above reserve"
 								.. _debug_grenade_reserve_detail(human_units, _human_grenade_threshold())
 						)
-						_log("grenade_pickup_bind:" .. tostring(unit), "grenade pickup bound into ammo slot")
+						_log("grenade_pickup_bind:" .. _unit_label(unit), "grenade pickup bound into ammo slot")
 					end
 				else
 					if _clear_reserved_grenade_pickup(bot_group, unit, pickup_component, grenade_pickup) then
 						_clear_grenade_pickup_log_state(unit)
 						_log(
-							"grenade_pickup_release:" .. tostring(unit),
+							"grenade_pickup_release:" .. _unit_label(unit),
 							"released reserved grenade pickup to human reserve"
 						)
 					end
 					local pickup_state = "deferred:" .. tostring(grenade_pickup)
 					if _grenade_pickup_log_state_changed(unit, pickup_state) then
 						if human_request_active then
-							_log("grenade_pickup_defer:" .. tostring(unit), "grenade pickup deferred to human request")
+							_log(
+								"grenade_pickup_defer:" .. _unit_label(unit),
+								"grenade pickup deferred to human request"
+							)
 						else
 							_log(
-								"grenade_pickup_defer:" .. tostring(unit),
+								"grenade_pickup_defer:" .. _unit_label(unit),
 								"grenade pickup deferred to human reserve"
 									.. _debug_grenade_reserve_detail(human_units, _human_grenade_threshold())
 							)

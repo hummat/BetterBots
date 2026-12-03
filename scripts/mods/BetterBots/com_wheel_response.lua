@@ -15,6 +15,7 @@ local function _hook_require_now(path, callback)
 end
 
 local _debug_log
+local _unit_label
 local _debug_enabled
 local _fixed_time
 local _is_enabled
@@ -92,6 +93,7 @@ end
 function M.init(deps)
 	_mod = deps.mod
 	_debug_log = deps.debug_log
+	_unit_label = deps.unit_label
 	_debug_enabled = deps.debug_enabled
 	_fixed_time = deps.fixed_time
 	_is_enabled = deps.is_enabled
@@ -113,7 +115,7 @@ function M.record_trigger(unit, trigger_id)
 	if trigger_id == TRIGGER_BATTLE_CRY then
 		_battle_cry_until_t = t + BATTLE_CRY_DURATION_S
 		_log(
-			"com_wheel_battle_cry:" .. tostring(unit),
+			"com_wheel_battle_cry:" .. _unit_label(unit),
 			"battle cry request noted: aggressive preset override for " .. tostring(BATTLE_CRY_DURATION_S) .. "s"
 		)
 		return true, "battle_cry"
@@ -123,7 +125,7 @@ function M.record_trigger(unit, trigger_id)
 	if trigger_id == TRIGGER_NEED_AMMO then
 		state.ammo_until_t = t + RESOURCE_REQUEST_DURATION_S
 		_log(
-			"com_wheel_need_ammo:" .. tostring(unit),
+			"com_wheel_need_ammo:" .. _unit_label(unit),
 			"need ammo request noted for " .. tostring(RESOURCE_REQUEST_DURATION_S) .. "s"
 		)
 		return true, "need_ammo"
@@ -132,7 +134,7 @@ function M.record_trigger(unit, trigger_id)
 	if trigger_id == TRIGGER_NEED_HEALTH then
 		state.health_until_t = t + RESOURCE_REQUEST_DURATION_S
 		_log(
-			"com_wheel_need_health:" .. tostring(unit),
+			"com_wheel_need_health:" .. _unit_label(unit),
 			"need health request noted for " .. tostring(RESOURCE_REQUEST_DURATION_S) .. "s"
 		)
 		return true, "need_health"

@@ -24,6 +24,7 @@ local function _hook_require_now(path, callback)
 end
 
 local _debug_log
+local _unit_label
 local _debug_enabled
 
 local M = {}
@@ -34,6 +35,7 @@ local CHARACTER_STATE_MACHINE_SENTINEL = "__bb_vfx_suppression_csm_installed"
 function M.init(deps)
 	_mod = deps.mod
 	_debug_log = deps.debug_log
+	_unit_label = deps.unit_label
 	_debug_enabled = deps.debug_enabled
 end
 
@@ -53,7 +55,7 @@ function M.install_ability_ext_hooks(PlayerUnitAbilityExtension)
 				ctx.is_local_unit = false
 				if _debug_enabled() then
 					_debug_log(
-						"vfx_fix_ability:" .. tostring(unit),
+						"vfx_fix_ability:" .. _unit_label(unit),
 						0,
 						"patched ability effect context is_local_unit=false for bot",
 						nil,
@@ -103,7 +105,7 @@ function M.register_hooks()
 					if not ok then
 						if is_bot and _debug_enabled() then
 							_debug_log(
-								"vfx_fix_restore_error:" .. tostring(unit),
+								"vfx_fix_restore_error:" .. _unit_label(unit),
 								0,
 								"restored visual loadout is_local_unit after init error",
 								nil,
@@ -116,7 +118,7 @@ function M.register_hooks()
 					if is_bot then
 						if _debug_enabled() then
 							_debug_log(
-								"vfx_fix_loadout:" .. tostring(unit),
+								"vfx_fix_loadout:" .. _unit_label(unit),
 								0,
 								"patched visual loadout is_local_unit=false for bot (pre-init)",
 								nil,
@@ -149,7 +151,7 @@ function M.register_hooks()
 					self._is_local_unit = false
 					if _debug_enabled() then
 						_debug_log(
-							"vfx_fix_csm:" .. tostring(unit),
+							"vfx_fix_csm:" .. _unit_label(unit),
 							0,
 							"patched CharacterStateMachine _is_local_unit=false for bot",
 							nil,

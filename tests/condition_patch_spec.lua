@@ -186,6 +186,7 @@ describe("condition_patch", function()
 		ConditionPatch.init({
 			shared_rules = SharedRules,
 			mod = { echo = function() end, hook_require = function() end },
+			unit_label = tostring,
 			debug_log = function(key, fixed_t, message)
 				_debug_logs[#_debug_logs + 1] = {
 					key = key,
@@ -230,6 +231,7 @@ describe("condition_patch", function()
 		ConditionPatch.init({
 			shared_rules = SharedRules,
 			mod = { echo = function() end, hook_require = function() end },
+			unit_label = tostring,
 			debug_log = function(key, fixed_t, message)
 				_debug_logs[#_debug_logs + 1] = {
 					key = key,
@@ -497,6 +499,7 @@ describe("condition_patch", function()
 			ConditionPatch.init({
 				shared_rules = SharedRules,
 				mod = { echo = function() end, hook_require = function() end },
+				unit_label = tostring,
 				debug_log = function() end,
 				debug_enabled = function()
 					return false
@@ -537,6 +540,7 @@ describe("condition_patch", function()
 			ConditionPatch.init({
 				shared_rules = SharedRules,
 				mod = { echo = function() end, hook_require = function() end },
+				unit_label = tostring,
 				debug_log = function(key, fixed_t, message)
 					_debug_logs[#_debug_logs + 1] = {
 						key = key,
@@ -987,6 +991,7 @@ describe("condition_patch", function()
 				Reloaded.init({
 					shared_rules = SharedRules,
 					mod = { echo = function() end, hook_require = function() end },
+					unit_label = tostring,
 					debug_log = function() end,
 					debug_enabled = function()
 						return false

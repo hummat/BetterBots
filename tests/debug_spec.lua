@@ -82,6 +82,54 @@ describe("debug", function()
 		assert.equals(15.5, snapshot.target_enemy_distance)
 	end)
 
+	it("labels each unit instance distinctly even when engine units share one tostring", function()
+		-- Engine units stringify to the model's resource ID, so every human player character
+		-- printed the same "[Unit '#ID[...]']" and per-bot throttle keys collided.
+		local engine_unit_mt = {
+			__tostring = function()
+				return "[Unit '#ID[f888cbd0f5a35360]']"
+			end,
+		}
+		local zealot_bot = setmetatable({}, engine_unit_mt)
+		local veteran_bot = setmetatable({}, engine_unit_mt)
+		local human_unit = setmetatable({}, engine_unit_mt)
+		local poxwalker_a = setmetatable({}, engine_unit_mt)
+		local poxwalker_b = setmetatable({}, engine_unit_mt)
+		local function player(slot, human)
+			return {
+				slot = function()
+					return slot
+				end,
+				is_human_controlled = function()
+					return human
+				end,
+			}
+		end
+		local owners = {
+			[zealot_bot] = player(2, false),
+			[veteran_bot] = player(3, false),
+			[human_unit] = player(1, true),
+		}
+		_G.Managers = {
+			state = {
+				player_unit_spawn = {
+					owner = function(_, unit)
+						return owners[unit]
+					end,
+				},
+			},
+		}
+
+		assert.equals("bot2", Debug.unit_label(zealot_bot))
+		assert.equals("bot3", Debug.unit_label(veteran_bot))
+		assert.equals("player1", Debug.unit_label(human_unit))
+		local pox_a_label = Debug.unit_label(poxwalker_a)
+		assert.matches("^unit#%d+$", pox_a_label)
+		assert.are_not.equals(pox_a_label, Debug.unit_label(poxwalker_b), "same-model enemies need distinct labels")
+		assert.equals(pox_a_label, Debug.unit_label(poxwalker_a), "a unit keeps its label across calls")
+		assert.equals("none", Debug.unit_label("none"))
+	end)
+
 	it("includes daemonhost dormancy diagnostics in context snapshots", function()
 		local snapshot = Debug.context_snapshot({
 			target_is_dormant_daemonhost = true,

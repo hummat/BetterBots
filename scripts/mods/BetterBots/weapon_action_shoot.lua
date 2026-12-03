@@ -3,6 +3,7 @@
 local M = {}
 
 local _debug_log
+local _unit_label
 local _debug_enabled
 local _fixed_time
 
@@ -283,7 +284,12 @@ function M.log_stale_shoot_action(scratchpad, phase, action_input, template_name
 
 	local unit = M.scratchpad_player_unit(scratchpad)
 	_debug_log(
-		"stale_shoot_action:" .. tostring(phase) .. ":" .. tostring(template_name or "unknown") .. ":" .. tostring(unit),
+		"stale_shoot_action:"
+			.. tostring(phase)
+			.. ":"
+			.. tostring(template_name or "unknown")
+			.. ":"
+			.. _unit_label(unit),
 		_fixed_time(),
 		"suppressed stale shoot "
 			.. tostring(phase)
@@ -292,7 +298,7 @@ function M.log_stale_shoot_action(scratchpad, phase, action_input, template_name
 			.. " for "
 			.. tostring(template_name or "unknown")
 			.. " (bot="
-			.. tostring(unit)
+			.. _unit_label(unit)
 			.. ")"
 	)
 end
@@ -373,7 +379,7 @@ function M.log_plasma_may_fire_block(scratchpad, range_squared, t)
 	logged_reasons[reason] = true
 
 	_debug_log(
-		"plasma_may_fire_block:" .. tostring(reason) .. ":" .. tostring(M.scratchpad_player_unit(scratchpad)),
+		"plasma_may_fire_block:" .. tostring(reason) .. ":" .. _unit_label(M.scratchpad_player_unit(scratchpad)),
 		_fixed_time(),
 		"plasma _may_fire blocked (reason="
 			.. tostring(reason)
@@ -395,6 +401,7 @@ end
 function M.init(deps)
 	deps = deps or {}
 	_debug_log = deps.debug_log
+	_unit_label = deps.unit_label
 	_debug_enabled = deps.debug_enabled
 	_fixed_time = deps.fixed_time
 	_stale_shoot_action_logged_scratchpads = setmetatable({}, { __mode = "k" })

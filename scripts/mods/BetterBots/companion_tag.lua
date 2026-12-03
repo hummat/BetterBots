@@ -6,6 +6,7 @@ local M = {}
 
 local _mod
 local _debug_log
+local _unit_label
 local _debug_enabled
 local _fixed_time
 local _bot_slot_for_unit
@@ -37,6 +38,7 @@ local DAEMONHOST_BREED_NAMES = {
 function M.init(deps)
 	_mod = deps.mod
 	_debug_log = deps.debug_log
+	_unit_label = deps.unit_label
 	_debug_enabled = deps.debug_enabled
 	_fixed_time = deps.fixed_time
 	_bot_slot_for_unit = deps.bot_slot_for_unit
@@ -123,7 +125,7 @@ local function _log_skip_once(unit, fixed_t, reason, target_unit)
 	local bot_slot = _bot_slot_for_unit and _bot_slot_for_unit(unit) or "unknown"
 	local target_name = _target_name(target_unit)
 	local skip_key = reason .. ":" .. target_name
-	local throttle_key = skip_key .. ":" .. tostring(unit)
+	local throttle_key = skip_key .. ":" .. _unit_label(unit)
 
 	if _last_skip_log_key_by_bot[unit] == skip_key then
 		return
@@ -353,7 +355,7 @@ function M.update(unit, blackboard)
 	if hold_active and not target_unit then
 		if _debug_enabled() then
 			_debug_log(
-				"companion_tag_hold:" .. tostring(unit),
+				"companion_tag_hold:" .. _unit_label(unit),
 				fixed_t,
 				"holding existing companion tag on "
 					.. _target_name(held_target)
@@ -374,7 +376,7 @@ function M.update(unit, blackboard)
 	if last_tagged and last_tagged.target == target_unit and _has_companion_tag(smart_tag_system, target_unit) then
 		if _debug_enabled() then
 			_debug_log(
-				"companion_tag_hold:" .. tostring(unit),
+				"companion_tag_hold:" .. _unit_label(unit),
 				fixed_t,
 				"holding existing companion tag on " .. _target_name(target_unit)
 			)
@@ -386,7 +388,7 @@ function M.update(unit, blackboard)
 		_last_tag_failure_t_by_bot[unit] = fixed_t
 		if _debug_enabled() then
 			_debug_log(
-				"companion_tag_not_facing:" .. tostring(unit),
+				"companion_tag_not_facing:" .. _unit_label(unit),
 				fixed_t,
 				"bot "
 					.. tostring(_bot_slot_for_unit and _bot_slot_for_unit(unit) or "unknown")
@@ -445,13 +447,13 @@ function M.update(unit, blackboard)
 
 		if success and not rejected then
 			_debug_log(
-				"companion_tag:" .. tostring(unit),
+				"companion_tag:" .. _unit_label(unit),
 				fixed_t,
 				string.format("bot %s companion-tagged %s (reason: %s)", tostring(bot_slot), target_name, reason)
 			)
 		elseif rejected then
 			_debug_log(
-				"companion_tag_rejected:" .. tostring(unit),
+				"companion_tag_rejected:" .. _unit_label(unit),
 				fixed_t,
 				string.format(
 					"bot %s companion tag for %s rejected by engine (no tag created, reason: %s)",
@@ -462,7 +464,7 @@ function M.update(unit, blackboard)
 			)
 		else
 			_debug_log(
-				"companion_tag_fail:" .. tostring(unit),
+				"companion_tag_fail:" .. _unit_label(unit),
 				fixed_t,
 				string.format("bot %s companion tag fail for %s: %s", tostring(bot_slot), target_name, tostring(err))
 			)

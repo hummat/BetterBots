@@ -11,6 +11,7 @@ local M = {}
 
 local _mod
 local _debug_log
+local _unit_label
 local _debug_enabled
 local _fixed_time
 local _perf
@@ -144,7 +145,7 @@ function M.record_charge(unit, t)
 
 	if _debug_enabled() then
 		_debug_log(
-			"leash:charge_recorded:" .. tostring(unit),
+			"leash:charge_recorded:" .. _unit_label(unit),
 			t,
 			"post-charge grace started (" .. tostring(POST_CHARGE_GRACE_S) .. "s)",
 			nil,
@@ -160,6 +161,7 @@ end
 function M.init(deps)
 	_mod = deps.mod
 	_debug_log = deps.debug_log
+	_unit_label = deps.unit_label
 	_debug_enabled = deps.debug_enabled
 	_fixed_time = deps.fixed_time
 	_perf = deps.perf
@@ -255,7 +257,7 @@ function M.install_melee_hooks(BtBotMeleeAction)
 			if not ok then
 				if _debug_enabled() then
 					_debug_log(
-						"leash_restore_error:" .. tostring(self_unit),
+						"leash_restore_error:" .. _unit_label(self_unit),
 						t,
 						"restored engagement leash overrides after vanilla error",
 						nil,
@@ -267,7 +269,7 @@ function M.install_melee_hooks(BtBotMeleeAction)
 
 			if _debug_enabled() and reason ~= "base" then
 				_debug_log(
-					"leash:" .. reason .. ":" .. tostring(self_unit),
+					"leash:" .. reason .. ":" .. _unit_label(self_unit),
 					t,
 					"engagement leash "
 						.. reason

@@ -62,6 +62,7 @@ describe("engagement_leash", function()
 		package.loaded["scripts.mods.BetterBots.engagement_leash"] = nil
 		EngagementLeash = dofile("scripts/mods/BetterBots/engagement_leash.lua")
 		EngagementLeash.init({
+			unit_label = tostring,
 			debug_log = function() end,
 			debug_enabled = function()
 				return false
@@ -264,6 +265,7 @@ describe("engagement_leash", function()
 			}
 
 			EngagementLeash.init({
+				unit_label = tostring,
 				debug_log = function() end,
 				debug_enabled = function()
 					return false
@@ -337,6 +339,7 @@ describe("engagement_leash", function()
 			local debug_logs = {}
 
 			EngagementLeash.init({
+				unit_label = tostring,
 				debug_log = function(key, fixed_t, message, interval, level)
 					debug_logs[#debug_logs + 1] = {
 						key = key,
@@ -381,6 +384,7 @@ describe("engagement_leash", function()
 
 			EngagementLeash.init({
 				mod = stub_mod,
+				unit_label = tostring,
 				debug_log = function() end,
 				debug_enabled = function()
 					return false
@@ -424,6 +428,7 @@ describe("engagement_leash", function()
 
 			EngagementLeash.init({
 				mod = stub_mod,
+				unit_label = tostring,
 				debug_log = function(key, fixed_t, message, interval, level)
 					debug_logs[#debug_logs + 1] = {
 						key = key,
@@ -481,6 +486,7 @@ describe("engagement_leash", function()
 
 			EngagementLeash.init({
 				mod = stub_mod,
+				unit_label = tostring,
 				debug_log = function(key, fixed_t, message, interval, level)
 					debug_logs[#debug_logs + 1] = {
 						key = key,

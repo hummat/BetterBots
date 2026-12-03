@@ -4,6 +4,7 @@ local M = {}
 
 local _mod
 local _debug_log
+local _unit_label
 local _debug_enabled
 local _fixed_time = function()
 	return 0
@@ -659,7 +660,7 @@ local function _direct_special_on_cooldown(scratchpad, special_action_meta)
 	end
 
 	if _debug_log and _debug_enabled and _debug_enabled() then
-		local key = tostring(unit) .. ":" .. tostring(family)
+		local key = _unit_label(unit) .. ":" .. tostring(family)
 		if not _logged_special_pace_keys[key] then
 			_logged_special_pace_keys[key] = true
 			_debug_log(
@@ -845,12 +846,12 @@ local function _other_attackers_allow_commit(self, unit, target_unit, scratchpad
 			if _is_high_threat_attacker(attacker_breed) then
 				if _debug_enabled and _debug_enabled() and _debug_log then
 					_debug_log(
-						"melee_defend_kept_threat:" .. tostring(unit),
+						"melee_defend_kept_threat:" .. _unit_label(unit),
 						_fixed_time(),
 						"melee defend kept for high-threat attacker (attacker="
 							.. tostring(attacker_breed and attacker_breed.name)
 							.. ", target="
-							.. tostring(target_unit)
+							.. _unit_label(target_unit)
 							.. ")"
 					)
 				end
@@ -873,9 +874,9 @@ local function _log_defend_suppressed(unit, target_unit, scratchpad, target_bree
 	local weapon_template = scratchpad and scratchpad.weapon_template or nil
 	local weapon_name = tostring(weapon_template and (weapon_template.name or weapon_template.display_name) or "weapon")
 	local breed_name = tostring(target_breed and target_breed.name or "unknown")
-	local key = tostring(unit)
+	local key = _unit_label(unit)
 		.. ":"
-		.. tostring(target_unit)
+		.. _unit_label(target_unit)
 		.. ":"
 		.. tostring(attackers)
 		.. ":"
@@ -941,6 +942,7 @@ end
 function M.init(deps)
 	_mod = deps.mod
 	_debug_log = deps.debug_log
+	_unit_label = deps.unit_label
 	_debug_enabled = deps.debug_enabled
 	_fixed_time = deps.fixed_time or _fixed_time
 	_armored_type = deps.ARMOR_TYPE_ARMORED

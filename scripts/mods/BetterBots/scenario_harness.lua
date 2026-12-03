@@ -363,7 +363,7 @@ local function _run_scenario(name, options)
 					scenario = name,
 					run_id = run_id,
 					breed = breed_name,
-					unit = tostring(unit),
+					unit = _debug.unit_label(unit),
 					side_id = spawn.side_id or ENEMY_SIDE_ID,
 					index = i,
 					repeat_index = repeat_i,
@@ -371,7 +371,7 @@ local function _run_scenario(name, options)
 					forward_distance = forward_distance,
 					right_distance = right_distance,
 					anchor = spawn.anchor,
-					target_unit = tostring(target_unit),
+					target_unit = _debug.unit_label(target_unit),
 				})
 			else
 				_emit({

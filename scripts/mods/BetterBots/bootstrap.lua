@@ -208,6 +208,7 @@ function M.load_and_init(ctx)
 	BotCompensation.init({
 		mod = mod,
 		debug_log = ctx.debug_log,
+		unit_label = Debug.unit_label,
 		debug_enabled = ctx.debug_enabled,
 		fixed_time = ctx.fixed_time,
 		bot_config_identifier_override = Settings.bot_config_identifier_override,
@@ -227,6 +228,7 @@ function M.load_and_init(ctx)
 	TargetTypeHysteresis.init({
 		mod = mod,
 		debug_log = ctx.debug_log,
+		unit_label = Debug.unit_label,
 		debug_enabled = ctx.debug_enabled,
 		fixed_time = ctx.fixed_time,
 		bot_slot_for_unit = Debug.bot_slot_for_unit,
@@ -242,6 +244,7 @@ function M.load_and_init(ctx)
 	WeakspotAim.init({
 		mod = mod,
 		debug_log = ctx.debug_log,
+		unit_label = Debug.unit_label,
 		debug_enabled = ctx.debug_enabled,
 		is_enabled = function()
 			return Settings.is_feature_enabled("weakspot_aim")
@@ -250,6 +253,7 @@ function M.load_and_init(ctx)
 
 	ChargeNavValidation.init({
 		debug_log = ctx.debug_log,
+		unit_label = Debug.unit_label,
 		debug_enabled = ctx.debug_enabled,
 		fixed_time = ctx.fixed_time,
 		bot_targeting = BotTargeting,
@@ -264,6 +268,7 @@ function M.load_and_init(ctx)
 	EngagementLeash.init({
 		mod = mod,
 		debug_log = ctx.debug_log,
+		unit_label = Debug.unit_label,
 		debug_enabled = ctx.debug_enabled,
 		fixed_time = ctx.fixed_time,
 		perf = Perf,
@@ -292,6 +297,7 @@ function M.load_and_init(ctx)
 		is_testing_profile = Settings.is_testing_profile,
 		resolve_preset = Settings.resolve_preset,
 		debug_log = ctx.debug_log,
+		unit_label = Debug.unit_label,
 		debug_enabled = ctx.debug_enabled,
 		combat_ability_identity = CombatAbilityIdentity,
 		shared_rules = SharedRules,
@@ -315,6 +321,7 @@ function M.load_and_init(ctx)
 	ItemFallback.init({
 		mod = mod,
 		debug_log = ctx.debug_log,
+		unit_label = Debug.unit_label,
 		debug_enabled = ctx.debug_enabled,
 		fixed_time = ctx.fixed_time,
 		equipped_combat_ability_name = ctx.equipped_combat_ability_name,
@@ -355,6 +362,7 @@ function M.load_and_init(ctx)
 	HazardAvoidance.init({
 		mod = mod,
 		debug_log = ctx.debug_log,
+		unit_label = Debug.unit_label,
 		debug_enabled = ctx.debug_enabled,
 		fixed_time = ctx.fixed_time,
 		bot_slot_for_unit = Debug.bot_slot_for_unit,
@@ -367,6 +375,7 @@ function M.load_and_init(ctx)
 	ChargeTracker.init({
 		fixed_time = ctx.fixed_time,
 		debug_log = ctx.debug_log,
+		unit_label = Debug.unit_label,
 		debug_enabled = ctx.debug_enabled,
 		last_charge_event_by_unit = ctx.last_charge_event_by_unit,
 		fallback_state_by_unit = ctx.fallback_state_by_unit,
@@ -414,6 +423,7 @@ function M.load_and_init(ctx)
 	Sprint.init({
 		mod = mod,
 		debug_log = ctx.debug_log,
+		unit_label = Debug.unit_label,
 		debug_enabled = ctx.debug_enabled,
 		fixed_time = ctx.fixed_time,
 		perf = Perf,
@@ -441,6 +451,7 @@ function M.load_and_init(ctx)
 	MeleeAttackChoice.init({
 		mod = mod,
 		debug_log = ctx.debug_log,
+		unit_label = Debug.unit_label,
 		debug_enabled = ctx.debug_enabled,
 		fixed_time = ctx.fixed_time,
 		ARMOR_TYPE_ARMORED = ctx.ARMOR_TYPES and ctx.ARMOR_TYPES.armored,
@@ -466,6 +477,7 @@ function M.load_and_init(ctx)
 	TargetSelection.init({
 		mod = mod,
 		debug_log = ctx.debug_log,
+		unit_label = Debug.unit_label,
 		debug_enabled = ctx.debug_enabled,
 		fixed_time = ctx.fixed_time,
 		perf = Perf,
@@ -480,6 +492,7 @@ function M.load_and_init(ctx)
 	Poxburster.init({
 		mod = mod,
 		debug_log = ctx.debug_log,
+		unit_label = Debug.unit_label,
 		debug_enabled = ctx.debug_enabled,
 		fixed_time = ctx.fixed_time,
 		perf = Perf,
@@ -506,6 +519,7 @@ function M.load_and_init(ctx)
 	SuppressionGuard.init({
 		mod = mod,
 		debug_log = ctx.debug_log,
+		unit_label = Debug.unit_label,
 		debug_enabled = ctx.debug_enabled,
 		fixed_time = ctx.fixed_time,
 		wrap_engine_field = ctx.wrap_engine_field,
@@ -514,6 +528,7 @@ function M.load_and_init(ctx)
 	SmartTargeting.init({
 		mod = mod,
 		debug_log = ctx.debug_log,
+		unit_label = Debug.unit_label,
 		debug_enabled = ctx.debug_enabled,
 		fixed_time = ctx.fixed_time,
 		bot_targeting = BotTargeting,
@@ -525,12 +540,14 @@ function M.load_and_init(ctx)
 	VfxSuppression.init({
 		mod = mod,
 		debug_log = ctx.debug_log,
+		unit_label = Debug.unit_label,
 		debug_enabled = ctx.debug_enabled,
 	})
 
 	WeaponAction.init({
 		mod = mod,
 		debug_log = ctx.debug_log,
+		unit_label = Debug.unit_label,
 		debug_enabled = ctx.debug_enabled,
 		fixed_time = ctx.fixed_time,
 		wrap_engine_field = ctx.wrap_engine_field,
@@ -552,6 +569,7 @@ function M.load_and_init(ctx)
 	RangedSpecialAction.init({
 		mod = mod,
 		debug_log = ctx.debug_log,
+		unit_label = Debug.unit_label,
 		debug_enabled = ctx.debug_enabled,
 		fixed_time = ctx.fixed_time,
 		bot_slot_for_unit = Debug.bot_slot_for_unit,
@@ -567,6 +585,7 @@ function M.load_and_init(ctx)
 	SustainedFire.init({
 		mod = mod,
 		debug_log = ctx.debug_log,
+		unit_label = Debug.unit_label,
 		debug_enabled = ctx.debug_enabled,
 		fixed_time = ctx.fixed_time,
 		bot_slot_for_unit = Debug.bot_slot_for_unit,
@@ -578,6 +597,7 @@ function M.load_and_init(ctx)
 	ConditionPatch.init({
 		mod = mod,
 		debug_log = ctx.debug_log,
+		unit_label = Debug.unit_label,
 		debug_enabled = ctx.debug_enabled,
 		fixed_time = ctx.fixed_time,
 		patched_bt_bot_conditions = ctx.patched_bt_bot_conditions,
@@ -599,6 +619,7 @@ function M.load_and_init(ctx)
 	AbilityQueue.init({
 		mod = mod,
 		debug_log = ctx.debug_log,
+		unit_label = Debug.unit_label,
 		debug_enabled = ctx.debug_enabled,
 		fixed_time = ctx.fixed_time,
 		equipped_combat_ability = ctx.equipped_combat_ability,
@@ -614,6 +635,7 @@ function M.load_and_init(ctx)
 	ReviveAbility.init({
 		mod = mod,
 		debug_log = ctx.debug_log,
+		unit_label = Debug.unit_label,
 		debug_enabled = ctx.debug_enabled,
 		fixed_time = ctx.fixed_time,
 		wrap_engine_field = ctx.wrap_engine_field,
@@ -629,6 +651,7 @@ function M.load_and_init(ctx)
 	GrenadeFallback.init({
 		mod = mod,
 		debug_log = ctx.debug_log,
+		unit_label = Debug.unit_label,
 		debug_enabled = ctx.debug_enabled,
 		fixed_time = ctx.fixed_time,
 		event_log = EventLog,
@@ -646,6 +669,7 @@ function M.load_and_init(ctx)
 	PingSystem.init({
 		mod = mod,
 		debug_log = ctx.debug_log,
+		unit_label = Debug.unit_label,
 		debug_enabled = ctx.debug_enabled,
 		fixed_time = ctx.fixed_time,
 		bot_slot_for_unit = Debug.bot_slot_for_unit,
@@ -660,6 +684,7 @@ function M.load_and_init(ctx)
 	CompanionTag.init({
 		mod = mod,
 		debug_log = ctx.debug_log,
+		unit_label = Debug.unit_label,
 		debug_enabled = ctx.debug_enabled,
 		fixed_time = ctx.fixed_time,
 		bot_slot_for_unit = Debug.bot_slot_for_unit,
@@ -673,6 +698,7 @@ function M.load_and_init(ctx)
 	HealingDeferral.init({
 		mod = mod,
 		debug_log = ctx.debug_log,
+		unit_label = Debug.unit_label,
 		debug_enabled = ctx.debug_enabled,
 		fixed_time = ctx.fixed_time,
 		perf = Perf,
@@ -684,6 +710,7 @@ function M.load_and_init(ctx)
 	AmmoPolicy.init({
 		mod = mod,
 		debug_log = ctx.debug_log,
+		unit_label = Debug.unit_label,
 		debug_enabled = ctx.debug_enabled,
 		fixed_time = ctx.fixed_time,
 		perf = Perf,
@@ -699,6 +726,7 @@ function M.load_and_init(ctx)
 	ComWheelResponse.init({
 		mod = mod,
 		debug_log = ctx.debug_log,
+		unit_label = Debug.unit_label,
 		debug_enabled = ctx.debug_enabled,
 		fixed_time = ctx.fixed_time,
 		is_enabled = function()
@@ -709,6 +737,7 @@ function M.load_and_init(ctx)
 	PocketablePickup.init({
 		mod = mod,
 		debug_log = ctx.debug_log,
+		unit_label = Debug.unit_label,
 		debug_enabled = ctx.debug_enabled,
 		fixed_time = ctx.fixed_time,
 		state_by_unit = ctx.pocketable_state_by_unit,
@@ -722,6 +751,7 @@ function M.load_and_init(ctx)
 	SmartTagOrders.init({
 		mod = mod,
 		debug_log = ctx.debug_log,
+		unit_label = Debug.unit_label,
 		debug_enabled = ctx.debug_enabled,
 		fixed_time = ctx.fixed_time,
 		bot_slot_for_unit = Debug.bot_slot_for_unit,
@@ -736,6 +766,7 @@ function M.load_and_init(ctx)
 	MulePickup.init({
 		mod = mod,
 		debug_log = ctx.debug_log,
+		unit_label = Debug.unit_label,
 		debug_enabled = ctx.debug_enabled,
 		bot_slot_for_unit = Debug.bot_slot_for_unit,
 		is_grimoire_pickup_enabled = function()

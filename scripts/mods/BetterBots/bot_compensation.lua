@@ -15,6 +15,7 @@ local function _hook_require_now(path, callback)
 end
 
 local _debug_log
+local _unit_label
 local _debug_enabled
 local _fixed_time
 local _bot_config_identifier_override
@@ -97,7 +98,7 @@ local function _log_modifier_suppressed(kind, target_unit, owner)
 	end
 
 	_debug_log(
-		"bot_compensation:" .. kind .. ":" .. tostring(target_unit),
+		"bot_compensation:" .. kind .. ":" .. _unit_label(target_unit),
 		_fixed_time and _fixed_time() or 0,
 		"suppressed base-game bot incoming damage modifier on " .. kind .. " attack (" .. tostring(owner) .. ")",
 		nil,
@@ -200,6 +201,7 @@ end
 function M.init(deps)
 	_mod = deps.mod
 	_debug_log = deps.debug_log
+	_unit_label = deps.unit_label
 	_debug_enabled = deps.debug_enabled
 	_fixed_time = deps.fixed_time
 	_bot_config_identifier_override = deps.bot_config_identifier_override

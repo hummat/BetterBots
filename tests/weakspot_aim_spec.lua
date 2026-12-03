@@ -125,6 +125,7 @@ describe("weakspot_aim", function()
 
 			WeakspotAim.init({
 				mod = { echo = function() end },
+				unit_label = tostring,
 				debug_log = function() end,
 				debug_enabled = function()
 					return false
@@ -143,6 +144,7 @@ describe("weakspot_aim", function()
 
 			WeakspotAim.init({
 				mod = { echo = function() end },
+				unit_label = tostring,
 				debug_log = function() end,
 				debug_enabled = function()
 					return false
@@ -164,6 +166,7 @@ describe("weakspot_aim", function()
 			local log_entries = {}
 			WeakspotAim.init({
 				mod = { echo = function() end },
+				unit_label = tostring,
 				debug_log = function(key, _t, msg)
 					log_entries[#log_entries + 1] = { key = key, msg = msg }
 				end,
@@ -186,6 +189,7 @@ describe("weakspot_aim", function()
 
 			WeakspotAim.init({
 				mod = { echo = function() end },
+				unit_label = tostring,
 				debug_log = function() end,
 				debug_enabled = function()
 					return false
@@ -207,6 +211,7 @@ describe("weakspot_aim", function()
 			local log_entries = {}
 			WeakspotAim.init({
 				mod = { echo = function() end },
+				unit_label = tostring,
 				debug_log = function(key, _t, msg)
 					log_entries[#log_entries + 1] = { key = key, msg = msg }
 				end,
@@ -647,6 +652,7 @@ describe("weakspot_aim", function()
 			}
 			WeakspotAim.init({
 				mod = { echo = function() end },
+				unit_label = tostring,
 				debug_log = function(key, _t, msg)
 					log_entries[#log_entries + 1] = { key = key, msg = msg }
 				end,
@@ -743,6 +749,7 @@ describe("weakspot_aim", function()
 			local hooks, mock_mod = make_hook_recorder()
 			WeakspotAim.init({
 				mod = mock_mod,
+				unit_label = tostring,
 				debug_log = function() end,
 				debug_enabled = function()
 					return false
@@ -780,6 +787,7 @@ describe("weakspot_aim", function()
 			local hooks, mock_mod = make_hook_recorder()
 			WeakspotAim.init({
 				mod = mock_mod,
+				unit_label = tostring,
 				debug_log = function() end,
 				debug_enabled = function()
 					return false
@@ -865,6 +873,7 @@ describe("weakspot_aim", function()
 			local hooks, mock_mod = make_hook_recorder()
 			WeakspotAim.init({
 				mod = mock_mod,
+				unit_label = tostring,
 				debug_log = function() end,
 				debug_enabled = function()
 					return false
@@ -896,6 +905,7 @@ describe("weakspot_aim", function()
 
 			WeakspotAim.init({
 				mod = mock_mod,
+				unit_label = tostring,
 				debug_log = function() end,
 				debug_enabled = function()
 					return false

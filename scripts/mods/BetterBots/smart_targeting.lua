@@ -17,6 +17,7 @@ local function _hook_require_now(path, callback)
 end
 
 local _debug_log
+local _unit_label
 local _debug_enabled
 local _fixed_time
 local _is_enabled
@@ -107,10 +108,10 @@ local function install_fixed_update_hook(TargetingActionModule)
 		if _debug_enabled() and _last_logged_target_by_component[self._component] ~= bot_target_unit then
 			_last_logged_target_by_component[self._component] = bot_target_unit
 			_debug_log(
-				"smart_targeting:" .. tostring(bot_unit) .. ":" .. tostring(bot_target_unit),
+				"smart_targeting:" .. _unit_label(bot_unit) .. ":" .. _unit_label(bot_target_unit),
 				_fixed_time(),
 				"smart targeting using bot perception target "
-					.. tostring(bot_target_unit)
+					.. _unit_label(bot_target_unit)
 					.. " (already_seeded="
 					.. tostring(original_target_unit == bot_target_unit)
 					.. ")",
@@ -143,6 +144,7 @@ M = {
 	init = function(deps)
 		_mod = deps.mod
 		_debug_log = deps.debug_log
+		_unit_label = deps.unit_label
 		_debug_enabled = deps.debug_enabled
 		_fixed_time = deps.fixed_time
 		_is_enabled = deps.is_enabled

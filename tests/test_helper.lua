@@ -136,6 +136,7 @@ function M.make_split_heuristics_deps(overrides)
 		resolve_preset = function()
 			return "balanced"
 		end,
+		unit_label = tostring,
 		debug_log = function() end,
 		debug_enabled = function()
 			return false

@@ -164,6 +164,7 @@ local function reset(opts)
 				_warnings[#_warnings + 1] = message
 			end,
 		},
+		unit_label = tostring,
 		debug_log = function(key, fixed_t, message)
 			_debug_logs[#_debug_logs + 1] = {
 				key = key,
@@ -1314,6 +1315,7 @@ describe("weapon_action", function()
 		})
 		WeakspotAim.init({
 			mod = mod,
+			unit_label = tostring,
 			debug_log = function() end,
 			debug_enabled = function()
 				return false
@@ -3004,6 +3006,7 @@ describe("weapon_action", function()
 			local Reloaded = dofile("scripts/mods/BetterBots/weapon_action.lua")
 			Reloaded.init({
 				mod = make_hooking_mod({ ["scripts/utilities/overheat"] = Overheat }),
+				unit_label = tostring,
 				debug_log = function() end,
 				debug_enabled = function()
 					return false

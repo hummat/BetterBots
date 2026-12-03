@@ -98,6 +98,7 @@ local function init_guard(Suppression, debug_logs, wrap_engine_field)
 	local Guard = load_module()
 
 	Guard.init({
+		unit_label = tostring,
 		debug_log = function(key, fixed_t, message, interval, level)
 			debug_logs[#debug_logs + 1] = {
 				key = key,

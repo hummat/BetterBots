@@ -31,6 +31,7 @@ describe("pocketable_pickup", function()
 
 		PocketablePickup.init({
 			mod = {},
+			unit_label = tostring,
 			debug_log = function(key, _t, message)
 				debug_logs[#debug_logs + 1] = {
 					key = key,

@@ -122,6 +122,7 @@ local function reset()
 			echo = function() end,
 			dump = function() end,
 		},
+		unit_label = tostring,
 		debug_log = function(key, fixed_t, message, _interval, level)
 			_debug_logs[#_debug_logs + 1] = {
 				key = key,

@@ -30,6 +30,7 @@ describe("Boss engagement", function()
 
 		TargetSelection.init({
 			mod = _mod,
+			unit_label = tostring,
 			debug_log = function() end,
 			debug_enabled = function()
 				return false

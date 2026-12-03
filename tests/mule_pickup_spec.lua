@@ -133,6 +133,7 @@ describe("mule_pickup", function()
 			debug_enabled = function()
 				return true
 			end,
+			unit_label = tostring,
 			debug_log = function(key, _t, message)
 				debug_logs[#debug_logs + 1] = {
 					key = key,
@@ -522,6 +523,7 @@ describe("mule_pickup", function()
 			debug_enabled = function()
 				return false
 			end,
+			unit_label = tostring,
 			debug_log = function() end,
 			is_grimoire_pickup_enabled = function()
 				return enabled
@@ -1257,6 +1259,7 @@ describe("mule_pickup", function()
 			debug_enabled = function()
 				return true
 			end,
+			unit_label = tostring,
 			debug_log = function(key, _t, message)
 				debug_logs[#debug_logs + 1] = {
 					key = key,
@@ -1318,6 +1321,7 @@ describe("mule_pickup", function()
 			debug_enabled = function()
 				return true
 			end,
+			unit_label = tostring,
 			debug_log = function(key, _t, message)
 				debug_logs[#debug_logs + 1] = {
 					key = key,
@@ -1377,6 +1381,7 @@ describe("mule_pickup", function()
 			debug_enabled = function()
 				return false
 			end,
+			unit_label = tostring,
 			debug_log = function() end,
 			is_grimoire_pickup_enabled = function()
 				return enabled
@@ -1415,6 +1420,7 @@ describe("mule_pickup", function()
 			debug_enabled = function()
 				return true
 			end,
+			unit_label = tostring,
 			debug_log = function(key, _t, message)
 				debug_logs[#debug_logs + 1] = {
 					key = key,
@@ -1480,6 +1486,7 @@ describe("mule_pickup", function()
 			debug_enabled = function()
 				return true
 			end,
+			unit_label = tostring,
 			debug_log = function(key, _t, message)
 				debug_logs[#debug_logs + 1] = {
 					key = key,

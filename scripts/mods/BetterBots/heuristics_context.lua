@@ -4,6 +4,7 @@ local _super_armor_breed_cache
 local _armor_type_super_armor
 local _resolve_preset
 local _debug_log
+local _unit_label
 local _debug_enabled
 local _daemonhost_breed_names
 local _daemonhost_stage_aggroed
@@ -331,9 +332,9 @@ local function _log_target_daemonhost_range(unit, context, daemonhost_unit, targ
 	end
 
 	local key = table.concat({
-		tostring(unit),
-		tostring(context.target_enemy),
-		tostring(daemonhost_unit),
+		_unit_label(unit),
+		_unit_label(context.target_enemy),
+		_unit_label(daemonhost_unit),
 		bucket,
 	}, ":")
 	if _logged_target_daemonhost_ranges[key] then
@@ -347,9 +348,9 @@ local function _log_target_daemonhost_range(unit, context, daemonhost_unit, targ
 		"target near daemonhost scan target="
 			.. tostring(context.target_breed_name or "unknown")
 			.. " target_unit="
-			.. tostring(context.target_enemy)
+			.. _unit_label(context.target_enemy)
 			.. " daemonhost="
-			.. tostring(daemonhost_unit)
+			.. _unit_label(daemonhost_unit)
 			.. " bucket="
 			.. bucket
 			.. " target_dh_dist="
@@ -759,10 +760,10 @@ local function build_context(unit, blackboard)
 					if dist_sq > ALLY_INTERACTING_MAX_DISTANCE_SQ then
 						if _debug_enabled and _debug_enabled() then
 							_debug_log(
-								"interaction_scan_out_of_range:" .. tostring(unit),
+								"interaction_scan_out_of_range:" .. _unit_label(unit),
 								fixed_t,
 								"ignored interacting ally "
-									.. tostring(ally_unit)
+									.. _unit_label(ally_unit)
 									.. " ("
 									.. tostring(interacting_types[i])
 									.. ") beyond "
@@ -784,7 +785,7 @@ local function build_context(unit, blackboard)
 
 			if context.ally_interacting and _debug_enabled and _debug_enabled() then
 				_debug_log(
-					"interaction_scan:" .. tostring(unit),
+					"interaction_scan:" .. _unit_label(unit),
 					fixed_t,
 					context.ally_interaction_profile
 						.. " ("
@@ -833,6 +834,7 @@ return {
 		_armor_type_super_armor = deps.ARMOR_TYPE_SUPER_ARMOR
 		_resolve_preset = deps.resolve_preset
 		_debug_log = deps.debug_log
+		_unit_label = deps.unit_label
 		_debug_enabled = deps.debug_enabled
 		_daemonhost_breed_names = deps.shared_rules and deps.shared_rules.DAEMONHOST_BREED_NAMES
 		_daemonhost_stage_aggroed = deps.shared_rules and deps.shared_rules.DAEMONHOST_STAGE_AGGROED

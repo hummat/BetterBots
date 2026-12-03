@@ -457,6 +457,7 @@ local function make_bootstrap_harness(module_overrides)
 		bot_slot_for_unit = function()
 			return 1
 		end,
+		unit_label = tostring,
 		register_commands = function() end,
 		install_combat_utility_diagnostics = function(...)
 			record_install("Debug", "install_combat_utility_diagnostics", ...)
@@ -2210,6 +2211,67 @@ describe("startup regressions", function()
 		end)
 
 		assert.same({}, unsafe_paths)
+	end)
+
+	it("labels units through unit_label instead of tostring in logs and throttle keys", function()
+		-- tostring(unit) prints the unit's resource ID, which every instance of a model shares, so
+		-- per-bot log lines and throttle keys collided across bots. Allowed: breed-name display
+		-- fallbacks and Debug.unit_label's own passthrough for non-unit values.
+		local function is_unit_operand(operand)
+			local path = operand:match("^[%a_][%w_%.]*$")
+			if path then
+				local last = path:match("([%w_]+)$")
+				return last:match("unit$") ~= nil
+					or last == "target_enemy"
+					or last == "target_ally"
+					or last:match("_target$") ~= nil
+			end
+
+			local callee = operand:match("^([%a_][%w_%.:]*)%(%)$")
+			return callee ~= nil and callee:match("_unit$") ~= nil and callee:match("for_unit$") == nil
+		end
+
+		local function value_operands(args)
+			-- Collapse nested calls so only top-level `or` alternatives remain; in `a and b` only b
+			-- can be a unit-valued result.
+			local flat = args:gsub("%b()", "()")
+			local operands = {}
+			for alternative in (flat .. " or "):gmatch("(.-)%s+or%s+") do
+				local value = alternative
+				for piece in (alternative .. " and "):gmatch("(.-)%s+and%s+") do
+					value = piece
+				end
+				operands[#operands + 1] = value:match("^%s*(.-)%s*$")
+			end
+			return operands
+		end
+
+		local offenders = {}
+		each_mod_source_file(function(path)
+			local source = read_file(path)
+			local search_from = 1
+			while true do
+				local call_start, open_paren = source:find("tostring%(", search_from)
+				if not call_start then
+					break
+				end
+				local args = source:match("^%b()", open_paren):sub(2, -2)
+				local prefix = source:sub(math.max(1, call_start - 40), call_start - 1)
+				local exempt = prefix:find("breed%.name%)?%s+or%s+$") ~= nil
+					or (path:match("/debug%.lua$") ~= nil and prefix:find('~= "table" then%s+return%s+$') ~= nil)
+				if not exempt then
+					for _, operand in ipairs(value_operands(args)) do
+						if is_unit_operand(operand) then
+							local line = select(2, source:sub(1, call_start):gsub("\n", "")) + 1
+							offenders[#offenders + 1] = path .. ":" .. line .. ": tostring(" .. args .. ")"
+						end
+					end
+				end
+				search_from = open_paren + 1
+			end
+		end)
+
+		assert.same({}, offenders)
 	end)
 
 	it("rejects duplicate hook_require targets across BetterBots source files", function()

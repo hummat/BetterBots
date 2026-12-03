@@ -5,6 +5,7 @@
 -- ItemFallback for Tier 3 item-based abilities.
 local _mod
 local _debug_log
+local _unit_label
 local _debug_enabled
 local _fixed_time
 local _equipped_combat_ability
@@ -89,7 +90,7 @@ local function _fallback_try_queue_combat_ability(unit, blackboard)
 	if not unit_data_extension then
 		if _debug_enabled() then
 			_debug_log(
-				"fallback_missing_ext:" .. tostring(unit),
+				"fallback_missing_ext:" .. _unit_label(unit),
 				fixed_t,
 				"unit_data_system extension absent (stale unit?)"
 			)
@@ -107,7 +108,7 @@ local function _fallback_try_queue_combat_ability(unit, blackboard)
 	if not ability_template_name or ability_template_name == "none" then
 		if _debug_enabled() then
 			_debug_log(
-				"fallback_none:" .. tostring(unit),
+				"fallback_none:" .. _unit_label(unit),
 				fixed_t,
 				"fallback skipped "
 					.. ability_component_name
@@ -128,7 +129,7 @@ local function _fallback_try_queue_combat_ability(unit, blackboard)
 				if behavior and behavior.current_interaction_unit ~= nil then
 					if _debug_enabled() then
 						_debug_log(
-							"fallback_item_interacting:" .. tostring(unit),
+							"fallback_item_interacting:" .. _unit_label(unit),
 							fixed_t,
 							"fallback item blocked (bot is interacting)"
 						)
@@ -140,7 +141,7 @@ local function _fallback_try_queue_combat_ability(unit, blackboard)
 				if suppressed then
 					if _debug_enabled() then
 						_debug_log(
-							"fallback_item_suppress:" .. tostring(suppress_reason) .. ":" .. tostring(unit),
+							"fallback_item_suppress:" .. tostring(suppress_reason) .. ":" .. _unit_label(unit),
 							fixed_t,
 							"fallback item suppressed (" .. tostring(suppress_reason) .. ")"
 						)
@@ -169,7 +170,7 @@ local function _fallback_try_queue_combat_ability(unit, blackboard)
 	if _is_combat_template_enabled and not _is_combat_template_enabled(ability_template_name, ability_extension) then
 		if _debug_enabled() then
 			_debug_log(
-				"fallback_disabled_template:" .. ability_template_name .. ":" .. tostring(unit),
+				"fallback_disabled_template:" .. ability_template_name .. ":" .. _unit_label(unit),
 				fixed_t,
 				"fallback blocked " .. ability_template_name .. " (disabled by mod setting)"
 			)
@@ -189,7 +190,7 @@ local function _fallback_try_queue_combat_ability(unit, blackboard)
 		_finish_child_perf("ability_queue.template_setup", setup_t0)
 		if _debug_enabled() then
 			_debug_log(
-				"fallback_missing_template:" .. ability_template_name .. ":" .. tostring(unit),
+				"fallback_missing_template:" .. ability_template_name .. ":" .. _unit_label(unit),
 				fixed_t,
 				"fallback blocked missing template " .. ability_template_name
 			)
@@ -202,7 +203,7 @@ local function _fallback_try_queue_combat_ability(unit, blackboard)
 		_finish_child_perf("ability_queue.template_setup", setup_t0)
 		if _debug_enabled() then
 			_debug_log(
-				"fallback_missing_meta:" .. ability_template_name .. ":" .. tostring(unit),
+				"fallback_missing_meta:" .. ability_template_name .. ":" .. _unit_label(unit),
 				fixed_t,
 				"fallback blocked " .. ability_template_name .. " (no ability_meta_data)"
 			)
@@ -215,7 +216,7 @@ local function _fallback_try_queue_combat_ability(unit, blackboard)
 		_finish_child_perf("ability_queue.template_setup", setup_t0)
 		if _debug_enabled() then
 			_debug_log(
-				"fallback_missing_activation:" .. ability_template_name .. ":" .. tostring(unit),
+				"fallback_missing_activation:" .. ability_template_name .. ":" .. _unit_label(unit),
 				fixed_t,
 				"fallback blocked " .. ability_template_name .. " (no activation data)"
 			)
@@ -228,7 +229,7 @@ local function _fallback_try_queue_combat_ability(unit, blackboard)
 		_finish_child_perf("ability_queue.template_setup", setup_t0)
 		if _debug_enabled() then
 			_debug_log(
-				"fallback_missing_action_input:" .. ability_template_name .. ":" .. tostring(unit),
+				"fallback_missing_action_input:" .. ability_template_name .. ":" .. _unit_label(unit),
 				fixed_t,
 				"fallback blocked " .. ability_template_name .. " (activation.action_input missing)"
 			)
@@ -249,7 +250,7 @@ local function _fallback_try_queue_combat_ability(unit, blackboard)
 			state.next_try_t = fixed_t + 1.5
 			if _debug_enabled() then
 				_debug_log(
-					"fallback_suppress:" .. tostring(suppress_reason) .. ":" .. tostring(unit),
+					"fallback_suppress:" .. tostring(suppress_reason) .. ":" .. _unit_label(unit),
 					fixed_t,
 					"fallback ability suppressed (" .. tostring(suppress_reason) .. ")"
 				)
@@ -290,7 +291,7 @@ local function _fallback_try_queue_combat_ability(unit, blackboard)
 	if grenade_active then
 		if _debug_enabled() then
 			_debug_log(
-				"fallback_grenade_active:" .. tostring(unit),
+				"fallback_grenade_active:" .. _unit_label(unit),
 				fixed_t,
 				"fallback ability blocked: grenade sequence active for " .. tostring(grenade_name)
 			)
@@ -307,7 +308,7 @@ local function _fallback_try_queue_combat_ability(unit, blackboard)
 	if suppressed then
 		if _debug_enabled() then
 			_debug_log(
-				"fallback_suppress:" .. tostring(suppress_reason) .. ":" .. tostring(unit),
+				"fallback_suppress:" .. tostring(suppress_reason) .. ":" .. _unit_label(unit),
 				fixed_t,
 				"fallback ability suppressed (" .. tostring(suppress_reason) .. ")"
 			)
@@ -319,7 +320,7 @@ local function _fallback_try_queue_combat_ability(unit, blackboard)
 	if not action_input_extension then
 		if _debug_enabled() then
 			_debug_log(
-				"fallback_no_action_input_ext:" .. tostring(unit),
+				"fallback_no_action_input_ext:" .. _unit_label(unit),
 				fixed_t,
 				"fallback ability skipped (no action_input_system extension)"
 			)
@@ -387,7 +388,7 @@ local function _fallback_try_queue_combat_ability(unit, blackboard)
 		_clear_pending_jitter(state)
 		if context.num_nearby > 0 and _debug_enabled() then
 			_debug_log(
-				"fallback_decision_block:" .. ability_template_name .. ":" .. tostring(unit),
+				"fallback_decision_block:" .. ability_template_name .. ":" .. _unit_label(unit),
 				fixed_t,
 				"fallback held "
 					.. ability_template_name
@@ -414,7 +415,7 @@ local function _fallback_try_queue_combat_ability(unit, blackboard)
 			_clear_pending_jitter(state)
 			if _debug_enabled() then
 				_debug_log(
-					"team_cd:" .. ability_template_name .. ":" .. tostring(unit),
+					"team_cd:" .. ability_template_name .. ":" .. _unit_label(unit),
 					fixed_t,
 					"fallback suppressed " .. ability_template_name .. " (" .. tostring(team_reason) .. ")"
 				)
@@ -491,7 +492,7 @@ local function _fallback_try_queue_combat_ability(unit, blackboard)
 			bot_input:set_aim_position(rescue_ally_position)
 			if _debug_enabled() then
 				_debug_log(
-					"rescue_aim:" .. tostring(unit),
+					"rescue_aim:" .. _unit_label(unit),
 					fixed_t,
 					"rescue aim (fallback): directed charge toward disabled ally"
 				)
@@ -531,7 +532,7 @@ local function _fallback_try_queue_combat_ability(unit, blackboard)
 
 	if _debug_enabled() then
 		_debug_log(
-			"fallback_queue:" .. tostring(unit),
+			"fallback_queue:" .. _unit_label(unit),
 			fixed_t,
 			"fallback queued "
 				.. ability_template_name
@@ -572,6 +573,7 @@ local M = {}
 function M.init(deps)
 	_mod = deps.mod
 	_debug_log = deps.debug_log
+	_unit_label = deps.unit_label
 	_debug_enabled = deps.debug_enabled
 	_fixed_time = deps.fixed_time
 	_equipped_combat_ability = deps.equipped_combat_ability

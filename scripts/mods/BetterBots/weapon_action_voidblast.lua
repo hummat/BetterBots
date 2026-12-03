@@ -3,6 +3,7 @@
 local M = {}
 
 local _debug_log
+local _unit_label
 local _debug_enabled
 local _fixed_time
 local _scratchpad_player_unit
@@ -189,14 +190,14 @@ function M.log_fallback(scratchpad, self_unit, target_unit, reason)
 	logged_reasons[reason] = true
 
 	_debug_log(
-		"voidblast_fallback:" .. tostring(self_unit) .. ":" .. tostring(reason),
+		"voidblast_fallback:" .. _unit_label(self_unit) .. ":" .. tostring(reason),
 		_fixed_time(),
 		"voidblast aim fallback (reason="
 			.. tostring(reason)
 			.. ", bot="
-			.. tostring(self_unit)
+			.. _unit_label(self_unit)
 			.. ", target="
-			.. tostring(target_unit)
+			.. _unit_label(target_unit)
 			.. ")"
 	)
 end
@@ -255,14 +256,14 @@ function M.resolve_anchor_state(self, self_unit, scratchpad, target_unit)
 	if _debug_enabled and _debug_enabled() and not _voidblast_anchor_logged_scratchpads[scratchpad] then
 		_voidblast_anchor_logged_scratchpads[scratchpad] = true
 		_debug_log(
-			"voidblast_anchor:" .. tostring(self_unit) .. ":" .. tostring(target_unit),
+			"voidblast_anchor:" .. _unit_label(self_unit) .. ":" .. _unit_label(target_unit),
 			_fixed_time(),
 			"voidblast anchor locked (lead="
 				.. string.format("%.2f", resolved_lead_time)
 				.. ", bot="
-				.. tostring(self_unit)
+				.. _unit_label(self_unit)
 				.. ", target="
-				.. tostring(target_unit)
+				.. _unit_label(target_unit)
 				.. ", pos="
 				.. string.format("%.2f", anchor_position.x)
 				.. ","
@@ -279,6 +280,7 @@ end
 function M.init(deps)
 	deps = deps or {}
 	_debug_log = deps.debug_log
+	_unit_label = deps.unit_label
 	_debug_enabled = deps.debug_enabled
 	_fixed_time = deps.fixed_time
 	_scratchpad_player_unit = deps.scratchpad_player_unit

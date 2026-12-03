@@ -17,6 +17,7 @@ local function _hook_require_now(path, callback)
 end
 
 local _debug_log
+local _unit_label
 local _debug_enabled
 local _fixed_time
 local _perf
@@ -94,6 +95,7 @@ end
 function M.init(deps)
 	_mod = deps.mod
 	_debug_log = deps.debug_log
+	_unit_label = deps.unit_label
 	_debug_enabled = deps.debug_enabled
 	_fixed_time = deps.fixed_time
 	_perf = deps.perf
@@ -109,6 +111,7 @@ function M.init(deps)
 	_weapon_action_logging.init({
 		mod = _mod,
 		debug_log = _debug_log,
+		unit_label = _unit_label,
 		debug_enabled = _debug_enabled,
 		fixed_time = _fixed_time,
 		bot_slot_for_unit = deps.bot_slot_for_unit,
@@ -119,6 +122,7 @@ function M.init(deps)
 	assert(_weapon_action_shoot, "BetterBots: weapon_action requires weapon_action_shoot")
 	_weapon_action_shoot.init({
 		debug_log = _debug_log,
+		unit_label = _unit_label,
 		debug_enabled = _debug_enabled,
 		fixed_time = _fixed_time,
 	})
@@ -126,6 +130,7 @@ function M.init(deps)
 	assert(_weapon_action_voidblast, "BetterBots: weapon_action requires weapon_action_voidblast")
 	_weapon_action_voidblast.init({
 		debug_log = _debug_log,
+		unit_label = _unit_label,
 		debug_enabled = _debug_enabled,
 		fixed_time = _fixed_time,
 		scratchpad_player_unit = _weapon_action_shoot.scratchpad_player_unit,
@@ -234,7 +239,7 @@ function M.register_hooks(deps)
 				local unit_data_extension = ScriptUnit.has_extension(unit, "unit_data_system")
 				local visual_loadout_extension = ScriptUnit.has_extension(unit, "visual_loadout_system")
 				if not unit_data_extension or not visual_loadout_extension then
-					local unit_key = tostring(unit)
+					local unit_key = _unit_label(unit)
 					if _debug_enabled() then
 						_debug_log(
 							"shoot_scratchpad_missing_ext:" .. unit_key,
@@ -258,7 +263,7 @@ function M.register_hooks(deps)
 					PlayerUnitVisualLoadout.wielded_weapon_template(visual_loadout_extension, inventory_component)
 				if M._normalize_bt_shoot_scratchpad(weapon_template, scratchpad) and _debug_enabled() then
 					_debug_log(
-						"shoot_scratchpad_normalized:" .. tostring(unit),
+						"shoot_scratchpad_normalized:" .. _unit_label(unit),
 						_fixed_time(),
 						"normalized shoot scratchpad inputs (fire="
 							.. tostring(scratchpad.fire_action_input)
@@ -316,12 +321,13 @@ function M.register_hooks(deps)
 					then
 						_voidblast_retarget_logged_scratchpads[scratchpad] = true
 						_debug_log(
-							"voidblast_retarget:" .. tostring(_weapon_action_shoot.scratchpad_player_unit(scratchpad)),
+							"voidblast_retarget:"
+								.. _unit_label(_weapon_action_shoot.scratchpad_player_unit(scratchpad)),
 							_fixed_time(),
 							"voidblast anchor held through retarget (from="
-								.. tostring(original_target)
+								.. _unit_label(original_target)
 								.. ", to="
-								.. tostring(locked_target)
+								.. _unit_label(locked_target)
 								.. ")"
 						)
 					end
@@ -343,13 +349,13 @@ function M.register_hooks(deps)
 					if _debug_enabled and _debug_enabled() then
 						local scratchpad_unit = _weapon_action_shoot.scratchpad_player_unit(scratchpad) or unit
 						_debug_log(
-							"voidblast_retarget_restore_error:" .. tostring(scratchpad_unit),
+							"voidblast_retarget_restore_error:" .. _unit_label(scratchpad_unit),
 							t,
 							"restored Voidblast locked target after vanilla _update_aim error"
 								.. " (bot="
-								.. tostring(scratchpad_unit)
+								.. _unit_label(scratchpad_unit)
 								.. ", target="
-								.. tostring(original_target)
+								.. _unit_label(original_target)
 								.. ")",
 							nil,
 							"info"
@@ -614,7 +620,8 @@ function M.register_hooks(deps)
 				if not _voidblast_fire_override_logged[scratchpad] and _debug_enabled() then
 					_voidblast_fire_override_logged[scratchpad] = true
 					_debug_log(
-						"voidblast_fire_override:" .. tostring(_weapon_action_shoot.scratchpad_player_unit(scratchpad)),
+						"voidblast_fire_override:"
+							.. _unit_label(_weapon_action_shoot.scratchpad_player_unit(scratchpad)),
 						_fixed_time(),
 						"voidblast charged fire override (fire="
 							.. tostring(scratchpad.fire_action_input)
@@ -743,7 +750,7 @@ function M.register_hooks(deps)
 										.. ":"
 										.. tostring(action_input)
 										.. ":"
-										.. tostring(unit),
+										.. _unit_label(unit),
 									fixed_t,
 									"blocked foreign weapon action "
 										.. tostring(action_input)
@@ -770,7 +777,7 @@ function M.register_hooks(deps)
 							if tweaks and tweaks.warp_charge_template_name ~= "none" then
 								if _debug_enabled() then
 									_debug_log(
-										"vent_translate:" .. tostring(unit),
+										"vent_translate:" .. _unit_label(unit),
 										_fixed_time(),
 										"translated reload -> vent (warp weapon)"
 									)
@@ -801,7 +808,7 @@ function M.register_hooks(deps)
 											"peril_block_sequence_bypass:"
 												.. tostring(action_input)
 												.. ":"
-												.. tostring(unit),
+												.. _unit_label(unit),
 											_fixed_time(),
 											"passed sequence input "
 												.. tostring(action_input)
@@ -884,7 +891,7 @@ function M.register_hooks(deps)
 						if slot_to_wield == "slot_unarmed" then
 							if _debug_enabled() then
 								_debug_log(
-									"lock_wield_unarmed:" .. tostring(ability_name) .. ":" .. tostring(player_unit),
+									"lock_wield_unarmed:" .. tostring(ability_name) .. ":" .. _unit_label(player_unit),
 									_fixed_time(),
 									"released weapon lock for forced slot_unarmed during " .. tostring(ability_name)
 								)

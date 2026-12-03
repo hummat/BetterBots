@@ -19,6 +19,7 @@ end
 
 local _breed_utils
 local _debug_log
+local _unit_label
 local _debug_enabled
 local _fixed_time
 local _perf
@@ -215,6 +216,7 @@ end
 function M.init(deps)
 	_mod = deps.mod
 	_debug_log = deps.debug_log
+	_unit_label = deps.unit_label
 	_debug_enabled = deps.debug_enabled
 	_fixed_time = deps.fixed_time
 	_perf = deps.perf
@@ -266,7 +268,10 @@ function M.register_hooks()
 				if target_unit and _is_friendly_companion_pin_cached(target_unit, fixed_t) then
 					score = score - FRIENDLY_COMPANION_PIN_PENALTY
 					if _debug_enabled() then
-						local log_key = "target_sel_companion_pin:" .. tostring(target_unit) .. ":" .. tostring(unit)
+						local log_key = "target_sel_companion_pin:"
+							.. _unit_label(target_unit)
+							.. ":"
+							.. _unit_label(unit)
 						if not _logged_companion_pin_melee[log_key] then
 							_logged_companion_pin_melee[log_key] = true
 							_debug_log(
@@ -302,7 +307,7 @@ function M.register_hooks()
 				if ammo_percent and ammo_percent > 0.5 then
 					if _debug_enabled() then
 						_debug_log(
-							"target_sel_penalty:" .. tostring(unit),
+							"target_sel_penalty:" .. _unit_label(unit),
 							_fixed_time(),
 							"penalizing melee score for distant special "
 								.. tostring(target_breed.name)
@@ -340,7 +345,7 @@ function M.register_hooks()
 				if _is_dormant_daemonhost_target(target_unit, target_breed) then
 					if _debug_enabled() then
 						_debug_log(
-							"target_sel_tag_boost_skip:" .. tostring(target_unit) .. ":" .. tostring(unit),
+							"target_sel_tag_boost_skip:" .. _unit_label(target_unit) .. ":" .. _unit_label(unit),
 							_fixed_time(),
 							"skipped player-tag boost for "
 								.. tostring(target_breed and target_breed.name)
@@ -353,7 +358,7 @@ function M.register_hooks()
 						weight = weight + tag_bonus
 						if _debug_enabled() then
 							_debug_log(
-								"target_sel_tag_boost:" .. tostring(target_unit) .. ":" .. tostring(unit),
+								"target_sel_tag_boost:" .. _unit_label(target_unit) .. ":" .. _unit_label(unit),
 								_fixed_time(),
 								"boosting score for player-tagged "
 									.. tostring(target_breed and target_breed.name)
@@ -379,7 +384,10 @@ function M.register_hooks()
 			if target_unit and _is_friendly_companion_pin_cached(target_unit, fixed_t) then
 				score = score - FRIENDLY_COMPANION_PIN_PENALTY
 				if _debug_enabled() then
-					local log_key = "target_sel_companion_pin_ranged:" .. tostring(target_unit) .. ":" .. tostring(unit)
+					local log_key = "target_sel_companion_pin_ranged:"
+						.. _unit_label(target_unit)
+						.. ":"
+						.. _unit_label(unit)
 					if not _logged_companion_pin_ranged[log_key] then
 						_logged_companion_pin_ranged[log_key] = true
 						_debug_log(
@@ -410,7 +418,7 @@ function M.register_hooks()
 			then
 				if _debug_enabled() then
 					_debug_log(
-						"boss_targeting_bot:" .. tostring(unit),
+						"boss_targeting_bot:" .. _unit_label(unit),
 						_fixed_time(),
 						"restoring monster weight for boss targeting bot " .. tostring(target_breed.name)
 					)

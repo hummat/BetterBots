@@ -2,6 +2,7 @@ local M = {}
 
 local _fixed_time
 local _debug_log
+local _unit_label
 local _debug_enabled
 local _last_charge_event_by_unit
 local _fallback_state_by_unit
@@ -15,6 +16,7 @@ local _bot_slot_for_unit
 function M.init(deps)
 	_fixed_time = deps.fixed_time
 	_debug_log = deps.debug_log
+	_unit_label = deps.unit_label
 	_debug_enabled = deps.debug_enabled
 	_last_charge_event_by_unit = deps.last_charge_event_by_unit
 	_fallback_state_by_unit = deps.fallback_state_by_unit
@@ -53,7 +55,7 @@ function M.handle(self, ability_type, optional_usage_cost_override)
 
 		if _debug_enabled() then
 			_debug_log(
-				"grenade_charge:" .. grenade_name .. ":" .. tostring(unit),
+				"grenade_charge:" .. grenade_name .. ":" .. _unit_label(unit),
 				_fixed_time(),
 				"grenade charge consumed for "
 					.. grenade_name

@@ -4,6 +4,7 @@ local M = {}
 
 local _mod
 local _debug_log
+local _unit_label
 local _debug_enabled
 local _fixed_time
 local _bot_slot_for_unit
@@ -32,6 +33,7 @@ local PING_SLOTS = { "priority_target_enemy", "opportunity_target_enemy", "urgen
 function M.init(deps)
 	_mod = deps.mod
 	_debug_log = deps.debug_log
+	_unit_label = deps.unit_label
 	_debug_enabled = deps.debug_enabled
 	_fixed_time = deps.fixed_time
 	_bot_slot_for_unit = deps.bot_slot_for_unit
@@ -347,13 +349,13 @@ function M.update(unit, blackboard)
 
 		if success and not rejected then
 			_debug_log(
-				"ping_system:" .. tostring(unit),
+				"ping_system:" .. _unit_label(unit),
 				fixed_t,
 				string.format("bot %s pinged %s (reason: %s)", tostring(bot_slot), target_name, reason)
 			)
 		elseif rejected then
 			_debug_log(
-				"ping_system_rejected:" .. tostring(unit),
+				"ping_system_rejected:" .. _unit_label(unit),
 				fixed_t,
 				string.format(
 					"bot %s ping for %s rejected by engine (no tag created, reason: %s)",
@@ -364,7 +366,7 @@ function M.update(unit, blackboard)
 			)
 		else
 			_debug_log(
-				"ping_system_fail:" .. tostring(unit),
+				"ping_system_fail:" .. _unit_label(unit),
 				fixed_t,
 				string.format("bot %s ping fail for %s: %s", tostring(bot_slot), target_name, tostring(err))
 			)

@@ -17,6 +17,7 @@ local function _hook_require_now(path, callback)
 end
 
 local _debug_log
+local _unit_label
 local _debug_enabled
 local _fixed_time
 local _health
@@ -455,7 +456,7 @@ local function _open_reachable_health_station_interaction(unit, behavior_compone
 		then
 			if _debug_enabled and _debug_enabled() then
 				_debug_log(
-					"healing_station_interact_ally_aid:" .. tostring(unit),
+					"healing_station_interact_ally_aid:" .. _unit_label(unit),
 					_fixed_time and _fixed_time() or 0,
 					"health station interaction skipped: ally needs aid ("
 						.. tostring(perception_component.target_ally_need_type)
@@ -515,7 +516,7 @@ local function _open_reachable_health_station_interaction(unit, behavior_compone
 	target_level_unit_destination:store(self_position)
 
 	_log(
-		"healing_station_interact_ready:" .. tostring(unit) .. ":" .. tostring(station_unit),
+		"healing_station_interact_ready:" .. _unit_label(unit) .. ":" .. _unit_label(station_unit),
 		"health station interaction opened for bot"
 	)
 
@@ -614,6 +615,7 @@ end
 function M.init(deps)
 	_mod = deps.mod
 	_debug_log = deps.debug_log
+	_unit_label = deps.unit_label
 	_debug_enabled = deps.debug_enabled
 	_fixed_time = deps.fixed_time
 	_cached_settings = nil
@@ -698,7 +700,7 @@ function M.reserve_tagged_health_station(unit, station_unit)
 	end
 
 	_reserved_health_station_by_unit[unit] = station_unit
-	_log("health_station_reserve:" .. tostring(unit), "reserved tagged health station for bot")
+	_log("health_station_reserve:" .. _unit_label(unit), "reserved tagged health station for bot")
 
 	return true, nil
 end
@@ -768,7 +770,7 @@ function M.install_behavior_ext_hooks(BotBehaviorExtension)
 			_apply_health_station_deferral(health_station_component)
 			if _health_station_log_state_changed(unit, "reserved_station_empty") then
 				_log(
-					"healing_station:" .. tostring(unit),
+					"healing_station:" .. _unit_label(unit),
 					reserved_station
 							and "released explicit health station smart-tag order because the station has no charges"
 						or "deferred health station because the station has no charges"
@@ -793,7 +795,7 @@ function M.install_behavior_ext_hooks(BotBehaviorExtension)
 			end
 			_apply_health_station_deferral(health_station_component)
 			if skip_reason == "full_health" and _health_station_log_state_changed(unit, "full_health") then
-				_log("healing_station:" .. tostring(unit), "deferred health station because bot is already full")
+				_log("healing_station:" .. _unit_label(unit), "deferred health station because bot is already full")
 			end
 			if perf_t0 then
 				_perf.finish("healing_deferral.health_stations", perf_t0)
@@ -808,7 +810,7 @@ function M.install_behavior_ext_hooks(BotBehaviorExtension)
 		if settings.require_station_tag and not (station_was_tagged or explicit_station_order) then
 			_apply_health_station_deferral(health_station_component)
 			if _health_station_log_state_changed(unit, "station_tag_required") then
-				_log("healing_station:" .. tostring(unit), "deferred health station until a human smart-tags it")
+				_log("healing_station:" .. _unit_label(unit), "deferred health station until a human smart-tags it")
 			end
 			if perf_t0 then
 				_perf.finish("healing_deferral.health_stations", perf_t0)
@@ -844,14 +846,14 @@ function M.install_behavior_ext_hooks(BotBehaviorExtension)
 			end
 			if preserve_wounded_state then
 				_log(
-					"healing_station:" .. tostring(unit),
+					"healing_station:" .. _unit_label(unit),
 					"deferred health station to preserve Martyrdom wounded state"
 				)
 			elseif human_request_active then
-				_log("healing_station:" .. tostring(unit), "deferred health station to human request")
+				_log("healing_station:" .. _unit_label(unit), "deferred health station to human request")
 			else
 				_log(
-					"healing_station:" .. tostring(unit),
+					"healing_station:" .. _unit_label(unit),
 					"deferred health station to human player"
 						.. _debug_health_reserve_detail(
 							bot_health_pct,
@@ -880,7 +882,7 @@ function M.install_behavior_ext_hooks(BotBehaviorExtension)
 		then
 			_apply_health_station_deferral(health_station_component)
 			if _health_station_log_state_changed(unit, "bot_priority") then
-				_log("healing_station:" .. tostring(unit), "deferred health station to more injured bot")
+				_log("healing_station:" .. _unit_label(unit), "deferred health station to more injured bot")
 			end
 			if perf_t0 then
 				_perf.finish("healing_deferral.health_stations", perf_t0)
@@ -902,16 +904,16 @@ function M.install_behavior_ext_hooks(BotBehaviorExtension)
 			and _mark_destination_refresh(self)
 		then
 			_log(
-				"healing_station_tag_refresh:" .. tostring(unit),
+				"healing_station_tag_refresh:" .. _unit_label(unit),
 				"health station destination refresh requested from human smart-tag"
 			)
 		end
-		local allow_state = explicit_station_order and "allow_explicit:" .. tostring(target_level_unit) or "allow"
+		local allow_state = explicit_station_order and "allow_explicit:" .. _unit_label(target_level_unit) or "allow"
 		if _health_station_log_state_changed(unit, allow_state) then
 			local allow_message = explicit_station_order and "health station permitted: explicit human smart-tag order"
 				or "health station permitted: humans above reserve and bot not full"
 			_log(
-				"healing_station_allow:" .. tostring(unit),
+				"healing_station_allow:" .. _unit_label(unit),
 				allow_message
 					.. _debug_health_reserve_detail(
 						bot_health_pct,
@@ -973,7 +975,7 @@ function M.install_interaction_hooks(HealthStationInteraction)
 			end
 
 			_log(
-				"healing_station_stop:" .. tostring(interactor_unit) .. ":" .. tostring(station_unit),
+				"healing_station_stop:" .. _unit_label(interactor_unit) .. ":" .. _unit_label(station_unit),
 				(outcome and "health station heal applied: bot=" or "health station no-op: bot=")
 					.. tostring(bot_slot)
 					.. " result="
@@ -1066,13 +1068,13 @@ function M.install_bot_group_hooks(BotGroup)
 					_apply_health_deployable_deferral(pickup_component)
 					if preserve_wounded_state then
 						_log(
-							"healing_deployable:" .. tostring(unit),
+							"healing_deployable:" .. _unit_label(unit),
 							"deferred medical crate to preserve Martyrdom wounded state"
 						)
 					elseif human_request_active then
-						_log("healing_deployable:" .. tostring(unit), "deferred medical crate to human request")
+						_log("healing_deployable:" .. _unit_label(unit), "deferred medical crate to human request")
 					else
-						_log("healing_deployable:" .. tostring(unit), "deferred medical crate to human player")
+						_log("healing_deployable:" .. _unit_label(unit), "deferred medical crate to human player")
 					end
 				end
 			end

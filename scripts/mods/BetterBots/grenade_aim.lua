@@ -5,6 +5,7 @@ local M = {}
 local _equipped_grenade_ability
 local _mod
 local _debug_log
+local _unit_label
 local _debug_enabled
 local _grenade_profiles
 local _resolve_bot_target_unit_fn
@@ -440,9 +441,9 @@ function M.aim_target_log_suffix(unit, aim_unit)
 	local target_breed_name = breed and breed.name or "unknown"
 
 	return " (bot="
-		.. tostring(unit)
+		.. _unit_label(unit)
 		.. ", target="
-		.. tostring(aim_unit or "none")
+		.. _unit_label(aim_unit or "none")
 		.. ", target_alive="
 		.. (aim_unit and alive_label(target_alive) or "none")
 		.. ", target_alive_source="
@@ -453,7 +454,7 @@ function M.aim_target_log_suffix(unit, aim_unit)
 end
 
 function M.aim_target_log_key(base_key, unit, aim_unit)
-	return base_key .. ":" .. tostring(unit) .. ":" .. tostring(aim_unit or "none")
+	return base_key .. ":" .. _unit_label(unit) .. ":" .. _unit_label(aim_unit or "none")
 end
 
 local function unit_is_alive(unit)
@@ -617,7 +618,7 @@ function M.refresh_bot_aim(unit, state, context, fixed_t)
 		if _debug_enabled() and not state.precision_target_retained_logged then
 			state.precision_target_retained_logged = true
 			_debug_log(
-				"grenade_precision_target_retained:" .. tostring(unit),
+				"grenade_precision_target_retained:" .. _unit_label(unit),
 				fixed_t,
 				"grenade retained live precision target for " .. tostring(state.grenade_name)
 			)
@@ -632,7 +633,7 @@ function M.refresh_bot_aim(unit, state, context, fixed_t)
 		if _debug_enabled() then
 			if lost_dead_target then
 				_debug_log(
-					"grenade_aim_lost_dead:" .. tostring(unit),
+					"grenade_aim_lost_dead:" .. _unit_label(unit),
 					fixed_t,
 					"grenade aim lost dead target for " .. tostring(state.grenade_name)
 				)
@@ -696,6 +697,7 @@ function M.init(deps)
 	deps = deps or {}
 	_mod = deps.mod
 	_debug_log = deps.debug_log
+	_unit_label = deps.unit_label
 	_debug_enabled = deps.debug_enabled or function()
 		return false
 	end

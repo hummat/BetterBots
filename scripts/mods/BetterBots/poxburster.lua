@@ -25,6 +25,7 @@ local function _hook_require_now(path, callback)
 end
 
 local _debug_log
+local _unit_label
 local _debug_enabled
 local _fixed_time
 local _perf
@@ -235,7 +236,7 @@ local function _try_suppress_target(
 		then
 			if _debug_enabled() then
 				_debug_log(
-					"poxburster_fallback:" .. tostring(self_unit),
+					"poxburster_fallback:" .. _unit_label(self_unit),
 					_fixed_time(),
 					"poxburster suppressed, retargeted "
 						.. tostring(perception_component.target_enemy_type)
@@ -255,7 +256,7 @@ local function _try_suppress_target(
 	if _debug_enabled() and not _pox_suppress_logged[self_unit] then
 		_pox_suppress_logged[self_unit] = true
 		_debug_log(
-			"poxburster_suppress" .. log_suffix .. ":" .. tostring(self_unit),
+			"poxburster_suppress" .. log_suffix .. ":" .. _unit_label(self_unit),
 			_fixed_time(),
 			"suppressed poxburster " .. field_name .. " (" .. tostring(reason) .. ")",
 			nil,
@@ -269,6 +270,7 @@ local M = {}
 function M.init(deps)
 	_mod = deps.mod
 	_debug_log = deps.debug_log
+	_unit_label = deps.unit_label
 	_debug_enabled = deps.debug_enabled
 	_fixed_time = deps.fixed_time
 	_perf = deps.perf
@@ -304,7 +306,7 @@ function M.post_update_target_enemy(self, self_unit, self_position, perception_c
 		_try_suppress_target(perception_component, "target_enemy", "", self_position, side, self_unit, self)
 	elseif _debug_enabled() then
 		_debug_log(
-			"poxburster_push_range:" .. tostring(self_unit),
+			"poxburster_push_range:" .. _unit_label(self_unit),
 			_fixed_time(),
 			"poxburster in push range, keeping target for melee push",
 			2
@@ -354,7 +356,7 @@ function M.install_melee_hooks(BtBotMeleeAction)
 		if target_breed and target_breed.name == POXBURSTER_BREED_NAME then
 			if _debug_enabled() then
 				_debug_log(
-					"poxburster_defend:" .. tostring(unit),
+					"poxburster_defend:" .. _unit_label(unit),
 					_fixed_time(),
 					"defend gate bypassed for poxburster target",
 					2
@@ -385,7 +387,10 @@ function M.install_melee_hooks(BtBotMeleeAction)
 				if push_available then
 					if _debug_enabled() then
 						_debug_log(
-							"poxburster_push:" .. tostring(target_unit) .. ":" .. tostring(scratchpad._bb_bot_unit),
+							"poxburster_push:"
+								.. _unit_label(target_unit)
+								.. ":"
+								.. _unit_label(scratchpad._bb_bot_unit),
 							fixed_t,
 							"pushing poxburster (bypassed outnumbered gate)",
 							1
@@ -396,9 +401,9 @@ function M.install_melee_hooks(BtBotMeleeAction)
 					if _debug_enabled() then
 						_debug_log(
 							"poxburster_push_blocked:"
-								.. tostring(target_unit)
+								.. _unit_label(target_unit)
 								.. ":"
-								.. tostring(scratchpad._bb_bot_unit),
+								.. _unit_label(scratchpad._bb_bot_unit),
 							fixed_t,
 							"poxburster push unavailable (action not valid)",
 							2

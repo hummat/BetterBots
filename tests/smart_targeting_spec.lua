@@ -40,6 +40,7 @@ describe("smart_targeting", function()
 
 		SmartTargeting.init({
 			mod = stub_mod,
+			unit_label = tostring,
 			debug_log = function(key, fixed_t, message)
 				debug_logs[#debug_logs + 1] = {
 					key = key,
@@ -116,6 +117,7 @@ describe("smart_targeting", function()
 
 		SmartTargeting.init({
 			mod = stub_mod,
+			unit_label = tostring,
 			debug_log = function() end,
 			debug_enabled = function()
 				return false
@@ -173,6 +175,7 @@ describe("smart_targeting", function()
 
 		SmartTargeting.init({
 			mod = stub_mod,
+			unit_label = tostring,
 			debug_log = function()
 				error("debug_log should not fire for humans")
 			end,
@@ -221,6 +224,7 @@ describe("smart_targeting", function()
 
 		SmartTargeting.init({
 			mod = stub_mod,
+			unit_label = tostring,
 			debug_log = function(key, fixed_t, message)
 				debug_logs[#debug_logs + 1] = {
 					key = key,
@@ -280,6 +284,7 @@ describe("smart_targeting", function()
 
 		SmartTargeting.init({
 			mod = stub_mod,
+			unit_label = tostring,
 			debug_log = function() end,
 			debug_enabled = function()
 				return false
@@ -337,6 +342,7 @@ describe("smart_targeting", function()
 
 		SmartTargeting.init({
 			mod = stub_mod,
+			unit_label = tostring,
 			debug_log = function() end,
 			debug_enabled = function()
 				return false

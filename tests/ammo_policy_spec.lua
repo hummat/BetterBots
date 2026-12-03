@@ -45,6 +45,7 @@ describe("ammo_policy", function()
 					captured_hook_require[path] = callback
 				end,
 			},
+			unit_label = tostring,
 			debug_log = function(key, fixed_t, message)
 				debug_logs[#debug_logs + 1] = {
 					key = key,

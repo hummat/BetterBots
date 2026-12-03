@@ -8,6 +8,7 @@
 -- Dependencies (set via init/wire)
 local _mod -- luacheck: ignore 231
 local _debug_log
+local _unit_label
 local _debug_enabled
 local _fixed_time
 local _event_log
@@ -101,7 +102,7 @@ local function try_queue(unit, blackboard)
 		_grenade_runtime.finish_child_perf("grenade_fallback.stage_machine", stage_t0)
 		if _debug_enabled() then
 			_debug_log(
-				"grenade_no_unit_data:" .. tostring(unit),
+				"grenade_no_unit_data:" .. _unit_label(unit),
 				fixed_t,
 				"grenade aborted stage=" .. tostring(state.stage) .. ": unit_data_system missing"
 			)
@@ -126,7 +127,7 @@ local function try_queue(unit, blackboard)
 		if charge_active then
 			if _debug_enabled() then
 				_debug_log(
-					"grenade_defer_weapon_charge:" .. tostring(unit),
+					"grenade_defer_weapon_charge:" .. _unit_label(unit),
 					fixed_t,
 					"grenade deferred during active weapon charge (weapon="
 						.. tostring(template_name)
@@ -171,7 +172,7 @@ local function try_queue(unit, blackboard)
 				_grenade_runtime.emit_event("grenade_stage", unit, state.grenade_name, state, fixed_t)
 				if _debug_enabled() then
 					_debug_log(
-						"grenade_auto_fire:" .. tostring(unit),
+						"grenade_auto_fire:" .. _unit_label(unit),
 						fixed_t,
 						"grenade auto-fire confirmed, waiting for unwield"
 					)
@@ -179,7 +180,7 @@ local function try_queue(unit, blackboard)
 			else
 				if _debug_enabled() then
 					_debug_log(
-						"grenade_auto_fire_complete:" .. tostring(unit),
+						"grenade_auto_fire_complete:" .. _unit_label(unit),
 						fixed_t,
 						"grenade auto-fire complete without stable grenade slot (slot=" .. tostring(wielded_slot) .. ")"
 					)
@@ -208,7 +209,7 @@ local function try_queue(unit, blackboard)
 				_grenade_runtime.emit_event("grenade_stage", unit, state.grenade_name, state, fixed_t)
 				if _debug_enabled() then
 					_debug_log(
-						"grenade_auto_fire:" .. tostring(unit),
+						"grenade_auto_fire:" .. _unit_label(unit),
 						fixed_t,
 						"grenade auto-fire, waiting for unwield"
 					)
@@ -219,7 +220,7 @@ local function try_queue(unit, blackboard)
 				_grenade_runtime.emit_event("grenade_stage", unit, state.grenade_name, state, fixed_t)
 				if _debug_enabled() then
 					_debug_log(
-						"grenade_wield_ok:" .. tostring(unit),
+						"grenade_wield_ok:" .. _unit_label(unit),
 						fixed_t,
 						"grenade wield confirmed, waiting for aim"
 					)
@@ -248,7 +249,7 @@ local function try_queue(unit, blackboard)
 		if fixed_t >= (state.deadline_t or 0) then
 			if _debug_enabled() then
 				_debug_log(
-					"grenade_wield_timeout:" .. tostring(unit),
+					"grenade_wield_timeout:" .. _unit_label(unit),
 					fixed_t,
 					"grenade wield timeout, resetting with retry"
 				)
@@ -273,7 +274,7 @@ local function try_queue(unit, blackboard)
 			_grenade_runtime.finish_child_perf("grenade_fallback.stage_machine", stage_t0)
 			if _debug_enabled() then
 				_debug_log(
-					"grenade_aim_lost_wield:" .. tostring(unit),
+					"grenade_aim_lost_wield:" .. _unit_label(unit),
 					fixed_t,
 					"grenade lost wield during aim (slot=" .. tostring(wielded_slot) .. ")"
 				)
@@ -294,7 +295,7 @@ local function try_queue(unit, blackboard)
 			if not should_throw and not _is_soft_revalidation_hold(rule) then
 				if _debug_enabled() then
 					_debug_log(
-						"grenade_revalidate_block:" .. tostring(unit),
+						"grenade_revalidate_block:" .. _unit_label(unit),
 						fixed_t,
 						"grenade aim aborted after revalidation (rule="
 							.. tostring(rule)
@@ -315,7 +316,7 @@ local function try_queue(unit, blackboard)
 				return
 			elseif not should_throw and _debug_enabled() then
 				_debug_log(
-					"grenade_revalidate_soft_hold:" .. tostring(unit),
+					"grenade_revalidate_soft_hold:" .. _unit_label(unit),
 					fixed_t,
 					"grenade soft-hold ignored after commit (rule="
 						.. tostring(rule)
@@ -346,7 +347,7 @@ local function try_queue(unit, blackboard)
 			_grenade_runtime.emit_event("grenade_stage", unit, state.grenade_name, state, fixed_t, { input = aim })
 			if _debug_enabled() then
 				_debug_log(
-					"grenade_aim:" .. tostring(unit),
+					"grenade_aim:" .. _unit_label(unit),
 					fixed_t,
 					"grenade queued " .. tostring(aim) .. " for " .. tostring(state.grenade_name)
 				)
@@ -362,7 +363,7 @@ local function try_queue(unit, blackboard)
 			_grenade_runtime.finish_child_perf("grenade_fallback.stage_machine", stage_t0)
 			if _debug_enabled() then
 				_debug_log(
-					"grenade_followup_lost_wield:" .. tostring(unit),
+					"grenade_followup_lost_wield:" .. _unit_label(unit),
 					fixed_t,
 					"grenade lost wield during followup (slot=" .. tostring(wielded_slot) .. ")"
 				)
@@ -381,7 +382,7 @@ local function try_queue(unit, blackboard)
 			state.unwield_requested_t = nil
 			if _debug_enabled() then
 				_debug_log(
-					"grenade_followup_stop_peril:" .. tostring(unit),
+					"grenade_followup_stop_peril:" .. _unit_label(unit),
 					fixed_t,
 					"grenade followup stopped at peril guard for "
 						.. tostring(state.grenade_name)
@@ -399,7 +400,7 @@ local function try_queue(unit, blackboard)
 			state.unwield_requested_t = nil
 			if _debug_enabled() then
 				_debug_log(
-					"grenade_followup_stop_peril:" .. tostring(unit),
+					"grenade_followup_stop_peril:" .. _unit_label(unit),
 					fixed_t,
 					"grenade followup stopped at peril for "
 						.. tostring(state.grenade_name)
@@ -449,7 +450,7 @@ local function try_queue(unit, blackboard)
 			)
 			if _debug_enabled() then
 				_debug_log(
-					"grenade_followup:" .. tostring(unit),
+					"grenade_followup:" .. _unit_label(unit),
 					fixed_t,
 					"grenade queued " .. tostring(followup) .. " for " .. tostring(state.grenade_name)
 				)
@@ -465,7 +466,7 @@ local function try_queue(unit, blackboard)
 			_grenade_runtime.finish_child_perf("grenade_fallback.stage_machine", stage_t0)
 			if _debug_enabled() then
 				_debug_log(
-					"grenade_throw_lost_wield:" .. tostring(unit),
+					"grenade_throw_lost_wield:" .. _unit_label(unit),
 					fixed_t,
 					"grenade lost wield during throw (slot=" .. tostring(wielded_slot) .. ")"
 				)
@@ -491,10 +492,10 @@ local function try_queue(unit, blackboard)
 						and _grenade_runtime.describe_action_component_state(unit, state.component)
 					or ""
 				_debug_log(
-					"grenade_release:" .. tostring(unit),
+					"grenade_release:" .. _unit_label(unit),
 					fixed_t,
 					"grenade releasing toward "
-						.. tostring(state.aim_unit or "none")
+						.. _unit_label(state.aim_unit or "none")
 						.. " via "
 						.. release
 						.. component_state
@@ -530,7 +531,7 @@ local function try_queue(unit, blackboard)
 		_grenade_runtime.finish_child_perf("grenade_fallback.stage_machine", stage_t0)
 		if _debug_enabled() then
 			_debug_log(
-				"grenade_unknown_stage:" .. tostring(unit),
+				"grenade_unknown_stage:" .. _unit_label(unit),
 				fixed_t,
 				"grenade unknown stage=" .. tostring(state.stage) .. ", resetting"
 			)
@@ -546,9 +547,9 @@ local function try_queue(unit, blackboard)
 	if behavior and behavior.current_interaction_unit ~= nil then
 		if _debug_enabled() then
 			_debug_log(
-				"grenade_interaction_block:" .. tostring(unit),
+				"grenade_interaction_block:" .. _unit_label(unit),
 				fixed_t,
-				"grenade blocked: interacting with " .. tostring(behavior.current_interaction_unit)
+				"grenade blocked: interacting with " .. _unit_label(behavior.current_interaction_unit)
 			)
 		end
 		return
@@ -558,7 +559,7 @@ local function try_queue(unit, blackboard)
 	if suppressed then
 		if _debug_enabled() then
 			_debug_log(
-				"grenade_suppress:" .. tostring(suppress_reason) .. ":" .. tostring(unit),
+				"grenade_suppress:" .. tostring(suppress_reason) .. ":" .. _unit_label(unit),
 				fixed_t,
 				"grenade blocked: suppressed (" .. tostring(suppress_reason) .. ")"
 			)
@@ -572,7 +573,7 @@ local function try_queue(unit, blackboard)
 	if _is_combat_ability_active and _is_combat_ability_active(unit) then
 		if _debug_enabled() then
 			_debug_log(
-				"grenade_combat_ability_active:" .. tostring(unit),
+				"grenade_combat_ability_active:" .. _unit_label(unit),
 				fixed_t,
 				"grenade blocked: combat ability active"
 			)
@@ -583,7 +584,7 @@ local function try_queue(unit, blackboard)
 	local ability_extension, grenade_ability = _equipped_grenade_ability(unit)
 	if not ability_extension then
 		if _debug_enabled() then
-			_debug_log("grenade_no_ability_ext:" .. tostring(unit), fixed_t, "grenade blocked: no ability extension")
+			_debug_log("grenade_no_ability_ext:" .. _unit_label(unit), fixed_t, "grenade blocked: no ability extension")
 		end
 		return
 	end
@@ -591,7 +592,7 @@ local function try_queue(unit, blackboard)
 	if not grenade_ability then
 		if _debug_enabled() then
 			_debug_log(
-				"grenade_no_equipped_ability:" .. tostring(unit),
+				"grenade_no_equipped_ability:" .. _unit_label(unit),
 				fixed_t,
 				"grenade blocked: no equipped grenade ability"
 			)
@@ -601,7 +602,7 @@ local function try_queue(unit, blackboard)
 
 	if not ability_extension:can_use_ability("grenade_ability") then
 		if _debug_enabled() then
-			_debug_log("grenade_cannot_use:" .. tostring(unit), fixed_t, "grenade blocked: can_use_ability=false")
+			_debug_log("grenade_cannot_use:" .. _unit_label(unit), fixed_t, "grenade blocked: can_use_ability=false")
 		end
 		return
 	end
@@ -610,7 +611,7 @@ local function try_queue(unit, blackboard)
 	if _is_grenade_enabled and not _is_grenade_enabled(grenade_name) then
 		if _debug_enabled() then
 			_debug_log(
-				"grenade_disabled:" .. tostring(grenade_name) .. ":" .. tostring(unit),
+				"grenade_disabled:" .. tostring(grenade_name) .. ":" .. _unit_label(unit),
 				fixed_t,
 				"grenade blocked: category disabled for " .. tostring(grenade_name)
 			)
@@ -651,7 +652,7 @@ local function try_queue(unit, blackboard)
 			local bot_slot = _bot_slot_for_unit and _bot_slot_for_unit(unit) or "?"
 
 			_debug_log(
-				"grenade_decision_block:" .. grenade_name .. ":" .. tostring(unit),
+				"grenade_decision_block:" .. grenade_name .. ":" .. _unit_label(unit),
 				fixed_t,
 				"grenade held "
 					.. grenade_name
@@ -674,7 +675,7 @@ local function try_queue(unit, blackboard)
 		_grenade_runtime.finish_child_perf("grenade_fallback.profile_resolution", profile_t0)
 		if _debug_enabled() then
 			_debug_log(
-				"grenade_unsupported:" .. grenade_name .. ":" .. tostring(unit),
+				"grenade_unsupported:" .. grenade_name .. ":" .. _unit_label(unit),
 				fixed_t,
 				"unsupported grenade template " .. grenade_name .. " (rule=" .. tostring(rule) .. ")"
 			)
@@ -710,7 +711,7 @@ local function try_queue(unit, blackboard)
 		_grenade_runtime.finish_child_perf("grenade_fallback.profile_resolution", profile_t0)
 		if _debug_enabled() then
 			_debug_log(
-				"grenade_burst_unknown_charges:" .. tostring(unit),
+				"grenade_burst_unknown_charges:" .. _unit_label(unit),
 				fixed_t,
 				"grenade burst unavailable for " .. tostring(grenade_name) .. " (charges unknown)"
 			)
@@ -812,7 +813,7 @@ local function try_queue(unit, blackboard)
 		if _debug_enabled() then
 			local component_state = _grenade_runtime.describe_action_component_state(unit, component)
 			_debug_log(
-				"grenade_ability_activate:" .. tostring(unit),
+				"grenade_ability_activate:" .. _unit_label(unit),
 				fixed_t,
 				"ability blitz activated "
 					.. grenade_name
@@ -831,7 +832,7 @@ local function try_queue(unit, blackboard)
 		if wielded_slot == "slot_unarmed" or weapon_template_name == "unarmed" then
 			if _debug_enabled() then
 				_debug_log(
-					"grenade_unarmed:" .. grenade_name .. ":" .. tostring(unit),
+					"grenade_unarmed:" .. grenade_name .. ":" .. _unit_label(unit),
 					fixed_t,
 					"grenade deferred while unarmed (slot="
 						.. tostring(wielded_slot)
@@ -877,7 +878,7 @@ local function try_queue(unit, blackboard)
 		})
 		if _debug_enabled() then
 			_debug_log(
-				"grenade_wield:" .. tostring(unit),
+				"grenade_wield:" .. _unit_label(unit),
 				fixed_t,
 				"grenade queued wield for " .. grenade_name .. " (rule=" .. tostring(rule) .. ")"
 			)
@@ -896,6 +897,7 @@ return {
 	init = function(deps)
 		_mod = deps.mod
 		_debug_log = deps.debug_log
+		_unit_label = deps.unit_label
 		_debug_enabled = deps.debug_enabled
 		_fixed_time = deps.fixed_time
 		_event_log = deps.event_log
@@ -914,6 +916,7 @@ return {
 		_grenade_aim.init({
 			mod = _mod,
 			debug_log = _debug_log,
+			unit_label = _unit_label,
 			debug_enabled = _debug_enabled,
 			grenade_profiles = _grenade_profiles,
 		})
@@ -921,6 +924,7 @@ return {
 		assert(_grenade_runtime, "BetterBots: grenade_fallback requires grenade_runtime")
 		_grenade_runtime.init({
 			debug_log = _debug_log,
+			unit_label = _unit_label,
 			debug_enabled = _debug_enabled,
 			fixed_time = _fixed_time,
 			event_log = deps.event_log,
