@@ -6,7 +6,7 @@ set -euo pipefail
 
 usage() {
 	cat <<'EOF'
-Usage: scripts/autopilot.sh [--duration S] [--scenarios a,b] [--interval S] [--invulnerable] [--timeout S] [--load-order first|last] [--bots a,b,c]
+Usage: scripts/autopilot.sh [--duration S] [--scenarios a,b] [--interval S] [--invulnerable] [--timeout S] [--load-order first|last] [--bots a,b,c] [--preset P]
 
   --duration S      seconds in the mission before the game quits (default 600)
   --scenarios a,b   /bb_scenario names to run in order, one per interval (default none)
@@ -19,6 +19,9 @@ Usage: scripts/autopilot.sh [--duration S] [--scenarios a,b] [--interval S] [--i
                     e.g. psyker_dome,adamant_charge,adamant_drone) for this run: sets the slot
                     options, sets every Tertium character to none, then restores
                     user_settings.config after the game exits (default: unchanged)
+  --preset P        BetterBots behavior preset for this run: testing, aggressive, balanced or
+                    conservative (testing fires abilities on most combat signals; default:
+                    unchanged)
 
 Mission and difficulty come from the current SoloPlay settings; without --bots, so does
 the bot lineup (Tertium characters, then the BetterBots slot options).
@@ -41,6 +44,7 @@ load_order=""
 load_order_backup=""
 bots=""
 settings_backup=""
+preset=""
 
 while [[ $# -gt 0 ]]; do
 	case "$1" in
@@ -51,6 +55,7 @@ while [[ $# -gt 0 ]]; do
 	--timeout) timeout="$2"; shift 2 ;;
 	--load-order) load_order="$2"; shift 2 ;;
 	--bots) bots="$2"; shift 2 ;;
+	--preset) preset="$2"; shift 2 ;;
 	-h | --help) usage; exit 0 ;;
 	*) echo "unknown argument: $1" >&2; usage >&2; exit 2 ;;
 	esac
@@ -59,6 +64,11 @@ done
 case "$load_order" in
 "" | first | last) ;;
 *) echo "--load-order takes first or last" >&2; exit 2 ;;
+esac
+
+case "$preset" in
+"" | testing | aggressive | balanced | conservative) ;;
+*) echo "--preset takes testing, aggressive, balanced or conservative" >&2; exit 2 ;;
 esac
 
 if [[ -n "$bots" ]]; then
@@ -117,15 +127,21 @@ if [[ -n "$load_order" ]]; then
 fi
 echo "Mod load order: dmf, $(awk '!/^[[:space:]]*(--|$)/ { print $1 }' "$LOAD_ORDER_FILE" | paste -sd, - | sed 's/,/, /g')"
 
-if [[ -n "$bots" ]]; then
+if [[ -n "$bots" || -n "$preset" ]]; then
 	settings_backup="$(mktemp)"
 	cp "$SETTINGS_FILE" "$settings_backup"
-	# Rewrites bot_slot_<N>_profile inside the BetterBots block and character_<N> inside
-	# any Tertium block, so Tertium passes vanilla bots through for BetterBots to replace.
-	awk -v bots="$bots" '
-		BEGIN { n = split(bots, b, ",") }
+	# Rewrites behavior_profile and bot_slot_<N>_profile inside the BetterBots block and
+	# character_<N> inside any Tertium block, so Tertium passes vanilla bots through for
+	# BetterBots to replace.
+	awk -v bots="$bots" -v preset="$preset" '
+		BEGIN { n = bots == "" ? 0 : split(bots, b, ",") }
 		/^\t[A-Za-z0-9_]+ = \{$/ { block = $1 }
 		/^\t\}$/ { block = "" }
+		block == "BetterBots" && preset != "" && $1 == "behavior_profile" {
+			print "\t\tbehavior_profile = \"" preset "\""
+			preset_written = 1
+			next
+		}
 		block == "BetterBots" && $1 ~ /^bot_slot_[0-9]+_profile$/ {
 			slot = $1
 			gsub(/[^0-9]/, "", slot)
@@ -135,15 +151,20 @@ if [[ -n "$bots" ]]; then
 				next
 			}
 		}
-		block ~ /^Tertium/ && $1 ~ /^character_[0-9]+$/ { print "\t\t" $1 " = \"none\""; next }
+		n > 0 && block ~ /^Tertium/ && $1 ~ /^character_[0-9]+$/ { print "\t\t" $1 " = \"none\""; next }
 		{ print }
-		END { if (written != n) exit 1 }
+		END { if (written != n || (preset != "" && !preset_written)) exit 1 }
 	' "$settings_backup" >"$SETTINGS_FILE" || {
-		echo "--bots: $SETTINGS_FILE lacks bot_slot_1..${#bot_list[@]}_profile in the BetterBots block;" \
-			"set each slot once in the mod options" >&2
+		echo "$SETTINGS_FILE lacks behavior_profile or bot_slot_N_profile in the BetterBots block;" \
+			"change the preset and each slot once in the mod options" >&2
 		exit 1
 	}
-	echo "Bot lineup: $bots (Tertium characters set to none for this run)"
+	if [[ -n "$bots" ]]; then
+		echo "Bot lineup: $bots (Tertium characters set to none for this run)"
+	fi
+	if [[ -n "$preset" ]]; then
+		echo "Behavior preset: $preset"
+	fi
 fi
 
 printf 'duration_s=%s\nscenarios=%s\nscenario_interval_s=%s\ninvulnerable=%s\ntimeout_s=%s\n' \
