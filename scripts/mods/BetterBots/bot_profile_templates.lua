@@ -56,34 +56,27 @@ local function _curio_entry(name, master_item_id, traits, perks)
 	}
 end
 
-local function _default_curio_entry()
-	return _curio_entry(BLESSED_BULLET_DISPLAY_NAME, BLESSED_BULLET_GADGET_ID, {
-		_trait_override("content/items/traits/gadget_inate_trait/trait_inate_gadget_toughness"),
-	}, {
-		_perk_override(_perk_id("gadget_common", "trait_gadget_cooldown")),
-		_perk_override(_perk_id("gadget_common", "trait_gadget_dr_vs_gunners")),
-		_perk_override(_perk_id("gadget_common", "trait_gadget_stamina_regeneration")),
-	})
-end
-
 -- Raw profile templates — archetype as string, loadout as template ID strings.
 -- These get resolved to full item objects at hook time via MasterItems.
 --
 -- Current shipped lineup:
---   veteran:        Voice of Command + Focus Target + power sword + plasma gun
---   zealot:         Redoubled Zeal + Martyrdom + thunder hammer + boltgun
---   psyker:         Scrier's Gaze + Disrupt Destiny + force greatsword + recon lasgun
---   ogryn:          Loyal Protector + Heavy Hitter + latrine shovel + kickback
---   psyker_dome:    the psyker build with Telekine Dome in place of Scrier's Gaze
---   adamant_charge: Break the Line + whistle + Execution Order + shield maul + combat shotgun
---   adamant_drone:  Nuncio-Aquila + shock mine + Execution Order + shield maul + combat shotgun
+--   veteran:        Voice of Command + Shredder Frag + Focus Target + power sword + plasma gun
+--   zealot:         Fury of the Faithful + Redoubled Zeal + Stunstorm + Martyrdom + heavy eviscerator + bolt pistol
+--   zealot_chorus:  Chorus of Spiritual Fortitude + Blades of Faith + Blazing Piety + relic blade + purgation flamer
+--   psyker:         Scrier's Gaze + Warp Unbound + Smite + Empowered Psionics + force greatsword + electrokinetic staff
+--   psyker_dome:    Telekine Dome + Brain Rupture + Warp Siphon + force sword + inferno staff
+--   psyker_shriek:  Venting Shriek + Brain Rupture + Warp Siphon + force greatsword + electrokinetic staff
+--   ogryn:          Loyal Protector + Heavy Hitter + Delver's pickaxe + ripper gun
+--   ogryn_gunlugger: Point-Blank Barrage + Burst Limiter Override + bully club + heavy stubber
+--   adamant_charge: Break the Line + shock mine + Forceful + Lone Wolf + Arbites shock maul + Exterminator shotgun
+--   adamant_stance: Castigator's Stance + whistle + Execution Order + Arbites shock maul + Exterminator shotgun
 --   broker_rage:    Rampage! + Chem Grenade + Anarchist + Chemical Dependency + bone saw + dual stub pistols
 --   broker_stimm:   Stimm Supply + Boom Bringer + Anarchist + Chemical Dependency + bone saw + needle pistol
 --   cryptic_discharge: Voltaic Emitter + Artificer skull + Foe-Render + Power Overload + arc maul + arc rifle
 --   cryptic_chordclaw: Chordclaw Strike + Artificer skull + Foe-Render + Redline + transonic blades + phosphor pistol
--- Template keys are slot dropdown values; `archetype` names the class. The two
--- Arbites builds follow hadrons-blessing builds 38 and 37, with the combat shotgun
--- in place of build 37's shotpistol. The Hive Scum and Skitarius builds follow the
+-- Template keys are slot dropdown values; `archetype` names the class. A saved
+-- `adamant_drone` slot (the retired Nuncio-Aquila build) resolves to `adamant_stance`
+-- (bot_profiles.lua). The Arbites, Hive Scum and Skitarius builds follow the
 -- Games Lantern builds cited in each entry. Trait and perk paths are item ids from the
 -- game's item catalog, which can differ from the trait template name (High Voltage
 -- is `damage_bonus_vs_electrocuded`); MasterItems drops unknown ids, and
@@ -132,64 +125,84 @@ M.DEFAULT_PROFILE_TEMPLATES = {
 				},
 				perks = {
 					_perk_override(_perk_id("melee_common", "wield_increase_super_armor_damage")),
-					_perk_override(_perk_id("melee_common", "wield_increase_resistant_damage")),
+					_perk_override(_perk_id("melee_common", "wield_increase_elite_enemy_damage")),
 				},
 			},
 			slot_secondary = {
 				traits = {
+					_trait_override(_trait_id("plasmagun_p1", "power_bonus_scaled_on_heat")),
 					_trait_override(_trait_id("plasmagun_p1", "crit_chance_scaled_on_heat")),
-					_trait_override(_trait_id("plasmagun_p1", "reduced_overheat_on_critical_strike")),
 				},
 				perks = {
 					_perk_override(_perk_id("ranged_common", "wield_increase_armored_damage")),
-					_perk_override(_perk_id("ranged_common", "wield_increase_resistant_damage")),
+					_perk_override(_perk_id("ranged_common", "wield_increase_berserker_damage")),
 				},
 			},
 		},
 		curios = {
-			_default_curio_entry(),
-			_default_curio_entry(),
-			_default_curio_entry(),
+			_curio_entry(BLESSED_BULLET_DISPLAY_NAME, BLESSED_BULLET_GADGET_ID, {
+				_trait_override("content/items/traits/gadget_inate_trait/trait_inate_gadget_toughness"),
+			}, {
+				_perk_override(_perk_id("gadget_common", "trait_gadget_stamina_regeneration")),
+				_perk_override(_perk_id("gadget_common", "trait_gadget_health_increase")),
+				_perk_override(_perk_id("gadget_common", "trait_gadget_toughness_increase")),
+			}),
+			_curio_entry(BLESSED_BULLET_DISPLAY_NAME, BLESSED_BULLET_GADGET_ID, {
+				_trait_override("content/items/traits/gadget_inate_trait/trait_inate_gadget_toughness"),
+			}, {
+				_perk_override(_perk_id("gadget_common", "trait_gadget_stamina_regeneration")),
+				_perk_override(_perk_id("gadget_common", "trait_gadget_health_increase")),
+				_perk_override(_perk_id("gadget_common", "trait_gadget_toughness_increase")),
+			}),
+			_curio_entry(BLESSED_BULLET_DISPLAY_NAME, BLESSED_BULLET_GADGET_ID, {
+				_trait_override("content/items/traits/gadget_inate_trait/trait_inate_gadget_toughness"),
+			}, {
+				_perk_override(_perk_id("gadget_common", "trait_gadget_stamina_regeneration")),
+				_perk_override(_perk_id("gadget_common", "trait_gadget_health_increase")),
+				_perk_override(_perk_id("gadget_common", "trait_gadget_toughness_increase")),
+			}),
 		},
-		-- Veteran now mirrors the requested Voice of Command + Focus Target plasma
-		-- build instead of the earlier validation-first lasgun fallback.
+		-- Games Lantern "Veteran: Squad Leader" by seventhcodex, updated for Depths of the Damned (1.13):
+		-- https://darktide.gameslantern.com/builds/9a565016-bd70-4fe0-8c82-1080bc73412e/veteran-squad-leader
+		-- Power Sword (Power Cycler), Plasma Gun (Rising Heat, Gets Hot!), perks, curios and picks
+		-- as published. Bot swaps:
+		--   Brutal Momentum (infinite cleave on weakspot kill) -> Slaughterer (power on any kill)
+		--   Reciprocity (crit on successful dodge) -> Focused Fire!
+		--   Precision Strikes (weakspot damage; bot aim is head or spine at random) -> Grenadier
 		talents = {
 			-- Combat ability, blitz, aura, keystone
 			veteran_combat_ability_stagger_nearby_enemies = 1,
-			veteran_krak_grenade = 1,
+			veteran_grenade_apply_bleed = 1,
 			veteran_aura_gain_ammo_on_elite_kill_improved = 1,
 			veteran_improved_tag = 1,
 			-- Class talents
-			veteran_all_kills_replenish_toughness = 1,
 			veteran_aura_elite_kills_restore_grenade = 1,
+			veteran_faster_reload_on_non_empty_clips = 1,
 			veteran_crits_apply_rending = 1,
+			veteran_all_kills_replenish_toughness = 1,
 			veteran_increase_damage_after_sprinting = 1,
 			veteran_increased_melee_crit_chance_and_melee_finesse = 1,
 			veteran_extra_grenade = 1,
-			veteran_dodging_grants_crit = 1,
 			veteran_kill_grants_damage_to_other_slot = 1,
 			veteran_attack_speed = 1,
-			veteran_reduced_toughness_damage_in_coherency = 1,
-			veteran_tdr_on_high_toughness = 1,
-			veteran_increase_damage_vs_elites = 1,
-			veteran_better_deployables = 1,
 			veteran_replenish_toughness_outside_melee = 1,
 			veteran_improved_grenades = 1,
+			veteran_allies_in_coherency_share_toughness_gain = 1,
 			veteran_replenish_grenades = 1,
+			veteran_better_deployables = 1,
+			veteran_increase_damage_vs_elites = 1,
 			veteran_elite_kills_reduce_cooldown = 1,
+			veteran_elite_kills_replenish_toughness = 1,
+			veteran_reduced_toughness_damage_in_coherency = 1,
+			veteran_increased_damage_based_on_range = 1,
 			veteran_big_game_hunter = 1,
-			veteran_reduce_swap_time = 1,
-			-- Keystone/ability modifiers
+			veteran_tdr_on_high_toughness = 1,
+			-- Ability and keystone modifiers
 			veteran_combat_ability_increase_and_restore_toughness_to_coherency = 1,
-			veteran_improved_tag_more_damage = 1,
 			veteran_improved_tag_dead_coherency_bonus = 1,
-			veteran_rending_bonus = 1,
-			-- Stat nodes (names verified against veteran_tree.lua at 1.13.4). The 1.13.0
-			-- rework dropped the low_5/medium_1 toughness, low_2 stamina and high_1 melee
-			-- nodes; rending_bonus links big_game_hunter to Focus Target in their place,
-			-- and the build was already one point over the 30-point budget.
+			veteran_improved_tag_more_damage = 1,
+			-- Stat nodes (names verified against veteran_tree.lua at 1.13.4)
 			base_toughness_node_buff_medium_2 = 1,
-			base_toughness_damage_reduction_node_buff_medium_1 = 1,
 			base_melee_damage_node_buff_high_2 = 1,
 		},
 	},
@@ -201,8 +214,8 @@ M.DEFAULT_PROFILE_TEMPLATES = {
 		gender = "female",
 		selected_voice = "zealot_female_a",
 		loadout = {
-			slot_primary = "content/items/weapons/player/melee/thunderhammer_2h_p1_m1",
-			slot_secondary = "content/items/weapons/player/ranged/bolter_p1_m1",
+			slot_primary = "content/items/weapons/player/melee/chainsword_2h_p1_m2",
+			slot_secondary = "content/items/weapons/player/ranged/boltpistol_p1_m1",
 		},
 		cosmetic_overrides = {
 			slot_body_arms = "content/items/characters/player/human/attachment_base/female_arms",
@@ -227,84 +240,216 @@ M.DEFAULT_PROFILE_TEMPLATES = {
 		weapon_overrides = {
 			slot_primary = {
 				traits = {
-					_trait_override(_trait_id("thunderhammer_2h_p1", "increase_power_on_kill")),
-					_trait_override(_trait_id("thunderhammer_2h_p1", "power_bonus_based_on_charge_time")),
+					_trait_override(_trait_id("chainsword_2h_p1", "increased_attack_cleave_on_multiple_hits")),
+					_trait_override(_trait_id("chainsword_2h_p1", "increased_melee_damage_on_multiple_hits")),
 				},
 				perks = {
-					_perk_override(_perk_id("melee_common", "wield_increase_super_armor_damage")),
 					_perk_override(_perk_id("melee_common", "wield_increase_resistant_damage")),
+					_perk_override(_perk_id("melee_common", "wield_increase_super_armor_damage")),
 				},
 			},
 			slot_secondary = {
 				traits = {
-					_trait_override(_trait_id("bolter_p1", "bleed_on_ranged_hit")),
-					_trait_override(_trait_id("bolter_p1", "armor_rend_on_projectile_hit")),
+					_trait_override(_trait_id("boltpistol_p1", "close_explosion")),
+					_trait_override(_trait_id("boltpistol_p1", "bleed_on_ranged_hit")),
 				},
 				perks = {
-					_perk_override(_perk_id("ranged_common", "wield_increase_resistant_damage")),
-					_perk_override(_perk_id("ranged_common", "wield_increase_super_armor_damage")),
+					_perk_override(_perk_id("ranged_common", "wield_increase_armored_damage")),
+					_perk_override(_perk_id("ranged_common", "wield_increase_berserker_damage")),
 				},
 			},
 		},
 		curios = {
-			_curio_entry("Redeemer's Gilded Hand (Caged)", "content/items/gadgets/defensive_gadget_6", {
-				{ id = "content/items/traits/gadget_inate_trait/trait_inate_gadget_health_segment", rarity = 3 },
+			_curio_entry(BLESSED_BULLET_DISPLAY_NAME, BLESSED_BULLET_GADGET_ID, {
+				_trait_override("content/items/traits/gadget_inate_trait/trait_inate_gadget_health_segment"),
 			}, {
 				_perk_override(_perk_id("gadget_common", "trait_gadget_cooldown")),
-				_perk_override(_perk_id("gadget_common", "trait_gadget_stamina_regeneration")),
-				_perk_override(_perk_id("gadget_common", "trait_gadget_toughness_increase")),
+				_perk_override(_perk_id("gadget_common", "trait_gadget_health_increase")),
+				_perk_override(_perk_id("gadget_common", "trait_gadget_corruption_resistance")),
 			}),
-			_curio_entry("Laurel of the Just (Reliquary)", "content/items/gadgets/defensive_gadget_16", {
-				{ id = "content/items/traits/gadget_inate_trait/trait_inate_gadget_health_segment", rarity = 3 },
+			_curio_entry(BLESSED_BULLET_DISPLAY_NAME, BLESSED_BULLET_GADGET_ID, {
+				_trait_override("content/items/traits/gadget_inate_trait/trait_inate_gadget_health_segment"),
 			}, {
-				_perk_override(_perk_id("gadget_common", "trait_gadget_toughness_increase")),
+				_perk_override(_perk_id("gadget_common", "trait_gadget_cooldown")),
 				_perk_override(_perk_id("gadget_common", "trait_gadget_dr_vs_gunners")),
-				_perk_override(_perk_id("gadget_common", "trait_gadget_cooldown")),
-			}),
-			_curio_entry("Guardian Gloriana (Casket)", "content/items/gadgets/defensive_gadget_22", {
-				{ id = "content/items/traits/gadget_inate_trait/trait_inate_gadget_toughness", rarity = 3 },
-			}, {
 				_perk_override(_perk_id("gadget_common", "trait_gadget_revive_speed")),
+			}),
+			_curio_entry(BLESSED_BULLET_DISPLAY_NAME, BLESSED_BULLET_GADGET_ID, {
+				_trait_override("content/items/traits/gadget_inate_trait/trait_inate_gadget_health"),
+			}, {
+				_perk_override(_perk_id("gadget_common", "trait_gadget_health_increase")),
 				_perk_override(_perk_id("gadget_common", "trait_gadget_dr_vs_gunners")),
-				_perk_override(_perk_id("gadget_common", "trait_gadget_cooldown")),
+				_perk_override(_perk_id("gadget_common", "trait_gadget_revive_speed")),
 			}),
 		},
-		-- Dumped 2026-05-02 from Liz: Redoubled Zeal, Martyrdom,
-		-- thunder hammer, and boltgun.
+		-- Games Lantern "Holy Gains - Havoc 40" by charname, modified 2026-11-29 (1.13):
+		-- https://darktide.gameslantern.com/builds/9d2b5a53-1975-4850-8041-0bc911ac4efc/holy-gains-havoc-40
+		-- Tigrus Mk XV Heavy Eviscerator (Wrath, Rampage), Godwyn-Branx Mk IV Bolt Pistol (Lethal
+		-- Proximity, Puncture), perks and curios as published. Bot swaps, dodge and backstab talents
+		-- a bot cannot time or set up:
+		--   Second Wind (toughness on Dodge) -> Shield of Contempt
+		--   Good Balance (damage reduction after Dodge) -> Against the Odds
+		--   Riposte (melee damage after Dodge) -> Unfaltering
+		--   Pious Cut Throat (backstab/weakspot kills restore cooldown) -> Martyr's Purpose
 		talents = {
-			-- Blitz, aura, keystone, and dumped path nodes
-			zealot_flame_grenade = 1,
+			-- Combat ability, blitz, aura, keystone
+			zealot_attack_speed_post_ability = 1,
+			zealot_improved_stun_grenade = 1,
 			zealot_toughness_damage_reduction_coherency_improved = 1,
 			zealot_martyrdom = 1,
 			-- Class talents
 			zealot_resist_death = 1,
 			zealot_multi_hits_increase_damage = 1,
 			zealot_increased_damage_vs_resilient = 1,
-			zealot_hits_grant_stacking_damage = 1,
-			zealot_crits_reduce_toughness_damage = 1,
-			zealot_toughness_on_dodge = 1,
-			zealot_toughness_on_heavy_kills = 1,
-			zealot_increased_crit_and_weakspot_damage_after_dodge = 1,
-			zealot_attack_speed_post_ability = 1,
-			zealot_additional_charge_of_ability = 1,
-			zealot_reduced_damage_after_dodge = 1,
+			zealot_ally_damage_taken_reduced = 1,
+			zealot_heal_part_of_damage_taken = 1,
+			zealot_reduced_damage_on_wound = 1,
+			zealot_offensive_vs_many = 1,
+			zealot_toughness_in_melee = 1,
 			zealot_attack_speed = 1,
-			zealot_restore_stealth_cd_on_damage = 1,
 			zealot_additional_wounds = 1,
+			zealot_hits_grant_stacking_damage = 1,
+			zealot_restore_stealth_cd_on_damage = 1,
+			zealot_uninterruptible_no_slow_heavies = 1,
+			zealot_revive_speed = 1,
+			zealot_damage_vs_elites = 1,
+			zealot_elite_kills_empowers = 1,
+			zealot_corruption_resistance_stacking = 1,
+			zealot_reduced_damage_from_ranged = 1,
+			-- Ability, blitz and keystone modifiers
+			zealot_additional_charge_of_ability = 1,
+			zealot_fotf_refund_cooldown = 1,
 			zealot_martyrdom_grants_toughness = 1,
 			zealot_martyrdom_grants_attack_speed = 1,
-			zealot_resist_death_heal = 1,
-			zealot_fotf_refund_cooldown = 1,
-			zealot_uninterruptible_no_slow_heavies = 1,
 			zealot_martyrdom_toughness_modifier = 1,
+			zealot_resist_death_heal = 1,
+			-- Stat nodes
+			base_toughness_damage_reduction_node_buff_medium_1 = 1,
+			base_melee_damage_node_buff_medium_4 = 1,
+		},
+	},
+	zealot_chorus = {
+		archetype = "zealot",
+		current_level = 30,
+		gender = "male",
+		selected_voice = "zealot_male_b",
+		loadout = {
+			slot_primary = "content/items/weapons/player/melee/powersword_2h_p1_m1",
+			slot_secondary = "content/items/weapons/player/ranged/flamer_p1_m1",
+		},
+		-- Body from the base-game darktide_seven_06 zealot bot (misc_bot_profiles.lua:146-171) with its
+		-- book backpack. Gear is the Missionary set: upperbody set 02 hides slot_body_torso and
+		-- lowerbody set 02 hides slot_body_legs (catalog hide_slots), over male_torso and empty_legs.
+		cosmetic_overrides = {
+			slot_body_arms = "content/items/characters/player/human/attachment_base/male_arms",
+			slot_body_eye_color = "content/items/characters/player/eye_colors/eye_color_blue_02",
+			slot_body_face = "content/items/characters/player/human/faces/male_caucasian_face_01",
+			slot_body_face_hair = "content/items/characters/player/human/face_hair/facial_hair_a_goattee_sideburns",
+			slot_body_face_scar = "content/items/characters/player/human/face_scars/scar_face_05",
+			slot_body_face_tattoo = "content/items/characters/player/human/face_tattoo/face_tattoo_zealot_01",
+			slot_body_hair = "content/items/characters/player/human/hair/empty_hair",
+			slot_body_hair_color = "content/items/characters/player/hair_colors/hair_color_brown_01",
+			slot_body_legs = "content/items/characters/player/human/gear_legs/empty_legs",
+			slot_body_skin_color = "content/items/characters/player/skin_colors/skin_color_caucasian_01",
+			slot_body_tattoo = "content/items/characters/player/human/body_tattoo/empty_body_tattoo",
+			slot_body_torso = "content/items/characters/player/human/attachment_base/male_torso",
+			slot_gear_extra_cosmetic = _human_item("backpacks", "backpack_book_a"),
+			slot_gear_head = _human_item("gear_head", "missionary_a_headgear_set_03"),
+			slot_gear_lowerbody = _human_item("gear_lowerbody", "missionary_a_lowerbody_set_02"),
+			slot_gear_upperbody = _human_item("gear_upperbody", "missionary_upperbody_a_set_02"),
+		},
+		bot_gestalts = {
+			melee = "linesman",
+			ranged = "killshot",
+		},
+		weapon_overrides = {
+			slot_primary = {
+				traits = {
+					_trait_override(_trait_id("powersword_2h_p1", "reduce_fixed_overheat_amount")),
+					_trait_override(_trait_id("powersword_2h_p1", "increased_melee_damage_on_multiple_hits")),
+				},
+				perks = {
+					_perk_override(_perk_id("melee_common", "wield_increase_super_armor_damage")),
+					_perk_override(_perk_id("melee_common", "wield_increase_elite_enemy_damage")),
+				},
+			},
+			slot_secondary = {
+				traits = {
+					_trait_override(_trait_id("flamer_p1", "power_bonus_on_continuous_fire")),
+					_trait_override(_trait_id("flamer_p1", "armor_rending_from_dot_burning")),
+				},
+				perks = {
+					_perk_override(_perk_id("ranged_common", "wield_increase_super_armor_damage")),
+					_perk_override(_perk_id("ranged_common", "wield_increase_armored_damage")),
+				},
+			},
+		},
+		curios = {
+			_curio_entry(BLESSED_BULLET_DISPLAY_NAME, BLESSED_BULLET_GADGET_ID, {
+				_trait_override("content/items/traits/gadget_inate_trait/trait_inate_gadget_toughness"),
+			}, {
+				_perk_override(_perk_id("gadget_common", "trait_gadget_toughness_increase")),
+				_perk_override(_perk_id("gadget_common", "trait_gadget_cooldown")),
+				_perk_override(_perk_id("gadget_common", "trait_gadget_reduced_block_cost")),
+			}),
+			_curio_entry(BLESSED_BULLET_DISPLAY_NAME, BLESSED_BULLET_GADGET_ID, {
+				_trait_override("content/items/traits/gadget_inate_trait/trait_inate_gadget_toughness"),
+			}, {
+				_perk_override(_perk_id("gadget_common", "trait_gadget_toughness_increase")),
+				_perk_override(_perk_id("gadget_common", "trait_gadget_cooldown")),
+				_perk_override(_perk_id("gadget_common", "trait_gadget_dr_vs_gunners")),
+			}),
+			_curio_entry(BLESSED_BULLET_DISPLAY_NAME, BLESSED_BULLET_GADGET_ID, {
+				_trait_override("content/items/traits/gadget_inate_trait/trait_inate_gadget_health"),
+			}, {
+				_perk_override(_perk_id("gadget_common", "trait_gadget_health_increase")),
+				_perk_override(_perk_id("gadget_common", "trait_gadget_cooldown")),
+				_perk_override(_perk_id("gadget_common", "trait_gadget_stamina_regeneration")),
+			}),
+		},
+		-- Games Lantern "SPICY'S META HAVOC 40 ZEALOT" by randomspicy, modified 2026-10-27 (1.13):
+		-- https://darktide.gameslantern.com/builds/9ede2ba5-850b-41d0-9325-4f42cddf9836/spicys-meta-havoc-40-zealot
+		-- Munitorum Mk X Relic Blade, Artemia Mk III Purgation Flamer (Blaze Away, Penetrating Flame),
+		-- perks and curios as published. Bot swaps, dodge, backstab and weakspot picks a bot cannot
+		-- time or aim; most replacements are the author's own suggested alternates:
+		--   Cranial Grounding (chained weakspot hits) -> Rampage; Heatsink kept (crit kills also proc it)
+		--   Backstabber (backstab damage) -> Disdain
+		--   Second Wind (toughness on Dodge) -> Enemies Within, Enemies Without
+		--   Duellist (crit and weakspot damage after Dodge) -> Shield of Contempt
+		--   Good Balance (damage reduction after Dodge) -> Thy Wrath Be Swift
+		--   Hubris (weakspot kills grant damage reduction) -> Against the Odds
+		talents = {
+			-- Combat ability, blitz, aura, keystone
+			zealot_bolstering_prayer = 1,
+			zealot_throwing_knives = 1,
+			zealot_corruption_healing_coherency_improved = 1,
+			zealot_fanatic_rage = 1,
+			-- Class talents
+			zealot_resist_death = 1,
+			zealot_crits_apply_bleed = 1,
+			zealot_multi_hits_increase_damage = 1,
+			zealot_increased_damage_vs_resilient = 1,
+			zealot_increase_ranged_close_damage = 1,
+			zealot_crits_reduce_toughness_damage = 1,
+			zealot_toughness_in_melee = 1,
+			zealot_heal_part_of_damage_taken = 1,
+			zealot_ally_damage_taken_reduced = 1,
+			zealot_damage_boosts_movement = 1,
+			zealot_attack_speed = 1,
+			zealot_hits_grant_stacking_damage = 1,
+			zealot_crits_grant_cd = 1,
 			zealot_revive_speed = 1,
 			zealot_damage_vs_elites = 1,
 			zealot_offensive_vs_many = 1,
-			-- 1.13.0 renamed resist_death_healing to resist_death_heal (same display name,
-			-- zealot_talents.lua:3346) and dropped the medium_2 toughness node;
-			-- elite_kills_empowers now links hits_grant_stacking_damage to revive_speed.
 			zealot_elite_kills_empowers = 1,
-			-- Stat nodes (names verified against zealot_tree.lua at 1.13.4)
+			zealot_reduced_damage_from_ranged = 1,
+			-- Ability, blitz and keystone modifiers
+			zealot_channel_grants_damage = 1,
+			zealot_fanatic_rage_toughness_on_max = 1,
+			zealot_fanatic_rage_improved = 1,
+			zealot_shared_fanatic_rage = 1,
+			zealot_resist_death_heal = 1,
+			-- Stat nodes
 			base_melee_damage_node_buff_medium_1 = 1,
 			base_toughness_damage_reduction_node_buff_medium_1 = 1,
 			base_melee_damage_node_buff_medium_4 = 1,
@@ -317,7 +462,7 @@ M.DEFAULT_PROFILE_TEMPLATES = {
 		selected_voice = "psyker_male_a",
 		loadout = {
 			slot_primary = "content/items/weapons/player/melee/forcesword_2h_p1_m1",
-			slot_secondary = "content/items/weapons/player/ranged/lasgun_p3_m3",
+			slot_secondary = "content/items/weapons/player/ranged/forcestaff_p3_m1",
 		},
 		cosmetic_overrides = {
 			slot_body_arms = "content/items/characters/player/human/attachment_base/male_arms",
@@ -342,82 +487,86 @@ M.DEFAULT_PROFILE_TEMPLATES = {
 		weapon_overrides = {
 			slot_primary = {
 				traits = {
-					_trait_override(_trait_id("forcesword_2h_p1", "dodge_grants_crit_chance")),
-					_trait_override(_trait_id("forcesword_2h_p1", "warp_charge_power_bonus")),
+					_trait_override(_trait_id("forcesword_2h_p1", "warp_burninating_on_crit")),
+					_trait_override(_trait_id("forcesword_2h_p1", "chained_hits_increases_crit_chance")),
 				},
 				perks = {
-					_perk_override(_perk_id("melee_common", "wield_increase_resistant_damage")),
 					_perk_override(_perk_id("melee_common", "wield_increase_super_armor_damage")),
+					_perk_override(_perk_id("melee_common", "wield_increase_resistant_damage")),
 				},
 			},
 			slot_secondary = {
 				traits = {
-					_trait_override(_trait_id("lasgun_p3", "burninating_on_crit")),
-					_trait_override(_trait_id("lasgun_p3", "consecutive_hits_increases_close_damage")),
+					_trait_override(_trait_id("forcestaff_p3", "faster_charge_on_chained_secondary_attacks")),
+					_trait_override(_trait_id("forcestaff_p3", "increased_crit_chance_scaled_on_peril")),
 				},
 				perks = {
 					_perk_override(_perk_id("ranged_common", "wield_increase_armored_damage")),
-					_perk_override(_perk_id("ranged_common", "wield_increase_crit_chance")),
+					_perk_override(_perk_id("ranged_common", "wield_increase_resistant_damage")),
 				},
 			},
 		},
 		curios = {
 			_curio_entry("Herald's Seal (Reliquary)", "content/items/gadgets/defensive_gadget_14", {
-				{ id = "content/items/traits/gadget_inate_trait/trait_inate_gadget_toughness", rarity = 3 },
+				_trait_override("content/items/traits/gadget_inate_trait/trait_inate_gadget_toughness"),
 			}, {
 				_perk_override(_perk_id("gadget_common", "trait_gadget_cooldown")),
 				_perk_override(_perk_id("gadget_common", "trait_gadget_revive_speed")),
-				_perk_override(_perk_id("gadget_common", "trait_gadget_dr_vs_gunners")),
+				_perk_override(_perk_id("gadget_common", "trait_gadget_toughness_increase")),
 			}),
 			_curio_entry("Mechanicus Icon Illustrious (Casket)", "content/items/gadgets/defensive_gadget_18", {
-				{ id = "content/items/traits/gadget_inate_trait/trait_inate_gadget_toughness", rarity = 3 },
+				_trait_override("content/items/traits/gadget_inate_trait/trait_inate_gadget_toughness"),
 			}, {
 				_perk_override(_perk_id("gadget_common", "trait_gadget_cooldown")),
+				_perk_override(_perk_id("gadget_common", "trait_gadget_revive_speed")),
 				_perk_override(_perk_id("gadget_common", "trait_gadget_toughness_increase")),
-				_perk_override(_perk_id("gadget_common", "trait_gadget_dr_vs_gunners")),
 			}),
 			_curio_entry("Guardian of the Lost (Casket)", "content/items/gadgets/defensive_gadget_19", {
-				{ id = "content/items/traits/gadget_inate_trait/trait_inate_gadget_toughness", rarity = 3 },
+				_trait_override("content/items/traits/gadget_inate_trait/trait_inate_gadget_toughness"),
 			}, {
-				_perk_override(_perk_id("gadget_common", "trait_gadget_dr_vs_gunners")),
-				_perk_override(_perk_id("gadget_common", "trait_gadget_revive_speed")),
 				_perk_override(_perk_id("gadget_common", "trait_gadget_cooldown")),
+				_perk_override(_perk_id("gadget_common", "trait_gadget_stamina_regeneration")),
+				_perk_override(_perk_id("gadget_common", "trait_gadget_dr_vs_gunners")),
 			}),
 		},
-		-- Dumped 2026-05-02 from Leto: Scrier's Gaze, Brain Burst,
-		-- Disrupt Destiny, force greatsword, and recon lasgun.
+		-- Games Lantern "[Newcomer friendly] Unlimited Power" by IVCrusader, modified 2026-12-02 (1.13):
+		-- https://darktide.gameslantern.com/builds/a14bf189-63ac-4392-a9a7-6249ed926a7f/newcomer-friendly-unlimited-power
+		-- Blaze Force Greatsword, Electrokinetic Force Staff (Warp Flurry, Warp Nexus), perks and curios as
+		-- published. Warp Unbound stays: without it Scrier's Gaze ends at 100% peril with only 1.5s of explosion
+		-- protection (psyker_buff_templates.lua:1137-1140, 1161-1167). Bot swaps:
+		--   Anticipation (dodge linger, extra dodge) -> Crystalline Will (overload does not knock down)
+		--   Riposte (crit on Dodge) -> Shred; Blazing Spirit kept
 		talents = {
-			-- Combat ability, aura, keystone, and dumped path nodes
+			-- Combat ability, blitz, aura, keystone
 			psyker_combat_ability_stance = 1,
-			psyker_aura_crit_chance_aura = 1,
-			psyker_new_mark_passive = 1,
+			psyker_grenade_chain_lightning = 1,
+			psyker_aura_damage_vs_elites = 1,
+			psyker_empowered_ability = 1,
 			-- Class talents
+			psyker_toughness_on_warp_kill = 1,
 			psyker_toughness_on_vent = 1,
-			psyker_toughness_on_melee = 1,
-			psyker_crits_regen_toughness_movement_speed = 1,
 			psyker_elite_kills_add_warpfire = 1,
-			psyker_crits_empower_next_attack = 1,
-			psyker_smite_on_hit = 1,
-			psyker_brain_burst_improved = 1,
-			psyker_overcharge_weakspot_kill_bonuses = 1,
+			psyker_chance_to_vent_on_kill = 1,
+			psyker_spread_warpfire_on_kill = 1,
+			psyker_warp_charge_reduces_toughness_damage_taken = 1,
+			psyker_alternative_peril_explosion = 1,
+			psyker_increased_vent_speed = 1,
+			psyker_damage_based_on_warp_charge = 1,
+			psyker_warp_glass_cannon = 1,
+			psyker_force_staff_bonus = 1,
+			psyker_force_staff_quick_attack_bonus = 1,
+			psyker_damage_to_peril_conversion = 1,
+			psyker_damage_resistance_stun_immunity = 1,
+			psyker_increased_warp_damage = 1,
+			psyker_increased_blitz_damage = 1,
+			-- Ability, blitz and keystone modifiers
 			psyker_overcharge_increased_movement_speed = 1,
 			psyker_2_tier_3_name_2 = 1,
-			psyker_warp_charge_reduces_toughness_damage_taken = 1,
-			psyker_improved_dodge = 1,
-			psyker_damage_based_on_warp_charge = 1,
-			psyker_block_costs_warp_charge = 1,
-			psyker_mark_increased_max_stacks = 1,
-			psyker_mark_weakspot_kills = 1,
-			psyker_melee_attack_speed = 1,
-			psyker_cleave_from_peril = 1,
-			psyker_damage_vs_ogryns_and_monsters = 1,
-			psyker_stat_mix = 1,
-			-- The 1.13.0 psyker tree keeps three stat nodes; these four class talents fill
-			-- the points of the dropped melee damage, stamina, movement and crit nodes.
-			psyker_kills_stack_other_weapon_damage = 1,
-			psyker_guaranteed_crit_on_multiple_weakspot_hits = 1,
-			psyker_toughness_on_warp_kill = 1,
-			psyker_damage_resistance_stun_immunity = 1,
+			psyker_overcharge_reduced_warp_charge = 1,
+			psyker_overcharge_stance_infinite_casting = 1,
+			psyker_chain_lightning_improved_target_buff = 1,
+			psyker_empowered_ability_on_elite_kills = 1,
+			psyker_empowered_grenades_increased_max_stacks = 1,
 			-- Stat nodes (names verified against psyker_tree.lua at 1.13.4)
 			base_toughness_node_buff_medium_5 = 1,
 			base_toughness_node_buff_medium_4 = 1,
@@ -430,8 +579,8 @@ M.DEFAULT_PROFILE_TEMPLATES = {
 		gender = "male",
 		selected_voice = "psyker_male_a",
 		loadout = {
-			slot_primary = "content/items/weapons/player/melee/forcesword_2h_p1_m1",
-			slot_secondary = "content/items/weapons/player/ranged/lasgun_p3_m3",
+			slot_primary = "content/items/weapons/player/melee/forcesword_p1_m2",
+			slot_secondary = "content/items/weapons/player/ranged/forcestaff_p2_m1",
 		},
 		cosmetic_overrides = {
 			slot_body_arms = "content/items/characters/player/human/attachment_base/male_arms",
@@ -456,81 +605,208 @@ M.DEFAULT_PROFILE_TEMPLATES = {
 		weapon_overrides = {
 			slot_primary = {
 				traits = {
-					_trait_override(_trait_id("forcesword_2h_p1", "dodge_grants_crit_chance")),
-					_trait_override(_trait_id("forcesword_2h_p1", "warp_charge_power_bonus")),
+					_trait_override(_trait_id("forcesword_p1", "can_block_ranged")),
+					_trait_override(_trait_id("forcesword_p1", "warp_burninating_on_crit")),
 				},
 				perks = {
-					_perk_override(_perk_id("melee_common", "wield_increase_resistant_damage")),
-					_perk_override(_perk_id("melee_common", "wield_increase_super_armor_damage")),
+					_perk_override(_perk_id("melee_common", "wield_increase_stamina")),
+					_perk_override(_perk_id("melee_common", "wield_increase_berserker_damage")),
 				},
 			},
 			slot_secondary = {
 				traits = {
-					_trait_override(_trait_id("lasgun_p3", "burninating_on_crit")),
-					_trait_override(_trait_id("lasgun_p3", "consecutive_hits_increases_close_damage")),
+					_trait_override(_trait_id("forcestaff_p2", "power_bonus_on_continuous_fire")),
+					_trait_override(_trait_id("forcestaff_p2", "increased_crit_chance_scaled_on_peril")),
 				},
 				perks = {
-					_perk_override(_perk_id("ranged_common", "wield_increase_armored_damage")),
 					_perk_override(_perk_id("ranged_common", "wield_increase_crit_chance")),
+					_perk_override(_perk_id("ranged_common", "wield_increase_armored_damage")),
 				},
 			},
 		},
 		curios = {
 			_curio_entry("Herald's Seal (Reliquary)", "content/items/gadgets/defensive_gadget_14", {
-				{ id = "content/items/traits/gadget_inate_trait/trait_inate_gadget_toughness", rarity = 3 },
+				_trait_override("content/items/traits/gadget_inate_trait/trait_inate_gadget_health"),
 			}, {
 				_perk_override(_perk_id("gadget_common", "trait_gadget_cooldown")),
 				_perk_override(_perk_id("gadget_common", "trait_gadget_revive_speed")),
-				_perk_override(_perk_id("gadget_common", "trait_gadget_dr_vs_gunners")),
+				_perk_override(_perk_id("gadget_common", "trait_gadget_reduced_block_cost")),
 			}),
 			_curio_entry("Mechanicus Icon Illustrious (Casket)", "content/items/gadgets/defensive_gadget_18", {
-				{ id = "content/items/traits/gadget_inate_trait/trait_inate_gadget_toughness", rarity = 3 },
+				_trait_override("content/items/traits/gadget_inate_trait/trait_inate_gadget_health"),
 			}, {
 				_perk_override(_perk_id("gadget_common", "trait_gadget_cooldown")),
-				_perk_override(_perk_id("gadget_common", "trait_gadget_toughness_increase")),
-				_perk_override(_perk_id("gadget_common", "trait_gadget_dr_vs_gunners")),
+				_perk_override(_perk_id("gadget_common", "trait_gadget_revive_speed")),
+				_perk_override(_perk_id("gadget_common", "trait_gadget_reduced_block_cost")),
 			}),
 			_curio_entry("Guardian of the Lost (Casket)", "content/items/gadgets/defensive_gadget_19", {
-				{ id = "content/items/traits/gadget_inate_trait/trait_inate_gadget_toughness", rarity = 3 },
+				_trait_override("content/items/traits/gadget_inate_trait/trait_inate_gadget_health"),
 			}, {
-				_perk_override(_perk_id("gadget_common", "trait_gadget_dr_vs_gunners")),
-				_perk_override(_perk_id("gadget_common", "trait_gadget_revive_speed")),
 				_perk_override(_perk_id("gadget_common", "trait_gadget_cooldown")),
+				_perk_override(_perk_id("gadget_common", "trait_gadget_revive_speed")),
+				_perk_override(_perk_id("gadget_common", "trait_gadget_reduced_block_cost")),
 			}),
 		},
-		-- The psyker build with Telekine Dome (force field + Sphere Shield + Boost
-		-- Allies in Sphere) in place of Scrier's Gaze and its two modifiers.
+		-- Games Lantern "Novice's Havoc 40 build: All-rounder" by krjpnovice, modified 2026-10-05 (1.13):
+		-- https://darktide.gameslantern.com/builds/9eb0384d-c297-4273-9596-d41d7f8f56eb/novices-havoc-40-build-all-rounder
+		-- Talents, Blaze Force Sword, Inferno Force Staff (Blaze Away, Warp Nexus), perks and curios as published.
+		-- Anticipation stays: it is the only path from Psykinetic's Aura to Empathic Evasion, and vanilla bots
+		-- dodge in melee (bt_bot_melee_action.lua:497-546). Empathic Evasion is a passive on crit. Bot swap:
+		--   Uncanny Strike (rending on weakspot hits) -> Blazing Spirit; Deflector kept
 		talents = {
-			-- Combat ability, aura, keystone, and dumped path nodes
+			-- Combat ability, blitz, aura, keystone
 			psyker_combat_ability_force_field = 1,
-			psyker_sphere_shield = 1,
-			psyker_boost_allies_in_sphere = 1,
-			psyker_aura_crit_chance_aura = 1,
-			psyker_new_mark_passive = 1,
+			psyker_brain_burst_improved = 1,
+			psyker_cooldown_aura_improved = 1,
+			psyker_passive_souls_from_elite_kills = 1,
 			-- Class talents
-			psyker_toughness_on_vent = 1,
-			psyker_toughness_on_melee = 1,
+			psyker_toughness_on_warp_kill = 1,
 			psyker_crits_regen_toughness_movement_speed = 1,
 			psyker_elite_kills_add_warpfire = 1,
 			psyker_crits_empower_next_attack = 1,
-			psyker_smite_on_hit = 1,
-			psyker_brain_burst_improved = 1,
-			psyker_2_tier_3_name_2 = 1,
+			psyker_spread_warpfire_on_kill = 1,
 			psyker_warp_charge_reduces_toughness_damage_taken = 1,
+			psyker_dodge_after_crits = 1,
 			psyker_improved_dodge = 1,
+			psyker_increased_vent_speed = 1,
 			psyker_damage_based_on_warp_charge = 1,
 			psyker_block_costs_warp_charge = 1,
-			psyker_mark_increased_max_stacks = 1,
-			psyker_mark_weakspot_kills = 1,
-			psyker_melee_attack_speed = 1,
-			psyker_cleave_from_peril = 1,
+			psyker_killing_enemy_with_warpfire_boosts = 1,
+			psyker_warp_glass_cannon = 1,
+			psyker_warp_attacks_rending = 1,
+			psyker_damage_to_peril_conversion = 1,
 			psyker_damage_vs_ogryns_and_monsters = 1,
-			psyker_stat_mix = 1,
-			-- Same substitutes as the psyker template for the dropped stat nodes.
-			psyker_kills_stack_other_weapon_damage = 1,
-			psyker_guaranteed_crit_on_multiple_weakspot_hits = 1,
-			psyker_toughness_on_warp_kill = 1,
+			psyker_increased_warp_damage = 1,
+			-- Ability, blitz and keystone modifiers
+			psyker_2_tier_3_name_2 = 1,
+			psyker_boost_allies_in_sphere = 1,
+			psyker_sphere_shield = 1,
+			psyker_smite_on_hit = 1,
+			psyker_warpfire_generate_souls = 1,
+			psyker_increased_max_souls = 1,
+			-- Stat nodes (names verified against psyker_tree.lua at 1.13.4)
+			base_toughness_node_buff_medium_5 = 1,
+			base_toughness_node_buff_medium_4 = 1,
+			base_toughness_damage_reduction_node_buff_medium_1 = 1,
+		},
+	},
+	psyker_shriek = {
+		archetype = "psyker",
+		current_level = 30,
+		gender = "female",
+		selected_voice = "psyker_female_b",
+		loadout = {
+			slot_primary = "content/items/weapons/player/melee/forcesword_2h_p1_m2",
+			slot_secondary = "content/items/weapons/player/ranged/forcestaff_p3_m1",
+		},
+		-- Body from the base-game darktide_seven_07 female psyker with a different face, eyes and tattoo.
+		-- Gear is the psyker career 02 level 5 set 01 head, upperbody and lowerbody; the upperbody hides
+		-- slot_body_torso and the lowerbody hides slot_body_legs (catalog hide_slots).
+		cosmetic_overrides = {
+			slot_body_arms = "content/items/characters/player/human/attachment_base/female_arms",
+			slot_body_eye_color = "content/items/characters/player/eye_colors/eye_color_psyker_01",
+			slot_body_face = "content/items/characters/player/human/faces/female_caucasian_face_03",
+			slot_body_face_hair = "content/items/characters/player/human/face_hair/empty_face_hair",
+			slot_body_face_scar = "content/items/characters/player/human/face_scars/empty_face_scar",
+			slot_body_face_tattoo = "content/items/characters/player/human/face_tattoo/face_tattoo_psyker_02",
+			slot_body_hair = "content/items/characters/player/human/hair/empty_hair",
+			slot_body_hair_color = "content/items/characters/player/hair_colors/hair_color_black_01",
+			slot_body_legs = "content/items/characters/player/human/gear_legs/empty_legs",
+			slot_body_skin_color = "content/items/characters/player/skin_colors/skin_color_pale_01",
+			slot_body_tattoo = "content/items/characters/player/human/body_tattoo/empty_body_tattoo",
+			slot_body_torso = "content/items/characters/player/human/gear_torso/empty_torso",
+			slot_gear_head = _human_item("gear_head", "psyker_career_02_lvl_05_headgear_set_01"),
+			slot_gear_lowerbody = _human_item("gear_lowerbody", "psyker_lowerbody_career_02_lvl_05_set_01"),
+			slot_gear_upperbody = _human_item("gear_upperbody", "psyker_upperbody_career_02_lvl_05_set_01"),
+		},
+		bot_gestalts = {
+			melee = "linesman",
+			ranged = "killshot",
+		},
+		weapon_overrides = {
+			slot_primary = {
+				traits = {
+					_trait_override(_trait_id("forcesword_2h_p1", "chained_hits_increases_crit_chance")),
+					_trait_override(_trait_id("forcesword_2h_p1", "chained_hits_increases_cleave")),
+				},
+				perks = {
+					_perk_override(_perk_id("melee_common", "wield_increase_disgustingly_resilient_damage")),
+					_perk_override(_perk_id("melee_common", "wield_increase_unarmored_damage")),
+				},
+			},
+			slot_secondary = {
+				traits = {
+					_trait_override(_trait_id("forcestaff_p3", "increased_crit_chance_scaled_on_peril")),
+					_trait_override(_trait_id("forcestaff_p3", "faster_charge_on_chained_secondary_attacks")),
+				},
+				perks = {
+					_perk_override(_perk_id("ranged_common", "wield_increase_armored_damage")),
+					_perk_override(_perk_id("ranged_common", "wield_increase_resistant_damage")),
+				},
+			},
+		},
+		curios = {
+			_curio_entry("Herald's Seal (Reliquary)", "content/items/gadgets/defensive_gadget_14", {
+				_trait_override("content/items/traits/gadget_inate_trait/trait_inate_gadget_health"),
+			}, {
+				_perk_override(_perk_id("gadget_common", "trait_gadget_toughness_increase")),
+				_perk_override(_perk_id("gadget_common", "trait_gadget_health_increase")),
+				_perk_override(_perk_id("gadget_common", "trait_gadget_cooldown")),
+			}),
+			_curio_entry("Mechanicus Icon Illustrious (Casket)", "content/items/gadgets/defensive_gadget_18", {
+				_trait_override("content/items/traits/gadget_inate_trait/trait_inate_gadget_toughness"),
+			}, {
+				_perk_override(_perk_id("gadget_common", "trait_gadget_toughness_increase")),
+				_perk_override(_perk_id("gadget_common", "trait_gadget_health_increase")),
+				_perk_override(_perk_id("gadget_common", "trait_gadget_cooldown")),
+			}),
+			_curio_entry("Guardian of the Lost (Casket)", "content/items/gadgets/defensive_gadget_19", {
+				_trait_override("content/items/traits/gadget_inate_trait/trait_inate_gadget_stamina"),
+			}, {
+				_perk_override(_perk_id("gadget_common", "trait_gadget_toughness_increase")),
+				_perk_override(_perk_id("gadget_common", "trait_gadget_health_increase")),
+				_perk_override(_perk_id("gadget_common", "trait_gadget_cooldown")),
+			}),
+		},
+		-- Games Lantern "Electro Shriek! Big Damage! Psyker's squishy? Just DELETE Everything!" by Mizumelon,
+		-- modified 2026-12-01 (1.13):
+		-- luacheck: push ignore 631
+		-- https://darktide.gameslantern.com/builds/9ff2a0e7-4008-4f0d-a00c-25b16773c9e0/electro-shriek-big-damage-psykers-squishy-just-delete-everything
+		-- luacheck: pop
+		-- Blaze Force Greatsword (Shred, Wrath), Electrokinetic Force Staff (Warp Nexus, Warp Flurry), perks and
+		-- curios as published. Bot swap:
+		--   Anticipation (dodge linger, extra dodge) -> Empyric Shock (staff primaries add warp damage taken)
+		talents = {
+			-- Combat ability, blitz, aura, keystone
+			psyker_shout_vent_warp_charge = 1,
+			psyker_brain_burst_improved = 1,
+			psyker_cooldown_aura_improved = 1,
+			psyker_passive_souls_from_elite_kills = 1,
+			-- Class talents
+			psyker_toughness_on_vent = 1,
+			psyker_crits_regen_toughness_movement_speed = 1,
+			psyker_elite_kills_add_warpfire = 1,
+			psyker_crits_empower_next_attack = 1,
+			psyker_spread_warpfire_on_kill = 1,
+			psyker_warp_charge_reduces_toughness_damage_taken = 1,
+			psyker_force_staff_quick_attack_bonus = 1,
+			psyker_increased_vent_speed = 1,
+			psyker_damage_based_on_warp_charge = 1,
+			psyker_killing_enemy_with_warpfire_boosts = 1,
+			psyker_warp_glass_cannon = 1,
+			psyker_warp_attacks_rending = 1,
 			psyker_damage_resistance_stun_immunity = 1,
+			psyker_damage_vs_ogryns_and_monsters = 1,
+			psyker_increased_warp_damage = 1,
+			psyker_weapon_attacks_peril_equilibrium = 1,
+			psyker_increased_blitz_damage = 1,
+			-- Ability, blitz and keystone modifiers
+			psyker_shout_reduces_warp_charge_generation = 1,
+			psyker_warpfire_on_shout = 1,
+			psyker_2_tier_3_name_2 = 1,
+			psyker_smite_on_hit = 1,
+			psyker_aura_souls_on_kill = 1,
+			psyker_increased_max_souls = 1,
 			-- Stat nodes (names verified against psyker_tree.lua at 1.13.4)
 			base_toughness_node_buff_medium_5 = 1,
 			base_toughness_node_buff_medium_4 = 1,
@@ -543,34 +819,11 @@ M.DEFAULT_PROFILE_TEMPLATES = {
 		gender = "male",
 		selected_voice = "ogryn_a",
 		loadout = {
-			slot_primary = "content/items/weapons/player/melee/ogryn_club_p1_m3",
-			slot_secondary = "content/items/weapons/player/ranged/ogryn_thumper_p1_m1",
+			slot_primary = "content/items/weapons/player/melee/ogryn_pickaxe_2h_p1_m1",
+			slot_secondary = "content/items/weapons/player/ranged/ogryn_rippergun_p1_m2",
 		},
-		-- Dumped 2026-05-02 from Sumsi: Loyal Protector, Heavy Hitter,
-		-- latrine shovel, and kickback.
-		-- Trait IDs: internal mechanic names from decompiled weapon_traits_bespoke_*.lua.
-		weapon_overrides = {
-			slot_primary = {
-				traits = {
-					_trait_override(_trait_id("ogryn_club_p1", "power_bonus_based_on_charge_time")),
-					_trait_override(_trait_id("ogryn_club_p1", "infinite_melee_cleave_on_weakspot_kill")),
-				},
-				perks = {
-					_perk_override(_perk_id("melee_common", "wield_increase_super_armor_damage")),
-					_perk_override(_perk_id("melee_common", "wield_increase_berserker_damage")),
-				},
-			},
-			slot_secondary = {
-				traits = {
-					_trait_override(_trait_id("thumper_p1", "allow_hipfire_while_sprinting")),
-					_trait_override(_trait_id("thumper_p1", "power_bonus_on_continuous_fire")),
-				},
-				perks = {
-					_perk_override(_perk_id("ranged_common", "wield_increase_berserker_damage")),
-					_perk_override(_perk_id("ranged_common", "wield_increase_armored_damage")),
-				},
-			},
-		},
+		-- Body and gear from the base-game darktide_seven_02 bot (misc_bot_profiles.lua:38-64)
+		-- with the b eyebrows: D7 upper and lower body, no helmet.
 		cosmetic_overrides = {
 			slot_body_arms = "content/items/characters/player/ogryn/attachment_base/male_arms",
 			slot_body_eye_color = "content/items/characters/player/eye_colors/eye_color_green_02",
@@ -591,31 +844,60 @@ M.DEFAULT_PROFILE_TEMPLATES = {
 			melee = "linesman",
 			ranged = "killshot",
 		},
+		weapon_overrides = {
+			slot_primary = {
+				traits = {
+					-- Thrust and Headtaker. The catalog files the 2h pickaxe blessings under
+					-- bespoke_ogryn_pickaxe_p1; Thrust is the windup_increases_power trait.
+					_trait_override(_trait_id("ogryn_pickaxe_p1", "power_bonus_based_on_charge_time")),
+					_trait_override(_trait_id("ogryn_pickaxe_p1", "increase_power_on_hit")),
+				},
+				perks = {
+					_perk_override(_perk_id("melee_common", "wield_increase_resistant_damage")),
+					_perk_override(_perk_id("melee_common", "wield_increase_super_armor_damage")),
+				},
+			},
+			slot_secondary = {
+				traits = {
+					-- Blaze Away and Inspiring Barrage
+					_trait_override(_trait_id("rippergun_p1", "power_bonus_on_continuous_fire")),
+					_trait_override(_trait_id("rippergun_p1", "toughness_on_continuous_fire")),
+				},
+				perks = {
+					_perk_override(_perk_id("ranged_common", "wield_increase_berserker_damage")),
+					_perk_override(_perk_id("ranged_common", "wield_increase_unarmored_damage")),
+				},
+			},
+		},
 		curios = {
 			_curio_entry("Laurel of the Righteous (Reliquary)", "content/items/gadgets/defensive_gadget_15", {
-				{ id = "content/items/traits/gadget_inate_trait/trait_inate_gadget_toughness", rarity = 3 },
+				_trait_override("content/items/traits/gadget_inate_trait/trait_inate_gadget_toughness"),
 			}, {
-				_perk_override(_perk_id("gadget_common", "trait_gadget_cooldown")),
-				_perk_override(_perk_id("gadget_common", "trait_gadget_dr_vs_gunners")),
 				_perk_override(_perk_id("gadget_common", "trait_gadget_toughness_increase")),
+				_perk_override(_perk_id("gadget_common", "trait_gadget_dr_vs_gunners")),
+				_perk_override(_perk_id("gadget_common", "trait_gadget_revive_speed")),
 			}),
 			_curio_entry("Laurel of the Just (Reliquary)", "content/items/gadgets/defensive_gadget_16", {
-				{ id = "content/items/traits/gadget_inate_trait/trait_inate_gadget_toughness", rarity = 3 },
+				_trait_override("content/items/traits/gadget_inate_trait/trait_inate_gadget_toughness"),
 			}, {
-				_perk_override(_perk_id("gadget_common", "trait_gadget_dr_vs_gunners")),
 				_perk_override(_perk_id("gadget_common", "trait_gadget_toughness_increase")),
 				_perk_override(_perk_id("gadget_common", "trait_gadget_cooldown")),
+				_perk_override(_perk_id("gadget_common", "trait_gadget_revive_speed")),
 			}),
 			_curio_entry("Herald's Seal (Reliquary)", "content/items/gadgets/defensive_gadget_14", {
-				{ id = "content/items/traits/gadget_inate_trait/trait_inate_gadget_health", rarity = 3 },
+				_trait_override("content/items/traits/gadget_inate_trait/trait_inate_gadget_health"),
 			}, {
-				_perk_override(_perk_id("gadget_common", "trait_gadget_toughness_increase")),
 				_perk_override(_perk_id("gadget_common", "trait_gadget_dr_vs_gunners")),
 				_perk_override(_perk_id("gadget_common", "trait_gadget_cooldown")),
+				_perk_override(_perk_id("gadget_common", "trait_gadget_revive_speed")),
 			}),
 		},
-		-- Dumped 2026-05-02 from Sumsi: taunt, frag bomb, Heavy Hitter,
-		-- latrine shovel, and kickback.
+		-- Games Lantern "BONKtide Havoc 40 by NRGaa" by Nrgaa, modified 2026-10-09 (1.13):
+		-- https://darktide.gameslantern.com/builds/9db0be3e-de16-4f01-909c-bac073ae5dec/bonktide-havoc-40-by-nrgaa
+		-- Branx pickaxe (Thrust, Headtaker), Ripper Gun Mk V (Blaze Away, Inspiring Barrage), perks and
+		-- curios as published. Bot swap, a push-and-block talent:
+		--   No Pushover (block/push stamina) -> Batter, NRGaa's own pick for this slot in his Cruncher variant
+		-- Strike True stays as the only path to Bonebreaker's Aura (ogryn_tree.lua).
 		talents = {
 			-- Combat ability, blitz, aura, keystone
 			ogryn_taunt_shout = 1,
@@ -630,31 +912,155 @@ M.DEFAULT_PROFILE_TEMPLATES = {
 			ogryn_targets_recieve_damage_taken_increase_debuff = 1,
 			ogryn_fully_charged_attacks_gain_damage_and_stagger = 1,
 			ogryn_heavy_bleeds = 1,
-			ogryn_nearby_bleeds_reduce_damage_taken = 1,
 			ogryn_windup_reduces_damage_taken = 1,
 			ogryn_windup_is_uninterruptible = 1,
 			ogryn_revenge_damage = 1,
-			ogryn_taunt_damage_taken_increase = 1,
-			ogryn_taunt_restore_toughness = 1,
-			ogryn_damage_reduction_on_high_stamina = 1,
-			ogryn_melee_damage_after_heavy = 1,
-			ogryn_heavy_hitter_tdr = 1,
 			ogryn_ally_elite_kills_grant_cooldown = 1,
-			ogryn_weakspot_damage = 1,
-			-- Keystone/ability modifiers
-			ogryn_heavy_hitter_max_stacks_improves_attack_speed = 1,
-			ogryn_heavy_hitter_stagger = 1,
-			-- The 1.13.0 ogryn tree keeps one stat node. These class talents replace the
-			-- dropped ones: damage_reduction_after_elite_kill (TDR low_5) links the stat
-			-- node to taunt_shout, stacking_attack_speed (melee damage medium_2) links the
-			-- aura to Heavy Hitter, rending_on_elite_kills replaces armor pen, and
-			-- melee_attacks_give_mtdr and increased_coherency_toughness the toughness nodes.
-			ogryn_damage_reduction_after_elite_kill = 1,
+			ogryn_ally_movement_boost_on_ability = 1,
+			ogryn_damage_taken_by_all_increases_strength_tdr = 1,
+			ogryn_ranged_damage_immunity = 1,
+			ogryn_damage_reduction_on_high_stamina = 1,
 			ogryn_stacking_attack_speed = 1,
-			ogryn_rending_on_elite_kills = 1,
-			ogryn_melee_attacks_give_mtdr = 1,
-			ogryn_increased_coherency_toughness = 1,
-			-- Stat nodes (names verified against ogryn_tree.lua at 1.13.4)
+			ogryn_melee_damage_after_heavy = 1,
+			ogryn_damage_reduction_after_elite_kill = 1,
+			ogryn_wield_speed_increase = 1,
+			ogryn_weakspot_damage = 1,
+			-- Ability, blitz and keystone modifiers
+			ogryn_taunt_restore_toughness = 1,
+			ogryn_taunt_staggers_reduce_cooldown = 1,
+			ogryn_heavy_hitter_max_stacks_improves_attack_speed = 1,
+			ogryn_heavy_hitter_max_stacks_improves_toughness = 1,
+			ogryn_heavy_hitter_cleave = 1,
+			-- Stat nodes
+			base_toughness_damage_reduction_node_buff_medium_1 = 1,
+		},
+	},
+	ogryn_gunlugger = {
+		archetype = "ogryn",
+		current_level = 30,
+		gender = "male",
+		selected_voice = "ogryn_c",
+		loadout = {
+			slot_primary = "content/items/weapons/player/melee/ogryn_club_p2_m3",
+			slot_secondary = "content/items/weapons/player/ranged/ogryn_heavystubber_p1_m3",
+		},
+		-- Body with the african_01 face and the third Ogryn voice. Gear is the Death Korps of Krieg
+		-- Ogryn set: helmet a_var_01, upper and lower body 01_var_01. Both body pieces hide the
+		-- body mesh they cover (catalog hide_slots), and the torso stays as the base under the coat.
+		cosmetic_overrides = {
+			slot_body_arms = "content/items/characters/player/ogryn/attachment_base/male_arms",
+			slot_body_eye_color = "content/items/characters/player/eye_colors/eye_color_brown_01",
+			slot_body_face = "content/items/characters/player/ogryn/attachment_base/male_face_african_01",
+			slot_body_face_hair = "content/items/characters/player/ogryn/face_hair/ogryn_facial_hair_a_goattee_mustache",
+			slot_body_face_scar = "content/items/characters/player/ogryn/face_scars/ogryn_scar_face_03",
+			slot_body_face_tattoo = "content/items/characters/player/ogryn/face_tattoo/face_tattoo_ogryn_05",
+			slot_body_hair = "content/items/characters/player/human/hair/empty_hair",
+			slot_body_hair_color = "content/items/characters/player/hair_colors/hair_color_black_01",
+			slot_body_skin_color = "content/items/characters/player/skin_colors/skin_color_african_02",
+			slot_body_tattoo = "content/items/characters/player/ogryn/body_tattoo/body_tattoo_ogryn_05",
+			slot_body_torso = "content/items/characters/player/ogryn/attachment_base/male_torso",
+			slot_gear_head = _player_item("ogryn/gear_head", "ogryn_death_korps_of_krieg_headgear_a_var_01"),
+			slot_gear_lowerbody = _player_item(
+				"ogryn/gear_lowerbody",
+				"ogryn_death_korps_of_krieg_lowerbody_01_var_01"
+			),
+			slot_gear_upperbody = _player_item(
+				"ogryn/gear_upperbody",
+				"ogryn_upperbody_death_korps_of_krieg_01_var_01"
+			),
+		},
+		bot_gestalts = {
+			melee = "linesman",
+			ranged = "killshot",
+		},
+		weapon_overrides = {
+			slot_primary = {
+				traits = {
+					-- Confident Strike and Skullcrusher
+					_trait_override(_trait_id("ogryn_club_p2", "toughness_recovery_on_chained_attacks")),
+					_trait_override(_trait_id("ogryn_club_p2", "staggered_targets_receive_increased_damage_debuff")),
+				},
+				perks = {
+					_perk_override(_perk_id("melee_common", "wield_increase_armored_damage")),
+					_perk_override(_perk_id("melee_common", "wield_increase_super_armor_damage")),
+				},
+			},
+			slot_secondary = {
+				traits = {
+					-- Overwhelming Fire (consecutive_hits_increases_ranged_power) and Charmed Reload
+					-- (ammo_from_reserve_on_crit); the catalog item ids differ from the trait names.
+					_trait_override(_trait_id("ogryn_heavystubber_p1", "power_bonus_on_chained_hits_on_single_target")),
+					_trait_override(_trait_id("ogryn_heavystubber_p1", "ammo_refill_from_reserve_on_crit")),
+				},
+				perks = {
+					_perk_override(_perk_id("ranged_common", "wield_increase_crit_chance")),
+					_perk_override(_perk_id("ranged_common", "wield_increase_armored_damage")),
+				},
+			},
+		},
+		curios = {
+			_curio_entry(BLESSED_BULLET_DISPLAY_NAME, BLESSED_BULLET_GADGET_ID, {
+				_trait_override("content/items/traits/gadget_inate_trait/trait_inate_gadget_toughness"),
+			}, {
+				_perk_override(_perk_id("gadget_common", "trait_gadget_health_increase")),
+				_perk_override(_perk_id("gadget_common", "trait_gadget_dr_vs_gunners")),
+				_perk_override(_perk_id("gadget_common", "trait_gadget_cooldown")),
+			}),
+			_curio_entry(BLESSED_BULLET_DISPLAY_NAME, BLESSED_BULLET_GADGET_ID, {
+				_trait_override("content/items/traits/gadget_inate_trait/trait_inate_gadget_toughness"),
+			}, {
+				_perk_override(_perk_id("gadget_common", "trait_gadget_health_increase")),
+				_perk_override(_perk_id("gadget_common", "trait_gadget_dr_vs_gunners")),
+				_perk_override(_perk_id("gadget_common", "trait_gadget_cooldown")),
+			}),
+			_curio_entry(BLESSED_BULLET_DISPLAY_NAME, BLESSED_BULLET_GADGET_ID, {
+				_trait_override("content/items/traits/gadget_inate_trait/trait_inate_gadget_toughness"),
+			}, {
+				_perk_override(_perk_id("gadget_common", "trait_gadget_toughness_increase")),
+				_perk_override(_perk_id("gadget_common", "trait_gadget_dr_vs_snipers")),
+				_perk_override(_perk_id("gadget_common", "trait_gadget_cooldown")),
+			}),
+		},
+		-- Games Lantern "UNIVERSAL SCREEN MULCH - DotD" by Vittsul, modified 2026-10-14 (1.13):
+		-- https://darktide.gameslantern.com/builds/9f0508fd-71f3-4fae-bb6d-c67eb86c0e23/universal-screen-mulch-dotd
+		-- Bully Club (Confident Strike, Skullcrusher), Twin-Linked Heavy Stubber (Overwhelming Fire,
+		-- Charmed Reload), talents, perks and curios as published; no bot swaps. Steady Grip and
+		-- Mobile Emplacement also apply while shooting (ogryn_buff_templates.lua:574-601, 2268-2304),
+		-- and Concentrate while zoomed, which BB holds while firing the stubber (sustained_fire.lua).
+		talents = {
+			-- Combat ability, blitz, aura, keystone
+			ogryn_special_ammo = 1,
+			ogryn_box_explodes = 1,
+			ogryn_damage_vs_suppressed_coherency = 1,
+			ogryn_leadbelcher_no_ammo_chance = 1,
+			-- Class talents
+			ogryn_multi_heavy_toughness = 1,
+			ogryn_toughness_while_bracing = 1,
+			ogryn_more_hits_more_damage = 1,
+			ogryn_ogryn_killer = 1,
+			ogryn_reloading_grants_damage = 1,
+			ogryn_increased_ammo_reserve = 1,
+			ogryn_bracing_reduces_damage_taken = 1,
+			ogryn_ally_elite_kills_grant_cooldown = 1,
+			ogryn_ally_movement_boost_on_ability = 1,
+			ogryn_toughness_on_low_health = 1,
+			ogryn_kills_grant_crit_chance = 1,
+			ogryn_movement_speed_after_ranged_kills = 1,
+			ogryn_ranged_damage_immunity = 1,
+			ogryn_explosions_burn = 1,
+			ogryn_crit_damage_increase = 1,
+			ogryn_stacking_attack_speed = 1,
+			ogryn_drain_stamina_for_handling = 1,
+			ogryn_reload_speed_on_empty = 1,
+			ogryn_wield_speed_increase = 1,
+			ogryn_free_reload_after_ability = 1,
+			-- Ability, blitz and keystone modifiers
+			ogryn_special_ammo_fire_shots = 1,
+			ogryn_ranged_stance_toughness_regen = 1,
+			ogryn_leadbelcher_cooldown_reduction = 1,
+			ogryn_leadbelcher_crits = 1,
+			ogryn_blo_wield_speed = 1,
+			-- Stat nodes
 			base_toughness_damage_reduction_node_buff_medium_1 = 1,
 		},
 	},
@@ -664,11 +1070,12 @@ M.DEFAULT_PROFILE_TEMPLATES = {
 		gender = "male",
 		selected_voice = "adamant_male_a",
 		loadout = {
-			slot_primary = "content/items/weapons/player/melee/powermaul_shield_p1_m1",
-			slot_secondary = "content/items/weapons/player/ranged/shotgun_p1_m2",
+			slot_primary = "content/items/weapons/player/melee/powermaul_p2_m1",
+			slot_secondary = "content/items/weapons/player/ranged/shotgun_p4_m1",
 		},
-		-- Body from the base-game bot_adamant_ma profile, gear from crimes_adamant.lua. Base-game
-		-- bot profiles carry no companion slots, and the empty fallback dog renders nothing.
+		-- Body from the base-game bot_adamant_ma profile, gear from crimes_adamant.lua. Lone Wolf
+		-- keeps the dog from spawning (companion_spawner_extension.lua:326); the companion name
+		-- and dog cosmetics stay so every adamant template resolves the same companion slots.
 		companion = { name = "Warrant" },
 		cosmetic_overrides = {
 			slot_companion_body_coat_pattern = _dog_item("body_coat_patterns", "dog_coat_spots_01"),
@@ -698,18 +1105,18 @@ M.DEFAULT_PROFILE_TEMPLATES = {
 		weapon_overrides = {
 			slot_primary = {
 				traits = {
-					_trait_override(_trait_id("powermaul_shield_p1", "damage_bonus_vs_electrocuded")),
-					_trait_override(_trait_id("powermaul_shield_p1", "armor_penetration_against_staggered")),
+					_trait_override(_trait_id("powermaul_p2", "damage_bonus_vs_electrocuded")),
+					_trait_override(_trait_id("powermaul_p2", "power_bonus_on_same_enemy_attacks")),
 				},
 				perks = {
+					_perk_override(_perk_id("melee_common", "wield_increase_resistant_damage")),
 					_perk_override(_perk_id("melee_common", "wield_increase_super_armor_damage")),
-					_perk_override(_perk_id("melee_common", "wield_increase_elite_enemy_damage")),
 				},
 			},
 			slot_secondary = {
 				traits = {
-					_trait_override(_trait_id("shotgun_p1", "power_bonus_on_hitting_single_enemy_with_all")),
-					_trait_override(_trait_id("shotgun_p1", "crit_chance_on_hitting_multiple_with_one_shot")),
+					_trait_override(_trait_id("shotgun_p4", "increase_power_on_close_kill")),
+					_trait_override(_trait_id("shotgun_p4", "crit_chance_on_hitting_multiple_with_one_shot")),
 				},
 				perks = {
 					_perk_override(_perk_id("ranged_common", "wield_increase_armored_damage")),
@@ -718,57 +1125,80 @@ M.DEFAULT_PROFILE_TEMPLATES = {
 			},
 		},
 		curios = {
-			_default_curio_entry(),
-			_default_curio_entry(),
-			_default_curio_entry(),
+			_curio_entry(BLESSED_BULLET_DISPLAY_NAME, BLESSED_BULLET_GADGET_ID, {
+				_trait_override("content/items/traits/gadget_inate_trait/trait_inate_gadget_toughness"),
+			}, {
+				_perk_override(_perk_id("gadget_common", "trait_gadget_cooldown")),
+				_perk_override(_perk_id("gadget_common", "trait_gadget_toughness_increase")),
+				_perk_override(_perk_id("gadget_common", "trait_gadget_revive_speed")),
+			}),
+			_curio_entry(BLESSED_BULLET_DISPLAY_NAME, BLESSED_BULLET_GADGET_ID, {
+				_trait_override("content/items/traits/gadget_inate_trait/trait_inate_gadget_toughness"),
+			}, {
+				_perk_override(_perk_id("gadget_common", "trait_gadget_cooldown")),
+				_perk_override(_perk_id("gadget_common", "trait_gadget_toughness_increase")),
+				_perk_override(_perk_id("gadget_common", "trait_gadget_revive_speed")),
+			}),
+			_curio_entry(BLESSED_BULLET_DISPLAY_NAME, BLESSED_BULLET_GADGET_ID, {
+				_trait_override("content/items/traits/gadget_inate_trait/trait_inate_gadget_toughness"),
+			}, {
+				_perk_override(_perk_id("gadget_common", "trait_gadget_cooldown")),
+				_perk_override(_perk_id("gadget_common", "trait_gadget_toughness_increase")),
+				_perk_override(_perk_id("gadget_common", "trait_gadget_revive_speed")),
+			}),
 		},
-		-- hadrons-blessing build 38 (Allrounder massive CC): Break the Line without the
-		-- longer-distance modifier, which the charge nav check does not model.
+		-- Games Lantern "Arby's OP Melee Meta Havoc-40" by B-To-The-Ryan, live patch 1.13, 153 likes:
+		-- https://darktide.gameslantern.com/builds/9f6108ec-d547-448f-b847-38fc0e21ccce/arbys-op-melee-meta-havoc-40
+		-- Arbites Shock Maul (High Voltage, Relentless Strikes), Exterminator Mk III (Deathspitter,
+		-- Scattershot), perks and curios as published. Bot swap, a weakspot talent bots cannot aim for:
+		--   Soulguilt Scan (strength on weakspot hits) -> Rending crits (adamant_crits_rend)
+		-- Arbites Revelatum and Street Smarts (dodge) stay: they are the only 1-point paths to
+		-- crit_chance_on_kill and Monstrosity Hunter, and the engine bot dodges in melee.
 		talents = {
-			-- Combat ability, blitz, aura, keystone
+			-- Combat ability, blitz, aura, keystones
 			adamant_charge = 1,
-			adamant_whistle = 1,
-			adamant_companion_coherency = 1,
-			adamant_execution_order = 1,
+			adamant_shock_mine = 1,
+			adamant_damage_vs_staggered_aura = 1,
+			adamant_forceful = 1,
+			adamant_disable_companion = 1,
 			-- Class talents
+			adamant_multiple_hits_attack_speed = 1,
 			adamant_close_kills_restore_toughness = 1,
 			adamant_staggers_replenish_toughness = 1,
-			adamant_dog_attacks_electrocute = 1,
 			adamant_stamina_spent_replenish_toughness = 1,
-			adamant_limit_dmg_taken_from_hits = 1,
 			adamant_armor = 1,
-			adamant_dog_pounces_bleed_nearby = 1,
-			adamant_damage_reduction_after_elite_kill = 1,
+			adamant_hitting_multiple_gives_tdr = 1,
 			adamant_staggers_reduce_damage_taken = 1,
 			adamant_plasteel_plates = 1,
+			adamant_cleave_after_push = 1,
+			adamant_stacking_damage = 1,
 			adamant_dodge_grants_damage = 1,
-			adamant_elite_special_kills_offensive_boost = 1,
-			adamant_heavy_attacks_increase_damage = 1,
 			adamant_crit_chance_on_kill = 1,
+			adamant_crits_rend = 1,
 			adamant_dodge_improvement = 1,
 			adamant_monster_hunter = 1,
 			adamant_first_melee_hit_increased_damage = 1,
-			adamant_stacking_damage = 1,
 			adamant_melee_weakspot_hits_count_as_stagger = 1,
 			adamant_staggering_enemies_take_more_damage = 1,
 			-- Ability and keystone modifiers
 			adamant_charge_toughness = 1,
 			adamant_charge_cooldown_reduction = 1,
-			adamant_execution_order_crit = 1,
-			adamant_execution_order_cdr = 1,
+			adamant_forceful_toughness_regen_per_stack = 1,
+			adamant_forceful_offensive = 1,
+			adamant_forceful_ability_damage = 1,
 			-- Stat nodes (names verified against adamant_tree.lua)
 			base_toughness_damage_reduction_node_buff_medium_1 = 1,
 			base_impact_node_buff_medium_1 = 1,
 		},
 	},
-	adamant_drone = {
+	adamant_stance = {
 		archetype = "adamant",
 		current_level = 30,
 		gender = "male",
 		selected_voice = "adamant_male_b",
 		loadout = {
-			slot_primary = "content/items/weapons/player/melee/powermaul_shield_p1_m1",
-			slot_secondary = "content/items/weapons/player/ranged/shotgun_p1_m2",
+			slot_primary = "content/items/weapons/player/melee/powermaul_p2_m1",
+			slot_secondary = "content/items/weapons/player/ranged/shotgun_p4_m1",
 		},
 		-- Body from the base-game bot_adamant_mb profile, gear from crimes_adamant.lua.
 		companion = { name = "Verdict" },
@@ -800,62 +1230,86 @@ M.DEFAULT_PROFILE_TEMPLATES = {
 		weapon_overrides = {
 			slot_primary = {
 				traits = {
-					_trait_override(_trait_id("powermaul_shield_p1", "damage_bonus_vs_electrocuded")),
-					_trait_override(_trait_id("powermaul_shield_p1", "toughness_recovery_on_chained_attacks")),
+					_trait_override(_trait_id("powermaul_p2", "damage_vs_stagger")),
+					_trait_override(_trait_id("powermaul_p2", "damage_bonus_vs_electrocuded")),
 				},
 				perks = {
-					_perk_override(_perk_id("melee_common", "wield_increase_berserker_damage")),
 					_perk_override(_perk_id("melee_common", "wield_increase_super_armor_damage")),
+					_perk_override(_perk_id("melee_common", "wield_increase_resistant_damage")),
 				},
 			},
 			slot_secondary = {
 				traits = {
-					_trait_override(_trait_id("shotgun_p1", "power_bonus_on_hitting_single_enemy_with_all")),
-					_trait_override(_trait_id("shotgun_p1", "increase_close_damage_on_close_kill")),
+					_trait_override(_trait_id("shotgun_p4", "increase_power_on_close_kill")),
+					_trait_override(_trait_id("shotgun_p4", "damage_vs_stagger")),
 				},
 				perks = {
-					_perk_override(_perk_id("ranged_common", "wield_increase_berserker_damage")),
 					_perk_override(_perk_id("ranged_common", "wield_increase_armored_damage")),
+					_perk_override(_perk_id("ranged_common", "wield_increase_berserker_damage")),
 				},
 			},
 		},
 		curios = {
-			_default_curio_entry(),
-			_default_curio_entry(),
-			_default_curio_entry(),
+			_curio_entry(BLESSED_BULLET_DISPLAY_NAME, BLESSED_BULLET_GADGET_ID, {
+				_trait_override("content/items/traits/gadget_inate_trait/trait_inate_gadget_toughness"),
+			}, {
+				_perk_override(_perk_id("gadget_common", "trait_gadget_cooldown")),
+				_perk_override(_perk_id("gadget_common", "trait_gadget_stamina_regeneration")),
+				_perk_override(_perk_id("gadget_common", "trait_gadget_revive_speed")),
+			}),
+			_curio_entry(BLESSED_BULLET_DISPLAY_NAME, BLESSED_BULLET_GADGET_ID, {
+				_trait_override("content/items/traits/gadget_inate_trait/trait_inate_gadget_toughness"),
+			}, {
+				_perk_override(_perk_id("gadget_common", "trait_gadget_cooldown")),
+				_perk_override(_perk_id("gadget_common", "trait_gadget_stamina_regeneration")),
+				_perk_override(_perk_id("gadget_common", "trait_gadget_dr_vs_gunners")),
+			}),
+			_curio_entry(BLESSED_BULLET_DISPLAY_NAME, BLESSED_BULLET_GADGET_ID, {
+				_trait_override("content/items/traits/gadget_inate_trait/trait_inate_gadget_toughness"),
+			}, {
+				_perk_override(_perk_id("gadget_common", "trait_gadget_cooldown")),
+				_perk_override(_perk_id("gadget_common", "trait_gadget_revive_speed")),
+				_perk_override(_perk_id("gadget_common", "trait_gadget_dr_vs_gunners")),
+			}),
 		},
-		-- hadrons-blessing build 37 (Nuncio-Aquila Arbites).
+		-- Games Lantern "BUSTED - Havoc 40" by charname, live patch 1.13, 78 likes:
+		-- https://darktide.gameslantern.com/builds/9f510b13-dfcc-4e7e-9850-7b868f140477/busted-havoc-40
+		-- Arbites Shock Maul (Execution, High Voltage), Exterminator Mk III (Deathspitter, Execution),
+		-- perks and curios as published. Bot swap, a weakspot talent bots cannot aim for:
+		--   Soulguilt Scan (strength on weakspot hits) -> Rending crits (adamant_crits_rend)
+		-- Arbites Revelatum (dodge) stays: it is the only path from Castigator's Stance to
+		-- crit_chance_on_kill and Execution Order. Street Smarts stays as the path to Monstrosity Hunter.
 		talents = {
 			-- Combat ability, blitz, aura, keystones
-			adamant_area_buff_drone_improved = 1,
-			adamant_shock_mine = 1,
+			adamant_stance = 1,
+			adamant_whistle = 1,
 			adamant_companion_coherency = 1,
 			adamant_execution_order = 1,
-			adamant_companion_focus_elite = 1,
+			adamant_companion_focus_ranged = 1,
 			-- Class talents
-			adamant_toughness_regen_near_companion = 1,
-			adamant_damage_after_reloading = 1,
 			adamant_close_kills_restore_toughness = 1,
 			adamant_staggers_replenish_toughness = 1,
+			adamant_dog_attacks_electrocute = 1,
 			adamant_stamina_spent_replenish_toughness = 1,
+			adamant_limit_dmg_taken_from_hits = 1,
 			adamant_armor = 1,
-			adamant_ammo_belt = 1,
-			adamant_hitting_multiple_gives_tdr = 1,
 			adamant_damage_reduction_after_elite_kill = 1,
 			adamant_staggers_reduce_damage_taken = 1,
 			adamant_plasteel_plates = 1,
 			adamant_dodge_grants_damage = 1,
-			adamant_shield_plates = 1,
 			adamant_crit_chance_on_kill = 1,
+			adamant_crits_rend = 1,
+			adamant_elite_special_kills_offensive_boost = 1,
+			adamant_heavy_attacks_increase_damage = 1,
+			adamant_dodge_improvement = 1,
+			adamant_monster_hunter = 1,
+			adamant_first_melee_hit_increased_damage = 1,
 			adamant_stacking_damage = 1,
-			adamant_staggered_enemies_deal_less_damage = 1,
 			adamant_melee_weakspot_hits_count_as_stagger = 1,
-			adamant_staggering_enemies_take_more_damage = 1,
+			adamant_pinning_dog_kills_buff_allies = 1,
 			-- Ability and keystone modifiers
-			adamant_drone_buff_talent = 1,
-			adamant_drone_debuff_talent = 1,
+			adamant_stance_elite_kills_stack_damage = 1,
 			adamant_execution_order_cdr = 1,
-			adamant_execution_order_rending = 1,
 			adamant_execution_order_permastack = 1,
 			-- Stat nodes (names verified against adamant_tree.lua)
 			base_toughness_damage_reduction_node_buff_medium_1 = 1,

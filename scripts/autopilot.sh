@@ -16,7 +16,7 @@ Usage: scripts/autopilot.sh [--duration S] [--scenarios a,b] [--interval S] [--i
   --load-order X    load BetterBots first or last in mods/mod_load_order.txt for this run,
                     then restore the file (pre-release cold-boot test; default: unchanged)
   --bots a,b,c      BetterBots profiles for bot slots 1..N (keys of DEFAULT_PROFILE_TEMPLATES,
-                    e.g. psyker_dome,adamant_charge,adamant_drone) for this run: sets the slot
+                    e.g. psyker_dome,adamant_charge,adamant_stance) for this run: sets the slot
                     options, sets every Tertium character to none, then restores
                     user_settings.config after the game exits (default: unchanged)
   --preset P        BetterBots behavior preset for this run: testing, aggressive, balanced or

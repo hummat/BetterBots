@@ -146,9 +146,9 @@ local EXPECTED_CURIOS_BY_CLASS = {
 		{ name = EXPECTED_CURIO_NAME, master_item_id = EXPECTED_CURIO_MASTER_ITEM_ID },
 	},
 	zealot = {
-		{ name = "Redeemer's Gilded Hand (Caged)", master_item_id = "content/items/gadgets/defensive_gadget_6" },
-		{ name = "Laurel of the Just (Reliquary)", master_item_id = "content/items/gadgets/defensive_gadget_16" },
-		{ name = "Guardian Gloriana (Casket)", master_item_id = "content/items/gadgets/defensive_gadget_22" },
+		{ name = EXPECTED_CURIO_NAME, master_item_id = EXPECTED_CURIO_MASTER_ITEM_ID },
+		{ name = EXPECTED_CURIO_NAME, master_item_id = EXPECTED_CURIO_MASTER_ITEM_ID },
+		{ name = EXPECTED_CURIO_NAME, master_item_id = EXPECTED_CURIO_MASTER_ITEM_ID },
 	},
 	psyker = {
 		{ name = "Herald's Seal (Reliquary)", master_item_id = "content/items/gadgets/defensive_gadget_14" },
@@ -165,7 +165,7 @@ local EXPECTED_CURIOS_BY_CLASS = {
 		{ name = EXPECTED_CURIO_NAME, master_item_id = EXPECTED_CURIO_MASTER_ITEM_ID },
 		{ name = EXPECTED_CURIO_NAME, master_item_id = EXPECTED_CURIO_MASTER_ITEM_ID },
 	},
-	adamant_drone = {
+	adamant_stance = {
 		{ name = EXPECTED_CURIO_NAME, master_item_id = EXPECTED_CURIO_MASTER_ITEM_ID },
 		{ name = EXPECTED_CURIO_NAME, master_item_id = EXPECTED_CURIO_MASTER_ITEM_ID },
 		{ name = EXPECTED_CURIO_NAME, master_item_id = EXPECTED_CURIO_MASTER_ITEM_ID },
@@ -180,10 +180,13 @@ local EXPECTED_CURIOS_BY_CLASS = {
 	},
 }
 EXPECTED_CURIOS_BY_CLASS.psyker_dome = EXPECTED_CURIOS_BY_CLASS.psyker
+EXPECTED_CURIOS_BY_CLASS.psyker_shriek = EXPECTED_CURIOS_BY_CLASS.psyker
 for _, class_name in ipairs({
+	"zealot_chorus",
 	"broker_stimm",
 	"cryptic_discharge",
 	"cryptic_chordclaw",
+	"ogryn_gunlugger",
 }) do
 	EXPECTED_CURIOS_BY_CLASS[class_name] = EXPECTED_CURIOS_BY_CLASS.adamant_charge
 end
@@ -279,10 +282,22 @@ describe("bot_profiles", function()
 			assert.is_not_nil(profiles.veteran.talents.veteran_combat_ability_stagger_nearby_enemies)
 
 			assert.equals(
-				"content/items/weapons/player/melee/thunderhammer_2h_p1_m1",
+				"content/items/weapons/player/melee/chainsword_2h_p1_m2",
 				profiles.zealot.loadout.slot_primary
 			)
-			assert.equals("content/items/weapons/player/ranged/bolter_p1_m1", profiles.zealot.loadout.slot_secondary)
+			assert.equals(
+				"content/items/weapons/player/ranged/boltpistol_p1_m1",
+				profiles.zealot.loadout.slot_secondary
+			)
+			assert.equals(
+				"content/items/weapons/player/melee/powersword_2h_p1_m1",
+				profiles.zealot_chorus.loadout.slot_primary
+			)
+			assert.equals(
+				"content/items/weapons/player/ranged/flamer_p1_m1",
+				profiles.zealot_chorus.loadout.slot_secondary
+			)
+			assert.is_not_nil(profiles.zealot_chorus.talents.zealot_bolstering_prayer)
 			assert.is_not_nil(profiles.zealot.talents.zealot_martyrdom)
 			assert.is_not_nil(profiles.zealot.talents.zealot_fotf_refund_cooldown)
 
@@ -290,17 +305,34 @@ describe("bot_profiles", function()
 				"content/items/weapons/player/melee/forcesword_2h_p1_m1",
 				profiles.psyker.loadout.slot_primary
 			)
-			assert.equals("content/items/weapons/player/ranged/lasgun_p3_m3", profiles.psyker.loadout.slot_secondary)
-			assert.is_not_nil(profiles.psyker.talents.psyker_combat_ability_stance)
-			assert.is_not_nil(profiles.psyker.talents.psyker_new_mark_passive)
-
-			assert.equals("content/items/weapons/player/melee/ogryn_club_p1_m3", profiles.ogryn.loadout.slot_primary)
 			assert.equals(
-				"content/items/weapons/player/ranged/ogryn_thumper_p1_m1",
+				"content/items/weapons/player/ranged/forcestaff_p3_m1",
+				profiles.psyker.loadout.slot_secondary
+			)
+			assert.is_not_nil(profiles.psyker.talents.psyker_combat_ability_stance)
+			assert.is_not_nil(profiles.psyker.talents.psyker_overcharge_stance_infinite_casting)
+
+			assert.equals(
+				"content/items/weapons/player/melee/ogryn_pickaxe_2h_p1_m1",
+				profiles.ogryn.loadout.slot_primary
+			)
+			assert.equals(
+				"content/items/weapons/player/ranged/ogryn_rippergun_p1_m2",
 				profiles.ogryn.loadout.slot_secondary
 			)
 			assert.is_not_nil(profiles.ogryn.talents.ogryn_taunt_shout)
 			assert.is_not_nil(profiles.ogryn.talents.ogryn_grenade_frag)
+
+			assert.equals(
+				"content/items/weapons/player/melee/ogryn_club_p2_m3",
+				profiles.ogryn_gunlugger.loadout.slot_primary
+			)
+			assert.equals(
+				"content/items/weapons/player/ranged/ogryn_heavystubber_p1_m3",
+				profiles.ogryn_gunlugger.loadout.slot_secondary
+			)
+			assert.is_not_nil(profiles.ogryn_gunlugger.talents.ogryn_special_ammo)
+			assert.is_not_nil(profiles.ogryn_gunlugger.talents.ogryn_leadbelcher_no_ammo_chance)
 		end)
 
 		it("locks in the requested meta pivots for the shipped lineup", function()
@@ -308,104 +340,73 @@ describe("bot_profiles", function()
 
 			assert.is_not_nil(profiles.zealot.talents.zealot_martyrdom)
 			assert.is_not_nil(profiles.psyker.talents.psyker_elite_kills_add_warpfire)
-			assert.is_not_nil(profiles.veteran.talents.veteran_dodging_grants_crit)
+			assert.is_not_nil(profiles.veteran.talents.veteran_grenade_apply_bleed)
+			assert.is_nil(profiles.veteran.talents.veteran_dodging_grants_crit)
 		end)
 
 		it("keeps the non-veteran profiles aligned with the latest build dumps", function()
 			local profiles = BotProfiles._get_profiles()
 			local expected_talents = {
 				zealot = {
+					"zealot_attack_speed_post_ability",
+					"zealot_improved_stun_grenade",
+					"zealot_toughness_damage_reduction_coherency_improved",
+					"zealot_martyrdom",
 					"zealot_resist_death",
 					"zealot_multi_hits_increase_damage",
 					"zealot_increased_damage_vs_resilient",
-					"zealot_hits_grant_stacking_damage",
-					"zealot_flame_grenade",
-					"zealot_crits_reduce_toughness_damage",
-					"zealot_toughness_on_dodge",
-					"base_melee_damage_node_buff_medium_1",
-					"zealot_toughness_on_heavy_kills",
-					"base_toughness_damage_reduction_node_buff_medium_1",
-					"zealot_toughness_damage_reduction_coherency_improved",
-					"zealot_increased_crit_and_weakspot_damage_after_dodge",
-					"zealot_attack_speed_post_ability",
-					"base_melee_damage_node_buff_medium_4",
-					"zealot_additional_charge_of_ability",
-					"zealot_elite_kills_empowers",
-					"zealot_reduced_damage_after_dodge",
+					"zealot_ally_damage_taken_reduced",
+					"zealot_heal_part_of_damage_taken",
+					"zealot_reduced_damage_on_wound",
+					"zealot_offensive_vs_many",
+					"zealot_toughness_in_melee",
 					"zealot_attack_speed",
-					"zealot_restore_stealth_cd_on_damage",
 					"zealot_additional_wounds",
-					"zealot_martyrdom",
-					"zealot_martyrdom_grants_toughness",
-					"zealot_martyrdom_grants_attack_speed",
-					"zealot_resist_death_heal",
-					"zealot_fotf_refund_cooldown",
+					"zealot_hits_grant_stacking_damage",
+					"zealot_restore_stealth_cd_on_damage",
 					"zealot_uninterruptible_no_slow_heavies",
-					"zealot_martyrdom_toughness_modifier",
 					"zealot_revive_speed",
 					"zealot_damage_vs_elites",
-					"zealot_offensive_vs_many",
-				},
-				psyker = {
-					"psyker_toughness_on_vent",
-					"psyker_toughness_on_melee",
-					"psyker_crits_regen_toughness_movement_speed",
-					"psyker_elite_kills_add_warpfire",
-					"psyker_crits_empower_next_attack",
-					"psyker_smite_on_hit",
-					"psyker_brain_burst_improved",
-					"psyker_combat_ability_stance",
-					"psyker_overcharge_weakspot_kill_bonuses",
-					"psyker_overcharge_increased_movement_speed",
-					"psyker_aura_crit_chance_aura",
-					"psyker_2_tier_3_name_2",
-					"psyker_warp_charge_reduces_toughness_damage_taken",
-					"psyker_improved_dodge",
-					"psyker_damage_based_on_warp_charge",
-					"psyker_block_costs_warp_charge",
-					"base_toughness_node_buff_medium_5",
-					"psyker_kills_stack_other_weapon_damage",
-					"psyker_new_mark_passive",
-					"psyker_mark_increased_max_stacks",
-					"psyker_mark_weakspot_kills",
-					"psyker_guaranteed_crit_on_multiple_weakspot_hits",
-					"psyker_toughness_on_warp_kill",
-					"base_toughness_node_buff_medium_4",
+					"zealot_elite_kills_empowers",
+					"zealot_corruption_resistance_stacking",
+					"zealot_reduced_damage_from_ranged",
+					"zealot_additional_charge_of_ability",
+					"zealot_fotf_refund_cooldown",
+					"zealot_martyrdom_grants_toughness",
+					"zealot_martyrdom_grants_attack_speed",
+					"zealot_martyrdom_toughness_modifier",
+					"zealot_resist_death_heal",
 					"base_toughness_damage_reduction_node_buff_medium_1",
-					"psyker_melee_attack_speed",
-					"psyker_cleave_from_peril",
-					"psyker_damage_vs_ogryns_and_monsters",
-					"psyker_stat_mix",
-					"psyker_damage_resistance_stun_immunity",
+					"base_melee_damage_node_buff_medium_4",
 				},
 				ogryn = {
 					"ogryn_multi_heavy_toughness",
 					"ogryn_single_heavy_toughness",
 					"ogryn_ogryn_killer",
-					"ogryn_increased_coherency_toughness",
+					"ogryn_ally_movement_boost_on_ability",
 					"ogryn_melee_damage_coherency_improved",
 					"ogryn_melee_stagger",
 					"ogryn_targets_recieve_damage_taken_increase_debuff",
 					"ogryn_grenade_frag",
-					"ogryn_rending_on_elite_kills",
+					"ogryn_damage_taken_by_all_increases_strength_tdr",
 					"ogryn_fully_charged_attacks_gain_damage_and_stagger",
 					"ogryn_heavy_bleeds",
-					"ogryn_nearby_bleeds_reduce_damage_taken",
+					"ogryn_ranged_damage_immunity",
 					"ogryn_passive_heavy_hitter",
 					"base_toughness_damage_reduction_node_buff_medium_1",
-					"ogryn_melee_attacks_give_mtdr",
+					"ogryn_wield_speed_increase",
 					"ogryn_windup_reduces_damage_taken",
 					"ogryn_windup_is_uninterruptible",
 					"ogryn_stacking_attack_speed",
 					"ogryn_revenge_damage",
 					"ogryn_taunt_shout",
-					"ogryn_taunt_damage_taken_increase",
+					"ogryn_taunt_staggers_reduce_cooldown",
 					"ogryn_taunt_restore_toughness",
 					"ogryn_damage_reduction_after_elite_kill",
 					"ogryn_damage_reduction_on_high_stamina",
 					"ogryn_melee_damage_after_heavy",
-					"ogryn_heavy_hitter_tdr",
-					"ogryn_heavy_hitter_stagger",
+					"ogryn_heavy_hitter_max_stacks_improves_toughness",
+					"ogryn_heavy_hitter_cleave",
 					"ogryn_heavy_hitter_max_stacks_improves_attack_speed",
 					"ogryn_ally_elite_kills_grant_cooldown",
 					"ogryn_weakspot_damage",
@@ -425,9 +426,17 @@ describe("bot_profiles", function()
 
 		it("keeps the shipped profile labels aligned with the authored lineup", function()
 			assert.equals("Veteran - Plasma Gun + Power Sword", Localization.bot_profile_veteran.en)
-			assert.equals("Zealot - Boltgun + Thunder Hammer", Localization.bot_profile_zealot.en)
-			assert.equals("Psyker - Recon Lasgun + Force Greatsword", Localization.bot_profile_psyker.en)
-			assert.equals("Ogryn - Kickback + Latrine Shovel", Localization.bot_profile_ogryn.en)
+			assert.equals("Zealot - Bolt Pistol + Heavy Eviscerator", Localization.bot_profile_zealot.en)
+			assert.equals(
+				"Zealot (Chorus of Spiritual Fortitude) - Purgation Flamer + Relic Blade",
+				Localization.bot_profile_zealot_chorus.en
+			)
+			assert.equals("Psyker - Electrokinetic Staff + Force Greatsword", Localization.bot_profile_psyker.en)
+			assert.equals("Ogryn - Ripper Gun + Delver's Pickaxe", Localization.bot_profile_ogryn.en)
+			assert.equals(
+				"Ogryn (Point-Blank Barrage) - Twin-Linked Heavy Stubber + Bully Club",
+				Localization.bot_profile_ogryn_gunlugger.en
+			)
 		end)
 
 		it("every template has required fields", function()
@@ -651,6 +660,14 @@ describe("bot_profiles", function()
 					slots = { "slot_gear_lowerbody" },
 					hide_slots = { "slot_body_legs" },
 				},
+				[P .. "human/gear_upperbody/missionary_upperbody_a_set_02"] = {
+					slots = { "slot_gear_upperbody" },
+					hide_slots = { "slot_body_torso" },
+				},
+				[P .. "human/gear_lowerbody/missionary_a_lowerbody_set_02"] = {
+					slots = { "slot_gear_lowerbody" },
+					hide_slots = { "slot_body_legs" },
+				},
 				[P .. "human/gear_upperbody/d7_psyker_m_upperbody"] = {
 					slots = { "slot_gear_upperbody" },
 					hide_slots = { "slot_body_torso" },
@@ -659,11 +676,27 @@ describe("bot_profiles", function()
 					slots = { "slot_gear_lowerbody" },
 					hide_slots = { "slot_body_legs" },
 				},
+				[P .. "human/gear_upperbody/psyker_upperbody_career_02_lvl_05_set_01"] = {
+					slots = { "slot_gear_upperbody" },
+					hide_slots = { "slot_body_torso" },
+				},
+				[P .. "human/gear_lowerbody/psyker_lowerbody_career_02_lvl_05_set_01"] = {
+					slots = { "slot_gear_lowerbody" },
+					hide_slots = { "slot_body_legs" },
+				},
 				[P .. "ogryn/gear_upperbody/d7_ogryn_upperbody"] = {
 					slots = { "slot_gear_upperbody" },
 					hide_slots = {},
 				},
 				[P .. "ogryn/gear_lowerbody/d7_ogryn_lowerbody"] = {
+					slots = { "slot_gear_lowerbody" },
+					hide_slots = { "slot_body_legs" },
+				},
+				[P .. "ogryn/gear_upperbody/ogryn_upperbody_death_korps_of_krieg_01_var_01"] = {
+					slots = { "slot_gear_upperbody" },
+					hide_slots = { "slot_body_arms", "slot_body_torso" },
+				},
+				[P .. "ogryn/gear_lowerbody/ogryn_death_korps_of_krieg_lowerbody_01_var_01"] = {
 					slots = { "slot_gear_lowerbody" },
 					hide_slots = { "slot_body_legs" },
 				},
@@ -1235,14 +1268,14 @@ describe("bot_profiles", function()
 				}
 
 				local fake_weapon_templates = {
-					thunderhammer_2h_p1_m1 = {
+					chainsword_2h_p1_m2 = {
 						base_stats = {
 							damage_stat = {},
 							cleave_stat = {},
 							finesse_stat = {},
 						},
 					},
-					bolter_p1_m1 = {
+					boltpistol_p1_m1 = {
 						base_stats = {
 							damage_stat = {},
 							finesse_stat = {},
@@ -1307,11 +1340,11 @@ describe("bot_profiles", function()
 				assert.equals("instance", resolved.loadout.slot_attachment_2.source)
 				assert.equals("instance", resolved.loadout.slot_attachment_3.source)
 				assert.equals(
-					"content/items/weapons/player/melee/thunderhammer_2h_p1_m1",
+					"content/items/weapons/player/melee/chainsword_2h_p1_m2",
 					seen_gears.slot_primary.masterDataInstance.id
 				)
 				assert.equals(
-					"content/items/weapons/player/ranged/bolter_p1_m1",
+					"content/items/weapons/player/ranged/boltpistol_p1_m1",
 					seen_gears.slot_secondary.masterDataInstance.id
 				)
 				assert.is_table(seen_gears.slot_primary.masterDataInstance.overrides.base_stats)
@@ -1367,40 +1400,66 @@ describe("bot_profiles", function()
 					secondary_template = "plasmagun_p1_m1",
 				},
 				zealot = {
-					primary = "content/items/weapons/player/melee/thunderhammer_2h_p1_m1",
-					secondary = "content/items/weapons/player/ranged/bolter_p1_m1",
-					primary_template = "thunderhammer_2h_p1_m1",
-					secondary_template = "bolter_p1_m1",
+					primary = "content/items/weapons/player/melee/chainsword_2h_p1_m2",
+					secondary = "content/items/weapons/player/ranged/boltpistol_p1_m1",
+					primary_template = "chainsword_2h_p1_m2",
+					secondary_template = "boltpistol_p1_m1",
+				},
+				zealot_chorus = {
+					primary = "content/items/weapons/player/melee/powersword_2h_p1_m1",
+					secondary = "content/items/weapons/player/ranged/flamer_p1_m1",
+					primary_template = "powersword_2h_p1_m1",
+					secondary_template = "flamer_p1_m1",
 				},
 				psyker = {
 					primary = "content/items/weapons/player/melee/forcesword_2h_p1_m1",
-					secondary = "content/items/weapons/player/ranged/lasgun_p3_m3",
+					secondary = "content/items/weapons/player/ranged/forcestaff_p3_m1",
 					primary_template = "forcesword_2h_p1_m1",
-					secondary_template = "lasgun_p3_m3",
+					secondary_template = "forcestaff_p3_m1",
 				},
 				ogryn = {
-					primary = "content/items/weapons/player/melee/ogryn_club_p1_m3",
-					secondary = "content/items/weapons/player/ranged/ogryn_thumper_p1_m1",
-					primary_template = "ogryn_club_p1_m3",
-					secondary_template = "ogryn_thumper_p1_m1",
+					primary = "content/items/weapons/player/melee/ogryn_pickaxe_2h_p1_m1",
+					secondary = "content/items/weapons/player/ranged/ogryn_rippergun_p1_m2",
+					primary_template = "ogryn_pickaxe_2h_p1_m1",
+					secondary_template = "ogryn_rippergun_p1_m2",
+				},
+				ogryn_gunlugger = {
+					primary = "content/items/weapons/player/melee/ogryn_club_p2_m3",
+					secondary = "content/items/weapons/player/ranged/ogryn_heavystubber_p1_m3",
+					primary_template = "ogryn_club_p2_m3",
+					secondary_template = "ogryn_heavystubber_p1_m3",
 				},
 				psyker_dome = {
-					primary = "content/items/weapons/player/melee/forcesword_2h_p1_m1",
-					secondary = "content/items/weapons/player/ranged/lasgun_p3_m3",
-					primary_template = "forcesword_2h_p1_m1",
-					secondary_template = "lasgun_p3_m3",
+					primary = "content/items/weapons/player/melee/forcesword_p1_m2",
+					secondary = "content/items/weapons/player/ranged/forcestaff_p2_m1",
+					primary_template = "forcesword_p1_m2",
+					secondary_template = "forcestaff_p2_m1",
+				},
+				psyker_shriek = {
+					primary = "content/items/weapons/player/melee/forcesword_2h_p1_m2",
+					secondary = "content/items/weapons/player/ranged/forcestaff_p3_m1",
+					primary_template = "forcesword_2h_p1_m2",
+					secondary_template = "forcestaff_p3_m1",
 				},
 				adamant_charge = {
-					primary = "content/items/weapons/player/melee/powermaul_shield_p1_m1",
-					secondary = "content/items/weapons/player/ranged/shotgun_p1_m2",
-					primary_template = "powermaul_shield_p1_m1",
-					secondary_template = "shotgun_p1_m2",
+					primary = "content/items/weapons/player/melee/powermaul_p2_m1",
+					secondary = "content/items/weapons/player/ranged/shotgun_p4_m1",
+					primary_template = "powermaul_p2_m1",
+					secondary_template = "shotgun_p4_m1",
 				},
+				adamant_stance = {
+					primary = "content/items/weapons/player/melee/powermaul_p2_m1",
+					secondary = "content/items/weapons/player/ranged/shotgun_p4_m1",
+					primary_template = "powermaul_p2_m1",
+					secondary_template = "shotgun_p4_m1",
+				},
+				-- A slot saved with the retired Nuncio-Aquila template gets the stance build.
 				adamant_drone = {
-					primary = "content/items/weapons/player/melee/powermaul_shield_p1_m1",
-					secondary = "content/items/weapons/player/ranged/shotgun_p1_m2",
-					primary_template = "powermaul_shield_p1_m1",
-					secondary_template = "shotgun_p1_m2",
+					template = "adamant_stance",
+					primary = "content/items/weapons/player/melee/powermaul_p2_m1",
+					secondary = "content/items/weapons/player/ranged/shotgun_p4_m1",
+					primary_template = "powermaul_p2_m1",
+					secondary_template = "shotgun_p4_m1",
 				},
 				broker_rage = {
 					primary = "content/items/weapons/player/melee/saw_p1_m1",
@@ -1535,7 +1594,7 @@ describe("bot_profiles", function()
 					-- so that a trait/perk ID typo in any class (or a drift away from
 					-- the rarity/value schema) fails this spec instead of sailing
 					-- through a bare #>0 check.
-					local template = BotProfiles._get_profiles()[class_name]
+					local template = BotProfiles._get_profiles()[expected.template or class_name]
 					local function extract_ids(entries)
 						local ids = {}
 						for i = 1, #(entries or {}) do
@@ -1615,7 +1674,7 @@ describe("bot_profiles", function()
 					nodes = {
 						{
 							widget_name = "node_blitz",
-							talent = "zealot_flame_grenade",
+							talent = "zealot_improved_stun_grenade",
 							target_slot = "slot_grenade_ability",
 						},
 						{ widget_name = "node_keystone", talent = "zealot_martyrdom" },
@@ -1644,8 +1703,8 @@ describe("bot_profiles", function()
 					end
 					if modname == "scripts/settings/equipment/weapon_templates/weapon_templates" then
 						return {
-							thunderhammer_2h_p1_m1 = { base_stats = { damage_stat = {} } },
-							bolter_p1_m1 = { base_stats = { damage_stat = {} } },
+							chainsword_2h_p1_m2 = { base_stats = { damage_stat = {} } },
+							boltpistol_p1_m1 = { base_stats = { damage_stat = {} } },
 						}
 					end
 					if modname == layout_path then
@@ -1675,7 +1734,7 @@ describe("bot_profiles", function()
 					tier = 1,
 					target_slot = "slot_grenade_ability",
 					node_name = "node_blitz",
-				}, talents.zealot_flame_grenade)
+				}, talents.zealot_improved_stun_grenade)
 				assert.same({ tier = 1, node_name = "node_keystone" }, talents.zealot_martyrdom)
 				-- The template's blitz claims slot_grenade_ability, so the base blitz stays out;
 				-- nothing claims the combat-ability slot, so the base ability is added.

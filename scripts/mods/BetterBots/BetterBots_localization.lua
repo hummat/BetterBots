@@ -527,22 +527,31 @@ return {
 		en = "Veteran - Plasma Gun + Power Sword",
 	},
 	bot_profile_zealot = {
-		en = "Zealot - Boltgun + Thunder Hammer",
+		en = "Zealot - Bolt Pistol + Heavy Eviscerator",
+	},
+	bot_profile_zealot_chorus = {
+		en = "Zealot (Chorus of Spiritual Fortitude) - Purgation Flamer + Relic Blade",
 	},
 	bot_profile_psyker = {
-		en = "Psyker - Recon Lasgun + Force Greatsword",
+		en = "Psyker - Electrokinetic Staff + Force Greatsword",
 	},
 	bot_profile_psyker_dome = {
-		en = "Psyker (Telekine Dome) - Recon Lasgun + Force Greatsword",
+		en = "Psyker (Telekine Dome) - Inferno Staff + Force Sword",
+	},
+	bot_profile_psyker_shriek = {
+		en = "Psyker (Venting Shriek) - Electrokinetic Staff + Force Greatsword",
 	},
 	bot_profile_ogryn = {
-		en = "Ogryn - Kickback + Latrine Shovel",
+		en = "Ogryn - Ripper Gun + Delver's Pickaxe",
+	},
+	bot_profile_ogryn_gunlugger = {
+		en = "Ogryn (Point-Blank Barrage) - Twin-Linked Heavy Stubber + Bully Club",
 	},
 	bot_profile_adamant_charge = {
-		en = "Arbites (Break the Line) - Combat Shotgun + Shock Maul & Shield",
+		en = "Arbites (Break the Line) - Exterminator Shotgun + Arbites Shock Maul",
 	},
-	bot_profile_adamant_drone = {
-		en = "Arbites (Nuncio-Aquila) - Combat Shotgun + Shock Maul & Shield",
+	bot_profile_adamant_stance = {
+		en = "Arbites (Castigator's Stance) - Exterminator Shotgun + Arbites Shock Maul",
 	},
 	bot_profile_broker_rage = {
 		en = "Hive Scum (Rampage!) - Dual Stub Pistols + Bone Saw",

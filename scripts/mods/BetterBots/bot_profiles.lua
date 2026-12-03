@@ -28,6 +28,12 @@ local SLOT_SETTING_IDS = {
 	"bot_slot_5_profile",
 }
 
+-- Saved slot values of retired templates, mapped to the template that replaced them.
+-- adamant_drone was the Nuncio-Aquila build; its slots now get Castigator's Stance.
+local RETIRED_PROFILE_CHOICES = {
+	adamant_drone = "adamant_stance",
+}
+
 local ATTACHMENT_SLOT_NAMES = {
 	"slot_attachment_1",
 	"slot_attachment_2",
@@ -172,7 +178,8 @@ local function _get_slot_profile_choice(slot_index)
 		return "none"
 	end
 
-	return _mod:get(setting_id) or "none"
+	local choice = _mod:get(setting_id) or "none"
+	return RETIRED_PROFILE_CHOICES[choice] or choice
 end
 
 local function _deep_copy_profile(source)
