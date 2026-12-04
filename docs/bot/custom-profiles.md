@@ -15,14 +15,21 @@ exist for that class. Copy exact strings from the generated reference instead of
 | --- | --- |
 | `scripts/mods/BetterBots/bot_profile_templates.lua` | The actual bot class templates used at runtime. |
 | `docs/bot/profile-authoring-reference.md` | Generated lookup tables for weapon paths, talent keys, perk paths, and blessing paths. |
-| `scripts/profile-authoring-reference.py` | Regenerates the lookup tables from a local [`hadrons-blessing`](https://github.com/hummat/hadrons-blessing) checkout and the item catalog Darktide caches in `http_cache.db`. |
+| `scripts/profile-authoring-reference.py` | Regenerates the lookup tables from a local [`hadrons-blessing`](https://github.com/hummat/hadrons-blessing) checkout and an item catalog JSON exported by [`darktide-devkit`](https://github.com/hummat/darktide-devkit). |
 
 Regenerate the reference after updating [`hadrons-blessing`](https://github.com/hummat/hadrons-blessing) or after a
-Darktide patch. Start the game once first so it caches the current item catalog. When the game is not installed under
-the default Steam Proton prefix, run `python3 scripts/profile-authoring-reference.py --item-catalog <path>` instead:
+Darktide patch. Start the game once first so it caches the current item catalog, then run:
 
 ```bash
 make profile-authoring-reference
+```
+
+The Make target expects a `darktide-devkit` checkout next to this repo and exports the catalog from the default Steam
+Proton prefix. For another install, export it yourself and pass the JSON:
+
+```bash
+python3 ../darktide-devkit/tools/item_catalog.py export --db <http_cache.db> --out <catalog.json>
+python3 scripts/profile-authoring-reference.py --item-catalog <catalog.json>
 ```
 
 ## Built-In Profiles

@@ -7,7 +7,7 @@ Regenerate it with `make profile-authoring-reference` after updating [`hadrons-b
 or after a Darktide patch; start the game once first so it caches the new item catalog.
 Item paths come from that catalog; rows it lacks are left out.
 
-Source snapshots: `darktide-source.fd8bcc4`; item catalog `139617`
+Source snapshots: `darktide-source.e46b892`; item catalog `139617`
 
 ## Weapon loadout paths
 
@@ -33,7 +33,10 @@ Use these in `loadout.slot_primary` and `loadout.slot_secondary`.
 | bot_combatsword_linesman_p2 | melee | bot_combatsword_linesman_p2 | content/items/weapons/player/melee/bot_combatsword_linesman_p2 |
 | Branx Mk Ia Delver's Pickaxe | melee | ogryn_pickaxe_2h_p1_m1 | content/items/weapons/player/melee/ogryn_pickaxe_2h_p1_m1 |
 | Branx Mk III Arbites Shock Maul | melee | powermaul_p2_m1 | content/items/weapons/player/melee/powermaul_p2_m1 |
+| Branx Mk III Arc Maul | melee | powermaul_p3_m1 | content/items/weapons/player/melee/powermaul_p3_m1 |
+| Branx Mk VI Mechanicus Power Sword | melee | powersword_p3_m1 | content/items/weapons/player/melee/powersword_p3_m1 |
 | Branx Mk VI Shock Maul and Suppression Shield | melee | powermaul_shield_p1_m1 | content/items/weapons/player/melee/powermaul_shield_p1_m1 |
+| Branx Mk XI Paired Transonic Blades | melee | transonic_sword_transonic_knife_p1_m1 | content/items/weapons/player/melee/transonic_sword_transonic_knife_p1_m1 |
 | Branx Mk XI Shock Maul and Suppression Shield | melee | powermaul_shield_p1_m2 | content/items/weapons/player/melee/powermaul_shield_p1_m2 |
 | Brute-Brainer Mk III Latrine Shovel | melee | ogryn_club_p1_m1 | content/items/weapons/player/melee/ogryn_club_p1_m1 |
 | Brute-Brainer Mk V Latrine Shovel | melee | ogryn_club_p1_m3 | content/items/weapons/player/melee/ogryn_club_p1_m3 |
@@ -52,14 +55,17 @@ Use these in `loadout.slot_primary` and `loadout.slot_secondary`.
 | Crucis Mk II Thunder Hammer | melee | thunderhammer_2h_p1_m1 | content/items/weapons/player/melee/thunderhammer_2h_p1_m1 |
 | Deimos Mk IV Blaze Force Sword | melee | forcesword_p1_m2 | content/items/weapons/player/melee/forcesword_p1_m2 |
 | Enginseer's Mk VI Crowbar | melee | crowbar_p1_m1 | content/items/weapons/player/melee/crowbar_p1_m1 |
+| Gromm Mk I & Mk V Battle Maul & Slab Shield | melee | ogryn_powermaul_slabshield_p1_m2 | content/items/weapons/player/melee/ogryn_powermaul_slabshield_p1_m2 |
 | Illisi Mk V Blaze Force Sword | melee | forcesword_p1_m3 | content/items/weapons/player/melee/forcesword_p1_m3 |
 | Improvised Mk I Shivs | melee | dual_shivs_p1_m1 | content/items/weapons/player/melee/dual_shivs_p1_m1 |
 | Improvised Mk III Shivs | melee | dual_shivs_p1_m2 | content/items/weapons/player/melee/dual_shivs_p1_m2 |
 | Indignatus Mk IVe Crusher | melee | powermaul_2h_p1_m1 | content/items/weapons/player/melee/powermaul_2h_p1_m1 |
 | Ironhelm Mk IV Thunder Hammer | melee | thunderhammer_2h_p1_m2 | content/items/weapons/player/melee/thunderhammer_2h_p1_m2 |
 | Karsolas Mk II Delver's Pickaxe | melee | ogryn_pickaxe_2h_p1_m3 | content/items/weapons/player/melee/ogryn_pickaxe_2h_p1_m3 |
+| Krourk Mk IIa Cruncher | melee | ogryn_hammer_2h_p1_m1 | content/items/weapons/player/melee/ogryn_hammer_2h_p1_m1 |
 | Krourk Mk IV Cleaver | melee | ogryn_combatblade_p1_m3 | content/items/weapons/player/melee/ogryn_combatblade_p1_m3 |
 | Krourk Mk VI Cleaver | melee | ogryn_combatblade_p1_m1 | content/items/weapons/player/melee/ogryn_combatblade_p1_m1 |
+| Krourk Mk VII Crusher | melee | powermaul_2h_p1_m2 | content/items/weapons/player/melee/powermaul_2h_p1_m2 |
 | Lawbringer Mk IIb Power Falchion | melee | powersword_p2_m2 | content/items/weapons/player/melee/powersword_p2_m2 |
 | Maccabian Mk II Duelling Sword | melee | combatsword_p3_m1 | content/items/weapons/player/melee/combatsword_p3_m1 |
 | Maccabian Mk IV Duelling Sword | melee | combatsword_p3_m2 | content/items/weapons/player/melee/combatsword_p3_m2 |
@@ -78,10 +84,13 @@ Use these in `loadout.slot_primary` and `loadout.slot_secondary`.
 | Scandar Mk III Power Sword | melee | powersword_p1_m1 | content/items/weapons/player/melee/powersword_p1_m1 |
 | Tigrus Mk III Heavy Eviscerator | melee | chainsword_2h_p1_m1 | content/items/weapons/player/melee/chainsword_2h_p1_m1 |
 | Tigrus Mk XV Heavy Eviscerator | melee | chainsword_2h_p1_m2 | content/items/weapons/player/melee/chainsword_2h_p1_m2 |
+| transonic_knife_p1_m1 | melee | transonic_knife_p1_m1 | content/items/weapons/player/melee/transonic_knife_p1_m1 |
+| transonic_sword_p1_m1 | melee | transonic_sword_p1_m1 | content/items/weapons/player/melee/transonic_sword_p1_m1 |
 | Turtolsky Mk IX Heavy Sword | melee | combatsword_p2_m3 | content/items/weapons/player/melee/combatsword_p2_m3 |
 | Turtolsky Mk VI Heavy Sword | melee | combatsword_p2_m1 | content/items/weapons/player/melee/combatsword_p2_m1 |
 | Turtolsky Mk VII Heavy Sword | melee | combatsword_p2_m2 | content/items/weapons/player/melee/combatsword_p2_m2 |
 | Accatran MG Mk II Heavy Laspistol | ranged | laspistol_p1_m1 | content/items/weapons/player/ranged/laspistol_p1_m1 |
+| Accatran Mk III Huntsman's Shotgun | ranged | shotgun_p3_m1 | content/items/weapons/player/ranged/shotgun_p3_m1 |
 | Accatran Mk IX Combat Shotgun | ranged | shotgun_p1_m3 | content/items/weapons/player/ranged/shotgun_p1_m3 |
 | Accatran Mk VIc Recon Lasgun | ranged | lasgun_p3_m1 | content/items/weapons/player/ranged/lasgun_p3_m1 |
 | Accatran Mk XII Recon Lasgun | ranged | lasgun_p3_m2 | content/items/weapons/player/ranged/lasgun_p3_m2 |
@@ -99,6 +108,9 @@ Use these in `loadout.slot_primary` and `loadout.slot_secondary`.
 | bot_lasgun_killshot | ranged | bot_lasgun_killshot | content/items/weapons/player/ranged/bot_lasgun_killshot |
 | bot_laspistol_killshot | ranged | bot_laspistol_killshot | content/items/weapons/player/ranged/bot_laspistol_killshot |
 | bot_zola_laspistol | ranged | bot_zola_laspistol | content/items/weapons/player/ranged/bot_zola_laspistol |
+| Branx Mk CV Galvanic Rifle | ranged | galvanic_rifle_p1_m1 | content/items/weapons/player/ranged/galvanic_rifle_p1_m1 |
+| Branx Mk IV Arc Rifle | ranged | arc_rifle_p1_m1 | content/items/weapons/player/ranged/arc_rifle_p1_m1 |
+| Branx Mk XI Phosphor Blast Pistol | ranged | phosphor_pistol_p1_m1 | content/items/weapons/player/ranged/phosphor_pistol_p1_m1 |
 | Branx MKII Needle Pistol | ranged | needlepistol_p1_m2 | content/items/weapons/player/ranged/needlepistol_p1_m2 |
 | Branx MkIII Dual Autopistols | ranged | dual_autopistols_p1_m1 | content/items/weapons/player/ranged/dual_autopistols_p1_m1 |
 | Branx MkVI Needle Pistol | ranged | needlepistol_p1_m1 | content/items/weapons/player/ranged/needlepistol_p1_m1 |
@@ -128,15 +140,18 @@ Use these in `loadout.slot_primary` and `loadout.slot_secondary`.
 | Kantrael Mk VII Infantry Lasgun | ranged | lasgun_p1_m1 | content/items/weapons/player/ranged/lasgun_p1_m1 |
 | Kantrael Mk X Heavy Laspistol | ranged | laspistol_p1_m3 | content/items/weapons/player/ranged/laspistol_p1_m3 |
 | Krourk Mk IIa Heavy Stubber | ranged | ogryn_heavystubber_p2_m1 | content/items/weapons/player/ranged/ogryn_heavystubber_p2_m1 |
+| Krourk Mk IV Double-Barrelled Shotgun | ranged | shotgun_p2_m3 | content/items/weapons/player/ranged/shotgun_p2_m3 |
 | Krourk Mk V Twin-Linked Heavy Stubber | ranged | ogryn_heavystubber_p1_m1 | content/items/weapons/player/ranged/ogryn_heavystubber_p1_m1 |
 | Locke Mk IIb Spearhead Boltgun | ranged | bolter_p1_m1 | content/items/weapons/player/ranged/bolter_p1_m1 |
 | Locke Mk III Spearhead Boltgun | ranged | bolter_p1_m2 | content/items/weapons/player/ranged/bolter_p1_m2 |
 | Lorenz Mk V Kickback | ranged | ogryn_thumper_p1_m1 | content/items/weapons/player/ranged/ogryn_thumper_p1_m1 |
 | Lorenz Mk VI Rumbler | ranged | ogryn_thumper_p1_m2 | content/items/weapons/player/ranged/ogryn_thumper_p1_m2 |
+| Lorenz Mk VII Thugshot | ranged | ogryn_thumper_p1_m3 | content/items/weapons/player/ranged/ogryn_thumper_p1_m3 |
 | Lucius MK IIIa Helbore Lasgun | ranged | lasgun_p2_m1 | content/items/weapons/player/ranged/lasgun_p2_m1 |
 | Lucius Mk IV Helbore Lasgun | ranged | lasgun_p2_m3 | content/items/weapons/player/ranged/lasgun_p2_m3 |
 | Lucius MK V Helbore Lasgun | ranged | lasgun_p2_m2 | content/items/weapons/player/ranged/lasgun_p2_m2 |
 | M35 Magnacore Mk II Plasma Gun | ranged | plasmagun_p1_m1 | content/items/weapons/player/ranged/plasmagun_p1_m1 |
+| M35 Magnacore Mk III Plasma Gun | ranged | plasmagun_p1_m2 | content/items/weapons/player/ranged/plasmagun_p1_m2 |
 | Nomanus Mk VI Electrokinetic Force Staff | ranged | forcestaff_p3_m1 | content/items/weapons/player/ranged/forcestaff_p3_m1 |
 | Rifthaven Mk II Inferno Force Staff | ranged | forcestaff_p2_m1 | content/items/weapons/player/ranged/forcestaff_p2_m1 |
 | Vraks Mk II Braced Autogun | ranged | autogun_p2_m1 | content/items/weapons/player/ranged/autogun_p2_m1 |
@@ -150,25 +165,26 @@ Use these in `loadout.slot_primary` and `loadout.slot_secondary`.
 
 | In-game name | Tree type | Talent key |
 | --- | --- | --- |
-| Executioners Stance | ability | veteran_combat_ability_elite_and_special_outlines |
+| Executioner's Stance | ability | veteran_combat_ability_elite_and_special_outlines |
 | Infiltrate | ability | veteran_invisibility_on_combat_ability |
 | Voice of Command | ability | veteran_combat_ability_stagger_nearby_enemies |
 | Close Quarters Killzone | ability_modifier | veteran_increased_close_damage_after_combat_ability |
-| Counter Fire | ability_modifier | veteran_combat_ability_ranged_roamer_outlines |
+| Counter-Fire | ability_modifier | veteran_combat_ability_ranged_roamer_outlines |
 | Duty and Honour | ability_modifier | veteran_combat_ability_increase_and_restore_toughness_to_coherency |
 | Enhanced Target Priority | ability_modifier | veteran_combat_ability_coherency_outlines |
-| Hunters Resolve | ability_modifier | veteran_toughness_bonus_leaving_invisibility |
+| Hunter's Resolve | ability_modifier | veteran_toughness_bonus_leaving_invisibility |
 | Low Profile | ability_modifier | veteran_reduced_threat_after_combat_ability |
 | Marksman | ability_modifier | veteran_increased_weakspot_power_after_combat_ability |
-| Only in Death Does Duty End | ability_modifier | veteran_combat_ability_revive_nearby_allies |
+| Only In Death Does Duty End | ability_modifier | veteran_combat_ability_revive_nearby_allies |
 | Overwatch | ability_modifier | veteran_combat_ability_extra_charge |
-| The Bigger They Are | ability_modifier | veteran_combat_ability_ogryn_outlines |
+| Tactical Awareness | ability_modifier | veteran_elite_kills_reduce_cooldown |
+| The Bigger they Are ... | ability_modifier | veteran_combat_ability_ogryn_outlines |
 | Close and Kill | aura | veteran_movement_speed_coherency |
 | Fire Team | aura | veteran_increased_damage_coherency |
 | Survivalist | aura | veteran_aura_gain_ammo_on_elite_kill_improved |
 | Agile Engagement | default | veteran_kill_grants_damage_to_other_slot |
 | Born Leader | default | veteran_allies_in_coherency_share_toughness_gain |
-| Bring It Down | default | veteran_big_game_hunter |
+| Bring it Down! | default | veteran_big_game_hunter |
 | Catch a Breath | default | veteran_replenish_toughness_outside_melee |
 | Close Order Drill | default | veteran_reduced_toughness_damage_in_coherency |
 | Competitive Urge | default | veteran_ally_kills_increase_damage |
@@ -176,7 +192,6 @@ Use these in `loadout.slot_primary` and `loadout.slot_secondary`.
 | Covering Fire | default | veteran_replenish_toughness_and_boost_allies |
 | Covert Operative | default | veteran_increased_damage_when_flanking |
 | Deadshot | default | veteran_ads_drain_stamina |
-| Demolition Stockpile | default | veteran_replenish_grenades |
 | Demolition Team | default | veteran_aura_elite_kills_restore_grenade |
 | Desperado | default | veteran_increased_melee_crit_chance_and_melee_finesse |
 | Duck and Dive | default | veteran_dodging_grants_stamina |
@@ -184,10 +199,8 @@ Use these in `loadout.slot_primary` and `loadout.slot_secondary`.
 | Exploit Weakness | default | veteran_crits_apply_rending |
 | Field Improvisation | default | veteran_better_deployables |
 | Fully Loaded | default | veteran_ammo_increase |
-| Grenade Tinkerer | default | veteran_improved_grenades |
-| Grenadier | default | veteran_extra_grenade |
 | Iron Will | default | veteran_tdr_on_high_toughness |
-| Keep Their Heads Down | default | veteran_increase_suppression |
+| Keep Their Heads Down! | default | veteran_increase_suppression |
 | Kill Zone | default | veteran_ranged_power_out_of_melee |
 | Leave No One Behind | default | veteran_movement_speed_towards_downed |
 | Lock and Load | default | veteran_clip_size |
@@ -203,37 +216,31 @@ Use these in `loadout.slot_primary` and `loadout.slot_secondary`.
 | Shock Trooper | default | veteran_no_ammo_consumption_on_lasweapon_crit |
 | Skirmisher | default | veteran_increase_damage_after_sprinting |
 | Superiority Complex | default | veteran_increase_damage_vs_elites |
-| Tactical Awareness | default | veteran_elite_kills_reduce_cooldown |
 | Tactical Reload | default | veteran_faster_reload_on_non_empty_clips |
 | Trench Fighter Drill | default | veteran_attack_speed |
 | Volley Adept | default | veteran_reload_speed_on_elite_kill |
 | Withering Fire 2 | default | veteran_increased_ranged_cleave |
-| Focus Target | keystone | veteran_improved_tag |
+| Focus Target! | keystone | veteran_improved_tag |
 | Marksman's Focus | keystone | veteran_snipers_focus |
 | Weapons Specialist | keystone | veteran_weapon_switch_passive |
 | Always Prepared | keystone_modifier | veteran_weapon_switch_replenish_ammo |
-| Chink in Their Armour | keystone_modifier | veteran_snipers_focus_rending_bonus |
-| Focussed Fire | keystone_modifier | veteran_improved_tag_more_damage |
+| Chink in their Armour | keystone_modifier | veteran_snipers_focus_rending_bonus |
+| Focused Fire | keystone_modifier | veteran_improved_tag_more_damage |
 | Invigorated | keystone_modifier | veteran_weapon_switch_replenish_stamina |
 | Long Range Assassin | keystone_modifier | veteran_snipers_focus_increased_stacks |
 | On Your Toes | keystone_modifier | veteran_weapon_switch_replenish_toughness |
-| Redirect Fire | keystone_modifier | veteran_improved_tag_dead_coherency_bonus |
-| Target Down | keystone_modifier | veteran_improved_tag_dead_bonus |
+| Redirect Fire! | keystone_modifier | veteran_improved_tag_dead_coherency_bonus |
+| Target Down! | keystone_modifier | veteran_improved_tag_dead_bonus |
 | Tunnel Vision | keystone_modifier | veteran_snipers_focus_toughness_bonus |
-| base_melee_damage_node_buff_high_1 | stat | base_melee_damage_node_buff_high_1 |
-| base_movement_speed_node_buff_low_1 | stat | base_movement_speed_node_buff_low_1 |
-| base_ranged_damage_node_buff_medium_1 | stat | base_ranged_damage_node_buff_medium_1 |
-| base_reload_speed_node_buff_medium_1 | stat | base_reload_speed_node_buff_medium_1 |
-| base_stamina_node_buff_low_2 | stat | base_stamina_node_buff_low_2 |
-| base_stamina_regen_delay_2 | stat | base_stamina_regen_delay_2 |
+| base_melee_damage_node_buff_high_2 | stat | base_melee_damage_node_buff_high_2 |
 | base_toughness_damage_reduction_node_buff_medium_1 | stat | base_toughness_damage_reduction_node_buff_medium_1 |
-| base_toughness_node_buff_low_5 | stat | base_toughness_node_buff_low_5 |
-| base_toughness_node_buff_medium_1 | stat | base_toughness_node_buff_medium_1 |
 | base_toughness_node_buff_medium_2 | stat | base_toughness_node_buff_medium_2 |
 | Krak Grenade | tactical | veteran_krak_grenade |
 | Shredder Frag Grenade | tactical | veteran_grenade_apply_bleed |
 | Smoke Grenade | tactical | veteran_smoke_grenade |
-| veteran_movement_bonuses_on_toughness_broken | talent | veteran_movement_bonuses_on_toughness_broken |
+| Demolition Stockpile | tactical_modifier | veteran_replenish_grenades |
+| Grenade Tinkerer | tactical_modifier | veteran_improved_grenades |
+| Grenadier | tactical_modifier | veteran_extra_grenade |
 
 ### Zealot
 
@@ -242,11 +249,14 @@ Use these in `loadout.slot_primary` and `loadout.slot_secondary`.
 | Chorus of Spiritual Fortitude | ability | zealot_bolstering_prayer |
 | Fury of the Faithful | ability | zealot_attack_speed_post_ability |
 | Shroudfield | ability | zealot_stealth |
-| Ecclesiarchs Call | ability_modifier | zealot_channel_grants_damage |
+| Ecclesiarch's Call | ability_modifier | zealot_channel_grants_damage |
 | Holy Cause | ability_modifier | zealot_channel_grants_toughness_damage_reduction |
 | Invigorating Revelation | ability_modifier | zealot_leaving_stealth_restores_toughness |
-| Master Crafted Shroudfield | ability_modifier | zealot_increased_duration |
-| Perfectionist 2 | ability_modifier | zealot_stealth_cooldown_regeneration |
+| Invocation of Death | ability_modifier | zealot_crits_grant_cd |
+| Martyr's Purpose | ability_modifier | zealot_restore_stealth_cd_on_damage |
+| Master-Crafted Shroudfield | ability_modifier | zealot_increased_duration |
+| Perfectionist | ability_modifier | zealot_stealth_cooldown_regeneration |
+| Pious Cut-Throat | ability_modifier | zealot_backstab_kills_restore_cd |
 | Redoubled Zeal | ability_modifier | zealot_additional_charge_of_ability |
 | Unrelenting Fury | ability_modifier | zealot_fotf_refund_cooldown |
 | Beacon of Purity | aura | zealot_corruption_healing_coherency_improved |
@@ -259,27 +269,25 @@ Use these in `loadout.slot_primary` and `loadout.slot_secondary`.
 | Behind the Lines | default | zealot_suppress_on_backstab_kill |
 | Bleed for the Emperor | default | zealot_reduced_damage_on_wound |
 | Blinded by Blood | default | zealot_bled_enemies_take_more_damage |
-| Blood Redemption | default | zealot_more_toughness_on_melee |
 | Dance of Death | default | zealot_improved_weapon_handling_after_dodge |
 | Desperation | default | zealot_more_damage_when_low_on_stamina |
 | Disdain | default | zealot_multi_hits_increase_damage |
 | Duellist | default | zealot_increased_crit_and_weakspot_damage_after_dodge |
 | Enduring Faith | default | zealot_crits_reduce_toughness_damage |
-| Enemies Within Enemies Without | default | zealot_toughness_in_melee |
+| Enemies Within, Enemies Without | default | zealot_toughness_in_melee |
+| Faith's Fortitude | default | zealot_additional_wounds |
 | Faithful Frenzy | default | zealot_attack_speed |
-| Faiths Fortitude | default | zealot_additional_wounds |
 | Good Balance | default | zealot_reduced_damage_after_dodge |
-| Grievous Wounds | default | zealot_increased_stagger_on_weakspot_melee |
-| Holy Revenant | default | zealot_resist_death_healing |
+| Got Your Back | default | zealot_melee_kills_restore_toughness_to_target |
+| Holy Tools | default | zealot_weapon_special_damage |
 | Hubris | default | zealot_weakspot_damage_reduction |
-| Impassible | default | zealot_block_dodging_synergy |
 | No Respite | default | zealot_melee_crits_restore_stamina |
-| Out of Pocket | default | zealot_reload_from_backstab |
+| Out of Pocket | default | zealot_reload_from_melee |
 | Prime Target | default | zealot_elite_kills_empowers |
 | Providence | default | zealot_revive_speed |
 | Punish Impiety | default | zealot_push_attacks_attack_speed |
-| Punishment | default | zealot_multi_hits_grant_impact_and_uninterruptible |
 | Purge the Unclean | default | zealot_increased_damage_vs_resilient |
+| Purifying Hatred | default | zealot_dmg_vs_burning_electrocuted |
 | Relentless Fervor | default | zealot_sprint_improvements |
 | Restoring Faith | default | zealot_heal_part_of_damage_taken |
 | Retaliatory Defence | default | zealot_stamina_on_block_break |
@@ -288,35 +296,35 @@ Use these in `loadout.slot_primary` and `loadout.slot_secondary`.
 | Second Wind | default | zealot_toughness_on_dodge |
 | Shield of Contempt | default | zealot_ally_damage_taken_reduced |
 | Sustained Assault | default | zealot_hits_grant_stacking_damage |
-| The Masters Retribution | default | zealot_defensive_knockback |
-| The Voice of Terra | default | zealot_toughness_on_ranged_kill |
-| Thy Wrath Be Swift | default | zealot_damage_boosts_movement |
+| The Master's Retribution | default | zealot_defensive_knockback |
+| The Voice of Terra | default | zealot_toughness_while_shooting |
+| Thy Wrath be Swift | default | zealot_damage_boosts_movement |
 | Time to Kill | default | zealot_backstab_periodic_damage |
 | Unfaltering | default | zealot_uninterruptible_no_slow_heavies |
 | Unseen Blade | default | zealot_damage_vs_nonthreat |
-| Until Death | default | zealot_resist_death |
 | Vicious Offering | default | zealot_toughness_on_heavy_kills |
+| Wait in Line | default | zealot_reduced_damage_from_ranged |
 | Blazing Piety | keystone | zealot_fanatic_rage |
 | Inexorable Judgement | keystone | zealot_quickness_passive |
 | Martyrdom | keystone | zealot_martyrdom |
+| Until Death | keystone | zealot_resist_death |
 | Eternal | keystone_modifier | zealot_quickness_increased_duration |
+| Fire and Fury | keystone_modifier | zealot_resist_death_fire |
+| Holy Revenant | keystone_modifier | zealot_resist_death_heal |
 | I Shall Not Fall | keystone_modifier | zealot_martyrdom_grants_toughness |
-| Inebriates Poise | keystone_modifier | zealot_quickness_passive_dodge_stacks |
+| Inebriate's Poise | keystone_modifier | zealot_quickness_passive_dodge_stacks |
 | Infectious Zeal | keystone_modifier | zealot_shared_fanatic_rage |
-| Invocation of Death | keystone_modifier | zealot_crits_grant_cd |
 | Maniac | keystone_modifier | zealot_martyrdom_grants_attack_speed |
-| Martyrs Purpose | keystone_modifier | zealot_restore_stealth_cd_on_damage |
 | On the Brink | keystone_modifier | zealot_corruption_resistance_stacking |
-| Pious Cut Throat | keystone_modifier | zealot_backstab_kills_restore_cd |
 | Restorative Verses | keystone_modifier | zealot_martyrdom_toughness_modifier |
-| Retributors Stance 2 | keystone_modifier | zealot_momentum_toughness_replenish |
+| Retributor's Stance | keystone_modifier | zealot_momentum_toughness_replenish |
 | Righteous Warrior | keystone_modifier | zealot_fanatic_rage_improved |
+| Risen | keystone_modifier | zealot_resist_death_golden_toughness |
 | Stalwart | keystone_modifier | zealot_fanatic_rage_toughness_on_max |
+| Zealous Pilgrim | keystone_modifier | zealot_resist_death_ability |
 | base_melee_damage_node_buff_medium_1 | stat | base_melee_damage_node_buff_medium_1 |
 | base_melee_damage_node_buff_medium_4 | stat | base_melee_damage_node_buff_medium_4 |
-| base_movement_speed_node_buff_low_4 | stat | base_movement_speed_node_buff_low_4 |
 | base_toughness_damage_reduction_node_buff_medium_1 | stat | base_toughness_damage_reduction_node_buff_medium_1 |
-| base_toughness_node_buff_medium_2 | stat | base_toughness_node_buff_medium_2 |
 | Blades of Faith | tactical | zealot_throwing_knives |
 | Immolation Grenade | tactical | zealot_flame_grenade |
 | Stunstorm Grenade | tactical | zealot_improved_stun_grenade |
@@ -325,8 +333,6 @@ Use these in `loadout.slot_primary` and `loadout.slot_secondary`.
 
 | In-game name | Tree type | Talent key |
 | --- | --- | --- |
-| psyker_combat_ability_shout | ability | psyker_combat_ability_shout |
-| psyker_grenade_smite | ability | psyker_grenade_smite |
 | Scrier's Gaze | ability | psyker_combat_ability_stance |
 | Telekine Shield | ability | psyker_combat_ability_force_field |
 | Venting Shriek | ability | psyker_shout_vent_warp_charge |
@@ -335,16 +341,16 @@ Use these in `loadout.slot_primary` and `loadout.slot_secondary`.
 | Creeping Flames | ability_modifier | psyker_warpfire_on_shout |
 | Enervating Threshold | ability_modifier | psyker_shield_stun_passive |
 | Precognition | ability_modifier | psyker_overcharge_weakspot_kill_bonuses |
+| Psykinetic's Aura | ability_modifier | psyker_2_tier_3_name_2 |
 | Reality Anchor | ability_modifier | psyker_overcharge_reduced_warp_charge |
 | Sanctuary | ability_modifier | psyker_boost_allies_in_sphere |
 | Telekine Dome | ability_modifier | psyker_sphere_shield |
-| Warp Rupture 2 | ability_modifier | psyker_discharge_damage_debuff |
+| Warp Rupture | ability_modifier | psyker_discharge_damage_debuff |
 | Warp Speed | ability_modifier | psyker_overcharge_increased_movement_speed |
 | Warp Unbound | ability_modifier | psyker_overcharge_stance_infinite_casting |
 | Kinetic Presence | aura | psyker_aura_damage_vs_elites |
 | Prescience | aura | psyker_aura_crit_chance_aura |
-| psyker_aura_ability_cooldown | aura | psyker_aura_ability_cooldown |
-| Seers Presence | aura | psyker_cooldown_aura_improved |
+| Seer's Presence | aura | psyker_cooldown_aura_improved |
 | Anticipation | default | psyker_improved_dodge |
 | Battle Meditation | default | psyker_chance_to_vent_on_kill |
 | By Crack of Bone | default | psyker_melee_weaving |
@@ -353,6 +359,7 @@ Use these in `loadout.slot_primary` and `loadout.slot_secondary`.
 | Empathic Evasion | default | psyker_dodge_after_crits |
 | Empyric Resolve | default | psyker_warp_glass_cannon |
 | Empyric Shock | default | psyker_force_staff_quick_attack_bonus |
+| Focused Warp | default | psyker_increased_warp_damage |
 | Immaterial Focus | default | psyker_damage_resistance_stun_immunity |
 | Just a Dream | default | psyker_damage_to_peril_conversion |
 | Kinetic Deflection | default | psyker_block_costs_warp_charge |
@@ -360,21 +367,21 @@ Use these in `loadout.slot_primary` and `loadout.slot_secondary`.
 | Malefic Momentum | default | psyker_kills_stack_other_weapon_damage |
 | Mettle | default | psyker_crits_regen_toughness_movement_speed |
 | Mind in Motion | default | psyker_venting_improvements |
-| One With the Warp | default | psyker_warp_charge_reduces_toughness_damage_taken |
+| One with the Warp | default | psyker_warp_charge_reduces_toughness_damage_taken |
 | Penetration of the Soul | default | psyker_warp_attacks_rending |
 | Perfect Timing | default | psyker_crits_empower_next_attack |
+| Peril Equilibrium | default | psyker_weapon_attacks_peril_equilibrium |
 | Perilous Combustion | default | psyker_elite_kills_add_warpfire |
-| Psykinetic's Aura | default | psyker_2_tier_3_name_2 |
+| Psykinetic Grip | default | psyker_increased_blitz_damage |
 | Puppet Master | default | psyker_coherency_aura_size_increase |
 | Quietude | default | psyker_toughness_on_vent |
 | Solidity | default | psyker_increased_vent_speed |
 | Souldrinker | default | psyker_killing_enemy_with_warpfire_boosts |
 | Soulstealer | default | psyker_toughness_on_warp_kill |
 | Surety of Arms | default | psyker_reload_speed_warp_charge |
-| Tranquility Through Slaughter | default | psyker_ranged_crits_vent |
 | True Aim | default | psyker_guaranteed_crit_on_multiple_weakspot_hits |
 | Vulnerable Minds | default | psyker_damage_vs_ogryns_and_monsters |
-| Warp Expenditure 2 | default | psyker_toughness_on_melee |
+| Warp Expenditure | default | psyker_toughness_on_melee |
 | Warp Ghost | default | psyker_stat_mix |
 | Warp Rider | default | psyker_damage_based_on_warp_charge |
 | Warp Splitting | default | psyker_cleave_from_peril |
@@ -382,7 +389,7 @@ Use these in `loadout.slot_primary` and `loadout.slot_secondary`.
 | Disrupt Destiny | keystone | psyker_new_mark_passive |
 | Empowered Psionics | keystone | psyker_empowered_ability |
 | Warp Siphon | keystone | psyker_passive_souls_from_elite_kills |
-| Bio Lodestone | keystone_modifier | psyker_empowered_grenades_passive_improved |
+| Bio-Lodestone | keystone_modifier | psyker_empowered_grenades_passive_improved |
 | Charged Up | keystone_modifier | psyker_empowered_grenades_increased_max_stacks |
 | Cruel Fortune | keystone_modifier | psyker_mark_weakspot_kills |
 | Essence Harvest | keystone_modifier | psyker_toughness_on_soul |
@@ -395,16 +402,9 @@ Use these in `loadout.slot_primary` and `loadout.slot_secondary`.
 | Psychic Vampire | keystone_modifier | psyker_aura_souls_on_kill |
 | Purloin Providence | keystone_modifier | psyker_mark_kills_can_vent |
 | Warp Battery | keystone_modifier | psyker_increased_max_souls |
-| base_crit_chance_node_buff_low_1 | stat | base_crit_chance_node_buff_low_1 |
-| base_melee_damage_node_buff_medium_4 | stat | base_melee_damage_node_buff_medium_4 |
-| base_movement_speed_node_buff_low_1 | stat | base_movement_speed_node_buff_low_1 |
-| base_ranged_damage_node_buff_medium_4 | stat | base_ranged_damage_node_buff_medium_4 |
-| base_stamina_node_buff_low_1 | stat | base_stamina_node_buff_low_1 |
-| base_toughness_damage_reduction_node_buff_low_4 | stat | base_toughness_damage_reduction_node_buff_low_4 |
 | base_toughness_damage_reduction_node_buff_medium_1 | stat | base_toughness_damage_reduction_node_buff_medium_1 |
 | base_toughness_node_buff_medium_4 | stat | base_toughness_node_buff_medium_4 |
 | base_toughness_node_buff_medium_5 | stat | base_toughness_node_buff_medium_5 |
-| base_warp_charge_node_buff_medium_3 | stat | base_warp_charge_node_buff_medium_3 |
 | Assail | tactical | psyker_grenade_throwing_knives |
 | Brain Rupture | tactical | psyker_brain_burst_improved |
 | Smite | tactical | psyker_grenade_chain_lightning |
@@ -421,109 +421,101 @@ Use these in `loadout.slot_primary` and `loadout.slot_secondary`.
 | --- | --- | --- |
 | Indomitable | ability | ogryn_longer_charge |
 | Loyal Protector | ability | ogryn_taunt_shout |
-| Point Blank Barrage | ability | ogryn_special_ammo |
+| Point-Blank Barrage | ability | ogryn_special_ammo |
 | Bullet Bravado | ability_modifier | ogryn_ranged_stance_toughness_regen |
+| Go Again! | ability_modifier | ogryn_taunt_staggers_reduce_cooldown |
 | Hail of Fire | ability_modifier | ogryn_special_ammo_armor_pen |
-| Just Getting Started | ability_modifier | ogryn_taunt_staggers_reduce_cooldown |
-| Light Em Up | ability_modifier | ogryn_special_ammo_fire_shots |
-| No Pain 2 | ability_modifier | ogryn_taunt_restore_toughness |
+| Light 'em Up | ability_modifier | ogryn_special_ammo_fire_shots |
+| No Pain! | ability_modifier | ogryn_taunt_restore_toughness |
 | Pulverise | ability_modifier | ogryn_charge_applies_bleed |
 | Stomping Boots | ability_modifier | ogryn_charge_toughness |
 | Trample | ability_modifier | ogryn_charge_trample |
 | Valuable Distraction | ability_modifier | ogryn_taunt_damage_taken_increase |
-| Bonebreakers Aura | aura | ogryn_melee_damage_coherency_improved |
+| Bonebreaker's Aura | aura | ogryn_melee_damage_coherency_improved |
 | Coward Culling | aura | ogryn_damage_vs_suppressed_coherency |
-| Stay Close | aura | ogryn_toughness_regen_aura |
+| Stay Close! | aura | ogryn_toughness_regen_aura |
 | Ammo Stash | default | ogryn_increased_ammo_reserve |
 | Attention Seeker | default | ogryn_blocking_ranged_taunts |
-| Bash and Blast 2 | default | ogryn_melee_improves_ranged |
+| Bash and Blast | default | ogryn_melee_improves_ranged |
 | Batter | default | ogryn_heavy_bleeds |
-| Beat Them Back 2 | default | ogryn_melee_damage_after_heavy |
+| Beat Them Back | default | ogryn_melee_damage_after_heavy |
 | Big Boom | default | ogryn_increase_explosion_radius |
 | Bruiser | default | ogryn_ally_elite_kills_grant_cooldown |
-| Brutish Strength 2 | default | ogryn_pushing_applies_brittleness |
-| Cant Hit Meagain 2 | default | ogryn_ranged_damage_immunity |
-| Concentrate 2 | default | ogryn_drain_stamina_for_handling |
-| Crunch | default | ogryn_fully_charged_attacks_gain_damage_and_stagger |
-| Dedicated Practice 2 | default | ogryn_wield_speed_increase |
+| Brutish Strength | default | ogryn_pushing_applies_brittleness |
+| Can't Hit Me...Again | default | ogryn_ranged_damage_immunity |
+| Concentrate | default | ogryn_drain_stamina_for_handling |
+| Crunch! | default | ogryn_fully_charged_attacks_gain_damage_and_stagger |
+| Dedicated Practice | default | ogryn_wield_speed_increase |
 | Delight in Destruction | default | ogryn_nearby_bleeds_reduce_damage_taken |
 | Dominate | default | ogryn_rending_on_elite_kills |
-| Fire Away 2 | default | ogryn_explosions_burn |
-| Focused Fighter 2 | default | ogryn_melee_attacks_give_mtdr |
-| For the Liluns 2 | default | ogryn_protect_allies |
-| Frenzied Blows 2 | default | ogryn_stacking_attack_speed |
+| Fire Away | default | ogryn_explosions_burn |
+| Focused Fighter | default | ogryn_melee_attacks_give_mtdr |
+| For the Lil'Uns | default | ogryn_protect_allies |
+| Found Some More | default | ogryn_free_reload_after_ability |
+| Frenzied Blows | default | ogryn_stacking_attack_speed |
 | Furious | default | ogryn_more_hits_more_damage |
-| Get Stuck in | default | ogryn_ally_movement_boost_on_ability |
+| Get Stuck In | default | ogryn_ally_movement_boost_on_ability |
 | Hard Knocks | default | ogryn_staggering_increases_damage |
 | Heavyweight | default | ogryn_ogryn_killer |
 | Implacable | default | ogryn_windup_reduces_damage_taken |
-| Keep Shooting 2 | default | ogryn_reload_speed_on_empty |
-| Lucky Streak 2 | default | ogryn_crit_damage_increase |
+| Keep Shooting | default | ogryn_reload_speed_on_empty |
+| Lucky Streak | default | ogryn_crit_damage_increase |
 | Lynchpin | default | ogryn_increased_coherency_toughness |
 | Massacre | default | ogryn_kills_grant_crit_chance |
 | Mobile Emplacement | default | ogryn_bracing_reduces_damage_taken |
-| No Hurting Friends 2 | default | ogryn_damage_taken_by_all_increases_strength_tdr |
+| No Hurting Friends! | default | ogryn_damage_taken_by_all_increases_strength_tdr |
 | No Pushover | default | ogryn_blocking_reduces_push_cost |
-| No Stopping Me | default | ogryn_windup_is_uninterruptible |
+| No Stopping Me! | default | ogryn_windup_is_uninterruptible |
 | Pacemaker | default | ogryn_multi_hits_grant_reload_speed |
 | Payback Time | default | ogryn_revenge_damage |
-| Pumped Up 2 | default | ogryn_damage_reduction_on_high_stamina |
+| Pumped Up | default | ogryn_damage_reduction_on_high_stamina |
 | Reloaded and Ready | default | ogryn_reloading_grants_damage |
-| Simple Minded 2 | default | ogryn_corruption_resistance |
+| Simple Minded | default | ogryn_corruption_resistance |
 | Slam | default | ogryn_melee_stagger |
-| Smash Em | default | ogryn_single_heavy_toughness |
+| Smash 'Em! | default | ogryn_single_heavy_toughness |
 | Soften Them Up | default | ogryn_targets_recieve_damage_taken_increase_debuff |
-| Spray and Slay 2 | default | ogryn_ranged_improves_melee |
+| Spray and Slay | default | ogryn_ranged_improves_melee |
 | Steady Grip | default | ogryn_toughness_while_bracing |
-| Strike True 2 | default | ogryn_weakspot_damage |
-| Strongman 2 | default | ogryn_damage_reduction_after_elite_kill |
+| Strike True | default | ogryn_weakspot_damage |
+| Strongman | default | ogryn_damage_reduction_after_elite_kill |
 | The Best Defence | default | ogryn_multi_heavy_toughness |
 | Too Stubborn to Die | default | ogryn_toughness_on_low_health |
-| Towering Presence | default | ogryn_coherency_radius_increase |
-| Unbreakable 2 | default | ogryn_block_all_attacks |
+| Unbreakable | default | ogryn_block_all_attacks |
 | Unstoppable Momentum | default | ogryn_movement_speed_after_ranged_kills |
-| Wont Give in | default | ogryn_knocked_allies_grant_damage_reduction |
+| Won't Give In | default | ogryn_knocked_allies_grant_damage_reduction |
 | Burst Limiter Override | keystone | ogryn_leadbelcher_no_ammo_chance |
 | Feel No Pain | keystone | ogryn_carapace_armor |
 | Heavy Hitter | keystone | ogryn_passive_heavy_hitter |
-| Back Off 2 | keystone_modifier | ogryn_blo_melee |
-| Bulletstorm 2 | keystone_modifier | ogryn_blo_ally_ranged_buffs |
-| Dont Feel a Thing 2 | keystone_modifier | ogryn_heavy_hitter_tdr |
-| Good Shootin | keystone_modifier | ogryn_leadbelcher_crits |
-| Great Cleaver 2 | keystone_modifier | ogryn_heavy_hitter_cleave |
-| Heat of Battle 2 | keystone_modifier | ogryn_blo_wield_speed |
-| Impactful 2 | keystone_modifier | ogryn_heavy_hitter_stagger |
-| Just Getting Started 2 | keystone_modifier | ogryn_heavy_hitter_max_stacks_improves_attack_speed |
+| Back Off! | keystone_modifier | ogryn_blo_melee |
+| Bulletstorm | keystone_modifier | ogryn_blo_ally_ranged_buffs |
+| Don't Feel a Thing | keystone_modifier | ogryn_heavy_hitter_tdr |
+| Good Shootin' | keystone_modifier | ogryn_leadbelcher_crits |
+| Great Cleaver | keystone_modifier | ogryn_heavy_hitter_cleave |
+| Heat of Battle | keystone_modifier | ogryn_blo_wield_speed |
+| Impactful | keystone_modifier | ogryn_heavy_hitter_stagger |
+| Just Getting Started! | keystone_modifier | ogryn_heavy_hitter_max_stacks_improves_attack_speed |
 | Maximum Firepower | keystone_modifier | ogryn_leadbelcher_cooldown_reduction |
 | Pained Outburst | keystone_modifier | ogryn_carapace_armor_trigger_on_zero_stacks |
-| Strongest | keystone_modifier | ogryn_carapace_armor_add_stack_on_push |
-| Toughest | keystone_modifier | ogryn_carapace_armor_more_toughness |
+| Strongest! | keystone_modifier | ogryn_carapace_armor_add_stack_on_push |
+| Toughest! | keystone_modifier | ogryn_carapace_armor_more_toughness |
 | Unstoppable | keystone_modifier | ogryn_heavy_hitter_max_stacks_improves_toughness |
-| base_armor_pen_node_buff_low_1 | stat | base_armor_pen_node_buff_low_1 |
-| base_melee_damage_node_buff_medium_2 | stat | base_melee_damage_node_buff_medium_2 |
-| base_ranged_damage_node_buff_medium_1 | stat | base_ranged_damage_node_buff_medium_1 |
-| base_reload_speed_node_buff_low_1 | stat | base_reload_speed_node_buff_low_1 |
-| base_toughness_damage_reduction_node_buff_low_5 | stat | base_toughness_damage_reduction_node_buff_low_5 |
 | base_toughness_damage_reduction_node_buff_medium_1 | stat | base_toughness_damage_reduction_node_buff_medium_1 |
-| base_toughness_node_buff_low_2 | stat | base_toughness_node_buff_low_2 |
-| base_toughness_node_buff_medium_1 | stat | base_toughness_node_buff_medium_1 |
-| base_toughness_node_buff_medium_2 | stat | base_toughness_node_buff_medium_2 |
 | Big Friendly Rock | tactical | ogryn_grenade_friend_rock |
-| Bombs Away | tactical | ogryn_box_explodes |
+| Bombs Away! | tactical | ogryn_box_explodes |
 | Frag Bomb | tactical | ogryn_grenade_frag |
-| Bigger Box of Hurt 2 | tactical_modifier | ogryn_big_box_of_hurt_more_bombs |
-| That One Didnt Count 2 | tactical_modifier | ogryn_replenish_rock_on_miss |
+| Bigger Box of Hurt | tactical_modifier | ogryn_big_box_of_hurt_more_bombs |
+| That One Didn't Count | tactical_modifier | ogryn_replenish_rock_on_miss |
 
 ### Arbites
 
 | In-game name | Tree type | Talent key |
 | --- | --- | --- |
 | Break the Line | ability | adamant_charge |
-| Castigators Stance | ability | adamant_stance |
-| Nuncio Aquila | ability | adamant_area_buff_drone_improved |
+| Castigator's Stance | ability | adamant_stance |
+| Nuncio-Aquila | ability | adamant_area_buff_drone_improved |
 | Blessed Armament | ability_modifier | adamant_stance_ranged_kills_transfer_ammo |
 | Bloodlust | ability_modifier | adamant_stance_dog_bloodlust |
-| Commendation From Condemnation | ability_modifier | adamant_charge_toughness |
+| Commendation from Condemnation | ability_modifier | adamant_charge_toughness |
 | Engage | ability_modifier | adamant_charge_longer_distance |
 | Fear of Justice | ability_modifier | adamant_drone_debuff_talent |
 | Inspiring Recitation | ability_modifier | adamant_drone_buff_talent |
@@ -538,8 +530,8 @@ Use these in `loadout.slot_primary` and `loadout.slot_secondary`.
 | Arbitrator Armour | default | adamant_armor |
 | Canine Morale | default | adamant_pinning_dog_kills_buff_allies |
 | Concussive | default | adamant_melee_weakspot_hits_count_as_stagger |
-| Cower Miscreants | default | adamant_damage_vs_suppressed |
-| Drive Them Back | default | adamant_cleave_after_push |
+| Cower, Miscreants! | default | adamant_damage_vs_suppressed |
+| Drive them Back | default | adamant_cleave_after_push |
 | Final Warning | default | adamant_ranged_damage_on_melee_stagger |
 | Force of Will | default | adamant_staggers_replenish_toughness |
 | Hammer of Judgement | default | adamant_multiple_hits_attack_speed |
@@ -547,7 +539,7 @@ Use these in `loadout.slot_primary` and `loadout.slot_secondary`.
 | Imposing Force | default | adamant_damage_reduction_after_elite_kill |
 | Judicious Efficiency | default | adamant_elite_special_kills_reload_speed |
 | Justified Measures | default | adamant_stacking_damage |
-| Man and Cyber Mastiff | default | adamant_toughness_regen_near_companion |
+| Man and Cyber-Mastiff | default | adamant_toughness_regen_near_companion |
 | March | default | adamant_movement_speed_on_block |
 | Monstrosity Hunter | default | adamant_monster_hunter |
 | No Escape | default | adamant_elite_special_kills_offensive_boost |
@@ -555,7 +547,7 @@ Use these in `loadout.slot_primary` and `loadout.slot_secondary`.
 | Priority Endowment | default | adamant_clip_size |
 | Prosecution Blow | default | adamant_crits_rend |
 | Rapid Movement | default | adamant_sprinting_sliding |
-| Razor Jaw Augment | default | adamant_dog_pounces_bleed_nearby |
+| Razor-Jaw Augment | default | adamant_dog_pounces_bleed_nearby |
 | Rebreather | default | adamant_rebreather |
 | Retaliatory Force | default | adamant_perfect_block_damage_boost |
 | Serrated Maw | default | adamant_dog_applies_brittleness |
@@ -569,7 +561,7 @@ Use these in `loadout.slot_primary` and `loadout.slot_secondary`.
 | Target Priority | default | adamant_increased_damage_to_high_health |
 | Target Selection | default | adamant_pinning_dog_elite_damage |
 | Target the Weak | default | adamant_staggering_enemies_take_more_damage |
-| The Emperors Fist | default | adamant_first_melee_hit_increased_damage |
+| The Emperor's Fist | default | adamant_first_melee_hit_increased_damage |
 | True Grit | default | adamant_limit_dmg_taken_from_hits |
 | Up Close | default | adamant_close_kills_restore_toughness |
 | Voltaic Mandibles Augment | default | adamant_dog_attacks_electrocute |
@@ -579,7 +571,7 @@ Use these in `loadout.slot_primary` and `loadout.slot_secondary`.
 | Zealous Dedication | default | adamant_crit_chance_on_kill |
 | Execution Order | keystone | adamant_execution_order |
 | Forceful | keystone | adamant_forceful |
-| Go Get Em | keystone | adamant_companion_focus_ranged |
+| Go Get 'Em! | keystone | adamant_companion_focus_ranged |
 | Lone Wolf | keystone | adamant_disable_companion |
 | Terminus Warrant | keystone | adamant_terminus_warrant |
 | Unleashed Brutality | keystone | adamant_companion_focus_elite |
@@ -591,11 +583,11 @@ Use these in `loadout.slot_primary` and `loadout.slot_secondary`.
 | Malocator | keystone_modifier | adamant_execution_order_cdr |
 | No Lenience | keystone_modifier | adamant_execution_order_rending |
 | Not Far Behind | keystone_modifier | adamant_pinning_dog_bonus_moving_towards |
-| Obstinate 2 | keystone_modifier | adamant_terminus_warrant_cdr |
+| Obstinate | keystone_modifier | adamant_terminus_warrant_cdr |
 | Targets Acquired | keystone_modifier | adamant_forceful_offensive |
-| Terminal Decree 2 | keystone_modifier | adamant_terminus_warrant_support |
+| Terminal Decree | keystone_modifier | adamant_terminus_warrant_support |
 | Will of the Lex | keystone_modifier | adamant_forceful_toughness_regen_per_stack |
-| Writ of Judgement 2 | keystone_modifier | adamant_terminus_warrant_improved_combined |
+| Writ of Judgement | keystone_modifier | adamant_terminus_warrant_improved_combined |
 | base_cleave_node_buff_medium_1 | stat | base_cleave_node_buff_medium_1 |
 | base_impact_node_buff_medium_1 | stat | base_impact_node_buff_medium_1 |
 | base_melee_damage_node_buff_medium_1 | stat | base_melee_damage_node_buff_medium_1 |
@@ -604,10 +596,6 @@ Use these in `loadout.slot_primary` and `loadout.slot_secondary`.
 | Arbites Grenade | tactical | adamant_grenade_improved |
 | Remote Detonation | tactical | adamant_whistle |
 | Voltaic Shock Mine | tactical | adamant_shock_mine |
-| Dispense Justice | talent_modifier | adamant_terminus_warrant_ranged |
-| Obstinate | talent_modifier | adamant_terminus_warrant_upgrade |
-| Terminal Decree | talent_modifier | adamant_terminus_warrant_melee |
-| Writ of Judgement | talent_modifier | adamant_terminus_warrant_improved |
 
 ## Weapon perk paths
 
@@ -661,11 +649,14 @@ Blessing names are display-name families. The override path is weapon-family-spe
 | Allow Flanking And Increased Damage When Flanking | ranged | dual_autopistols_p1 | weapon_trait_bespoke_dual_autopistols_p1_allow_flanking_and_increased_damage_when_flanking | content/items/traits/bespoke_dual_autopistols_p1/allow_flanking_and_increased_damage_when_flanking |
 | Allow Flanking And Increased Damage When Flanking | ranged | dual_stubpistols_p1 | weapon_trait_bespoke_dual_stubpistols_p1_allow_flanking_and_increased_damage_when_flanking | content/items/traits/bespoke_dual_stubpistols_p1/allow_flanking_and_increased_damage_when_flanking |
 | Allow Flanking And Increased Damage When Flanking | ranged | laspistol_p1 | weapon_trait_bespoke_laspistol_p1_allow_flanking_and_increased_damage_when_flanking | content/items/traits/bespoke_laspistol_p1/allow_flanking_and_increased_damage_when_flanking |
+| Ammo From Reserve On Crit | ranged | arc_rifle_p1 | weapon_trait_bespoke_arc_rifle_p1_ammo_from_reserve_on_crit | content/items/traits/bespoke_arc_rifle_p1/ammo_refill_from_reserve_on_crit |
 | Ammo From Reserve On Crit | ranged | flamer_p1 | weapon_trait_bespoke_flamer_p1_ammo_from_reserve_on_crit | content/items/traits/bespoke_flamer_p1/ammo_spent_from_reserve_on_crit |
 | Ammo From Reserve On Crit | ranged | ogryn_heavystubber_p1 | weapon_trait_bespoke_ogryn_heavystubber_p1_ammo_from_reserve_on_crit | content/items/traits/bespoke_ogryn_heavystubber_p1/ammo_refill_from_reserve_on_crit |
+| Arc Has Killing Blow Chance | melee | powermaul_p3 | weapon_trait_bespoke_powermaul_p3_arc_has_killing_blow_chance | content/items/traits/bespoke_powermaul_p3/arc_has_killing_blow_chance |
 | Attack Speed On Perfect Block | melee | powermaul_shield_p1 | weapon_trait_bespoke_powermaul_shield_p1_attack_speed_on_perfect_block | content/items/traits/bespoke_powermaul_shield_p1/attack_speed_on_perfect_block |
 | Attack Speed On Perfect Block | melee | powersword_2h_p1 | weapon_trait_bespoke_powersword_2h_p1_attack_speed_on_perfect_block | content/items/traits/bespoke_powersword_2h_p1/attack_speed_on_perfect_block |
 | Attack Speed On Perfect Block | melee | powersword_p2 | weapon_trait_bespoke_powersword_p2_attack_speed_on_perfect_block | content/items/traits/bespoke_powersword_p2/attack_speed_on_perfect_block |
+| Blaze Away | ranged | arc_rifle_p1 | weapon_trait_bespoke_arc_rifle_p1_power_bonus_on_continuous_fire | content/items/traits/bespoke_arc_rifle_p1/power_bonus_on_continuous_fire |
 | Blaze Away | ranged | autopistol_p1 | weapon_trait_bespoke_autopistol_p1_power_bonus_on_continuous_fire | content/items/traits/bespoke_autopistol_p1/power_bonus_on_continuous_fire |
 | Blaze Away | ranged | dual_autopistols_p1 | weapon_trait_bespoke_dual_autopistols_p1_power_bonus_on_continuous_fire | content/items/traits/bespoke_dual_autopistols_p1/power_bonus_on_continuous_fire |
 | Blaze Away | ranged | flamer_p1 | weapon_trait_bespoke_flamer_p1_power_bonus_on_continuous_fire | content/items/traits/bespoke_flamer_p1/power_bonus_on_continuous_fire |
@@ -675,7 +666,8 @@ Blessing names are display-name families. The override path is weapon-family-spe
 | Blaze Away | ranged | ogryn_heavystubber_p2 | weapon_trait_bespoke_ogryn_heavystubber_p2_power_bonus_on_continuous_fire | content/items/traits/bespoke_ogryn_heavystubber_p2/power_bonus_on_continuous_fire |
 | Blaze Away | ranged | ogryn_rippergun_p1 | weapon_trait_bespoke_ogryn_rippergun_p1_power_bonus_on_continuous_fire | content/items/traits/bespoke_rippergun_p1/power_bonus_on_continuous_fire |
 | Blaze Away | ranged | ogryn_thumper_p1 | weapon_trait_bespoke_ogryn_thumper_p1_power_bonus_on_continuous_fire | content/items/traits/bespoke_thumper_p1/power_bonus_on_continuous_fire |
-| Blaze Away | melee | ogryn_thumper_p2 | weapon_trait_bespoke_ogryn_thumper_p2_power_bonus_on_continuous_fire | content/items/traits/bespoke_thumper_p2/power_bonus_on_continuous_fire |
+| Blaze Away | ranged | ogryn_thumper_p2 | weapon_trait_bespoke_ogryn_thumper_p2_power_bonus_on_continuous_fire | content/items/traits/bespoke_thumper_p2/power_bonus_on_continuous_fire |
+| Blaze Away | ranged | ogryn_thumper_p3 | weapon_trait_bespoke_ogryn_thumper_p3_power_bonus_on_continuous_fire | content/items/traits/bespoke_thumper_p3/power_bonus_on_continuous_fire |
 | Blaze Away | ranged | plasmagun | weapon_trait_bespoke_plasmagun_p1_power_bonus_on_continuous_fire | content/items/traits/bespoke_plasmagun_p1/power_bonus_on_continuous_fire |
 | Blazing Spirit |  | forcesword_2h | weapon_trait_bespoke_forcesword_2h_p1_warp_burninating_on_crit | content/items/traits/bespoke_forcesword_2h_p1/warp_burninating_on_crit |
 | Blazing Spirit | melee | forcesword_p1 | weapon_trait_bespoke_forcesword_p1_warp_burninating_on_crit | content/items/traits/bespoke_forcesword_p1/warp_burninating_on_crit |
@@ -687,6 +679,7 @@ Blessing names are display-name families. The override path is weapon-family-spe
 | Bleed On Crit | ranged | ogryn_rippergun_p1 | weapon_trait_bespoke_ogryn_rippergun_p1_bleed_on_crit | content/items/traits/bespoke_rippergun_p1/bleed_on_crit |
 | Bleed On Crit | ranged | shotgun_p1 | weapon_trait_bespoke_shotgun_p1_bleed_on_crit | content/items/traits/bespoke_shotgun_p1/bleed_on_crit |
 | Bleed On Crit | ranged | shotgun_p2 | weapon_trait_bespoke_shotgun_p2_bleed_on_crit | content/items/traits/bespoke_shotgun_p2/bleed_on_crit |
+| Bleed On Crit | ranged | shotgun_p3 | weapon_trait_bespoke_shotgun_p3_bleed_on_crit | content/items/traits/bespoke_shotgun_p3/bleed_on_crit |
 | Bleed On Non Weakspot Hit | melee | combatknife_p1 | weapon_trait_bespoke_combatknife_p1_bleed_on_non_weakspot_hit | content/items/traits/bespoke_combatknife_p1/bleed_on_non_weakspot_hit |
 | Bleed On Non Weakspot Hit | melee | dual_shivs_p1 | weapon_trait_bespoke_dual_shivs_p1_bleed_on_non_weakspot_hit | content/items/traits/bespoke_dual_shivs_p1/bleed_on_non_weakspot_hit |
 | Bleed On Ranged | ranged | bolter_p1 | weapon_trait_bespoke_bolter_p1_bleed_on_ranged | content/items/traits/bespoke_bolter_p1/bleed_on_ranged_hit |
@@ -697,11 +690,13 @@ Blessing names are display-name families. The override path is weapon-family-spe
 | Block Grants Power Bonus | melee | powermaul_shield_p1 | weapon_trait_bespoke_powermaul_shield_p1_block_grants_power_bonus | content/items/traits/bespoke_powermaul_shield_p1/block_grants_power_bonus |
 | Block Has Chance To Stun | melee | powermaul_p1 | weapon_trait_bespoke_powermaul_p1_block_has_chance_to_stun | content/items/traits/bespoke_powermaul_p1/block_has_chance_to_stun |
 | Block Has Chance To Stun | melee | powermaul_p2 | weapon_trait_bespoke_powermaul_p2_block_has_chance_to_stun | content/items/traits/bespoke_powermaul_p2/block_has_chance_to_stun |
+| Block Has Chance To Stun | melee | powermaul_p3 | weapon_trait_bespoke_powermaul_p3_block_has_chance_to_stun | content/items/traits/bespoke_powermaul_p3/block_has_chance_to_stun |
 | Block Has Chance To Stun | melee | powermaul_shield_p1 | weapon_trait_bespoke_powermaul_shield_p1_block_has_chance_to_stun | content/items/traits/bespoke_powermaul_shield_p1/block_has_chance_to_stun |
 | Bloodthirsty | melee | chainaxe_p1 | weapon_trait_bespoke_chainaxe_p1_guaranteed_melee_crit_on_activated_kill | content/items/traits/bespoke_chainaxe_p1/guaranteed_melee_crit_on_activated_kill |
 | Bloodthirsty | melee | chainsword_2h | weapon_trait_bespoke_chainsword_2h_p1_guaranteed_melee_crit_on_activated_kill | content/items/traits/bespoke_chainsword_2h_p1/guaranteed_melee_crit_on_activated_kill |
 | Bloodthirsty | melee | chainsword_p1 | weapon_trait_bespoke_chainsword_p1_guaranteed_melee_crit_on_activated_kill | content/items/traits/bespoke_chainsword_p1/guaranteed_melee_crit_on_activated_kill |
 | Bloodthirsty | melee | forcesword_p1 | weapon_trait_bespoke_forcesword_p1_guaranteed_melee_crit_on_activated_kill | content/items/traits/bespoke_forcesword_p1/guaranteed_melee_crit_on_activated_kill |
+| Bloodthirsty | melee | powersword_p3 | weapon_trait_bespoke_powersword_p3_guaranteed_melee_crit_on_activated_kill | content/items/traits/bespoke_powersword_p3/guaranteed_melee_crit_on_activated_kill |
 | Brutal Momentum | melee | combataxe_p1 | weapon_trait_bespoke_combataxe_p1_infinite_melee_cleave_on_weakspot_kill | content/items/traits/bespoke_combataxe_p1/infinite_melee_cleave_on_weakspot_kill |
 | Brutal Momentum | melee | combataxe_p2 | weapon_trait_bespoke_combataxe_p2_infinite_melee_cleave_on_weakspot_kill | content/items/traits/bespoke_combataxe_p2/infinite_melee_cleave_on_weakspot_kill |
 | Brutal Momentum | melee | combatsword_p2 | weapon_trait_bespoke_combatsword_p2_infinite_melee_cleave_on_weakspot_kill | content/items/traits/bespoke_combatsword_p2/infinite_melee_cleave_on_weakspot_kill |
@@ -714,6 +709,7 @@ Blessing names are display-name families. The override path is weapon-family-spe
 | Burninating On Crit | ranged | lasgun_p3 | weapon_trait_bespoke_lasgun_p3_burninating_on_crit | content/items/traits/bespoke_lasgun_p3/burninating_on_crit |
 | Burninating On Crit | ranged | laspistol_p1 | weapon_trait_bespoke_laspistol_p1_burninating_on_crit | content/items/traits/bespoke_laspistol_p1/burninating_on_crit |
 | Burninating On Crit | ranged | ogryn_heavystubber_p2 | weapon_trait_bespoke_ogryn_heavystubber_p2_burninating_on_crit | content/items/traits/bespoke_ogryn_heavystubber_p2/burninating_on_crit |
+| Burninating On Crit | ranged | phosphor_pistol_p1 | weapon_trait_bespoke_phosphor_pistol_p1_burninating_on_crit | content/items/traits/bespoke_phosphor_pistol_p1/burninating_on_crit |
 | Chained Hits Increases Melee Cleave | melee | chainsword_2h_p1 | weapon_trait_bespoke_chainsword_2h_p1_chained_hits_increases_melee_cleave | content/items/traits/bespoke_chainsword_2h_p1/chained_hits_increases_cleave |
 | Chained Hits Increases Melee Cleave | melee | chainsword_p1 | weapon_trait_bespoke_chainsword_p1_chained_hits_increases_melee_cleave | content/items/traits/bespoke_chainsword_p1/chained_hits_increases_cleave |
 | Chained Hits Increases Melee Cleave | melee | combatsword_p1 | weapon_trait_bespoke_combatsword_p1_chained_hits_increases_melee_cleave | content/items/traits/bespoke_combatsword_p1/chained_hits_increases_cleave |
@@ -731,14 +727,17 @@ Blessing names are display-name families. The override path is weapon-family-spe
 | Chained Weakspot Hits Increases Power | melee | combatknife_p1 | weapon_trait_bespoke_combatknife_p1_chained_weakspot_hits_increases_power | content/items/traits/bespoke_combatknife_p1/chained_weakspot_hits_increases_power |
 | Chained Weakspot Hits Increases Power | melee | dual_shivs_p1 | weapon_trait_bespoke_dual_shivs_p1_chained_weakspot_hits_increases_power | content/items/traits/bespoke_dual_shivs_p1/chained_weakspot_hits_increases_power |
 | Chained Weakspot Hits Increases Power | melee | forcesword_p1 | weapon_trait_bespoke_forcesword_p1_chained_weakspot_hits_increases_power | content/items/traits/bespoke_forcesword_p1/chained_weakspot_hits_increases_power |
+| Chained Weakspot Hits Increases Power | ranged | galvanic_rifle_p1 | weapon_trait_bespoke_galvanic_rifle_p1_chained_weakspot_hits_increases_power | content/items/traits/bespoke_galvanic_rifle_p1/power_bonus_on_chained_weakspot_hits |
 | Chained Weakspot Hits Increases Power | ranged | stubrevolver_p1 | weapon_trait_bespoke_stubrevolver_p1_chained_weakspot_hits_increases_power | content/items/traits/bespoke_stubrevolver_p1/power_bonus_on_chained_weakspot_hits |
 | Chance To Explode Elites On Kill | ranged | flamer_p1 | weapon_trait_bespoke_flamer_p1_chance_to_explode_elites_on_kill | content/items/traits/bespoke_flamer_p1/chance_to_explode_elites_on_kill |
 | Chance To Explode Elites On Kill | ranged | forcestaff_p2 | weapon_trait_bespoke_forcestaff_p2_chance_to_explode_elites_on_kill | content/items/traits/bespoke_forcestaff_p2/chance_to_explode_elites_on_kill |
+| Chance To Explode Elites On Kill | ranged | phosphor_pistol_p1 | weapon_trait_bespoke_phosphor_pistol_p1_chance_to_explode_elites_on_kill | content/items/traits/bespoke_phosphor_pistol_p1/chance_to_explode_elites_on_kill |
 | Charge Level Increases Critical Strike Chance | ranged | plasmagun_p1 | weapon_trait_bespoke_plasmagun_p1_charge_level_increases_critical_strike_chance | content/items/traits/bespoke_plasmagun_p1/crit_chance_bonus_based_on_charge_time |
+| Cleave On Crit | ranged | galvanic_rifle_p1 | weapon_trait_bespoke_galvanic_rifle_p1_cleave_on_crit | content/items/traits/bespoke_galvanic_rifle_p1/cleave_on_crit |
+| Cleave On Crit | ranged | phosphor_pistol_p1 | weapon_trait_bespoke_phosphor_pistol_p1_cleave_on_crit | content/items/traits/bespoke_phosphor_pistol_p1/cleave_on_crit |
 | Cleave On Crit | ranged | shotgun_p1 | weapon_trait_bespoke_shotgun_p1_cleave_on_crit | content/items/traits/bespoke_shotgun_p1/cleave_on_crit |
 | Cleave On Crit | ranged | shotgun_p2 | weapon_trait_bespoke_shotgun_p2_cleave_on_crit | content/items/traits/bespoke_shotgun_p2/cleave_on_crit |
 | Cleave On Crit | ranged | shotpistol_shield_p1 | weapon_trait_bespoke_shotpistol_shield_p1_cleave_on_crit | content/items/traits/bespoke_shotpistol_shield_p1/cleave_on_crit |
-| Close Explosion | ranged | boltpistol_p1 | weapon_trait_bespoke_boltpistol_p1_close_explosion | content/items/traits/bespoke_boltpistol_p1/close_explosion |
 | Confident Strike | melee | ogryn_club_p1 | weapon_trait_bespoke_ogryn_club_p1_toughness_recovery_on_chained_attacks | content/items/traits/bespoke_ogryn_club_p1/toughness_recovery_on_chained_attacks |
 | Confident Strike | melee | ogryn_club_p2 | weapon_trait_bespoke_ogryn_club_p2_toughness_recovery_on_chained_attacks | content/items/traits/bespoke_ogryn_club_p2/toughness_recovery_on_chained_attacks |
 | Confident Strike | melee | ogryn_combatblade_p1 | weapon_trait_bespoke_ogryn_combatblade_p1_toughness_recovery_on_chained_attacks | content/items/traits/bespoke_ogryn_combatblade_p1/toughness_recovery_on_chained_attacks |
@@ -746,10 +745,13 @@ Blessing names are display-name families. The override path is weapon-family-spe
 | Confident Strike | melee | ogryn_powermaul_p1 | weapon_trait_bespoke_ogryn_powermaul_p1_toughness_recovery_on_chained_attacks | content/items/traits/bespoke_ogryn_powermaul_p1/toughness_recovery_on_chained_attacks |
 | Confident Strike | melee | ogryn_powermaul_slabshield | weapon_trait_bespoke_ogryn_powermaul_slabshield_p1_toughness_recovery_on_chained_attacks | content/items/traits/bespoke_ogryn_slabshield_p1/toughness_recovery_on_chained_attacks |
 | Confident Strike | melee | powermaul_p2 | weapon_trait_bespoke_powermaul_p2_toughness_recovery_on_chained_attacks | content/items/traits/bespoke_powermaul_p2/toughness_recovery_on_chained_attacks |
+| Confident Strike | melee | powermaul_p3 | weapon_trait_bespoke_powermaul_p3_toughness_recovery_on_chained_attacks | content/items/traits/bespoke_powermaul_p3/toughness_recovery_on_chained_attacks |
 | Confident Strike | melee | powermaul_shield_p1 | weapon_trait_bespoke_powermaul_shield_p1_toughness_recovery_on_chained_attacks | content/items/traits/bespoke_powermaul_shield_p1/toughness_recovery_on_chained_attacks |
+| Consecutive Hits Increases Close Damage | ranged | arc_rifle_p1 | weapon_trait_bespoke_arc_rifle_p1_consecutive_hits_increases_close_damage | content/items/traits/bespoke_arc_rifle_p1/consecutive_hits_increases_close_damage |
 | Consecutive Hits Increases Close Damage | ranged | autogun_p1 | weapon_trait_bespoke_autogun_p1_consecutive_hits_increases_close_damage | content/items/traits/bespoke_autogun_p1/consecutive_hits_increases_close_damage |
 | Consecutive Hits Increases Close Damage | ranged | lasgun_p3 | weapon_trait_bespoke_lasgun_p3_consecutive_hits_increases_close_damage | content/items/traits/bespoke_lasgun_p3/consecutive_hits_increases_close_damage |
 | Consecutive Hits Increases Close Damage | ranged | laspistol_p1 | weapon_trait_bespoke_laspistol_p1_consecutive_hits_increases_close_damage | content/items/traits/bespoke_laspistol_p1/consecutive_hits_increases_close_damage |
+| Consecutive Hits Increases Ranged Power | ranged | arc_rifle_p1 | weapon_trait_bespoke_arc_rifle_p1_consecutive_hits_increases_ranged_power | content/items/traits/bespoke_arc_rifle_p1/power_bonus_on_chained_hits_on_single_target |
 | Consecutive Hits Increases Ranged Power | ranged | ogryn_heavystubber_p1 | weapon_trait_bespoke_ogryn_heavystubber_p1_consecutive_hits_increases_ranged_power | content/items/traits/bespoke_ogryn_heavystubber_p1/power_bonus_on_chained_hits_on_single_target |
 | Consecutive Hits Increases Ranged Power | ranged | ogryn_heavystubber_p2 | weapon_trait_bespoke_ogryn_heavystubber_p2_consecutive_hits_increases_ranged_power | content/items/traits/bespoke_ogryn_heavystubber_p2/power_bonus_on_chained_hits_on_single_target |
 | Consecutive Hits Increases Stagger | melee | combataxe_p3 | weapon_trait_bespoke_combataxe_p3_consecutive_hits_increases_stagger | content/items/traits/bespoke_combataxe_p3/consecutive_hits_increases_stagger |
@@ -764,6 +766,7 @@ Blessing names are display-name families. The override path is weapon-family-spe
 | Count As Dodge Vs Ranged On Close Kill | ranged | shotgun_p1 | weapon_trait_bespoke_shotgun_p1_count_as_dodge_vs_ranged_on_close_kill | content/items/traits/bespoke_shotgun_p1/count_as_dodge_vs_ranged_on_close_kill |
 | Count As Dodge Vs Ranged On Close Kill | ranged | shotgun_p2 | weapon_trait_bespoke_shotgun_p2_count_as_dodge_vs_ranged_on_close_kill | content/items/traits/bespoke_shotgun_p2/count_as_dodge_vs_ranged_on_close_kill |
 | Count As Dodge Vs Ranged On Weakspot | ranged | autogun_p3 | weapon_trait_bespoke_autogun_p3_count_as_dodge_vs_ranged_on_weakspot | content/items/traits/bespoke_autogun_p3/count_as_dodge_vs_ranged_on_weakspot |
+| Count As Dodge Vs Ranged On Weakspot | ranged | galvanic_rifle_p1 | weapon_trait_bespoke_galvanic_rifle_p1_count_as_dodge_vs_ranged_on_weakspot | content/items/traits/bespoke_galvanic_rifle_p1/count_as_dodge_vs_ranged_on_weakspot |
 | Count As Dodge Vs Ranged On Weakspot | ranged | lasgun_p1 | weapon_trait_bespoke_lasgun_p1_count_as_dodge_vs_ranged_on_weakspot | content/items/traits/bespoke_lasgun_p1/count_as_dodge_vs_ranged_on_weakspot |
 | Count As Dodge Vs Ranged On Weakspot | ranged | laspistol_p1 | weapon_trait_bespoke_laspistol_p1_count_as_dodge_vs_ranged_on_weakspot | content/items/traits/bespoke_laspistol_p1/count_as_dodge_vs_ranged_on_weakspot |
 | Count As Dodge Vs Ranged On Weakspot | ranged | needlepistol_p1 | weapon_trait_bespoke_needlepistol_p1_count_as_dodge_vs_ranged_on_weakspot | content/items/traits/bespoke_needlepistol_p1/count_as_dodge_vs_ranged_on_weakspot |
@@ -771,6 +774,7 @@ Blessing names are display-name families. The override path is weapon-family-spe
 | Cranial Grounding |  | powersword_p2 | weapon_trait_bespoke_powersword_p2_chained_weakspot_hits_increase_finesse_and_reduce_overheat | content/items/traits/bespoke_powersword_p2/chained_weakspot_hits_increase_finesse_and_reduce_overheat |
 | Crit Chance Based On Ammo Left | ranged | autogun_p3 | weapon_trait_bespoke_autogun_p3_crit_chance_based_on_ammo_left | content/items/traits/bespoke_autogun_p3/crit_chance_based_on_ammo_left |
 | Crit Chance Based On Ammo Left | ranged | dual_stubpistols_p1 | weapon_trait_bespoke_dual_stubpistols_p1_crit_chance_based_on_ammo_left | content/items/traits/bespoke_dual_stubpistols_p1/crit_chance_based_on_ammo_left |
+| Crit Chance Based On Ammo Left | ranged | phosphor_pistol_p1 | weapon_trait_bespoke_phosphor_pistol_p1_crit_chance_based_on_ammo_left | content/items/traits/bespoke_phosphor_pistol_p1/crit_chance_based_on_ammo_left |
 | Crit Chance Based On Ammo Left | ranged | stubrevolver_p1 | weapon_trait_bespoke_stubrevolver_p1_crit_chance_based_on_ammo_left | content/items/traits/bespoke_stubrevolver_p1/crit_chance_based_on_ammo_left |
 | Crit Chance Bonus On Melee Kills | ranged | boltpistol_p1 | weapon_trait_bespoke_boltpistol_p1_crit_chance_bonus_on_melee_kills | content/items/traits/bespoke_boltpistol_p1/crit_chance_bonus_on_melee_kills |
 | Crit Chance Bonus On Melee Kills | ranged | needlepistol_p1 | weapon_trait_bespoke_needlepistol_p1_crit_chance_bonus_on_melee_kills | content/items/traits/bespoke_needlepistol_p1/crit_chance_bonus_on_melee_kills |
@@ -778,16 +782,23 @@ Blessing names are display-name families. The override path is weapon-family-spe
 | Crit Chance Bonus On Melee Kills | ranged | stubrevolver_p1 | weapon_trait_bespoke_stubrevolver_p1_crit_chance_bonus_on_melee_kills | content/items/traits/bespoke_stubrevolver_p1/crit_chance_bonus_on_melee_kills |
 | Crit Chance On Hitting Multiple With One Shot | ranged | shotgun_p1 | weapon_trait_bespoke_shotgun_p1_crit_chance_on_hitting_multiple_with_one_shot | content/items/traits/bespoke_shotgun_p1/crit_chance_on_hitting_multiple_with_one_shot |
 | Crit Chance On Hitting Multiple With One Shot | ranged | shotgun_p2 | weapon_trait_bespoke_shotgun_p2_crit_chance_on_hitting_multiple_with_one_shot | content/items/traits/bespoke_shotgun_p2/crit_chance_on_hitting_multiple_with_one_shot |
+| Crit Chance On Hitting Multiple With One Shot | ranged | shotgun_p3 | weapon_trait_bespoke_shotgun_p3_crit_chance_on_hitting_multiple_with_one_shot | content/items/traits/bespoke_shotgun_p3/crit_chance_on_hitting_multiple_with_one_shot |
 | Crit Chance On Hitting Multiple With One Shot | ranged | shotgun_p4 | weapon_trait_bespoke_shotgun_p4_crit_chance_on_hitting_multiple_with_one_shot | content/items/traits/bespoke_shotgun_p4/crit_chance_on_hitting_multiple_with_one_shot |
 | Crit Chance On Hitting Multiple With One Shot | ranged | shotpistol_shield_p1 | weapon_trait_bespoke_shotpistol_shield_p1_crit_chance_on_hitting_multiple_with_one_shot | content/items/traits/bespoke_shotpistol_shield_p1/crit_chance_on_hitting_multiple_with_one_shot |
 | Crit Chance On Push | melee | crowbar_p1 | weapon_trait_bespoke_crowbar_p1_crit_chance_on_push | content/items/traits/bespoke_crowbar_p1/crit_chance_on_push |
 | Crit Chance On Push | melee | ogryn_combatblade_p1 | weapon_trait_bespoke_ogryn_combatblade_p1_crit_chance_on_push | content/items/traits/bespoke_ogryn_combatblade_p1/crit_chance_on_push |
+| Deadly Accurate | ranged | autogun_p3 | weapon_trait_bespoke_autogun_p3_crit_weakspot_finesse | content/items/traits/bespoke_autogun_p3/crit_weakspot_finesse |
+| Deadly Accurate | ranged | boltpistol | weapon_trait_bespoke_boltpistol_p1_crit_weakspot_finesse | content/items/traits/bespoke_boltpistol_p1/crit_weakspot_finesse |
+| Deadly Accurate | ranged | galvanic_rifle_p1 | weapon_trait_bespoke_galvanic_rifle_p1_crit_weakspot_finesse | content/items/traits/bespoke_galvanic_rifle_p1/crit_weakspot_finesse |
+| Deadly Accurate | ranged | lasgun_p1 | weapon_trait_bespoke_lasgun_p1_crit_weakspot_finesse | content/items/traits/bespoke_lasgun_p1/crit_weakspot_finesse |
+| Deadly Accurate | ranged | ogryn_heavystubber_p2 | weapon_trait_bespoke_ogryn_heavystubber_p2_crit_weakspot_finesse | content/items/traits/bespoke_ogryn_heavystubber_p2/crit_weakspot_finesse |
 | Deathspitter | ranged | autogun_p1 | weapon_trait_bespoke_autogun_p1_increase_power_on_close_kill | content/items/traits/bespoke_autogun_p1/increase_power_on_close_kill |
 | Deathspitter | ranged | autogun_p2 | weapon_trait_bespoke_autogun_p2_increase_power_on_close_kill | content/items/traits/bespoke_autogun_p2/increase_power_on_close_kill |
 | Deathspitter | ranged | lasgun_p3 | weapon_trait_bespoke_lasgun_p3_increase_power_on_close_kill | content/items/traits/bespoke_lasgun_p3/increase_power_on_close_kill |
 | Deathspitter | ranged | ogryn_heavystubber_p1 | weapon_trait_bespoke_ogryn_heavystubber_p1_increase_power_on_close_kill | content/items/traits/bespoke_ogryn_heavystubber_p1/increase_power_on_close_kill |
 | Deathspitter | ranged | shotgun_p1 | weapon_trait_bespoke_shotgun_p1_increase_power_on_close_kill | content/items/traits/bespoke_shotgun_p1/increase_power_on_close_kill |
 | Deathspitter | ranged | shotgun_p2 | weapon_trait_bespoke_shotgun_p2_increase_power_on_close_kill | content/items/traits/bespoke_shotgun_p2/increase_power_on_close_kill |
+| Deathspitter | ranged | shotgun_p3 | weapon_trait_bespoke_shotgun_p3_increase_power_on_close_kill | content/items/traits/bespoke_shotgun_p3/increase_power_on_close_kill |
 | Decimator | melee | combataxe_p1 | weapon_trait_bespoke_combataxe_p1_chained_hits_increases_power | content/items/traits/bespoke_combataxe_p1/chained_hits_increases_power |
 | Decimator | melee | combataxe_p2 | weapon_trait_bespoke_combataxe_p2_chained_hits_increases_power | content/items/traits/bespoke_combataxe_p2/chained_hits_increases_power |
 | Decimator | melee | combataxe_p3 | weapon_trait_bespoke_combataxe_p3_chained_hits_increases_power | content/items/traits/bespoke_combataxe_p3/chained_hits_increases_power |
@@ -797,14 +808,20 @@ Blessing names are display-name families. The override path is weapon-family-spe
 | Double Shot On Crit | ranged | forcestaff_p1 | weapon_trait_bespoke_forcestaff_p1_double_shot_on_crit | content/items/traits/bespoke_forcestaff_p1/double_shot_on_crit |
 | Double Shot On Crit | ranged | forcestaff_p3 | weapon_trait_bespoke_forcestaff_p3_double_shot_on_crit | content/items/traits/bespoke_forcestaff_p3/double_shot_on_crit |
 | Double Shot On Crit | ranged | forcestaff_p4 | weapon_trait_bespoke_forcestaff_p4_double_shot_on_crit | content/items/traits/bespoke_forcestaff_p4/double_shot_on_crit |
+| Elite Kills Grants Stackable Melee Power | melee | powersword_p3 | weapon_trait_bespoke_powersword_p3_elite_kills_grants_stackable_melee_power | content/items/traits/bespoke_powersword_p3/elite_kills_grants_stackable_power |
+| Elite Kills Grants Stackable Melee Power | melee | transonic_sword_transonic_knife_p1 | weapon_trait_bespoke_transonic_sword_transonic_knife_p1_elite_kills_grants_stackable_melee_power | content/items/traits/bespoke_transonic_sword_transonic_knife_p1/elite_kills_grants_stackable_power |
 | Elite Kills Grants Stackable Power | melee | crowbar_p1 | weapon_trait_bespoke_crowbar_p1_elite_kills_grants_stackable_power | content/items/traits/bespoke_crowbar_p1/elite_kills_grants_stackable_power |
 | Elite Kills Grants Stackable Power | melee | forcesword_p1 | weapon_trait_bespoke_forcesword_p1_elite_kills_grants_stackable_power | content/items/traits/bespoke_forcesword_p1/elite_kills_grants_stackable_power |
 | Energy Leakage | melee | powersword_2h_p1 | weapon_trait_bespoke_powersword_2h_p1_slower_heat_buildup_on_perfect_block | content/items/traits/bespoke_powersword_2h_p1/slower_heat_buildup_on_perfect_block |
 | Energy Leakage | melee | powersword_p2 | weapon_trait_bespoke_powersword_p2_slower_heat_buildup_on_perfect_block | content/items/traits/bespoke_powersword_p2/slower_heat_buildup_on_perfect_block |
+| Enhanced Arc Jumps Angle | ranged | arc_rifle_p1 | weapon_trait_bespoke_arc_rifle_p1_enhanced_arc_jumps_angle | content/items/traits/bespoke_arc_rifle_p1/enhanced_arc_jumps_angle |
+| Enhanced Arc Jumps Angle | melee | powermaul_p3 | weapon_trait_bespoke_powermaul_p3_enhanced_arc_jumps_angle | content/items/traits/bespoke_powermaul_p3/enhanced_arc_jumps_angle |
 | Execution | ranged | boltpistol_p1 | weapon_trait_bespoke_boltpistol_p1_stagger_bonus_damage | content/items/traits/bespoke_boltpistol_p1/damage_vs_stagger |
+| Execution | melee | ogryn_hammer_2h_p1 | weapon_trait_bespoke_ogryn_hammer_2h_p1_stagger_bonus_damage | content/items/traits/bespoke_ogryn_hammer_2h_p1/damage_vs_stagger |
 | Execution | melee | powermaul_p2 | weapon_trait_bespoke_powermaul_p2_stagger_bonus_damage | content/items/traits/bespoke_powermaul_p2/damage_vs_stagger |
+| Execution | melee | powermaul_p3 | weapon_trait_bespoke_powermaul_p3_stagger_bonus_damage | content/items/traits/bespoke_powermaul_p3/damage_vs_stagger |
 | Execution | ranged | shotgun_p4 | weapon_trait_bespoke_shotgun_p4_stagger_bonus_damage | content/items/traits/bespoke_shotgun_p4/damage_vs_stagger |
-| Explosion Radius Bonus On Continuous Fire | melee | ogryn_thumper_p2 | weapon_trait_bespoke_ogryn_thumper_p2_explosion_radius_bonus_on_continuous_fire | content/items/traits/bespoke_thumper_p2/explosion_radius_bonus_on_continuous_fire |
+| Explosion Radius Bonus On Continuous Fire | ranged | ogryn_thumper_p2 | weapon_trait_bespoke_ogryn_thumper_p2_explosion_radius_bonus_on_continuous_fire | content/items/traits/bespoke_thumper_p2/explosion_radius_bonus_on_continuous_fire |
 | Extended Activation Duration On Chained Attacks | melee | powersword_p1 | weapon_trait_bespoke_powersword_p1_extended_activation_duration_on_chained_attacks | content/items/traits/bespoke_powersword_p1/extended_activation_duration_on_chained_attacks |
 | Faster Reload On Empty Clip | ranged | flamer_p1 | weapon_trait_bespoke_flamer_p1_faster_reload_on_empty_clip | content/items/traits/bespoke_flamer_p1/faster_reload_on_empty_clip |
 | Fire Frenzy | ranged | autogun_p1 | weapon_trait_bespoke_autogun_p1_increase_close_damage_on_close_kill | content/items/traits/bespoke_autogun_p1/increase_close_damage_on_close_kill |
@@ -813,15 +830,17 @@ Blessing names are display-name families. The override path is weapon-family-spe
 | Fire Frenzy | ranged | ogryn_rippergun_p1 | weapon_trait_bespoke_ogryn_rippergun_p1_increase_close_damage_on_close_kill | content/items/traits/bespoke_rippergun_p1/increase_close_damage_on_close_kill |
 | Fire Frenzy | ranged | shotgun_p1 | weapon_trait_bespoke_shotgun_p1_increase_close_damage_on_close_kill | content/items/traits/bespoke_shotgun_p1/increase_close_damage_on_close_kill |
 | First Shot Ammo Cost Reduction | ranged | lasgun_p1 | weapon_trait_bespoke_lasgun_p1_first_shot_ammo_cost_reduction | content/items/traits/bespoke_lasgun_p1/first_shot_ammo_cost_reduction |
+| Focused Cooling | ranged | plasmagun | weapon_trait_bespoke_plasmagun_p1_reduced_overheat_on_critical_strike | content/items/traits/bespoke_plasmagun_p1/reduced_overheat_on_critical_strike |
 | Followup Shots Ranged Weakspot Damage | ranged | autogun_p1 | weapon_trait_bespoke_autogun_p1_followup_shots_ranged_weakspot_damage | content/items/traits/bespoke_autogun_p1/followup_shots_ranged_weakspot_damage |
 | Followup Shots Ranged Weakspot Damage | ranged | lasgun_p3 | weapon_trait_bespoke_lasgun_p3_followup_shots_ranged_weakspot_damage | content/items/traits/bespoke_lasgun_p3/followup_shots_ranged_weakspot_damage |
 | Followup Shots Ranged Weakspot Damage | ranged | shotgun_p4 | weapon_trait_bespoke_shotgun_p4_followup_shots_ranged_weakspot_damage | content/items/traits/bespoke_shotgun_p4/followup_shots_ranged_weakspot_damage |
 | Full Bore | ranged | ogryn_thumper_p1 | weapon_trait_bespoke_ogryn_thumper_p1_power_bonus_on_hitting_single_enemy_with_all | content/items/traits/bespoke_thumper_p1/power_bonus_on_hitting_single_enemy_with_all |
 | Full Bore | ranged | shotgun_p1 | weapon_trait_bespoke_shotgun_p1_power_bonus_on_hitting_single_enemy_with_all | content/items/traits/bespoke_shotgun_p1/power_bonus_on_hitting_single_enemy_with_all |
 | Full Bore | ranged | shotgun_p2 | weapon_trait_bespoke_shotgun_p2_power_bonus_on_hitting_single_enemy_with_all | content/items/traits/bespoke_shotgun_p2/power_bonus_on_hitting_single_enemy_with_all |
+| Full Bore | ranged | shotgun_p3 | weapon_trait_bespoke_shotgun_p3_power_bonus_on_hitting_single_enemy_with_all | content/items/traits/bespoke_shotgun_p3/power_bonus_on_hitting_single_enemy_with_all |
 | Full Bore | ranged | shotgun_p4 | weapon_trait_bespoke_shotgun_p4_power_bonus_on_hitting_single_enemy_with_all | content/items/traits/bespoke_shotgun_p4/power_bonus_on_hitting_single_enemy_with_all |
 | Full Bore | ranged | shotpistol_shield | weapon_trait_bespoke_shotpistol_shield_p1_power_bonus_on_hitting_single_enemy_with_all | content/items/traits/bespoke_shotpistol_shield_p1/power_bonus_on_hitting_single_enemy_with_all |
-| Gets Hot | ranged | plasmagun | weapon_trait_bespoke_plasmagun_p1_reduced_overheat_on_critical_strike | content/items/traits/bespoke_plasmagun_p1/reduced_overheat_on_critical_strike |
+| Gets Hot | ranged | plasmagun | weapon_trait_bespoke_plasmagun_p1_crit_chance_scaled_on_heat | content/items/traits/bespoke_plasmagun_p1/crit_chance_scaled_on_heat |
 | Guaranteed Melee Crit After Crit Weakspot Kill | melee | combataxe_p2 | weapon_trait_bespoke_combataxe_p2_guaranteed_melee_crit_after_crit_weakspot_kill | content/items/traits/bespoke_combataxe_p2/guaranteed_melee_crit_after_crit_weakspot_kill |
 | Heatsink | melee | powersword_2h_p1 | weapon_trait_bespoke_powersword_2h_p1_reduce_fixed_overheat_amount_parent | content/items/traits/bespoke_powersword_2h_p1/reduce_fixed_overheat_amount |
 | Heatsink |  | powersword_p2 | weapon_trait_bespoke_powersword_p2_reduce_fixed_overheat_amount_parent | content/items/traits/bespoke_powersword_p2/reduce_fixed_overheat_amount |
@@ -833,6 +852,7 @@ Blessing names are display-name families. The override path is weapon-family-spe
 | High Voltage | melee | powermaul_shield | weapon_trait_bespoke_powermaul_shield_p1_damage_bonus_vs_electrocuted | content/items/traits/bespoke_powermaul_shield_p1/damage_bonus_vs_electrocuded |
 | High Voltage | ranged | shotgun_p4 | weapon_trait_bespoke_shotgun_p4_damage_bonus_vs_electrocuted | content/items/traits/bespoke_shotgun_p4/damage_bonus_vs_electrocuded |
 | High Voltage | ranged | shotpistol_shield_p1 | weapon_trait_bespoke_shotpistol_shield_p1_damage_bonus_vs_electrocuted | content/items/traits/bespoke_shotpistol_shield_p1/damage_bonus_vs_electrocuded |
+| Hot Shot | ranged | galvanic_rifle_p1 | weapon_trait_bespoke_galvanic_rifle_p1_target_hit_mass_reduction_on_weakspot_hits | content/items/traits/bespoke_galvanic_rifle_p1/cleave_on_weakspot_hits |
 | Hot Shot | ranged | lasgun_p2 | weapon_trait_bespoke_lasgun_p2_target_hit_mass_reduction_on_weakspot_hits | content/items/traits/bespoke_lasgun_p2/cleave_on_weakspot_hits |
 | Hot Shot | ranged | needlepistol_p1 | weapon_trait_bespoke_needlepistol_p1_target_hit_mass_reduction_on_weakspot_hits | content/items/traits/bespoke_needlepistol_p1/cleave_on_weakspot_hits |
 | Improved Sprint Dodge | ranged | autogun_p1 | weapon_trait_bespoke_autogun_p1_improved_sprint_dodge | content/items/traits/bespoke_autogun_p1/improved_sprint_dodge |
@@ -855,8 +875,10 @@ Blessing names are display-name families. The override path is weapon-family-spe
 | Increased Crit Chance On Staggered Weapon Special Hit | melee | combatknife_p1 | weapon_trait_bespoke_combatknife_p1_increased_crit_chance_on_staggered_weapon_special_hit | content/items/traits/bespoke_combatknife_p1/increased_crit_chance_on_staggered_weapon_special_hit |
 | Increased Crit Chance On Staggered Weapon Special Hit | melee | ogryn_club_p2 | weapon_trait_bespoke_ogryn_club_p2_increased_crit_chance_on_staggered_weapon_special_hit | content/items/traits/bespoke_ogryn_club_p2/increased_crit_chance_on_staggered_weapon_special_hit |
 | Increased Crit Chance On Weakspot Kill | melee | combatsword_p2 | weapon_trait_bespoke_combatsword_p2_increased_crit_chance_on_weakspot_kill | content/items/traits/bespoke_combatsword_p2/increased_crit_chance_on_weakspot_kill |
+| Increased Crit Chance On Weakspot Kill | melee | powersword_p3 | weapon_trait_bespoke_powersword_p3_increased_crit_chance_on_weakspot_kill | content/items/traits/bespoke_powersword_p3/increased_crit_chance_on_weakspot_kill |
 | Increased Crit Chance On Weapon Special Hit | melee | ogryn_club_p1 | weapon_trait_bespoke_ogryn_club_p1_increased_crit_chance_on_weapon_special_hit | content/items/traits/bespoke_ogryn_club_p1/increased_crit_chance_on_weapon_special_hit |
 | Increased Power On Weapon Special Follow Up Hits | melee | ogryn_combatblade_p1 | weapon_trait_bespoke_ogryn_combatblade_p1_increased_power_on_weapon_special_follow_up_hits | content/items/traits/bespoke_ogryn_combatblade_p1/increased_power_on_weapon_special_follow_up_hits |
+| Increased Power On Weapon Special Follow Up Hits | melee | transonic_sword_transonic_knife_p1 | weapon_trait_bespoke_transonic_sword_transonic_knife_p1_increased_power_on_weapon_special_follow_up_hits | content/items/traits/bespoke_transonic_sword_transonic_knife_p1/increased_power_on_weapon_special_follow_up_hits |
 | Increased Suppression On Continuous Fire | ranged | autogun_p2 | weapon_trait_bespoke_autogun_p2_increased_suppression_on_continuous_fire | content/items/traits/bespoke_autogun_p2/suppression_on_continuous_fire |
 | Increased Suppression On Continuous Fire | ranged | ogryn_heavystubber_p1 | weapon_trait_bespoke_ogryn_heavystubber_p1_increased_suppression_on_continuous_fire | content/items/traits/bespoke_ogryn_heavystubber_p1/suppression_on_continuous_fire |
 | Increased Weakspot Damage Against Bleeding | melee | combatknife_p1 | weapon_trait_bespoke_combatknife_p1_increased_weakspot_damage_against_bleeding | content/items/traits/bespoke_combatknife_p1/increased_weakspot_damage_against_bleeding |
@@ -864,11 +886,16 @@ Blessing names are display-name families. The override path is weapon-family-spe
 | Increased Weakspot Damage Against Toxin Status | melee | saw_p1 | weapon_trait_bespoke_saw_p1_increased_weakspot_damage_against_toxin_status | content/items/traits/bespoke_saw_p1/increased_weakspot_damage_against_toxin_status |
 | Increased Weakspot Damage On Push | melee | combataxe_p3 | weapon_trait_bespoke_combataxe_p3_increased_weakspot_damage_on_push | content/items/traits/bespoke_combataxe_p3/increased_weakspot_damage_on_push |
 | Increased Weakspot Damage On Push | melee | crowbar_p1 | weapon_trait_bespoke_crowbar_p1_increased_weakspot_damage_on_push | content/items/traits/bespoke_crowbar_p1/increased_weakspot_damage_on_push |
+| Increased Weakspot Damage On Push | melee | ogryn_hammer_2h_p1 | weapon_trait_bespoke_ogryn_hammer_2h_p1_increased_weakspot_damage_on_push | content/items/traits/bespoke_ogryn_hammer_2h_p1/increased_weakspot_damage_on_push |
 | Increased Zoom | ranged | lasgun_p1 | weapon_trait_bespoke_lasgun_p1_increased_zoom | content/items/traits/bespoke_lasgun_p1/increased_zoom |
+| Increases Power While Aiming | ranged | galvanic_rifle_p1 | weapon_trait_bespoke_galvanic_rifle_p1_increases_power_while_aiming | content/items/traits/bespoke_galvanic_rifle_p1/power_bonus_based_on_charge_time_ranged |
+| Increases Power While Aiming | ranged | phosphor_pistol_p1 | weapon_trait_bespoke_phosphor_pistol_p1_increases_power_while_aiming | content/items/traits/bespoke_phosphor_pistol_p1/power_bonus_based_on_charge_time_ranged |
 | Infinite Melee Cleave On Crit | melee | chainsword_p1 | weapon_trait_bespoke_chainsword_p1_infinite_melee_cleave_on_crit | content/items/traits/bespoke_chainsword_p1/infinite_melee_cleave_on_crit |
 | Infinite Melee Cleave On Crit | melee | combatsword_p1 | weapon_trait_bespoke_combatsword_p1_infinite_melee_cleave_on_crit | content/items/traits/bespoke_combatsword_p1/infinite_melee_cleave_on_crit |
 | Infinite Melee Cleave On Crit | melee | ogryn_combatblade_p1 | weapon_trait_bespoke_ogryn_combatblade_p1_infinite_melee_cleave_on_crit | content/items/traits/bespoke_ogryn_combatblade_p1/infinite_melee_cleave_on_crit |
 | Infinite Melee Cleave On Crit | melee | powersword_2h_p1 | weapon_trait_bespoke_powersword_2h_p1_infinite_melee_cleave_on_crit | content/items/traits/bespoke_powersword_2h_p1/infinite_melee_cleave_on_crit |
+| Infinite Melee Cleave On Crit | melee | powersword_p3 | weapon_trait_bespoke_powersword_p3_infinite_melee_cleave_on_crit | content/items/traits/bespoke_powersword_p3/infinite_melee_cleave_on_crit |
+| Inspiring Barrage | ranged | arc_rifle_p1 | weapon_trait_bespoke_arc_rifle_p1_toughness_on_continuous_fire | content/items/traits/bespoke_arc_rifle_p1/toughness_on_continuous_fire |
 | Inspiring Barrage | ranged | autogun_p2 | weapon_trait_bespoke_autogun_p2_toughness_on_continuous_fire | content/items/traits/bespoke_autogun_p2/toughness_on_continuous_fire |
 | Inspiring Barrage | ranged | autopistol_p1 | weapon_trait_bespoke_autopistol_p1_toughness_on_continuous_fire | content/items/traits/bespoke_autopistol_p1/toughness_on_continuous_fire |
 | Inspiring Barrage | ranged | bolter_p1 | weapon_trait_bespoke_bolter_p1_toughness_on_continuous_fire | content/items/traits/bespoke_bolter_p1/toughness_on_continuous_fire |
@@ -878,10 +905,8 @@ Blessing names are display-name families. The override path is weapon-family-spe
 | Inspiring Barrage | ranged | ogryn_heavystubber_p2 | weapon_trait_bespoke_ogryn_heavystubber_p2_toughness_on_continuous_fire | content/items/traits/bespoke_ogryn_heavystubber_p2/toughness_on_continuous_fire |
 | Inspiring Barrage | ranged | ogryn_rippergun | weapon_trait_bespoke_ogryn_rippergun_p1_toughness_on_continuous_fire | content/items/traits/bespoke_rippergun_p1/toughness_on_continuous_fire |
 | Inspiring Barrage | ranged | ogryn_thumper_p1 | weapon_trait_bespoke_ogryn_thumper_p1_toughness_on_continuous_fire | content/items/traits/bespoke_thumper_p1/toughness_on_continuous_fire |
-| Lethal Proximity | ranged | autogun_p3 | weapon_trait_bespoke_autogun_p3_crit_weakspot_finesse | content/items/traits/bespoke_autogun_p3/crit_weakspot_finesse |
-| Lethal Proximity | ranged | boltpistol | weapon_trait_bespoke_boltpistol_p1_crit_weakspot_finesse | content/items/traits/bespoke_boltpistol_p1/crit_weakspot_finesse |
-| Lethal Proximity | ranged | lasgun_p1 | weapon_trait_bespoke_lasgun_p1_crit_weakspot_finesse | content/items/traits/bespoke_lasgun_p1/crit_weakspot_finesse |
-| Lethal Proximity | ranged | ogryn_heavystubber_p2 | weapon_trait_bespoke_ogryn_heavystubber_p2_crit_weakspot_finesse | content/items/traits/bespoke_ogryn_heavystubber_p2/crit_weakspot_finesse |
+| Inspiring Barrage | ranged | ogryn_thumper_p3 | weapon_trait_bespoke_ogryn_thumper_p3_toughness_on_continuous_fire | content/items/traits/bespoke_thumper_p3/toughness_on_continuous_fire |
+| Lethal Proximity | ranged | boltpistol_p1 | weapon_trait_bespoke_boltpistol_p1_close_explosion | content/items/traits/bespoke_boltpistol_p1/close_explosion |
 | Lower Overheat Gives Faster Charge | ranged | plasmagun_p1 | weapon_trait_bespoke_plasmagun_p1_lower_overheat_gives_faster_charge | content/items/traits/bespoke_plasmagun_p1/lower_overheat_gives_faster_charge |
 | Melee Power After Ranged Explosion | ranged | ogryn_gauntlet_p1 | weapon_trait_bespoke_ogryn_gauntlet_p1_melee_power_after_ranged_explosion | content/items/traits/bespoke_ogryn_gauntlet_p1/melee_power_after_ranged_explosion |
 | Momentum | melee | chainsword_2h_p1 | weapon_trait_bespoke_chainsword_2h_p1_toughness_recovery_on_multiple_hits | content/items/traits/bespoke_chainsword_2h_p1/toughness_recovery_on_multiple_hits |
@@ -893,6 +918,7 @@ Blessing names are display-name families. The override path is weapon-family-spe
 | Movement Speed On Activation | melee | chainaxe_p1 | weapon_trait_bespoke_chainaxe_p1_movement_speed_on_activation | content/items/traits/bespoke_chainaxe_p1/movement_speed_on_activation |
 | Movement Speed On Activation | melee | chainsword_2h_p1 | weapon_trait_bespoke_chainsword_2h_p1_movement_speed_on_activation | content/items/traits/bespoke_chainsword_2h_p1/movement_speed_on_activation |
 | Movement Speed On Activation | melee | chainsword_p1 | weapon_trait_bespoke_chainsword_p1_movement_speed_on_activation | content/items/traits/bespoke_chainsword_p1/movement_speed_on_activation |
+| Movement Speed On Continous Fire | ranged | arc_rifle_p1 | weapon_trait_bespoke_arc_rifle_p1_movement_speed_on_continous_fire | content/items/traits/bespoke_arc_rifle_p1/movement_speed_on_continuous_fire |
 | Movement Speed On Continous Fire | ranged | autogun_p2 | weapon_trait_bespoke_autogun_p2_movement_speed_on_continous_fire | content/items/traits/bespoke_autogun_p2/movement_speed_on_continuous_fire |
 | Movement Speed On Continous Fire | ranged | ogryn_heavystubber_p1 | weapon_trait_bespoke_ogryn_heavystubber_p1_movement_speed_on_continous_fire | content/items/traits/bespoke_ogryn_heavystubber_p1/movement_speed_on_continuous_fire |
 | Negate Stagger Reduction On Weakspot | ranged | autogun_p3 | weapon_trait_bespoke_autogun_p3_negate_stagger_reduction_on_weakspot | content/items/traits/bespoke_autogun_p3/negate_stagger_reduction_on_weakspot |
@@ -909,11 +935,15 @@ Blessing names are display-name families. The override path is weapon-family-spe
 | Pass Past Armor On Crit | melee | ogryn_club_p2 | weapon_trait_bespoke_ogryn_club_p2_pass_past_armor_on_crit | content/items/traits/bespoke_ogryn_club_p2/pass_past_armor_on_crit |
 | Pass Past Armor On Crit | melee | ogryn_powermaul_p1 | weapon_trait_bespoke_ogryn_powermaul_p1_pass_past_armor_on_crit | content/items/traits/bespoke_ogryn_powermaul_p1/pass_past_armor_on_crit |
 | Pass Past Armor On Crit | melee | ogryn_powermaul_slabshield_p1 | weapon_trait_bespoke_ogryn_powermaul_slabshield_p1_pass_past_armor_on_crit | content/items/traits/bespoke_ogryn_slabshield_p1/pass_past_armor_on_crit |
+| Pass Past Armor On Crit | melee | transonic_sword_transonic_knife_p1 | weapon_trait_bespoke_transonic_sword_transonic_knife_p1_pass_past_armor_on_crit | content/items/traits/bespoke_transonic_sword_transonic_knife_p1/pass_past_armor_on_crit |
 | Pass Past Armor On Heavy Attack | melee | crowbar_p1 | weapon_trait_bespoke_crowbar_p1_pass_past_armor_on_heavy_attack | content/items/traits/bespoke_crowbar_p1/pass_past_armor_on_heavy_attack |
 | Pass Past Armor On Heavy Attack | melee | ogryn_combatblade_p1 | weapon_trait_bespoke_ogryn_combatblade_p1_pass_past_armor_on_heavy_attack | content/items/traits/bespoke_ogryn_combatblade_p1/pass_past_armor_on_heavy_attack |
+| Pass Past Armor On Heavy Attack | melee | ogryn_hammer_2h_p1 | weapon_trait_bespoke_ogryn_hammer_2h_p1_pass_past_armor_on_heavy_attack | content/items/traits/bespoke_ogryn_hammer_2h_p1/pass_past_armor_on_heavy_attack |
 | Pass Past Armor On Weapon Special | ranged | ogryn_thumper_p1 | weapon_trait_bespoke_ogryn_thumper_p1_pass_past_armor_on_weapon_special | content/items/traits/bespoke_thumper_p1/pass_past_armor_on_weapon_special |
-| Pass Past Armor On Weapon Special | melee | ogryn_thumper_p2 | weapon_trait_bespoke_ogryn_thumper_p2_pass_past_armor_on_weapon_special | content/items/traits/bespoke_thumper_p2/pass_past_armor_on_weapon_special |
+| Pass Past Armor On Weapon Special | ranged | ogryn_thumper_p2 | weapon_trait_bespoke_ogryn_thumper_p2_pass_past_armor_on_weapon_special | content/items/traits/bespoke_thumper_p2/pass_past_armor_on_weapon_special |
+| Pass Past Armor On Weapon Special | ranged | ogryn_thumper_p3 | weapon_trait_bespoke_ogryn_thumper_p3_pass_past_armor_on_weapon_special | content/items/traits/bespoke_thumper_p3/pass_past_armor_on_weapon_special |
 | Pass Past Armor On Weapon Special | melee | powersword_p1 | weapon_trait_bespoke_powersword_p1_pass_past_armor_on_weapon_special | content/items/traits/bespoke_powersword_p1/infinite_armor_cleave_on_activated_attacks |
+| Pass Past Armor On Weapon Special | melee | powersword_p3 | weapon_trait_bespoke_powersword_p3_pass_past_armor_on_weapon_special | content/items/traits/bespoke_powersword_p3/infinite_armor_cleave_on_activated_attacks |
 | Penetrating Flame | ranged | flamer | weapon_trait_bespoke_flamer_p1_burned_targets_receive_rending_debuff | content/items/traits/bespoke_flamer_p1/armor_rending_from_dot_burning |
 | Penetrating Flame | ranged | forcestaff_p2 | weapon_trait_bespoke_forcestaff_p2_burned_targets_receive_rending_debuff | content/items/traits/bespoke_forcestaff_p2/armor_rending_from_dot_burning |
 | Pinning Fire | ranged | autopistol_p1 | weapon_trait_bespoke_autopistol_p1_stacking_power_bonus_on_staggering_enemies | content/items/traits/bespoke_autopistol_p1/stacking_power_bonus_on_staggering_enemies |
@@ -926,20 +956,24 @@ Blessing names are display-name families. The override path is weapon-family-spe
 | Power Bonus On First Attack | melee | combataxe_p2 | weapon_trait_bespoke_combataxe_p2_power_bonus_on_first_attack | content/items/traits/bespoke_combataxe_p2/power_bonus_on_first_attack |
 | Power Bonus On First Attack | melee | combataxe_p3 | weapon_trait_bespoke_combataxe_p3_power_bonus_on_first_attack | content/items/traits/bespoke_combataxe_p3/power_bonus_on_first_attack |
 | Power Bonus On First Attack | melee | crowbar_p1 | weapon_trait_bespoke_crowbar_p1_power_bonus_on_first_attack | content/items/traits/bespoke_crowbar_p1/power_bonus_on_first_attack |
+| Power Bonus On First Attack | melee | ogryn_hammer_2h_p1 | weapon_trait_bespoke_ogryn_hammer_2h_p1_power_bonus_on_first_attack | content/items/traits/bespoke_ogryn_hammer_2h_p1/power_bonus_on_first_attack |
 | Power Bonus On First Attack | melee | ogryn_pickaxe_2h_p1 | weapon_trait_bespoke_ogryn_pickaxe_2h_p1_power_bonus_on_first_attack | content/items/traits/bespoke_ogryn_pickaxe_p1/power_bonus_on_first_attack |
 | Power Bonus On First Attack | melee | saw_p1 | weapon_trait_bespoke_saw_p1_power_bonus_on_first_attack | content/items/traits/bespoke_saw_p1/power_bonus_on_first_attack |
 | Power Bonus On First Shot | ranged | autogun_p3 | weapon_trait_bespoke_autogun_p3_power_bonus_on_first_shot | content/items/traits/bespoke_autogun_p3/power_bonus_on_first_shot |
+| Power Bonus On First Shot | ranged | galvanic_rifle_p1 | weapon_trait_bespoke_galvanic_rifle_p1_power_bonus_on_first_shot | content/items/traits/bespoke_galvanic_rifle_p1/power_bonus_on_first_shot |
 | Power Bonus On First Shot | ranged | lasgun_p1 | weapon_trait_bespoke_lasgun_p1_power_bonus_on_first_shot | content/items/traits/bespoke_lasgun_p1/power_bonus_on_first_shot |
 | Power Bonus On First Shot | ranged | ogryn_heavystubber_p2 | weapon_trait_bespoke_ogryn_heavystubber_p2_power_bonus_on_first_shot | content/items/traits/bespoke_ogryn_heavystubber_p2/power_bonus_on_first_shot |
-| Power Bonus Scaled On Heat | ranged | plasmagun_p1 | weapon_trait_bespoke_plasmagun_p1_power_bonus_scaled_on_heat | content/items/traits/bespoke_plasmagun_p1/power_bonus_scaled_on_heat |
+| Power Bonus On First Shot | ranged | phosphor_pistol_p1 | weapon_trait_bespoke_phosphor_pistol_p1_power_bonus_on_first_shot | content/items/traits/bespoke_phosphor_pistol_p1/power_bonus_on_first_shot |
 | Power Bonus Scaled On Heat | melee | powersword_2h_p1 | weapon_trait_bespoke_powersword_2h_p1_power_bonus_scaled_on_heat | content/items/traits/bespoke_powersword_2h_p1/power_bonus_scaled_on_heat |
 | Power Bonus Scaled On Heat | melee | powersword_p2 | weapon_trait_bespoke_powersword_p2_power_bonus_scaled_on_heat | content/items/traits/bespoke_powersword_p2/power_bonus_scaled_on_heat |
 | Power Bonus Scaled On Stamina | melee | combataxe_p1 | weapon_trait_bespoke_combataxe_p1_power_bonus_scaled_on_stamina | content/items/traits/bespoke_combataxe_p1/power_bonus_scaled_on_stamina |
 | Power Bonus Scaled On Stamina | melee | combataxe_p2 | weapon_trait_bespoke_combataxe_p2_power_bonus_scaled_on_stamina | content/items/traits/bespoke_combataxe_p2/power_bonus_scaled_on_stamina |
 | Power Bonus Scaled On Stamina | melee | combataxe_p3 | weapon_trait_bespoke_combataxe_p3_power_bonus_scaled_on_stamina | content/items/traits/bespoke_combataxe_p3/power_bonus_scaled_on_stamina |
 | Power Bonus Scaled On Stamina | melee | crowbar_p1 | weapon_trait_bespoke_crowbar_p1_power_bonus_scaled_on_stamina | content/items/traits/bespoke_crowbar_p1/power_bonus_scaled_on_stamina |
+| Power Bonus Scaled On Stamina | melee | ogryn_hammer_2h_p1 | weapon_trait_bespoke_ogryn_hammer_2h_p1_power_bonus_scaled_on_stamina | content/items/traits/bespoke_ogryn_hammer_2h_p1/power_bonus_scaled_on_stamina |
 | Power Bonus Scaled On Stamina | melee | ogryn_pickaxe_2h_p1 | weapon_trait_bespoke_ogryn_pickaxe_2h_p1_power_bonus_scaled_on_stamina | content/items/traits/bespoke_ogryn_pickaxe_p1/power_bonus_scaled_on_stamina |
 | Power Bonus Scaled On Stamina | melee | powermaul_p2 | weapon_trait_bespoke_powermaul_p2_power_bonus_scaled_on_stamina | content/items/traits/bespoke_powermaul_p2/power_bonus_scaled_on_stamina |
+| Power Bonus Scaled On Stamina | melee | powermaul_p3 | weapon_trait_bespoke_powermaul_p3_power_bonus_scaled_on_stamina | content/items/traits/bespoke_powermaul_p3/power_bonus_scaled_on_stamina |
 | Power Bonus Scaled On Stamina | melee | powermaul_shield_p1 | weapon_trait_bespoke_powermaul_shield_p1_power_bonus_scaled_on_stamina | content/items/traits/bespoke_powermaul_shield_p1/power_bonus_scaled_on_stamina |
 | Power Scales With Clip Percentage | ranged | flamer_p1 | weapon_trait_bespoke_flamer_p1_power_scales_with_clip_percentage | content/items/traits/bespoke_flamer_p1/power_scales_with_clip_percentage |
 | Power Surge | melee | ogryn_powermaul | weapon_trait_bespoke_ogryn_powermaul_p1_extra_explosion_on_activated_attacks_on_armor | content/items/traits/bespoke_ogryn_powermaul_p1/explosion_on_activated_attacks_on_armor |
@@ -948,6 +982,8 @@ Blessing names are display-name families. The override path is weapon-family-spe
 | Precognition | melee | dual_shivs_p1 | weapon_trait_bespoke_dual_shivs_p1_dodge_grants_finesse_bonus | content/items/traits/bespoke_dual_shivs_p1/dodge_grants_finesse_damage |
 | Precognition |  | forcesword_2h | weapon_trait_bespoke_forcesword_2h_p1_dodge_grants_finesse_bonus | content/items/traits/bespoke_forcesword_2h_p1/dodge_grants_finesse_damage |
 | Precognition | melee | forcesword_p1 | weapon_trait_bespoke_forcesword_p1_dodge_grants_finesse_bonus | content/items/traits/bespoke_forcesword_p1/dodge_grants_finesse_damage |
+| Precognition | melee | transonic_sword_transonic_knife_p1 | weapon_trait_bespoke_transonic_sword_transonic_knife_p1_dodge_grants_finesse_bonus | content/items/traits/bespoke_transonic_sword_transonic_knife_p1/dodge_grants_finesse_damage |
+| Puncture | ranged | phosphor_pistol_p1 | weapon_trait_bespoke_phosphor_pistol_p1_rending_on_crit | content/items/traits/bespoke_phosphor_pistol_p1/rending_on_crit |
 | Puncture | ranged | stubrevolver_p1 | weapon_trait_bespoke_stubrevolver_p1_rending_on_crit | content/items/traits/bespoke_stubrevolver_p1/rending_on_crit |
 | Rampage | melee | chainsword_2h | weapon_trait_bespoke_chainsword_2h_p1_increased_melee_damage_on_multiple_hits | content/items/traits/bespoke_chainsword_2h_p1/increased_melee_damage_on_multiple_hits |
 | Rampage | melee | chainsword_p1 | weapon_trait_bespoke_chainsword_p1_increased_melee_damage_on_multiple_hits | content/items/traits/bespoke_chainsword_p1/increased_melee_damage_on_multiple_hits |
@@ -956,11 +992,14 @@ Blessing names are display-name families. The override path is weapon-family-spe
 | Rampage | melee | combatsword_p3 | weapon_trait_bespoke_combatsword_p3_increased_melee_damage_on_multiple_hits | content/items/traits/bespoke_combatsword_p3/increased_melee_damage_on_multiple_hits |
 | Rampage | melee | powersword_2h_p1 | weapon_trait_bespoke_powersword_2h_p1_increased_melee_damage_on_multiple_hits | content/items/traits/bespoke_powersword_2h_p1/increased_melee_damage_on_multiple_hits |
 | Rampage | melee | powersword_p1 | weapon_trait_bespoke_powersword_p1_increased_melee_damage_on_multiple_hits | content/items/traits/bespoke_powersword_p1/increased_melee_damage_on_multiple_hits |
+| Rampage | melee | transonic_sword_transonic_knife_p1 | weapon_trait_bespoke_transonic_sword_transonic_knife_p1_increased_melee_damage_on_multiple_hits | content/items/traits/bespoke_transonic_sword_transonic_knife_p1/increased_melee_damage_on_multiple_hits |
 | Recoil Reduction And Suppression Increase On Close Kills | ranged | autopistol_p1 | weapon_trait_bespoke_autopistol_p1_recoil_reduction_and_suppression_increase_on_close_kills | content/items/traits/bespoke_autopistol_p1/recoil_reduction_and_suppression_increase_on_close_kills |
 | Recoil Reduction And Suppression Increase On Close Kills | ranged | dual_autopistols_p1 | weapon_trait_bespoke_dual_autopistols_p1_recoil_reduction_and_suppression_increase_on_close_kills | content/items/traits/bespoke_dual_autopistols_p1/recoil_reduction_and_suppression_increase_on_close_kills |
 | Recoil Reduction And Suppression Increase On Close Kills | ranged | dual_stubpistols_p1 | weapon_trait_bespoke_dual_stubpistols_p1_recoil_reduction_and_suppression_increase_on_close_kills | content/items/traits/bespoke_dual_stubpistols_p1/recoil_reduction_and_suppression_increase_on_close_kills |
+| Recoil Reduction And Suppression Increase On Close Kills | ranged | phosphor_pistol_p1 | weapon_trait_bespoke_phosphor_pistol_p1_recoil_reduction_and_suppression_increase_on_close_kills | content/items/traits/bespoke_phosphor_pistol_p1/recoil_reduction_and_suppression_increase_on_close_kills |
 | Recoil Reduction And Suppression Increase On Close Kills | ranged | shotgun_p4 | weapon_trait_bespoke_shotgun_p4_recoil_reduction_and_suppression_increase_on_close_kills | content/items/traits/bespoke_shotgun_p4/recoil_reduction_and_suppression_increase_on_close_kills |
 | Reduced Overheat On Continuous Fire | ranged | plasmagun_p1 | weapon_trait_bespoke_plasmagun_p1_reduced_overheat_on_continuous_fire | content/items/traits/bespoke_plasmagun_p1/reduced_overheat_on_continuous_fire |
+| Refund Charge On Weapon Special Weakspot Kill | melee | powersword_p3 | weapon_trait_bespoke_powersword_p3_refund_charge_on_weapon_special_weakspot_kill | content/items/traits/bespoke_powersword_p3/refund_charge_on_weapon_special_weakspot_kill |
 | Relentless Strikes | melee | combataxe_p2 | weapon_trait_bespoke_combataxe_p2_consecutive_melee_hits_same_target_increases_melee_power | content/items/traits/bespoke_combataxe_p2/power_bonus_on_same_enemy_attacks |
 | Relentless Strikes | melee | combatsword_p3 | weapon_trait_bespoke_combatsword_p3_consecutive_melee_hits_same_target_increases_melee_power | content/items/traits/bespoke_combatsword_p3/power_bonus_on_same_enemy_attacks |
 | Relentless Strikes | melee | saw_p1 | weapon_trait_bespoke_saw_p1_consecutive_melee_hits_same_target_increases_melee_power | content/items/traits/bespoke_saw_p1/power_bonus_on_same_enemy_attacks |
@@ -970,6 +1009,7 @@ Blessing names are display-name families. The override path is weapon-family-spe
 | Rending On Backstab | melee | combatknife_p1 | weapon_trait_bespoke_combatknife_p1_rending_on_backstab | content/items/traits/bespoke_combatknife_p1/rending_on_backstabs |
 | Rending On Backstab | melee | dual_shivs_p1 | weapon_trait_bespoke_dual_shivs_p1_rending_on_backstab | content/items/traits/bespoke_dual_shivs_p1/rending_on_backstabs |
 | Rending On Multiple Hits | melee | combatsword_p2 | weapon_trait_bespoke_combatsword_p2_rending_on_multiple_hits | content/items/traits/bespoke_combatsword_p2/stacking_rending_on_cleave |
+| Rending On Multiple Hits | melee | transonic_sword_transonic_knife_p1 | weapon_trait_bespoke_transonic_sword_transonic_knife_p1_rending_on_multiple_hits | content/items/traits/bespoke_transonic_sword_transonic_knife_p1/stacking_rending_on_cleave |
 | Rending Vs Staggered | melee | chainaxe_p1 | weapon_trait_bespoke_chainaxe_p1_rending_vs_staggered | content/items/traits/bespoke_chainaxe_p1/armor_penetration_against_staggered |
 | Rending Vs Staggered | melee | chainsword_2h_p1 | weapon_trait_bespoke_chainsword_2h_p1_rending_vs_staggered | content/items/traits/bespoke_chainsword_2h_p1/armor_penetration_against_staggered |
 | Rending Vs Staggered | melee | crowbar_p1 | weapon_trait_bespoke_crowbar_p1_rending_vs_staggered | content/items/traits/bespoke_crowbar_p1/armor_penetration_against_staggered |
@@ -987,7 +1027,8 @@ Blessing names are display-name families. The override path is weapon-family-spe
 | Riposte | melee | forcesword_p1 | weapon_trait_bespoke_forcesword_p1_dodge_grants_critical_strike_chance | content/items/traits/bespoke_forcesword_p1/dodge_grants_crit_chance |
 | Riposte | ranged | laspistol_p1 | weapon_trait_bespoke_laspistol_p1_dodge_grants_critical_strike_chance | content/items/traits/bespoke_laspistol_p1/crit_chance_on_successful_dodge |
 | Riposte | ranged | needlepistol_p1 | weapon_trait_bespoke_needlepistol_p1_dodge_grants_critical_strike_chance | content/items/traits/bespoke_needlepistol_p1/crit_chance_on_successful_dodge |
-| Rising Heat | ranged | plasmagun | weapon_trait_bespoke_plasmagun_p1_crit_chance_scaled_on_heat | content/items/traits/bespoke_plasmagun_p1/crit_chance_scaled_on_heat |
+| Riposte | melee | transonic_sword_transonic_knife_p1 | weapon_trait_bespoke_transonic_sword_transonic_knife_p1_dodge_grants_critical_strike_chance | content/items/traits/bespoke_transonic_sword_transonic_knife_p1/dodge_grants_crit_chance |
+| Rising Heat | ranged | plasmagun_p1 | weapon_trait_bespoke_plasmagun_p1_power_bonus_scaled_on_heat | content/items/traits/bespoke_plasmagun_p1/power_bonus_scaled_on_heat |
 | Run N Gun | ranged | autopistol_p1 | weapon_trait_bespoke_autopistol_p1_hipfire_while_sprinting | content/items/traits/bespoke_autopistol_p1/allow_hipfire_while_sprinting |
 | Run N Gun | ranged | boltpistol_p1 | weapon_trait_bespoke_boltpistol_p1_hipfire_while_sprinting | content/items/traits/bespoke_boltpistol_p1/allow_hipfire_while_sprinting |
 | Run N Gun | ranged | dual_autopistols_p1 | weapon_trait_bespoke_dual_autopistols_p1_hipfire_while_sprinting | content/items/traits/bespoke_dual_autopistols_p1/allow_hipfire_while_sprinting |
@@ -999,6 +1040,7 @@ Blessing names are display-name families. The override path is weapon-family-spe
 | Run N Gun | ranged | laspistol_p1 | weapon_trait_bespoke_laspistol_p1_hipfire_while_sprinting | content/items/traits/bespoke_laspistol_p1/allow_hipfire_while_sprinting |
 | Run N Gun | ranged | needlepistol_p1 | weapon_trait_bespoke_needlepistol_p1_hipfire_while_sprinting | content/items/traits/bespoke_needlepistol_p1/allow_hipfire_while_sprinting |
 | Run N Gun | ranged | ogryn_thumper_p1 | weapon_trait_bespoke_ogryn_thumper_p1_hipfire_while_sprinting | content/items/traits/bespoke_thumper_p1/allow_hipfire_while_sprinting |
+| Run N Gun | ranged | ogryn_thumper_p3 | weapon_trait_bespoke_ogryn_thumper_p3_hipfire_while_sprinting | content/items/traits/bespoke_thumper_p3/allow_hipfire_while_sprinting |
 | Run N Gun | ranged | shotgun_p2 | weapon_trait_bespoke_shotgun_p2_hipfire_while_sprinting | content/items/traits/bespoke_shotgun_p2/allow_hipfire_while_sprinting |
 | Run N Gun | ranged | shotpistol_shield_p1 | weapon_trait_bespoke_shotpistol_shield_p1_hipfire_while_sprinting | content/items/traits/bespoke_shotpistol_shield_p1/allow_hipfire_while_sprinting |
 | Run N Gun | ranged | stubrevolver_p1 | weapon_trait_bespoke_stubrevolver_p1_hipfire_while_sprinting | content/items/traits/bespoke_stubrevolver_p1/allow_hipfire_while_sprinting |
@@ -1013,10 +1055,13 @@ Blessing names are display-name families. The override path is weapon-family-spe
 | Shattering Impact | ranged | plasmagun_p1 | weapon_trait_bespoke_plasmagun_p1_targets_receive_rending_debuff | content/items/traits/bespoke_plasmagun_p1/armor_rend_on_projectile_hit |
 | Shattering Impact | melee | powermaul_2h_p1 | weapon_trait_bespoke_powermaul_2h_p1_targets_receive_rending_debuff | content/items/traits/bespoke_powermaul_2h_p1/targets_receive_rending_debuff |
 | Shattering Impact | melee | powermaul_p2 | weapon_trait_bespoke_powermaul_p2_targets_receive_rending_debuff | content/items/traits/bespoke_powermaul_p2/targets_receive_rending_debuff |
+| Shattering Impact | melee | powermaul_p3 | weapon_trait_bespoke_powermaul_p3_targets_receive_rending_debuff | content/items/traits/bespoke_powermaul_p3/targets_receive_rending_debuff |
 | Shattering Impact | melee | thunderhammer_2h_p1 | weapon_trait_bespoke_thunderhammer_2h_p1_targets_receive_rending_debuff | content/items/traits/bespoke_thunderhammer_2h_p1/targets_receive_rending_debuff |
+| Shock And Awe | melee | ogryn_hammer_2h_p1 | weapon_trait_bespoke_ogryn_hammer_2h_p1_hit_mass_consumption_reduction_on_kill | content/items/traits/bespoke_ogryn_hammer_2h_p1/hit_mass_consumption_reduction_on_kill |
 | Shock And Awe |  | saw_p1 | weapon_trait_bespoke_saw_p1_hit_mass_consumption_reduction_on_kill | content/items/traits/bespoke_saw_p1/hit_mass_consumption_reduction_on_kill |
 | Shock And Awe | melee | thunderhammer_2h_p1 | weapon_trait_bespoke_thunderhammer_2h_p1_hit_mass_consumption_reduction_on_kill | content/items/traits/bespoke_thunderhammer_2h_p1/hit_mass_consumption_reduction_on_kill |
 | Shot Power Bonus After Weapon Special Cleave | ranged | ogryn_thumper_p1 | weapon_trait_bespoke_ogryn_thumper_p1_shot_power_bonus_after_weapon_special_cleave | content/items/traits/bespoke_thumper_p1/shot_power_bonus_after_weapon_special_cleave |
+| Shot Power Bonus After Weapon Special Cleave | ranged | ogryn_thumper_p3 | weapon_trait_bespoke_ogryn_thumper_p3_shot_power_bonus_after_weapon_special_cleave | content/items/traits/bespoke_thumper_p3/shot_power_bonus_after_weapon_special_cleave |
 | Shrapnel | ranged | ogryn_thumper | weapon_trait_bespoke_ogryn_thumper_p2_close_explosion_applies_bleed | content/items/traits/bespoke_thumper_p2/close_explosion_applies_bleed |
 | Shred | melee | chainsword_2h_p1 | weapon_trait_bespoke_chainsword_2h_p1_chained_hits_increases_crit_chance | content/items/traits/bespoke_chainsword_2h_p1/chained_hits_increases_crit_chance |
 | Shred | melee | chainsword_p1 | weapon_trait_bespoke_chainsword_p1_chained_hits_increases_crit_chance | content/items/traits/bespoke_chainsword_p1/chained_hits_increases_crit_chance |
@@ -1026,6 +1071,7 @@ Blessing names are display-name families. The override path is weapon-family-spe
 | Shred | melee | combatsword_p3 | weapon_trait_bespoke_combatsword_p3_chained_hits_increases_crit_chance | content/items/traits/bespoke_combatsword_p3/chained_hits_increases_crit_chance |
 | Shred | melee | forcesword_p1 | weapon_trait_bespoke_forcesword_p1_chained_hits_increases_crit_chance | content/items/traits/bespoke_forcesword_p1/chained_hits_increases_crit_chance |
 | Shred | melee | saw_p1 | weapon_trait_bespoke_saw_p1_chained_hits_increases_crit_chance | content/items/traits/bespoke_saw_p1/chained_hits_increases_crit_chance |
+| Shred | melee | transonic_sword_transonic_knife_p1 | weapon_trait_bespoke_transonic_sword_transonic_knife_p1_chained_hits_increases_crit_chance | content/items/traits/bespoke_transonic_sword_transonic_knife_p1/chained_hits_increases_crit_chance |
 | Skullcrusher | melee | combataxe_p3 | weapon_trait_bespoke_combataxe_p3_staggered_targets_receive_increased_damage_debuff | content/items/traits/bespoke_combataxe_p3/staggered_targets_receive_increased_damage_debuff |
 | Skullcrusher | melee | combatsword_p1 | weapon_trait_bespoke_combatsword_p1_staggered_targets_receive_increased_damage_debuff | content/items/traits/bespoke_combatsword_p1/staggered_targets_receive_increased_damage_debuff |
 | Skullcrusher | melee | ogryn_club_p1 | weapon_trait_bespoke_ogryn_club_p1_staggered_targets_receive_increased_damage_debuff | content/items/traits/bespoke_ogryn_club_p1/staggered_targets_receive_increased_damage_debuff |
@@ -1039,37 +1085,46 @@ Blessing names are display-name families. The override path is weapon-family-spe
 | Speedload | ranged | autogun_p2 | weapon_trait_bespoke_autogun_p2_reload_speed_on_slide | content/items/traits/bespoke_autogun_p2/reload_speed_on_slide |
 | Speedload | ranged | autopistol_p1 | weapon_trait_bespoke_autopistol_p1_reload_speed_on_slide | content/items/traits/bespoke_autopistol_p1/reload_speed_on_slide |
 | Speedload | ranged | dual_autopistols_p1 | weapon_trait_bespoke_dual_autopistols_p1_reload_speed_on_slide | content/items/traits/bespoke_dual_autopistols_p1/reload_speed_on_slide |
+| Speedload | ranged | dual_stubpistols | weapon_trait_bespoke_dual_stubpistols_p1_reload_speed_on_slide | content/items/traits/bespoke_dual_stubpistols_p1/reload_speed_on_slide |
 | Speedload | ranged | lasgun_p3 | weapon_trait_bespoke_lasgun_p3_reload_speed_on_slide | content/items/traits/bespoke_lasgun_p3/reload_speed_on_slide |
 | Speedload | ranged | laspistol_p1 | weapon_trait_bespoke_laspistol_p1_reload_speed_on_slide | content/items/traits/bespoke_laspistol_p1/reload_speed_on_slide |
 | Speedload | ranged | needlepistol_p1 | weapon_trait_bespoke_needlepistol_p1_reload_speed_on_slide | content/items/traits/bespoke_needlepistol_p1/reload_speed_on_slide |
 | Speedload | ranged | shotgun_p2 | weapon_trait_bespoke_shotgun_p2_reload_speed_on_slide | content/items/traits/bespoke_shotgun_p2/reload_speed_on_slide |
+| Speedload | ranged | shotgun_p3 | weapon_trait_bespoke_shotgun_p3_reload_speed_on_slide | content/items/traits/bespoke_shotgun_p3/reload_speed_on_slide |
 | Speedload | ranged | shotgun_p4 | weapon_trait_bespoke_shotgun_p4_reload_speed_on_slide | content/items/traits/bespoke_shotgun_p4/reload_speed_on_slide |
 | Speedload | ranged | shotpistol_shield_p1 | weapon_trait_bespoke_shotpistol_shield_p1_reload_speed_on_slide | content/items/traits/bespoke_shotpistol_shield_p1/reload_speed_on_slide |
 | Speedload | ranged | stubrevolver_p1 | weapon_trait_bespoke_stubrevolver_p1_reload_speed_on_slide | content/items/traits/bespoke_stubrevolver_p1/reload_speed_on_slide |
+| Stacking Crit Bonus On Continuous Fire | ranged | arc_rifle_p1 | weapon_trait_bespoke_arc_rifle_p1_stacking_crit_bonus_on_continuous_fire | content/items/traits/bespoke_arc_rifle_p1/stacking_crit_bonus_on_continuous_fire |
 | Stacking Crit Bonus On Continuous Fire | ranged | autopistol_p1 | weapon_trait_bespoke_autopistol_p1_stacking_crit_bonus_on_continuous_fire | content/items/traits/bespoke_autopistol_p1/stacking_crit_bonus_on_continuous_fire |
 | Stacking Crit Bonus On Continuous Fire | ranged | bolter_p1 | weapon_trait_bespoke_bolter_p1_stacking_crit_bonus_on_continuous_fire | content/items/traits/bespoke_bolter_p1/stacking_crit_bonus_on_continuous_fire |
 | Stacking Crit Bonus On Continuous Fire | ranged | dual_autopistols_p1 | weapon_trait_bespoke_dual_autopistols_p1_stacking_crit_bonus_on_continuous_fire | content/items/traits/bespoke_dual_autopistols_p1/stacking_crit_bonus_on_continuous_fire |
 | Stacking Crit Bonus On Continuous Fire | ranged | ogryn_heavystubber_p2 | weapon_trait_bespoke_ogryn_heavystubber_p2_stacking_crit_bonus_on_continuous_fire | content/items/traits/bespoke_ogryn_heavystubber_p2/stacking_crit_bonus_on_continuous_fire |
 | Stacking Crit Bonus On Continuous Fire | ranged | ogryn_rippergun_p1 | weapon_trait_bespoke_ogryn_rippergun_p1_stacking_crit_bonus_on_continuous_fire | content/items/traits/bespoke_rippergun_p1/stacking_crit_bonus_on_continuous_fire |
 | Stacking Crit Chance On Weakspot | ranged | autogun_p3 | weapon_trait_bespoke_autogun_p3_stacking_crit_chance_on_weakspot | content/items/traits/bespoke_autogun_p3/stacking_crit_chance_on_weakspot |
+| Stacking Crit Chance On Weakspot | ranged | galvanic_rifle_p1 | weapon_trait_bespoke_galvanic_rifle_p1_stacking_crit_chance_on_weakspot | content/items/traits/bespoke_galvanic_rifle_p1/stacking_crit_chance_on_weakspot |
 | Stacking Crit Chance On Weakspot | ranged | lasgun_p1 | weapon_trait_bespoke_lasgun_p1_stacking_crit_chance_on_weakspot | content/items/traits/bespoke_lasgun_p1/stacking_crit_chance_on_weakspot |
 | Stacking Crit Chance On Weakspot | ranged | lasgun_p3 | weapon_trait_bespoke_lasgun_p3_stacking_crit_chance_on_weakspot | content/items/traits/bespoke_lasgun_p3/stacking_crit_chance_on_weakspot |
 | Stacking Crit Chance On Weakspot | ranged | ogryn_heavystubber_p2 | weapon_trait_bespoke_ogryn_heavystubber_p2_stacking_crit_chance_on_weakspot | content/items/traits/bespoke_ogryn_heavystubber_p2/stacking_crit_chance_on_weakspot |
 | Stacking Finesse On One Hit Kill | melee | powersword_p2 | weapon_trait_bespoke_powersword_p2_stacking_finesse_on_one_hit_kill | content/items/traits/bespoke_powersword_p2/stacking_rending_on_one_hit_kills |
+| Stacking Finesse On One Hit Kill | melee | powersword_p3 | weapon_trait_bespoke_powersword_p3_stacking_finesse_on_one_hit_kill | content/items/traits/bespoke_powersword_p3/stacking_rending_on_one_hit_kills |
 | Stacking Finesse On One Hit Kill | melee | saw_p1 | weapon_trait_bespoke_saw_p1_stacking_finesse_on_one_hit_kill | content/items/traits/bespoke_saw_p1/stacking_rending_on_one_hit_kills |
 | Stacking Increase Impact On Hit | melee | combataxe_p3 | weapon_trait_bespoke_combataxe_p3_stacking_increase_impact_on_hit | content/items/traits/bespoke_combataxe_p3/stacking_increase_impact_on_hit |
 | Stacking Increase Impact On Hit | melee | combatsword_p1 | weapon_trait_bespoke_combatsword_p1_stacking_increase_impact_on_hit | content/items/traits/bespoke_combatsword_p1/stacking_increase_impact_on_hit |
+| Stacking Increase Impact On Hit | melee | ogryn_hammer_2h_p1 | weapon_trait_bespoke_ogryn_hammer_2h_p1_stacking_increase_impact_on_hit | content/items/traits/bespoke_ogryn_hammer_2h_p1/stacking_increase_impact_on_hit |
 | Stacking Increase Impact On Hit | melee | powermaul_2h_p1 | weapon_trait_bespoke_powermaul_2h_p1_stacking_increase_impact_on_hit | content/items/traits/bespoke_powermaul_2h_p1/stacking_increase_impact_on_hit |
 | Stacking Increase Impact On Hit | melee | powermaul_p1 | weapon_trait_bespoke_powermaul_p1_stacking_increase_impact_on_hit | content/items/traits/bespoke_powermaul_p1/stacking_increase_impact_on_hit |
 | Stacking Increase Impact On Hit | melee | powermaul_p2 | weapon_trait_bespoke_powermaul_p2_stacking_increase_impact_on_hit | content/items/traits/bespoke_powermaul_p2/stacking_increase_impact_on_hit |
+| Stacking Increase Impact On Hit | melee | powermaul_p3 | weapon_trait_bespoke_powermaul_p3_stacking_increase_impact_on_hit | content/items/traits/bespoke_powermaul_p3/stacking_increase_impact_on_hit |
 | Stacking Increase Impact On Hit | melee | powermaul_shield_p1 | weapon_trait_bespoke_powermaul_shield_p1_stacking_increase_impact_on_hit | content/items/traits/bespoke_powermaul_shield_p1/stacking_increase_impact_on_hit |
 | Stacking Increase Impact On Hit | melee | thunderhammer_2h_p1 | weapon_trait_bespoke_thunderhammer_2h_p1_stacking_increase_impact_on_hit | content/items/traits/bespoke_thunderhammer_2h_p1/stacking_increase_impact_on_hit |
 | Stacking Rending On One Hit Kill | melee | combataxe_p1 | weapon_trait_bespoke_combataxe_p1_stacking_rending_on_one_hit_kill | content/items/traits/bespoke_combataxe_p1/stacking_rending_on_one_hit_kills |
+| Stagger Count Bonus Damage | ranged | arc_rifle_p1 | weapon_trait_bespoke_arc_rifle_p1_stagger_count_bonus_damage | content/items/traits/bespoke_arc_rifle_p1/stagger_count_bonus_damage |
 | Stagger Count Bonus Damage | ranged | autogun_p3 | weapon_trait_bespoke_autogun_p3_stagger_count_bonus_damage | content/items/traits/bespoke_autogun_p3/damage_bonus_on_stagger_count |
 | Stagger Count Bonus Damage | ranged | lasgun_p1 | weapon_trait_bespoke_lasgun_p1_stagger_count_bonus_damage | content/items/traits/bespoke_lasgun_p1/stagger_count_bonus_damage |
 | Stagger Count Bonus Damage | ranged | lasgun_p2 | weapon_trait_bespoke_lasgun_p2_stagger_count_bonus_damage | content/items/traits/bespoke_lasgun_p2/stagger_count_bonus_damage |
 | Stagger Count Bonus Damage | ranged | ogryn_heavystubber_p2 | weapon_trait_bespoke_ogryn_heavystubber_p2_stagger_count_bonus_damage | content/items/traits/bespoke_ogryn_heavystubber_p2/stagger_count_bonus_damage |
 | Stagger Count Bonus Damage | ranged | shotgun_p1 | weapon_trait_bespoke_shotgun_p1_stagger_count_bonus_damage | content/items/traits/bespoke_shotgun_p1/damage_bonus_on_stagger_count |
+| Stagger Count Bonus Damage | ranged | shotgun_p3 | weapon_trait_bespoke_shotgun_p3_stagger_count_bonus_damage | content/items/traits/bespoke_shotgun_p3/damage_bonus_on_stagger_count |
 | Stagger Count Bonus Damage | ranged | shotpistol_shield_p1 | weapon_trait_bespoke_shotpistol_shield_p1_stagger_count_bonus_damage | content/items/traits/bespoke_shotpistol_shield_p1/damage_bonus_on_stagger_count |
 | Staggered Targets Receive Increased Stagger Debuff | melee | combataxe_p3 | weapon_trait_bespoke_combataxe_p3_staggered_targets_receive_increased_stagger_debuff | content/items/traits/bespoke_combataxe_p3/staggered_targets_receive_increased_stagger_debuff |
 | Staggered Targets Receive Increased Stagger Debuff | melee | combatsword_p1 | weapon_trait_bespoke_combatsword_p1_staggered_targets_receive_increased_stagger_debuff | content/items/traits/bespoke_combatsword_p1/staggered_targets_receive_increased_stagger_debuff |
@@ -1078,11 +1133,13 @@ Blessing names are display-name families. The override path is weapon-family-spe
 | Staggered Targets Receive Increased Stagger Debuff | melee | powermaul_2h_p1 | weapon_trait_bespoke_powermaul_2h_p1_staggered_targets_receive_increased_stagger_debuff | content/items/traits/bespoke_powermaul_2h_p1/staggered_targets_receive_increased_stagger_debuff |
 | Staggered Targets Receive Increased Stagger Debuff | melee | thunderhammer_2h_p1 | weapon_trait_bespoke_thunderhammer_2h_p1_staggered_targets_receive_increased_stagger_debuff | content/items/traits/bespoke_thunderhammer_2h_p1/staggered_targets_receive_increased_stagger_debuff |
 | Staggering Hits Has Chance To Stun | melee | powermaul_p1 | weapon_trait_bespoke_powermaul_p1_staggering_hits_has_chance_to_stun | content/items/traits/bespoke_powermaul_p1/staggering_hits_has_chance_to_stun |
+| Staggering Hits Has Chance To Stun | melee | powermaul_p3 | weapon_trait_bespoke_powermaul_p3_staggering_hits_has_chance_to_stun | content/items/traits/bespoke_powermaul_p3/staggering_hits_has_chance_to_stun |
 | Stripped Down | ranged | autogun_p1 | weapon_trait_bespoke_autogun_p1_increased_sprint_speed | content/items/traits/bespoke_autogun_p1/increased_sprint_speed |
 | Stripped Down | ranged | autogun_p2 | weapon_trait_bespoke_autogun_p2_increased_sprint_speed | content/items/traits/bespoke_autogun_p2/increased_sprint_speed |
 | Stripped Down | ranged | lasgun_p3 | weapon_trait_bespoke_lasgun_p3_increased_sprint_speed | content/items/traits/bespoke_lasgun_p3/increased_sprint_speed |
 | Stripped Down | ranged | needlepistol | weapon_trait_bespoke_needlepistol_p1_increased_sprint_speed | content/items/traits/bespoke_needlepistol_p1/increased_sprint_speed |
 | Suppression Negation On Weakspot | ranged | autogun_p3 | weapon_trait_bespoke_autogun_p3_suppression_negation_on_weakspot | content/items/traits/bespoke_autogun_p3/suppression_negation_on_weakspot |
+| Suppression Negation On Weakspot | ranged | galvanic_rifle_p1 | weapon_trait_bespoke_galvanic_rifle_p1_suppression_negation_on_weakspot | content/items/traits/bespoke_galvanic_rifle_p1/suppression_negation_on_weakspot |
 | Suppression Negation On Weakspot | ranged | lasgun_p1 | weapon_trait_bespoke_lasgun_p1_suppression_negation_on_weakspot | content/items/traits/bespoke_lasgun_p1/suppression_negation_on_weakspot |
 | Suppression Negation On Weakspot | ranged | laspistol_p1 | weapon_trait_bespoke_laspistol_p1_suppression_negation_on_weakspot | content/items/traits/bespoke_laspistol_p1/suppression_negation_on_weakspot |
 | Suppression Negation On Weakspot | ranged | needlepistol_p1 | weapon_trait_bespoke_needlepistol_p1_suppression_negation_on_weakspot | content/items/traits/bespoke_needlepistol_p1/suppression_negation_on_weakspot |
@@ -1099,8 +1156,10 @@ Blessing names are display-name families. The override path is weapon-family-spe
 | Suppression On Close Kill | ranged | forcestaff_p4 | weapon_trait_bespoke_forcestaff_p4_suppression_on_close_kill | content/items/traits/bespoke_forcestaff_p4/suppression_on_close_kill |
 | Suppression On Close Kill | ranged | ogryn_rippergun_p1 | weapon_trait_bespoke_ogryn_rippergun_p1_suppression_on_close_kill | content/items/traits/bespoke_rippergun_p1/suppression_on_close_kill |
 | Suppression On Close Kill | ranged | ogryn_thumper_p1 | weapon_trait_bespoke_ogryn_thumper_p1_suppression_on_close_kill | content/items/traits/bespoke_thumper_p1/suppression_on_close_kill |
+| Suppression On Close Kill | ranged | ogryn_thumper_p3 | weapon_trait_bespoke_ogryn_thumper_p3_suppression_on_close_kill | content/items/traits/bespoke_thumper_p3/suppression_on_close_kill |
 | Suppression On Close Kill | ranged | shotgun_p1 | weapon_trait_bespoke_shotgun_p1_suppression_on_close_kill | content/items/traits/bespoke_shotgun_p1/suppression_on_close_kill |
 | Suppression On Close Kill | ranged | shotgun_p2 | weapon_trait_bespoke_shotgun_p2_suppression_on_close_kill | content/items/traits/bespoke_shotgun_p2/suppression_on_close_kill |
+| Suppression On Close Kill | ranged | shotgun_p3 | weapon_trait_bespoke_shotgun_p3_suppression_on_close_kill | content/items/traits/bespoke_shotgun_p3/suppression_on_close_kill |
 | Suppression On Close Kill | ranged | stubrevolver_p1 | weapon_trait_bespoke_stubrevolver_p1_suppression_on_close_kill | content/items/traits/bespoke_stubrevolver_p1/suppression_on_close_kill |
 | Surgical | ranged | autogun_p3 | weapon_trait_bespoke_autogun_p3_crit_chance_based_on_aim_time | content/items/traits/bespoke_autogun_p3/crit_chance_based_on_aim_time |
 | Surgical | ranged | bolter_p1 | weapon_trait_bespoke_bolter_p1_crit_chance_based_on_aim_time | content/items/traits/bespoke_bolter_p1/crit_chance_based_on_aim_time |
@@ -1108,6 +1167,8 @@ Blessing names are display-name families. The override path is weapon-family-spe
 | Surgical | ranged | lasgun_p2 | weapon_trait_bespoke_lasgun_p2_crit_chance_based_on_aim_time | content/items/traits/bespoke_lasgun_p2/crit_chance_based_on_aim_time |
 | Surgical | ranged | ogryn_heavystubber_p2 | weapon_trait_bespoke_ogryn_heavystubber_p2_crit_chance_based_on_aim_time | content/items/traits/bespoke_ogryn_heavystubber_p2/crit_chance_based_on_aim_time |
 | Surgical | ranged | ogryn_thumper_p1 | weapon_trait_bespoke_ogryn_thumper_p1_crit_chance_based_on_aim_time | content/items/traits/bespoke_thumper_p1/crit_chance_based_on_aim_time |
+| Surgical | ranged | ogryn_thumper_p3 | weapon_trait_bespoke_ogryn_thumper_p3_crit_chance_based_on_aim_time | content/items/traits/bespoke_thumper_p3/crit_chance_based_on_aim_time |
+| Surgical | ranged | phosphor_pistol_p1 | weapon_trait_bespoke_phosphor_pistol_p1_crit_chance_based_on_aim_time | content/items/traits/bespoke_phosphor_pistol_p1/crit_chance_based_on_aim_time |
 | Surgical | ranged | stubrevolver_p1 | weapon_trait_bespoke_stubrevolver_p1_crit_chance_based_on_aim_time | content/items/traits/bespoke_stubrevolver_p1/crit_chance_based_on_aim_time |
 | Sustained Fire | ranged | autogun_p1 | weapon_trait_bespoke_autogun_p1_followup_shots_ranged_damage | content/items/traits/bespoke_autogun_p1/followup_shots_ranged_damage |
 | Sustained Fire | ranged | autopistol_p1 | weapon_trait_bespoke_autopistol_p1_followup_shots_ranged_damage | content/items/traits/bespoke_autopistol_p1/followup_shots_ranged_damage |
@@ -1125,6 +1186,7 @@ Blessing names are display-name families. The override path is weapon-family-spe
 | Targets Receive Rending Debuff On Weapon Special | ranged | ogryn_rippergun_p1 | weapon_trait_bespoke_ogryn_rippergun_p1_targets_receive_rending_debuff_on_weapon_special | content/items/traits/bespoke_rippergun_p1/armor_rending_bayonette |
 | Targets Receive Rending Debuff On Weapon Special Attacks | melee | ogryn_powermaul_p1 | weapon_trait_bespoke_ogryn_powermaul_p1_targets_receive_rending_debuff_on_weapon_special_attacks | content/items/traits/bespoke_ogryn_powermaul_p1/armor_rend_on_activated_attacks |
 | Targets Receive Rending Debuff On Weapon Special Attacks | melee | powersword_p1 | weapon_trait_bespoke_powersword_p1_targets_receive_rending_debuff_on_weapon_special_attacks | content/items/traits/bespoke_powersword_p1/armor_rend_on_activated_attacks |
+| Targets Receive Rending Debuff On Weapon Special Attacks | melee | powersword_p3 | weapon_trait_bespoke_powersword_p3_targets_receive_rending_debuff_on_weapon_special_attacks | content/items/traits/bespoke_powersword_p3/armor_rend_on_activated_attacks |
 | Thunderous | melee | chainaxe_p1 | weapon_trait_bespoke_chainaxe_p1_windup_increases_power | content/items/traits/bespoke_chainaxe_p1/power_bonus_based_on_charge_time |
 | Thunderous | melee | combataxe_p1 | weapon_trait_bespoke_combataxe_p1_windup_increases_power | content/items/traits/bespoke_combataxe_p1/power_bonus_based_on_charge_time |
 | Thunderous | melee | combataxe_p3 | weapon_trait_bespoke_combataxe_p3_windup_increases_power | content/items/traits/bespoke_combataxe_p3/power_bonus_based_on_charge_time |
@@ -1142,17 +1204,22 @@ Blessing names are display-name families. The override path is weapon-family-spe
 | Thunderous | melee | thunderhammer_2h_p1 | weapon_trait_bespoke_thunderhammer_2h_p1_windup_increases_power | content/items/traits/bespoke_thunderhammer_2h_p1/power_bonus_based_on_charge_time |
 | Toughness On Close Range Kills | ranged | dual_stubpistols_p1 | weapon_trait_bespoke_dual_stubpistols_p1_toughness_on_close_range_kills | content/items/traits/bespoke_dual_stubpistols_p1/toughness_on_close_range_kills |
 | Toughness On Close Range Kills | ranged | ogryn_rippergun_p1 | weapon_trait_bespoke_ogryn_rippergun_p1_toughness_on_close_range_kills | content/items/traits/bespoke_rippergun_p1/toughness_on_close_range_kills |
+| Toughness On Close Range Kills | ranged | shotgun_p3 | weapon_trait_bespoke_shotgun_p3_toughness_on_close_range_kills | content/items/traits/bespoke_shotgun_p3/toughness_on_close_range_kills |
 | Toughness On Close Range Kills | ranged | shotgun_p4 | weapon_trait_bespoke_shotgun_p4_toughness_on_close_range_kills | content/items/traits/bespoke_shotgun_p4/toughness_on_close_range_kills |
 | Toughness On Crit Kills | ranged | laspistol_p1 | weapon_trait_bespoke_laspistol_p1_toughness_on_crit_kills | content/items/traits/bespoke_laspistol_p1/toughness_on_crit_kills |
 | Toughness On Crit Kills | ranged | ogryn_gauntlet_p1 | weapon_trait_bespoke_ogryn_gauntlet_p1_toughness_on_crit_kills | content/items/traits/bespoke_ogryn_gauntlet_p1/toughness_on_crit_kills |
 | Toughness On Elite Kills | ranged | bolter_p1 | weapon_trait_bespoke_bolter_p1_toughness_on_elite_kills | content/items/traits/bespoke_bolter_p1/toughness_on_elite_kills |
 | Toughness On Elite Kills | ranged | boltpistol_p1 | weapon_trait_bespoke_boltpistol_p1_toughness_on_elite_kills | content/items/traits/bespoke_boltpistol_p1/toughness_on_elite_kills |
+| Toughness On Elite Kills | ranged | galvanic_rifle_p1 | weapon_trait_bespoke_galvanic_rifle_p1_toughness_on_elite_kills | content/items/traits/bespoke_galvanic_rifle_p1/toughness_on_elite_kills |
 | Toughness On Elite Kills | ranged | needlepistol_p1 | weapon_trait_bespoke_needlepistol_p1_toughness_on_elite_kills | content/items/traits/bespoke_needlepistol_p1/toughness_on_elite_kills |
 | Toughness On Elite Kills | ranged | ogryn_gauntlet_p1 | weapon_trait_bespoke_ogryn_gauntlet_p1_toughness_on_elite_kills | content/items/traits/bespoke_ogryn_gauntlet_p1/toughness_on_elite_kills |
 | Toughness On Elite Kills | ranged | ogryn_heavystubber_p2 | weapon_trait_bespoke_ogryn_heavystubber_p2_toughness_on_elite_kills | content/items/traits/bespoke_ogryn_heavystubber_p2/toughness_on_elite_kills |
-| Toughness On Elite Kills | melee | ogryn_thumper_p2 | weapon_trait_bespoke_ogryn_thumper_p2_toughness_on_elite_kills | content/items/traits/bespoke_thumper_p2/toughness_on_elite_kills |
+| Toughness On Elite Kills | ranged | ogryn_thumper_p2 | weapon_trait_bespoke_ogryn_thumper_p2_toughness_on_elite_kills | content/items/traits/bespoke_thumper_p2/toughness_on_elite_kills |
+| Toughness On Elite Kills | ranged | phosphor_pistol_p1 | weapon_trait_bespoke_phosphor_pistol_p1_toughness_on_elite_kills | content/items/traits/bespoke_phosphor_pistol_p1/toughness_on_elite_kills |
 | Toughness On Elite Kills | ranged | plasmagun_p1 | weapon_trait_bespoke_plasmagun_p1_toughness_on_elite_kills | content/items/traits/bespoke_plasmagun_p1/toughness_on_elite_kills |
+| Toughness On Elite Kills | ranged | shotgun_p3 | weapon_trait_bespoke_shotgun_p3_toughness_on_elite_kills | content/items/traits/bespoke_shotgun_p3/toughness_on_elite_kills |
 | Toughness On Elite Kills | ranged | stubrevolver_p1 | weapon_trait_bespoke_stubrevolver_p1_toughness_on_elite_kills | content/items/traits/bespoke_stubrevolver_p1/toughness_on_elite_kills |
+| Toughness On Hit Based On Charge Time | melee | ogryn_hammer_2h_p1 | weapon_trait_bespoke_ogryn_hammer_2h_p1_toughness_on_hit_based_on_charge_time | content/items/traits/bespoke_ogryn_hammer_2h_p1/toughness_on_hit_based_on_charge_time |
 | Toughness On Hit Based On Charge Time | melee | ogryn_pickaxe_2h_p1 | weapon_trait_bespoke_ogryn_pickaxe_2h_p1_toughness_on_hit_based_on_charge_time | content/items/traits/bespoke_ogryn_pickaxe_p1/toughness_on_hit_based_on_charge_time |
 | Toughness Regen On Weapon Special Elites | melee | ogryn_club_p2 | weapon_trait_bespoke_ogryn_club_p2_toughness_regen_on_weapon_special_elites | content/items/traits/bespoke_ogryn_club_p2/toughness_regen_on_weapon_special_elites |
 | Uncanny Strike | melee | combataxe_p3 | weapon_trait_bespoke_combataxe_p3_stacking_rending_on_weakspot | content/items/traits/bespoke_combataxe_p3/stacking_rending_on_weakspot |
@@ -1180,11 +1247,13 @@ Blessing names are display-name families. The override path is weapon-family-spe
 | Warp Nexus |  | forcestaff_p4 | weapon_trait_bespoke_forcestaff_p4_warp_charge_critical_strike_chance_bonus | content/items/traits/bespoke_forcestaff_p4/increased_crit_chance_scaled_on_peril |
 | Weakspot Hit Resets Dodge Count | melee | combataxe_p2 | weapon_trait_bespoke_combataxe_p2_weakspot_hit_resets_dodge_count | content/items/traits/bespoke_combataxe_p2/dodge_count_reset_on_weakspot_hit |
 | Weakspot Hit Resets Dodge Count | melee | combatsword_p3 | weapon_trait_bespoke_combatsword_p3_weakspot_hit_resets_dodge_count | content/items/traits/bespoke_combatsword_p3/dodge_count_reset_on_weakspot_hit |
-| Weakspot Projectile Hit Increases Reload Speed | melee | ogryn_thumper_p2 | weapon_trait_bespoke_ogryn_thumper_p2_weakspot_projectile_hit_increases_reload_speed | content/items/traits/bespoke_thumper_p2/weakspot_projectile_hit_increases_reload_speed |
+| Weakspot Projectile Hit Increases Reload Speed | ranged | ogryn_thumper_p2 | weapon_trait_bespoke_ogryn_thumper_p2_weakspot_projectile_hit_increases_reload_speed | content/items/traits/bespoke_thumper_p2/weakspot_projectile_hit_increases_reload_speed |
 | Weapon Special Power Bonus After One Shots | ranged | ogryn_thumper_p1 | weapon_trait_bespoke_ogryn_thumper_p1_weapon_special_power_bonus_after_one_shots | content/items/traits/bespoke_thumper_p1/weapon_special_power_bonus_after_one_shots |
+| Weapon Special Power Bonus After One Shots | ranged | ogryn_thumper_p3 | weapon_trait_bespoke_ogryn_thumper_p3_weapon_special_power_bonus_after_one_shots | content/items/traits/bespoke_thumper_p3/weapon_special_power_bonus_after_one_shots |
 | Wind Slash Crits | melee | forcesword_2h_p1 | weapon_trait_bespoke_forcesword_2h_p1_wind_slash_crits | content/items/traits/bespoke_forcesword_2h_p1/wind_slash_periodically_crits |
 | Wrath | melee | chainsword_2h_p1 | weapon_trait_bespoke_chainsword_2h_p1_increased_attack_cleave_on_multiple_hits | content/items/traits/bespoke_chainsword_2h_p1/increased_attack_cleave_on_multiple_hits |
 | Wrath | melee | chainsword_p1 | weapon_trait_bespoke_chainsword_p1_increased_attack_cleave_on_multiple_hits | content/items/traits/bespoke_chainsword_p1/increased_attack_cleave_on_multiple_hits |
 | Wrath | melee | combatsword_p1 | weapon_trait_bespoke_combatsword_p1_increased_attack_cleave_on_multiple_hits | content/items/traits/bespoke_combatsword_p1/increased_attack_cleave_on_multiple_hits |
 | Wrath | melee | combatsword_p2 | weapon_trait_bespoke_combatsword_p2_increased_attack_cleave_on_multiple_hits | content/items/traits/bespoke_combatsword_p2/increased_attack_cleave_on_multiple_hits |
 | Wrath | melee | ogryn_combatblade_p1 | weapon_trait_bespoke_ogryn_combatblade_p1_increased_attack_cleave_on_multiple_hits | content/items/traits/bespoke_ogryn_combatblade_p1/increased_attack_cleave_on_multiple_hits |
+| Wrath | melee | transonic_sword_transonic_knife_p1 | weapon_trait_bespoke_transonic_sword_transonic_knife_p1_increased_attack_cleave_on_multiple_hits | content/items/traits/bespoke_transonic_sword_transonic_knife_p1/increased_attack_cleave_on_multiple_hits |

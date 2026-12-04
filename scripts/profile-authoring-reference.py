@@ -6,9 +6,7 @@ from __future__ import annotations
 import argparse
 import difflib
 import json
-import sqlite3
 import sys
-from contextlib import closing
 from dataclasses import dataclass
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -18,12 +16,6 @@ from typing import Any
 REPO_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_HADRONS_ROOT = REPO_ROOT.parent / "hadrons-blessing"
 DEFAULT_OUTPUT = REPO_ROOT / "docs" / "bot" / "profile-authoring-reference.md"
-# Darktide caches the backend item catalog here (Steam Proton prefix on Linux).
-DEFAULT_ITEM_CATALOG = (
-    Path.home()
-    / ".local/share/Steam/steamapps/compatdata/1361210/pfx/drive_c/users/steamuser"
-    / "AppData/Roaming/Fatshark/Darktide/http_cache.db"
-)
 CORE_CLASSES = ("veteran", "zealot", "psyker", "ogryn", "arbites")
 
 
@@ -63,18 +55,9 @@ def item_catalog_from_items(version: str, items: JsonObject) -> ItemCatalog:
 
 
 def load_item_catalog(path: Path) -> ItemCatalog:
-    """Read the item catalog from Darktide's http_cache.db, or from a JSON dump of it."""
-    if path.suffix != ".db":
-        return item_catalog_from_items(path.stem, _load_json(path))
-    with closing(sqlite3.connect(f"file:{path}?mode=ro", uri=True)) as connection:
-        row = connection.execute(
-            "SELECT url, body FROM resources WHERE url LIKE '%/items/versions/%' ORDER BY created_at DESC LIMIT 1"
-        ).fetchone()
-    if row is None:
-        raise SystemExit(f"{path} holds no item catalog; start Darktide once so it downloads one")
-    url, body = row
-    version = url.split("/items/versions/", 1)[1].split("/", 1)[0]
-    return item_catalog_from_items(version, json.loads(body))
+    """Read the item catalog JSON that darktide-devkit `tools/item_catalog.py export` writes."""
+    catalog = _load_json(path)
+    return item_catalog_from_items(catalog["catalog_version"], catalog["items"])
 
 
 def _load_json(path: Path) -> Any:
@@ -444,19 +427,16 @@ def run_self_test() -> None:
     }
     assert perk_item_path(elite_perk) == "content/items/perks/melee_common/wield_increase_elite_enemy_damage"
 
-    catalog = item_catalog_from_items(
-        "test",
-        {
-            "content/items/weapons/player/ranged/plasmagun_p1_m1": {},
-            "content/items/perks/melee_common/wield_increase_super_armor_damage": {},
-            "content/items/traits/bespoke_powersword_p1/extended_activation_duration_on_chained_attacks": {
-                "trait": blessing["internal_name"],
-            },
-            "content/items/traits/bespoke_powermaul_shield_p1/damage_bonus_vs_electrocuded": {
-                "trait": renamed_blessing["internal_name"],
-            },
+    catalog_items = {
+        "content/items/weapons/player/ranged/plasmagun_p1_m1": {},
+        "content/items/perks/melee_common/wield_increase_super_armor_damage": {},
+        "content/items/traits/bespoke_powersword_p1/extended_activation_duration_on_chained_attacks": {
+            "trait": blessing["internal_name"],
         },
-    )
+        "content/items/traits/bespoke_powermaul_shield_p1/damage_bonus_vs_electrocuded": {
+            "trait": renamed_blessing["internal_name"],
+        },
+    }
 
     with TemporaryDirectory() as tmp_dir:
         root = Path(tmp_dir)
@@ -517,6 +497,19 @@ def run_self_test() -> None:
                 ]
             ),
         )
+        catalog_path = root / "item-catalog.json"
+        _write_if_changed(
+            catalog_path,
+            json.dumps(
+                {
+                    "catalog_version": "test",
+                    "source_url": "https://example/items/versions/test/x.json",
+                    "items": catalog_items,
+                }
+            ),
+        )
+        catalog = load_item_catalog(catalog_path)
+        assert catalog == item_catalog_from_items("test", catalog_items)
         rendered = render_reference(root, catalog)
         assert "M35 Magnacore Mk II Plasma Gun" in rendered
         assert "content/items/traits/bespoke_powersword_p1/extended_activation_duration_on_chained_attacks" in rendered
@@ -531,7 +524,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("command", nargs="?", choices=("generate", "check"), default="generate")
     parser.add_argument("--hadrons-root", type=Path, default=DEFAULT_HADRONS_ROOT)
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
-    parser.add_argument("--item-catalog", type=Path, default=DEFAULT_ITEM_CATALOG, help="http_cache.db or catalog JSON")
+    parser.add_argument(
+        "--item-catalog",
+        type=Path,
+        help="item catalog JSON from darktide-devkit `python3 tools/item_catalog.py export`",
+    )
     parser.add_argument("--self-test", action="store_true", help="run generator unit self-test and exit")
     args = parser.parse_args(argv)
 
@@ -542,8 +539,10 @@ def main(argv: list[str] | None = None) -> int:
     if not args.hadrons_root.exists():
         raise SystemExit(f"hadrons-blessing root not found: {args.hadrons_root}")
 
+    if args.item_catalog is None:
+        raise SystemExit("--item-catalog is required (export it with ../darktide-devkit/tools/item_catalog.py)")
     if not args.item_catalog.exists():
-        raise SystemExit(f"item catalog not found: {args.item_catalog} (pass --item-catalog)")
+        raise SystemExit(f"item catalog not found: {args.item_catalog}")
 
     content = render_reference(args.hadrons_root, load_item_catalog(args.item_catalog))
     if args.command == "check":

@@ -91,7 +91,7 @@ Verify in-game: start a Solo Play mission and look for `BetterBots loaded` in ch
 | `make patch-check` | Verify decompiled Darktide engine anchors against the current local checkout |
 | `make patch-check-refresh` | `git pull --ff-only` the decompiled checkout, then verify anchors |
 | `make patch-audit` | Refresh decompiled source, then run the full non-mutating local gate |
-| `make profile-authoring-reference` | Refresh generated custom-profile lookup tables from [`hadrons-blessing`](https://github.com/hummat/hadrons-blessing) and the item catalog Darktide caches locally |
+| `make profile-authoring-reference` | Refresh generated custom-profile lookup tables from [`hadrons-blessing`](https://github.com/hummat/hadrons-blessing) and the item catalog Darktide caches locally, exported through a sibling [`darktide-devkit`](https://github.com/hummat/darktide-devkit) checkout |
 | `make package` | Build Nexus-ready `BetterBots.zip` |
 | `make release VERSION=X.Y.Z` | patch-check-refresh + check + package + tag + push + upload ZIP |
 | `make tool-info` | Print which tool binaries and fallbacks will run |

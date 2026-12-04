@@ -33,8 +33,11 @@ patch-check-refresh:
 
 patch-audit: patch-check-refresh check-ci
 
+# Exports the item catalog Darktide caches locally through the sibling darktide-devkit checkout.
 profile-authoring-reference:
-	@python3 scripts/profile-authoring-reference.py generate
+	@set -eu; catalog=$$(mktemp); trap 'rm -f "$$catalog"' EXIT HUP INT TERM; \
+		python3 ../darktide-devkit/tools/item_catalog.py export --out "$$catalog"; \
+		python3 scripts/profile-authoring-reference.py generate --item-catalog "$$catalog"
 
 check: format lint lsp-check test patch-check doc-check
 
