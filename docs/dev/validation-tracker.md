@@ -219,6 +219,29 @@ Conclusion:
 
 ## Recorded Runs
 
+### Run 2026-12-04-v1.4.0-tower-cold-boot-pair
+
+```text
+Run IDs: 2026-12-04-v1.4.0-tower-cold-boot-betterbots-first,
+2026-12-04-v1.4.0-tower-cold-boot-betterbots-last
+Date (local): 2026-12-04 (UTC+1)
+Git commit: ca598f2 (main, fast-forwarded from dev/dlc-classes; later commits are docs only)
+Log files: console-2026-12-04-08.10.53-e921531b-4733-490d-abf6-93e8a4ad1229.log (first),
+console-2026-12-04-08.17.03-275327cf-3e60-4ab0-aa79-198f69945373.log (last)
+Machine: tower, cold boot, scripts/autopilot.sh from the main checkout (no HbLocDump)
+Autopilot: 300 s mission, testing preset, invulnerable, a scenario every 45 s
+Bot lineups: first broker_stimm, cryptic_chordclaw, psyker_dome; last broker_rage,
+cryptic_discharge, zealot_chorus
+Why both orders: the release adds hook_require_now sites in BetterBots.lua and
+bootstrap.lua (projectile ammo, Stimm Field linger guard, bot names, effect templates).
+
+Cold-boot checks: PASS in both orders
+- `rehook active | [ERROR] | lua error | CRASH`: 0 lines; `[Log end]` present.
+- `bb-log warnings`: none. 29 consumes in each run.
+
+Conclusion: PASS. Pre-release gate for v1.4.0 met.
+```
+
 ### Run 2026-12-03-tower-autopilot-base-classes
 
 ```text
