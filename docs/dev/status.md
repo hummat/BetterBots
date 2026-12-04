@@ -37,7 +37,11 @@
   per-key table is in `docs/bot/custom-profiles.md`. `adamant_drone` is retired: a
   saved choice loads `adamant_stance` (`RETIRED_PROFILE_CHOICES` in
   `bot_profiles.lua`), and the DMF menu shows it as "Unavailable" until the slot is
-  picked again. In-game validation of the rebased templates is pending.
+  picked again. All ten templates queued and consumed their combat ability in
+  autopilot runs on 2026-12-03/04 (`docs/dev/validation-tracker.md`). The psyker run
+  exposed a peril lock: force-sword specials pinned the Telekine Dome bot at 100%
+  peril, where the critical-peril guard also dropped its blocks and swings, and it
+  went down three times. Fixed in c86a9d0, with a skip log in b6250c4.
 
 ### November 2026: review fixes (unreleased, branch `fix/review-2026-11`)
 

@@ -219,6 +219,82 @@ Conclusion:
 
 ## Recorded Runs
 
+### Run 2026-12-03-tower-autopilot-base-classes
+
+```text
+Run IDs: 2026-12-03-tower-autopilot-base-classes-1 to -4,
+2026-12-04-tower-autopilot-base-classes-psyker-fix, -psyker-skip-log
+Date (local): 2026-12-03 to 2026-12-04 (UTC+1)
+Git commit: 08820ff (runs 1-4), c86a9d0 (psyker rerun), b6250c4 (skip-log rerun)
+Log files: console-2026-12-03-22.30.34-b38b5287-ee10-4eb2-afb9-f50e9988b318.log (1),
+console-2026-12-03-22.36.33-4ff17e18-ef58-48e9-b49f-f608e7028ccf.log (2),
+console-2026-12-03-22.42.25-d024403d-6c76-43ea-8136-135111ab2689.log (3),
+console-2026-12-03-22.48.16-8d1e4339-124b-4442-a62f-f66b252d0317.log (4),
+console-2026-12-04-07.44.41-f7802459-6ce0-44da-a85f-218daf6de695.log (psyker rerun),
+console-2026-12-04-07.52.45-8f1d035d-7e64-459b-8c6e-c1e95e93a6b5.log (skip-log rerun)
+Machine: tower, cold boot per run
+Autopilot: 300 s mission, testing preset, invulnerable, a scenario every 45 s
+(mixed_horde_pressure, crusher_pack, mauler_weakspot, mixed_horde_pressure,
+crusher_pack, mixed_horde_pressure)
+Bot lineups: (1) veteran, zealot, zealot_chorus; (2) psyker, psyker_dome,
+psyker_shriek; (3) ogryn, ogryn_gunlugger, adamant_charge; (4) adamant_stance,
+psyker_shriek, ogryn_gunlugger; rerun as (2)
+
+Startup and error checks: PASS
+- BB warnings 0 and zero BetterBots errors in all five runs; no cold-boot hits.
+- Vanilla lines only: the EventManager `event_state_splash_continue` teardown error
+  (every autopilot log since 19:04), one `still has children attached` (4), one
+  `PlayerDeath die called on player ... already dead` (2), and one orphaned-unit pair
+  0.4 s after quit (rerun).
+
+Template smoke (consumed counts):
+- Run 1: Voice of Command 7, frag 9, Fury dash 6, Chorus 5, throwing knives 17,
+  Stunstorm 3. Weapons in use: plasma gun, power sword p1_m2, Heavy Eviscerator
+  (chainsword_2h_p1_m2), bolt pistol, flamer, relic blade (powersword_2h_p1_m1).
+- Run 2: Scrier's Gaze 2, Venting Shriek 5, Telekine Dome 3, Smite
+  (psyker_chain_lightning) fired, Brain Rupture (psyker_smite) 1. Weapons: EK staff
+  (forcestaff_p3_m1), Inferno staff (forcestaff_p2_m1), forcesword_p1_m2,
+  forcesword_2h_p1_m1, forcesword_2h_p1_m2.
+- Run 3: Loyal Protector 7, Point-Blank Barrage 3, Break the Line 13, Arbites mine 5,
+  Big Box of Hurt 3, Ogryn frag 1. Weapons: pickaxe, ripper, club p2_m3, stubber
+  p1_m3, powermaul_p2_m1, shotgun_p4_m1.
+- Run 4: Castigator's Stance 8, whistle 6, Venting Shriek 6, Point-Blank Barrage 4,
+  Big Box of Hurt 3, Brain Rupture 2.
+
+Psyker peril lock (run 2): FAIL, fixed in c86a9d0
+- 45 peril-guard drops: bot3 (psyker_dome, forcesword_p1_m2) from 22:38:32 to
+  22:39:17, bot2 for 8 s at 22:40:35. 18 start_attack, 10 light_attack, 9
+  heavy_attack, 5 block, 3 special_action.
+- The melee special prelude activated the force-sword special (0.5 peril at basic
+  stats) against elites with no peril check, so bot3 sat at 0.91-1.0. At 0.99 the guard
+  dropped every input except wield and vent, blocks and swings included. Bot3 went
+  down three times; the run logged 7 revives and 1 death.
+- After its death at 22:39:44, bot3 logged 62 `psyker_force_field_dome (weapon
+  template lacks wield input: unarmed)` blocks, one every 2 s while dead. Expected,
+  but noisy.
+
+Psyker rerun (c86a9d0): PASS
+- 0 peril-guard drops, 0 knockdowns, 0 revives. Bot3 peril peaked at 0.80 over 114
+  heuristic samples; bot3 still used the force-sword special 8 times.
+- Scrier's Gaze 4, Venting Shriek 9, Telekine Dome 7. Smite and Brain Rupture fired.
+  19 dome attempts waited for an active Brain Rupture sequence, then fired.
+
+Skip-log rerun (b6250c4): PARTIAL
+- 0 BB warnings or errors, 0 peril-guard drops, 17 consumes. Bot2 reached 1.0 peril
+  and bot3 0.97 while Smite and Brain Rupture were held for peril.
+- 0 `skipped special_action prelude` lines: bot3's 5 force-sword specials all came
+  in the first two minutes at low peril. The skip line is covered by
+  melee_attack_choice_spec only.
+- All three bots went down within 25 s in the 200 s crusher pack with grenadiers
+  (bot4 first at 07:56:46, peril never above 0.5), and each was revived. Three psykers
+  have no frontline; run 2 had 7 revives and the c86a9d0 rerun none.
+- The game hung on quit: no `[Log end]`, teardown stalled on unreleased D3D12 render
+  targets until killed (see debugging.md, "Unattended runs").
+
+Conclusion: PASS. All ten base-class templates queued and consumed their combat
+ability. Every cast ran on the testing preset, some through its overrides.
+```
+
 ### Run 2026-12-03-tower-autopilot-dlc-classes-3
 
 ```text
