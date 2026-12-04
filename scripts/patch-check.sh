@@ -416,42 +416,6 @@ check_anchor \
 	"PlayerUnitSpawnManager.owner = function (self, unit)" \
 	"player unit owner lookup for debug unit labels"
 check_anchor \
-	"scripts/game_states/game/state_title.lua" \
-	'Managers.event:register(self, "event_state_title_continue", "_continue_cb")' \
-	"autopilot title continue event"
-check_anchor \
-	"scripts/game_states/game/state_title.lua" \
-	"StateTitle.state = function (self)" \
-	"autopilot title state (continue only from idle)"
-check_anchor \
-	"scripts/ui/views/title_view/title_view.lua" \
-	"self._parent = context.parent" \
-	"autopilot title view keeps its StateTitle"
-check_anchor \
-	"scripts/managers/ui/ui_manager.lua" \
-	"UIManager.view_instance = function (self, view_name)" \
-	"autopilot title view lookup"
-check_anchor \
-	"scripts/game_states/game/state_main_menu.lua" \
-	'event_manager:register(self, "event_state_main_menu_continue", "event_continue_cb")' \
-	"autopilot main menu continue event (SoloPlay start_game)"
-check_anchor \
-	"scripts/managers/ui/ui_manager.lua" \
-	"UIManager.view_active = function (self, view_name)" \
-	"autopilot menu view detection"
-check_anchor \
-	"scripts/managers/game_mode/game_mode_manager.lua" \
-	"GameModeManager.game_mode_name = function (self)" \
-	"autopilot mission detection"
-check_anchor \
-	"scripts/foundation/managers/player/player_manager.lua" \
-	"PlayerManager.local_player = function (self, local_player_id)" \
-	"autopilot local player lookup"
-check_anchor \
-	"scripts/extension_systems/health/player_unit_health_extension.lua" \
-	"PlayerUnitHealthExtension.set_invulnerable = function (self, should_be_invulnerable)" \
-	"autopilot invulnerable option"
-check_anchor \
 	"scripts/managers/nav_mesh/nav_mesh_manager.lua" \
 	"NavMeshManager.nav_world = function (self)" \
 	"scenario spawn nav world"

@@ -444,9 +444,7 @@ Each run emits `scenario_start`, `scenario_spawn`, `scenario_spawn_failed`, `sce
 
 ## Unattended autopilot
 
-`autopilot.lua` drives a mission without input for `scripts/autopilot.sh`. It installs no engine hooks: BetterBots forwards DMF's per-frame `mod.update(dt)` and `mod.on_game_state_changed` to it. At init it reads `./betterbots_autopilot.txt` (the game's working directory, `binaries/`) through `Mods.lua.io` and deletes it, so the module is inert on every launch the script did not prepare.
-
-With a plan it triggers `event_state_title_continue` while `title_view` is open, calls `get_mod("SoloPlay").start_game("normal")` once `main_menu_view` has been open for 5 s (retrying every 10 s), waits 20 s after the local player unit spawns in a non-hub game mode, then optionally calls `set_invulnerable(true)` on the player's health extension and runs the planned `ScenarioHarness.run` scenarios on an interval. It calls `Application.quit()` when the planned duration elapses, when `GameplayStateRun` exits after the mission started, or at the plan timeout. No settings toggle: like `/bb_scenario`, it is dev tooling with no effect unless the plan file exists.
+The generic autopilot lives in darktide-devkit: its `autopilot` DMF mod reads `./devkit_autopilot.txt` (written by `tools/autopilot.sh`), drives the title and main menu into the SoloPlay mission, and quits the game when the run ends. BetterBots' `autopilot.lua` only schedules scenarios on top of it. It installs no engine hooks; BetterBots forwards DMF's per-frame `mod.update` to it. Each frame it asks `get_mod("autopilot")` whether a run is active and how long the mission has been settled (`mission_elapsed_s()`), reads the plan keys `scenarios` and `scenario_interval_s` once through `plan_value`, and calls `ScenarioHarness.run` for each scenario in turn (the first at settle, then one per interval, 60 s by default). Without the devkit mod or an active plan it does nothing. No settings toggle: like `/bb_scenario`, it is dev tooling.
 
 ## Performance analysis
 

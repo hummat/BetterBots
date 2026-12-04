@@ -1,20 +1,22 @@
 #!/usr/bin/env bash
-# Unattended in-game validation run: writes a BetterBots autopilot plan, launches Darktide
-# through Steam, waits for the game to quit, then summarizes the new console log.
-# The mod side lives in scripts/mods/BetterBots/autopilot.lua.
+# Unattended in-game validation run with BetterBots: sets the bot lineup and behavior preset for
+# one launch, then hands over to darktide-devkit's tools/autopilot.sh, which writes the plan,
+# launches Darktide through Steam, waits for the game to quit and prints the autopilot lines and
+# cold-boot checks. BetterBots' scenarios run from scripts/mods/BetterBots/autopilot.lua.
 set -euo pipefail
 
 usage() {
 	cat <<'EOF'
 Usage: scripts/autopilot.sh [--duration S] [--scenarios a,b] [--interval S] [--invulnerable] [--timeout S] [--load-order first|last] [--bots a,b,c] [--preset P]
 
-  --duration S      seconds in the mission before the game quits (default 600)
+  --duration S      seconds in the mission after it settles before the game quits (default 600)
   --scenarios a,b   /bb_scenario names to run in order, one per interval (default none)
   --interval S      seconds between scenarios (default 60)
   --invulnerable    make the local player invulnerable (default: mortal, so bots revive you)
   --timeout S       quit after S seconds from launch no matter what (default 1200)
-  --load-order X    load BetterBots first or last in mods/mod_load_order.txt for this run,
-                    then restore the file (pre-release cold-boot test; default: unchanged)
+  --load-order X    load BetterBots first or last for this run; the devkit runner restores
+                    mods/mod_load_order.txt afterwards (pre-release cold-boot test; default:
+                    installed order)
   --bots a,b,c      BetterBots profiles for bot slots 1..N (keys of DEFAULT_PROFILE_TEMPLATES,
                     e.g. psyker_dome,adamant_charge,adamant_stance) for this run: sets the slot
                     options, sets every Tertium character to none, then restores
@@ -23,17 +25,19 @@ Usage: scripts/autopilot.sh [--duration S] [--scenarios a,b] [--interval S] [--i
                     conservative (testing fires abilities on most combat signals; default:
                     unchanged)
 
-Mission and difficulty come from the current SoloPlay settings; without --bots, so does
-the bot lineup (Tertium characters, then the BetterBots slot options).
+Needs darktide-devkit checked out next to BetterBots (../darktide-devkit); its autopilot mod
+is added to the load order for the run when it is not listed. Mission and difficulty come from
+the current SoloPlay settings; without --bots, so does the bot lineup (Tertium characters,
+then the BetterBots slot options).
 EOF
 }
 
 GAME_DIR="${DARKTIDE_DIR:-$HOME/.local/share/Steam/steamapps/common/Warhammer 40,000 DARKTIDE}"
 LOG_DIR="${BB_LOG_DIR:-$HOME/.local/share/Steam/steamapps/compatdata/1361210/pfx/drive_c/users/steamuser/AppData/Roaming/Fatshark/Darktide/console_logs}"
-PLAN_FILE="$GAME_DIR/binaries/betterbots_autopilot.txt"
 LOAD_ORDER_FILE="$GAME_DIR/mods/mod_load_order.txt"
 SETTINGS_FILE="${BB_SETTINGS_FILE:-$(dirname "$LOG_DIR")/user_settings.config}"
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+DEVKIT_AUTOPILOT="$REPO_DIR/../darktide-devkit/tools/autopilot.sh"
 
 duration=600
 scenarios=""
@@ -41,10 +45,10 @@ interval=60
 invulnerable=false
 timeout=1200
 load_order=""
-load_order_backup=""
 bots=""
 settings_backup=""
 preset=""
+output=""
 
 while [[ $# -gt 0 ]]; do
 	case "$1" in
@@ -86,46 +90,42 @@ if [[ -n "$bots" ]]; then
 	done
 fi
 
-game_running() {
-	pgrep -f 'Darktide\.exe' >/dev/null
-}
+if [[ ! -f "$DEVKIT_AUTOPILOT" ]]; then
+	echo "$DEVKIT_AUTOPILOT not found; clone darktide-devkit next to BetterBots" >&2
+	exit 1
+fi
 
-newest_log() {
-	find "$LOG_DIR" -maxdepth 1 -type f -name 'console-*.log' -printf '%T@ %p\n' 2>/dev/null \
-		| sort -rn | awk 'NR == 1 { sub(/^[^ ]+ /, ""); print }'
-}
-
-if game_running; then
+# Checked here as well as in the devkit runner: the settings rewrite below must not race a
+# running game, which writes user_settings.config on exit.
+if pgrep -f 'Darktide\.exe' >/dev/null; then
 	echo "Darktide is already running; quit it first." >&2
 	exit 1
 fi
 
+# The devkit runner needs its autopilot mod in the load order. Without --load-order and with
+# autopilot already listed, the installed order is used unchanged; otherwise this builds the
+# run's order: installed mods, autopilot appended when missing, BetterBots moved first or last.
+mods="$(awk -v where="$load_order" '
+	/^[[:space:]]*(--|$)/ { next }
+	where != "" && $1 == "BetterBots" { next }
+	{ list[++n] = $1; if ($1 == "autopilot") has_autopilot = 1 }
+	END {
+		if (!has_autopilot) list[++n] = "autopilot"
+		out = where == "first" ? "BetterBots" : ""
+		for (i = 1; i <= n; i++) out = out (out == "" ? "" : ",") list[i]
+		if (where == "last") out = out ",BetterBots"
+		if (where != "" || !has_autopilot) print out
+	}
+' "$LOAD_ORDER_FILE")"
+
 cleanup() {
-	rm -f "$PLAN_FILE"
-	if [[ -n "$load_order_backup" ]]; then
-		cp "$load_order_backup" "$LOAD_ORDER_FILE"
-		rm -f "$load_order_backup"
-	fi
+	rm -f "$output"
 	if [[ -n "$settings_backup" ]]; then
 		cp "$settings_backup" "$SETTINGS_FILE"
 		rm -f "$settings_backup"
 	fi
 }
 trap cleanup EXIT
-
-if [[ -n "$load_order" ]]; then
-	load_order_backup="$(mktemp)"
-	cp "$LOAD_ORDER_FILE" "$load_order_backup"
-	# Comments and blank lines stay; BetterBots moves before the first mod or after the last.
-	awk -v where="$load_order" '
-		/^[[:space:]]*(--|$)/ { print; next }
-		$1 == "BetterBots" { next }
-		where == "first" && !placed { print "BetterBots"; placed = 1 }
-		{ print }
-		END { if (!placed) print "BetterBots" }
-	' "$load_order_backup" >"$LOAD_ORDER_FILE"
-fi
-echo "Mod load order: dmf, $(awk '!/^[[:space:]]*(--|$)/ { print $1 }' "$LOAD_ORDER_FILE" | paste -sd, - | sed 's/,/, /g')"
 
 if [[ -n "$bots" || -n "$preset" ]]; then
 	settings_backup="$(mktemp)"
@@ -167,41 +167,27 @@ if [[ -n "$bots" || -n "$preset" ]]; then
 	fi
 fi
 
-printf 'duration_s=%s\nscenarios=%s\nscenario_interval_s=%s\ninvulnerable=%s\ntimeout_s=%s\n' \
-	"$duration" "$scenarios" "$interval" "$invulnerable" "$timeout" >"$PLAN_FILE"
+args=(--duration "$duration" --timeout "$timeout")
+if [[ "$invulnerable" == true ]]; then
+	args+=(--invulnerable)
+fi
+if [[ -n "$scenarios" ]]; then
+	args+=(--set "scenarios=$scenarios" --set "scenario_interval_s=$interval")
+fi
+if [[ -n "$mods" ]]; then
+	args+=(--mods "$mods")
+fi
 
-previous_log="$(newest_log)"
-echo "Launching Darktide (plan: duration=${duration}s scenarios=${scenarios:-none} interval=${interval}s invulnerable=$invulnerable timeout=${timeout}s)"
-steam -applaunch 1361210 >/dev/null 2>&1 &
+output="$(mktemp)"
+status=0
+DARKTIDE_DIR="$GAME_DIR" DARKTIDE_LOG_DIR="$LOG_DIR" bash "$DEVKIT_AUTOPILOT" "${args[@]}" | tee "$output" || status=$?
 
-deadline=$((SECONDS + 300))
-until [[ "$(newest_log)" != "$previous_log" ]]; do
-	if ((SECONDS >= deadline)); then
-		echo "No new console log within 300 s; did the game start?" >&2
-		exit 1
-	fi
-	sleep 5
-done
-log="$(newest_log)"
-echo "Console log: $log"
-
-# The mod quits the game at its own timeout; allow 300 s on top for boot and shutdown.
-deadline=$((SECONDS + timeout + 300))
-until ! game_running; do
-	if ((SECONDS >= deadline)); then
-		echo "Game still running after $((timeout + 300)) s; killing it." >&2
-		pkill -f 'Darktide\.exe' || true
-		break
-	fi
-	sleep 10
-done
-
+# The devkit runner prints the console log path as its last line.
+log="$(awk '/^AUTOPILOT_LOG=/ { path = substr($0, 15) } END { print path }' "$output")"
+if [[ -z "$log" ]]; then
+	echo "The devkit runner reported no console log; skipping bb-log summary." >&2
+	exit "$((status == 0 ? 1 : status))"
+fi
 echo
-echo "=== Autopilot lines ==="
-awk '/BetterBots autopilot:/ { sub(/^.*BetterBots autopilot: /, substr($0, 1, 12) " "); print }' "$log"
-echo
-"$REPO_DIR/bb-log" summary 0
-echo
-echo "=== Cold-boot checks (rehook active | [ERROR] | lua error | CRASH) ==="
-grep -E 'rehook active|\[ERROR\]|lua error|CRASH' "$log" || echo "(none)"
-grep -q '^\[Log end\]' "$log" && echo "[Log end] present" || echo "[Log end] MISSING"
+BB_LOG_DIR="$(dirname "$log")" "$REPO_DIR/bb-log" summary 0
+exit "$status"

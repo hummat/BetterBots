@@ -490,7 +490,6 @@ local function make_bootstrap_harness(module_overrides)
 	})
 	modules.Autopilot = make_runtime_module("Autopilot", install_calls, {
 		update = function() end,
-		on_game_state_changed = function() end,
 	})
 	modules.HazardAvoidance = make_runtime_module("HazardAvoidance", install_calls, {
 		install_hazard_prop_hooks = function(target)

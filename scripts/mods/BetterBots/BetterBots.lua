@@ -1049,13 +1049,11 @@ mod:command("bb_reset", "Reset all BetterBots settings to their default values",
 	end
 end)
 
-function mod.update(dt)
-	Autopilot.update(dt)
+function mod.update()
+	Autopilot.update()
 end
 
 function mod.on_game_state_changed(status, state)
-	Autopilot.on_game_state_changed(status, state)
-
 	if status == "enter" and state == "GameplayStateRun" then
 		_refresh_debug_log_level()
 		Perf.enter_run()
