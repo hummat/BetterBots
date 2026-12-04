@@ -1252,7 +1252,6 @@ describe("melee_attack_choice", function()
 		})
 		local scratchpad = {
 			num_enemies_in_proximity = 5,
-			peril_pct = 0.3,
 			weapon_template = {
 				name = "forcesword_2h_p1_m1",
 				attack_meta_data = {
@@ -1327,7 +1326,6 @@ describe("melee_attack_choice", function()
 		})
 		local scratchpad = {
 			num_enemies_in_proximity = 5,
-			peril_pct = 0.3,
 			weapon_template = {
 				name = "forcesword_2h_p1_m1",
 				attack_meta_data = {
@@ -1358,6 +1356,112 @@ describe("melee_attack_choice", function()
 		assert.equals("special_action", chosen.action_inputs[1].action_input)
 		assert.equals("start_attack", chosen.action_inputs[2].action_input)
 		assert.equals("light_attack", chosen.action_inputs[3].action_input)
+	end)
+
+	it("skips the 1h force sword special prelude when its peril cost would cross the warp stop line", function()
+		local charge_templates_path = "scripts/settings/equipment/weapon_handling_templates/weapon_charge_templates"
+		local saved_charge_templates = package.loaded[charge_templates_path]
+		-- weapon_charge_templates.lua:269-274: activating the force sword special pays 0.5 peril
+		-- at basic stats (WeaponSpecialWarpChargedAttacks.on_special_activation).
+		package.loaded[charge_templates_path] = {
+			forcesword_p1_m1_weapon_special_hit = {
+				warp_charge_percent = { lerp_basic = 0.5, lerp_perfect = 0 },
+			},
+		}
+		finally(function()
+			package.loaded[charge_templates_path] = saved_charge_templates
+		end)
+
+		local MeleeAttackChoice = load_module()
+		local choose_attack_handler
+		local stub_mod = {
+			hook = function(_, _, method_name, handler)
+				if method_name == "_choose_attack" then
+					choose_attack_handler = handler
+				end
+			end,
+		}
+
+		_G.Armor = {
+			armor_type = function()
+				return 1
+			end,
+		}
+
+		MeleeAttackChoice.init({
+			mod = stub_mod,
+			unit_label = tostring,
+			debug_log = function() end,
+			debug_enabled = function()
+				return false
+			end,
+			fixed_time = function()
+				return 13
+			end,
+			ARMOR_TYPE_ARMORED = ARMORED,
+			ARMOR_TYPE_SUPER_ARMOR = SUPER_ARMOR,
+			warp_weapon_peril_threshold = function()
+				return 0.99
+			end,
+		})
+
+		MeleeAttackChoice.install_melee_hooks({})
+
+		local warp_charge = { current_percentage = 0.3 }
+		_G.ScriptUnit = test_helper.make_script_unit_mock({
+			bot_3 = {
+				unit_data_system = test_helper.make_player_unit_data_extension({ warp_charge = warp_charge }),
+			},
+		})
+
+		local heavy_attack = attack_meta({
+			arc = 2,
+			penetrating = true,
+			action_inputs = {
+				{ action_input = "start_attack", timing = 0 },
+				{ action_input = "heavy_attack", timing = 0 },
+			},
+		})
+		local scratchpad = {
+			bb_unit = "bot_3",
+			num_enemies_in_proximity = 1,
+			weapon_template = {
+				name = "forcesword_p1_m2",
+				attack_meta_data = { heavy_attack = heavy_attack },
+				actions = {
+					action_activate_special = {
+						charge_template = "forcesword_p1_m1_weapon_special_hit",
+						kind = "activate_special",
+						start_input = "special_action",
+					},
+				},
+			},
+			special_action_meta = {
+				action_input = "special_action",
+				action_name = "action_activate_special",
+				chain_time = 0.4,
+				family = "forcesword_1h",
+			},
+			inventory_slot_component = { special_active = false },
+			weapon_extension = {
+				action_input_is_currently_valid = function()
+					return true
+				end,
+			},
+		}
+		local executor = { name = "chaos_ogryn_executor", tags = { elite = true } }
+		local original = function()
+			error("original _choose_attack should not run")
+		end
+
+		local chosen = choose_attack_handler(original, nil, "target_unit", executor, scratchpad)
+		assert.equals("special_action", chosen.action_inputs[1].action_input)
+
+		-- bot3 (psyker_dome) queued the prelude at 0.70 peril in the 22:38 run: 0.70 + 0.5 saturates.
+		warp_charge.current_percentage = 0.7
+		chosen = choose_attack_handler(original, nil, "target_unit", executor, scratchpad)
+
+		assert.equals(heavy_attack, chosen)
 	end)
 
 	it("does not prepend 2h force sword specials into armored or high-value targets", function()
@@ -1404,7 +1508,6 @@ describe("melee_attack_choice", function()
 		})
 		local scratchpad = {
 			num_enemies_in_proximity = 5,
-			peril_pct = 0.3,
 			weapon_template = {
 				name = "forcesword_2h_p1_m1",
 				attack_meta_data = {

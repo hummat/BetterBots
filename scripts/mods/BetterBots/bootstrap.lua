@@ -477,6 +477,7 @@ function M.load_and_init(ctx)
 			return Settings.is_feature_enabled("melee_improvements")
 		end,
 		melee_horde_light_bias = Settings.melee_horde_light_bias,
+		warp_weapon_peril_threshold = Settings.warp_weapon_peril_threshold,
 	})
 
 	RangedMetaData.init({

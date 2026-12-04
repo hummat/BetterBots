@@ -1,6 +1,22 @@
 -- Weapon action hooks: overheat bridge, vent translation, peril guard,
 -- _may_fire() validation, ADS logging, and diagnostic weapon logging.
 local DEFAULT_WARP_WEAPON_PERIL_THRESHOLD = 0.99
+-- Inputs the critical-peril guard lets through on warp weapons. Wield and vent
+-- shed peril; block and the melee sweep chain add none. Force sword block and
+-- sweeps carry no peril-paying charge template (forcesword_p1_m2.lua:1106 block,
+-- sweeps only stage forcesword_p1_m1_weapon_special_hit), and talent block/damage
+-- conversion caps below 1 (block.lua:174, psyker_buff_templates.lua:1739).
+-- Everything else (special_action, staff shots, charges) can pay peril and stays
+-- blocked: a payment at 100% overloads (shared_overheat_and_warp_charge_functions.lua:11).
+local PERIL_GUARD_EXEMPT_INPUTS = {
+	wield = true,
+	vent = true,
+	block = true,
+	block_release = true,
+	start_attack = true,
+	light_attack = true,
+	heavy_attack = true,
+}
 
 local _mod
 
@@ -776,10 +792,16 @@ function M.register_hooks(deps)
 							local tweaks = ude:read_component("weapon_tweak_templates")
 							if tweaks and tweaks.warp_charge_template_name ~= "none" then
 								if _debug_enabled() then
+									local warp = ude:read_component("warp_charge")
+									local peril = warp and warp.current_percentage
 									_debug_log(
 										"vent_translate:" .. _unit_label(unit),
 										_fixed_time(),
-										"translated reload -> vent (warp weapon)"
+										"translated reload -> vent (warp weapon, bot="
+											.. _unit_label(unit)
+											.. ", peril="
+											.. (peril and string.format("%.0f%%", peril * 100) or "?")
+											.. ")"
 									)
 								end
 								action_input = "vent"
@@ -787,7 +809,7 @@ function M.register_hooks(deps)
 						end
 					end
 
-					if unit and id == "weapon_action" and action_input ~= "wield" and action_input ~= "vent" then
+					if unit and id == "weapon_action" and not PERIL_GUARD_EXEMPT_INPUTS[action_input] then
 						local ude = ScriptUnit.has_extension(unit, "unit_data_system")
 						if ude then
 							local warp = ude:read_component("warp_charge")
@@ -820,10 +842,12 @@ function M.register_hooks(deps)
 								elseif is_warp_weapon then
 									if _debug_enabled() then
 										_debug_log(
-											"peril_block:" .. tostring(action_input),
+											"peril_block:" .. tostring(action_input) .. ":" .. _unit_label(unit),
 											_fixed_time(),
 											"blocked "
 												.. tostring(action_input)
+												.. " for "
+												.. _unit_label(unit)
 												.. " (peril="
 												.. string.format("%.0f%%", warp.current_percentage * 100)
 												.. ", warp weapon)"

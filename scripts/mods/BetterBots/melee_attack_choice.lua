@@ -21,6 +21,10 @@ local _last_direct_special_t_by_unit = setmetatable({}, { __mode = "k" })
 local _direct_special_meta = setmetatable({}, { __mode = "k" })
 local _direct_special_template_names = {}
 local _melee_horde_light_bias
+local _warp_weapon_peril_threshold
+local _weapon_charge_templates
+local WEAPON_CHARGE_TEMPLATES_PATH = "scripts/settings/equipment/weapon_handling_templates/weapon_charge_templates"
+local DEFAULT_WARP_WEAPON_PERIL_THRESHOLD = 0.99
 local MELEE_HOOK_PATCH_SENTINEL = "__bb_melee_attack_choice_installed"
 
 local DEFAULT_MAXIMAL_MELEE_RANGE = 2.5
@@ -646,6 +650,49 @@ local function _mark_direct_special_template(scratchpad, special_action_meta)
 	end
 end
 
+-- Force sword specials pay peril on activation (WeaponSpecialWarpChargedAttacks
+-- .on_special_activation -> WarpCharge.increase_immediate with the activate
+-- action's charge template). Skip the prelude when the worst-case (basic-stat)
+-- cost would carry peril to the warp stop line: a saturated bot loses its
+-- talent block/damage conversion (capped at 0.97) and the next payment overloads.
+local function _special_warp_cost(scratchpad, special_action_meta)
+	local actions = scratchpad.weapon_template and scratchpad.weapon_template.actions or nil
+	local action = actions and special_action_meta.action_name and actions[special_action_meta.action_name] or nil
+	local charge_template_name = action and action.charge_template or nil
+	if not charge_template_name then
+		return nil
+	end
+
+	if _weapon_charge_templates == nil then
+		local ok, templates = pcall(require, WEAPON_CHARGE_TEMPLATES_PATH)
+		_weapon_charge_templates = ok and templates or false
+	end
+
+	local charge_template = _weapon_charge_templates and _weapon_charge_templates[charge_template_name] or nil
+	local cost = charge_template and charge_template.warp_charge_percent or nil
+	if type(cost) == "table" then
+		cost = cost.lerp_basic
+	end
+
+	return type(cost) == "number" and cost or nil
+end
+
+local function _special_would_saturate_peril(scratchpad, special_action_meta)
+	local cost = _special_warp_cost(scratchpad, special_action_meta)
+	local unit = scratchpad.bb_unit
+	if not cost or cost <= 0 or not unit then
+		return false
+	end
+
+	local unit_data_extension = ScriptUnit.has_extension(unit, "unit_data_system")
+	local warp_charge = unit_data_extension and unit_data_extension:read_component("warp_charge") or nil
+	local peril = warp_charge and warp_charge.current_percentage or 0
+	local threshold = _warp_weapon_peril_threshold and _warp_weapon_peril_threshold()
+		or DEFAULT_WARP_WEAPON_PERIL_THRESHOLD
+
+	return peril + cost >= threshold
+end
+
 local function _direct_special_on_cooldown(scratchpad, special_action_meta)
 	local unit = scratchpad and scratchpad.bb_unit or nil
 	local family = special_action_meta and special_action_meta.family or nil
@@ -734,6 +781,7 @@ local function _maybe_wrap_special_attack(target_breed, target_armor, scratchpad
 		or not _is_priority_special_target(special_action_meta, scratchpad, target_breed, target_armor)
 		or _direct_special_on_cooldown(scratchpad, special_action_meta)
 		or not _can_activate_special(scratchpad)
+		or _special_would_saturate_peril(scratchpad, special_action_meta)
 	then
 		return chosen_attack_meta_data, false
 	end
@@ -949,6 +997,7 @@ function M.init(deps)
 	_super_armor_type = deps.ARMOR_TYPE_SUPER_ARMOR
 	_is_enabled = deps.is_enabled
 	_melee_horde_light_bias = deps.melee_horde_light_bias
+	_warp_weapon_peril_threshold = deps.warp_weapon_peril_threshold
 end
 
 -- Called from the consolidated bt_bot_melee_action hook_require in BetterBots.lua (#67).

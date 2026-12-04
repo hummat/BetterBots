@@ -447,7 +447,8 @@ return {
 		en = "Warp peril stop line (%%)",
 	},
 	warp_weapon_peril_threshold_description = {
-		en = "Bots stop non-vent warp attacks and Assail crowd bursts once peril reaches this percent.",
+		en = "Bots stop peril-building warp attacks and Assail crowd bursts once peril reaches this percent, "
+			.. "and skip force sword specials that would reach it. Blocking, melee swings and venting stay allowed.",
 	},
 	-- Healing deferral
 	healing_deferral_mode = {

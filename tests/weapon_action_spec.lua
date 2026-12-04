@@ -3185,6 +3185,109 @@ describe("weapon_action", function()
 		assert.is_truthy(find_debug_log("blocked shoot_pressed"))
 	end)
 
+	it("lets peril-free force sword melee inputs through at critical peril", function()
+		local forwarded = {}
+		local PlayerUnitActionInputExtension = {
+			extensions_ready = function() end,
+			bot_queue_action_input = function(_self, _id, action_input)
+				forwarded[#forwarded + 1] = action_input
+				return 1
+			end,
+		}
+		local bot_unit = "bot_3"
+
+		reset({
+			mod = make_hooking_mod({
+				["scripts/extension_systems/action_input/player_unit_action_input_extension"] = PlayerUnitActionInputExtension,
+			}),
+		})
+
+		-- forcesword_p1_m2 (psyker_dome) carries warp_charge_template = "forcesword_p1_m1"
+		-- (forcesword_p1_m2.lua:1418). Block and sweeps have no charge template, so only
+		-- special_action (action_activate_special, forcesword_p1_m2.lua:1359-1372) pays peril.
+		_extensions[bot_unit] = {
+			unit_data_system = test_helper.make_player_unit_data_extension({
+				weapon_tweak_templates = { warp_charge_template_name = "forcesword_p1_m1" },
+				warp_charge = { current_percentage = 1 },
+			}),
+		}
+
+		WeaponAction.register_hooks({
+			should_lock_weapon_switch = function()
+				return false
+			end,
+			should_block_wield_input = function()
+				return false
+			end,
+			should_block_weapon_action_input = function()
+				return false
+			end,
+			observe_queued_weapon_action = function() end,
+		})
+
+		local queue = function(action_input)
+			return PlayerUnitActionInputExtension.bot_queue_action_input({
+				_betterbots_player_unit = bot_unit,
+			}, "weapon_action", action_input, nil)
+		end
+
+		for _, action_input in ipairs({ "block", "block_release", "start_attack", "light_attack", "heavy_attack" }) do
+			assert.equals(1, queue(action_input), action_input)
+		end
+		assert.is_nil(queue("special_action"))
+
+		assert.same({ "block", "block_release", "start_attack", "light_attack", "heavy_attack" }, forwarded)
+		local blocked = find_debug_log("blocked special_action")
+		assert.is_truthy(blocked)
+		assert.equals("peril_block:special_action:bot_3", blocked.key)
+		assert.is_truthy(blocked.message:find("bot_3", 1, true))
+	end)
+
+	it("labels the reload-to-vent translation with the bot and its peril", function()
+		local PlayerUnitActionInputExtension = {
+			extensions_ready = function() end,
+			bot_queue_action_input = function()
+				return 1
+			end,
+		}
+		local bot_unit = "bot_2"
+
+		reset({
+			mod = make_hooking_mod({
+				["scripts/extension_systems/action_input/player_unit_action_input_extension"] = PlayerUnitActionInputExtension,
+			}),
+		})
+
+		_extensions[bot_unit] = {
+			unit_data_system = test_helper.make_player_unit_data_extension({
+				weapon_tweak_templates = { warp_charge_template_name = "forcestaff_p3_m1" },
+				warp_charge = { current_percentage = 0.875 },
+			}),
+		}
+
+		WeaponAction.register_hooks({
+			should_lock_weapon_switch = function()
+				return false
+			end,
+			should_block_wield_input = function()
+				return false
+			end,
+			should_block_weapon_action_input = function()
+				return false
+			end,
+			observe_queued_weapon_action = function() end,
+		})
+
+		PlayerUnitActionInputExtension.bot_queue_action_input({
+			_betterbots_player_unit = bot_unit,
+		}, "weapon_action", "reload", nil)
+
+		local translated = find_debug_log("translated reload -> vent")
+		assert.is_truthy(translated)
+		assert.equals("vent_translate:bot_2", translated.key)
+		assert.equals("translated reload -> vent (warp weapon, bot=bot_2, peril=88%)", translated.message)
+	end)
+
 	it("passes active blitz sequence inputs above a low warp peril threshold", function()
 		local forwarded = {}
 		local PlayerUnitActionInputExtension = {

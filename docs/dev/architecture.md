@@ -95,7 +95,8 @@ This mod targets bot ability activation in three paths:
     - `_is_suppressed(unit)` checks dodging, falling, lunging, jumping, ladder states, moving platform
     - guards placed after "keep running" fast paths so in-progress abilities (charge mid-lunge) complete normally
 15. Warp weapon peril block (#27, via `weapon_action.lua`):
-    - blocks `weapon_action` inputs (except `wield`) for warp weapons at the configurable `warp_weapon_peril_threshold` slider (default ≥99% peril)
+    - blocks peril-paying `weapon_action` inputs for warp weapons at the configurable `warp_weapon_peril_threshold` slider (default ≥99% peril); `wield`, `vent`, `block`, `block_release`, `start_attack`, `light_attack` and `heavy_attack` pass because they add no peril, so force-sword psykers keep blocking and swinging at 100%
+    - `melee_attack_choice.lua` skips the force-sword special prelude when the special's basic-stat activation cost would carry peril to the same threshold
     - prevents Scrier's Gaze overcharge explosions by stopping warp weapon attacks at critical peril
     - the same shared threshold is also used by Assail crowd-burst followups in `grenade_fallback.lua`
     - bots cannot manually vent — no BT node for warp charge venting (`should_reload` checks ammo, not peril); bots rely on passive auto-vent (3s delay, tiered decay rates)
