@@ -143,7 +143,7 @@ Source: decompiled `talent_settings_*.lua` + `archetype_talents/talents/*.lua`, 
 | Ability | CD | Duration | Key Bonus |
 |---------|-----|----------|-----------|
 | Venting Shriek (psyker_2) | 30s | — | 500 PL, 30m range, 10% warp vent (50% improved) |
-| Telekine Shield/Dome (psyker_3) | 45s (35s reduced) | 17.5–25s | 50% TDR, 10% toughness for allies, 20-30 HP |
+| Telekine Shield/Dome (psyker_3) | 40s wall, 60s dome (1.13.4) | 17.5–25s | 50% TDR, 10% toughness for allies, 20-30 HP |
 | Scrier's Gaze (overcharge_stance) | — | — | +10% base dmg, +1%/stack (30 max), +20% crit, 10s post-duration |
 
 ### Keystones
@@ -171,8 +171,8 @@ Source: decompiled `talent_settings_*.lua` + `archetype_talents/talents/*.lua`, 
 ### Combat Abilities
 | Ability | CD | Duration | Key Bonus |
 |---------|-----|----------|-----------|
-| Point-Blank Barrage (ogryn_1) | 80s | 5s resistance | +25% ammo, fire rate stacking, 15% free ammo chance |
-| Bull Rush (ogryn_2) | 30s | 5s active | 12m distance, +25% melee attack speed, +25% move speed, 2m AoE |
+| Point-Blank Barrage (ogryn_1) | 60s (1.13.4) | 5s resistance | +25% ammo, fire rate stacking, 15% free ammo chance |
+| Bull Rush (ogryn_2) | 25s (1.13.4) | 5s active | 12m distance, +25% melee attack speed, +25% move speed, 2m AoE |
 | Loyal Protector/Taunt | 50s | 15s | 12m range (from main ability settings) |
 
 ### Base Passives (always active)
@@ -193,7 +193,7 @@ Source: decompiled `talent_settings_*.lua` + `archetype_talents/talents/*.lua`, 
 - Far damage: +15% ranged far damage
 - Ranged damage immunity: 2.5s, ×0.8 ranged taken, 4s CD
 - Melee→ranged: +3%/stack (5 stacks, 10s) = +15% ranged after melee
-- Taunt toughness restore: 10% instant + 0.5%/hit taken (max 20 stacks, 3.25s)
+- Taunt toughness restore (No Pain!): 10% instant + 0.5%/s per enemy hit by the shout (max 20 stacks, 3.25s); the base taunt restores none (1.13.4)
 - Push applies brittleness: 4 stacks
 
 ### Coherency
@@ -207,7 +207,7 @@ Source: decompiled `talent_settings_*.lua` + `archetype_talents/talents/*.lua`, 
 |---------|-----|----------|-----------|
 | Shout | 60s | — | 6m (12m far, 16m improved), +30% toughness improved |
 | Charge | 20s | 6s | 3.75m range, +25% damage, +50% impact, +20% toughness |
-| Stance | 50s | 10s (+2s linger) | +25% damage, ×0.2 damage taken, +15% move speed, +75% companion damage |
+| Stance | 50s | 10s (+2s linger) | +20% damage, ×0.3 damage taken (1.13.4), +15% move speed, +75% companion damage |
 
 ### Keystones
 | Keystone | Key Stats |
@@ -235,7 +235,7 @@ Source: decompiled `talent_settings_*.lua` + `archetype_talents/talents/*.lua`, 
 - -25% recoil
 
 ### Key Passives
-- Disable companion: +10% damage, +10% attack speed, -15% TDR, +1 grenade, faster blitz regen
+- Disable companion (Lone Wolf): +20% damage (1.13.4), +10% attack speed, -15% TDR, +1 grenade, faster blitz regen
 - Limit damage per hit: 50 HP cap
 - Perfect block: +15% damage, +15% attack speed, -15% block cost, 8s
 - Stagger DR: ×0.97/stack, 5 stacks, 8s
@@ -297,11 +297,11 @@ Source: decompiled `talent_settings_*.lua` + `archetype_talents/talents/*.lua`, 
 | Zealot | Chastise | 30s | +25% melee, +100% rending | +50% toughness |
 | Zealot | Chorus | — | push enemies | +100 toughness overheal |
 | Psyker | Venting Shriek | 30s | 500 PL AoE, 50% vent | — |
-| Psyker | Dome | 45s | — | 50% TDR, 10% team toughness |
+| Psyker | Dome | 60s (1.13.4) | — | 50% TDR, 10% team toughness |
 | Ogryn | Taunt | 50s | — | Redirects aggro 15s |
-| Ogryn | Bull Rush | 30s | +25% attack speed | Dodge-state during charge |
-| Ogryn | PBB | 80s | Fire rate stacking | 5s resistance |
+| Ogryn | Bull Rush | 25s (1.13.4) | +25% attack speed | Dodge-state during charge |
+| Ogryn | PBB | 60s (1.13.4) | Fire rate stacking | 5s resistance |
 | Arbites | Charge | 20s | +25% damage, +50% impact | +20% toughness |
-| Arbites | Stance | 50s | +25% damage | ×0.2 damage taken (!!) |
+| Arbites | Stance | 50s | +20% damage | ×0.3 damage taken (1.13.4) |
 | Hive Scum | Desperado | 45s | Infinite ammo, +50% reload | Ranged immunity |
 | Hive Scum | Rampage | 30s | +50% melee power, +20% speed | 25% DR (but 25% more taken after) |

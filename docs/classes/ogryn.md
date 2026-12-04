@@ -44,7 +44,7 @@ hold) to lunge forward. This is a **charge/dash** type -- not instant.
 1. `action_aim` (kind: `directional_dash_aim`) -- player aims charge direction
 2. `action_state_change` (kind: `character_state_change`, state: `lunging`) -- executes the charge
 
-**Cooldown:** 30s (from `TalentSettings.ogryn_2.combat_ability.cooldown`)
+**Cooldown:** 25s in 1.13.4 (`talent_settings_ogryn.lua:287`, `ogryn_2.combat_ability.cooldown`, read by `ogryn_abilities.lua:18`)
 **Max charges:** 1
 **Distance:** 12m (base)
 **Charge radius:** 2m hit detection
@@ -66,9 +66,9 @@ hold) to lunge forward. This is a **charge/dash** type -- not instant.
 
 | Talent | Mechanism | Changes | Cooldown |
 |--------|-----------|---------|----------|
-| `ogryn_charge_applies_bleed` | **Pulverise** (buff `ogryn_charge_bleed`, no ability swap) | Applies 5 bleed stacks to hit enemies during lunge | 30s |
-| `ogryn_longer_charge` | Augmented **Indomitable** (swaps to `ogryn_charge_increased_distance`) | Distance 24m, only monsters stop the charge (ignores super_armor/resistant), extended timing anim | 30s |
-| `ogryn_charge_toughness` | **Stomping Boots** (buff `ogryn_bull_rush_hits_replenish_toughness`, no ability swap) | Restores 10% toughness per enemy hit during charge | 30s |
+| `ogryn_charge_applies_bleed` | **Pulverise** (buff `ogryn_charge_bleed`, no ability swap) | Applies 5 bleed stacks to hit enemies during lunge | 25s (base) |
+| `ogryn_longer_charge` | Augmented **Indomitable** (swaps to `ogryn_charge_increased_distance`) | Distance 24m, only monsters stop the charge (ignores super_armor/resistant), extended timing anim | 25s (`talent_settings_ogryn.lua:386`) |
+| `ogryn_charge_toughness` | **Stomping Boots** (buff `ogryn_bull_rush_hits_replenish_toughness`, no ability swap) | Restores 10% toughness per enemy hit during charge | 25s (base) |
 | `ogryn_charge_trample` | **Trample** (buff `ogryn_charge_trample`, no ability swap) | Each enemy hit during charge grants +2.5% damage buff (stacks to 20, 10s duration, refreshes) | N/A |
 
 > **Note:** `ogryn_charge_bleed`, `ogryn_charge_cooldown_reduction`, and `ogryn_charge_damage` exist
@@ -122,9 +122,9 @@ Press F to begin aiming, release to shout. Minimum hold time 0.075s.
 
 **Key modifying talents:**
 - `ogryn_taunt_damage_taken_increase`: Taunted enemies take +20% damage from all sources
-- `ogryn_taunt_staggers_reduce_cooldown`: Staggering enemies reduces taunt CD by 2.5% per stagger (melee/push only, 0.1s internal CD)
+- `ogryn_taunt_staggers_reduce_cooldown` (Go Again!): each melee or push stagger hit restores 1.5% of the taunt cooldown (`ogryn_buff_templates.lua:439-470`, 0.1s internal CD)
 - `ogryn_taunt_radius_increase`: +50% shout radius modifier
-- `ogryn_taunt_restore_toughness`: On taunt, instantly restore 10% toughness, then 0.5% per hit taken over 3.25s (up to 20 stacks)
+- `ogryn_taunt_restore_toughness` (No Pain!): on taunt, instantly restore 10% toughness, then 0.5% per second for each enemy the shout hit (up to 20) over 3.25s (`ogryn_buff_templates.lua:3366-3398`, `talent_settings_ogryn.lua:150-155`). The base taunt restores no toughness: `action_shout` sets `refill_toughness = false` (`ogryn_taunt_shout.lua:78`), and `action_ogryn_shout.lua:77-79` checks only that flag
 - `ogryn_blocking_ranged_taunts`: Blocking or pushing enemies applies `taunted_short` to them
 
 **Bot usage notes:**
@@ -155,7 +155,7 @@ Has `ability_meta_data.activation.action_input = "stance_pressed"`.
 - `total_time = 0` -- instant activation
 - `required_weapon_type = "ranged"` -- requires ranged weapon (set on player ability, not template)
 
-**Cooldown:** 80s
+**Cooldown:** 60s in 1.13.4 (`talent_settings_ogryn.lua:198`, read by `ogryn_abilities.lua:104`)
 **Max charges:** 1
 **Stance duration:** 10s (from buff template)
 
@@ -184,7 +184,7 @@ Has `ability_meta_data.activation.action_input = "stance_pressed"`.
 - Simplest to implement for bots -- single `combat_ability_pressed` input.
 - Already has `ability_meta_data` defined in the template (unlike charge/taunt).
 - Auto-switches to ranged weapon and reloads -- bot should be prepared to shoot immediately after.
-- 80s cooldown is the longest of all three -- use strategically against dense groups or armored targets.
+- 60s cooldown is the longest of all three -- use strategically against dense groups or armored targets.
 - Requires ranged weapon equipped to use (`required_weapon_type = "ranged"`).
 - BetterBots now has a first build-aware pass here: Fire Shots variants spend stance on medium-range crowd pressure, Armor Pen variants spend it on hard ranged targets, movement variants allow closer-range commitment before blocking, and toughness-regen variants use it as a low-toughness ranged sustain button.
 
@@ -331,9 +331,9 @@ Stacks are consumed when taking damage.
 ### Combat Ability Row (choose one)
 | Talent | Internal ID | Effect |
 |--------|-------------|--------|
-| Indomitable | `ogryn_charge` | Charge forward, 30s CD, +25% speed/attack speed for 5s after |
+| Indomitable | `ogryn_charge` | Charge forward, 25s CD, +25% speed/attack speed for 5s after |
 | Loyal Protector | `ogryn_taunt_shout` | AoE taunt in 12m, 50s CD, 3 pulses over 6s |
-| Point-Blank Barrage | `ogryn_special_ammo` | Ranged stance, 80s CD, 10s duration, +25% attack speed, +65% reload |
+| Point-Blank Barrage | `ogryn_special_ammo` | Ranged stance, 60s CD, 10s duration, +25% attack speed, +65% reload |
 
 ### Blitz Row (choose one)
 | Talent | Internal ID | Effect |
@@ -372,9 +372,9 @@ Stacks are consumed when taking damage.
 | Talent | Internal ID | Effect |
 |--------|-------------|--------|
 | Damage Taken Increase | `ogryn_taunt_damage_taken_increase` | Taunted enemies take +20% damage |
-| Stagger CD Reduction | `ogryn_taunt_staggers_reduce_cooldown` | Staggering reduces CD by 2.5% |
+| Stagger CD Reduction | `ogryn_taunt_staggers_reduce_cooldown` | Each melee/push stagger hit restores 1.5% of the CD |
 | Radius Increase | `ogryn_taunt_radius_increase` | +50% shout radius |
-| Toughness Restore | `ogryn_taunt_restore_toughness` | 10% instant + 0.5%/hit over 3.25s |
+| Toughness Restore | `ogryn_taunt_restore_toughness` | 10% instant + 0.5%/s per enemy hit by the shout (max 20) over 3.25s |
 
 ### Notable General Talents
 | Talent | Internal ID | Effect |
@@ -415,7 +415,7 @@ Stacks are consumed when taking damage.
 - When armored targets appear and the Ogryn has a good ranged weapon
 - The auto-reload on activation means timing doesn't need to account for reload state
 - Fire Shots variant is best for hordes, Armor Pierce for elites
-- 80s cooldown means this is roughly once-per-encounter
+- 60s cooldown means this is roughly once-per-encounter
 - Movement variant can justify slightly closer activation windows because the stance reduces the usual braced movement penalty
 - Toughness Regen variant can be used as a ranged sustain tool instead of waiting only for a pure damage spike
 

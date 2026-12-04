@@ -167,7 +167,7 @@ BetterBots overrides metadata for bot activation to `combat_ability_pressed` wit
 |---|---|---|
 | Voice of Command (base) | `veteran_combat_ability_stagger_nearby_enemies` | Stagger enemies within 9m, restore toughness |
 | Revive Allies | `veteran_combat_ability_revive_nearby_allies` | Shout revives downed allies in range, but radius -33% and cooldown +50% (to 60s) |
-| Toughness to Coherency | `veteran_combat_ability_increase_and_restore_toughness_to_coherency` | Grants +50 flat toughness to allies in coherency for duration |
+| Toughness to Coherency | `veteran_combat_ability_increase_and_restore_toughness_to_coherency` | Grants +75 flat toughness to allies in coherency for 10s (`veteran_buff_templates.lua:2307-2316`, 1.13.4) |
 | Damage to Coherency | `veteran_combat_ability_melee_and_ranged_damage_to_coherency` | Grants melee and ranged damage buff to coherency allies |
 | Extra Charge | `veteran_combat_ability_extra_charge` | +1 ability charge |
 | Elite Kill CDR | `veteran_elite_kills_reduce_cooldown` | Elite kills reduce cooldown by 6s |

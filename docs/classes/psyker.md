@@ -149,8 +149,9 @@ The Psyker's base combat ability is **Venting Shriek**. Two alternatives can be 
 
 | Parameter | Value |
 |---|---|
-| Cooldown (base) | 45s |
-| Cooldown (improved, with extra charge talent) | 35s |
+| Cooldown (wall) | 40s (`talent_settings_psyker.lua:268`, read by `psyker_abilities.lua:38`) |
+| Cooldown (wall, with extra charge talent) | 40s per charge, 2 charges (`cooldown_reduced = 40`, `talent_settings_psyker.lua:269`; `psyker_abilities.lua:55`) |
+| Cooldown (dome) | 60s (`cooldown_sphere`, `talent_settings_psyker.lua:270`; `psyker_abilities.lua:72`) |
 | Max charges (base) | 1 |
 | Duration (wall) | 17.5s |
 | Duration (dome) | 25s |
@@ -165,8 +166,8 @@ The Psyker's base combat ability is **Venting Shriek**. Two alternatives can be 
 **What it does**: Deploys a psychic shield (wall in front, or dome around the Psyker depending on talent). Blocks enemy ranged attacks while allies can shoot through it. Allies inside get toughness regeneration and toughness damage reduction.
 
 **Key modifying talents**:
-- `psyker_shield_extra_charge`: +1 charge, reduced cooldown to 35s
-- `psyker_sphere_shield`: Shield becomes a dome centered on Psyker (25s duration)
+- `psyker_shield_extra_charge`: +1 charge; each charge recharges in 40s in 1.13.4 (`psyker_talents.lua:1902-1927`)
+- `psyker_sphere_shield`: Shield becomes a dome centered on Psyker (25s duration, 60s cooldown; `psyker_talents.lua:1929-1950`)
 - `psyker_boost_allies_in_sphere`: Allies inside gain 50% toughness DR, 10% toughness on use, buff for 5s after leaving
 - `psyker_boost_allies_passing_through_force_field`: Allies passing through gain movement speed and toughness DR for 6s
 - `psyker_shield_stun_passive`: 20% chance to stun enemies passing through (100% for specials)
@@ -176,7 +177,7 @@ The Psyker's base combat ability is **Venting Shriek**. Two alternatives can be 
 - It is item-based (no `ability_template`, wielded like a weapon) making it **Tier 3 difficulty for bot implementation**
 - Dome variant is somewhat simpler (centered on self, no aiming needed)
 - Best deployed when team is under heavy ranged fire or holding a chokepoint
-- Long cooldown (45s) means mistimed deployment is costly
+- Long cooldown (40s wall, 60s dome) means mistimed deployment is costly
 
 ---
 
@@ -447,8 +448,8 @@ Key talents:
 - `psyker_boost_allies_in_sphere`: Shield allies get 50% toughness DR, 10% toughness
 - `psyker_boost_allies_passing_through_force_field`: Allies passing through shield get movement speed + toughness DR for 6s
 - `psyker_shield_stun_passive`: 20% chance to stun enemies passing through shield (100% for specials)
-- `psyker_shield_extra_charge`: +1 shield charge, reduced cooldown (35s)
-- `psyker_sphere_shield`: Shield becomes a dome centered on Psyker (25s duration)
+- `psyker_shield_extra_charge`: +1 shield charge, 40s per charge in 1.13.4
+- `psyker_sphere_shield`: Shield becomes a dome centered on Psyker (25s duration, 60s cooldown)
 
 ### Right Path (Gunslinger / Crit Focus)
 

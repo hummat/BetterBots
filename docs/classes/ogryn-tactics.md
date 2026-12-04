@@ -1,10 +1,15 @@
 # Ogryn — Bot Tactical Heuristics
 
-> Sources: community guides, Steam discussions, decompiled source v1.11.6. See bottom for links.
+> Sources: community guides, Steam discussions, decompiled source v1.11.6 (cooldowns and taunt talent values rechecked against 1.13.4). See bottom for links.
+
+**Shipped bot templates** (`scripts/mods/BetterBots/bot_profile_templates.lua`; build sources and bot swaps are in the comment above each entry's `talents`):
+- `ogryn`: Loyal Protector with No Pain! and Go Again!, Heavy Hitter, Branx pickaxe and Ripper Gun Mk V. Based on the Games Lantern build "BONKtide Havoc 40 by NRGaa"; bot swap No Pushover → Batter.
+- `ogryn_gunlugger`: Point-Blank Barrage (`ogryn_special_ammo` with `ogryn_special_ammo_fire_shots` and `ogryn_ranged_stance_toughness_regen`), Leadbelcher, Bully Club and Twin-Linked Heavy Stubber. Based on "UNIVERSAL SCREEN MULCH - DotD" by Vittsul, as published.
+- Indomitable (Bull Rush) has no template.
 
 ## Bull Rush / Indomitable (`ogryn_charge`)
 
-**Cooldown:** 30s | **Role:** Gap-closer, rescue, escape
+**Cooldown:** 25s (`talent_settings_ogryn.lua:287`, read by `ogryn_abilities.lua:18`) | **Role:** Gap-closer, rescue, escape
 
 ### USE WHEN
 - Ally being disabled (`priority_target_enemy`) and target > 4m — **#1 use case**
@@ -34,14 +39,14 @@ BLOCK IF num_nearby == 0 AND priority_target == nil
 
 ## Loyal Protector (`ogryn_taunt_shout`)
 
-**Cooldown:** 25s (30s before 1.13.0) | **Duration:** 15s taunt | **Role:** AoE taunt, +20% damage debuff on taunted enemies, full toughness restore on shout
+**Cooldown:** 50s (`ogryn_abilities.lua:114`) | **Duration:** 15s taunt | **Role:** AoE taunt; with Valuable Distraction (`ogryn_taunt_damage_taken_increase`) taunted enemies take +20% damage; with No Pain! (`ogryn_taunt_restore_toughness`) the shout restores toughness
 
 ### USE WHEN
 - Ally needs aid AND `num_nearby >= 2 AND toughness_pct > 0.30` — protect/revive
 - High density: `num_nearby >= 4 AND toughness_pct > 0.40 AND health_pct > 0.30`
 - Multiple elites threatening allies: `count_elites >= 2 AND any_ally_toughness_pct < 0.30`
 - `challenge_rating_sum >= 5.0 AND num_nearby >= 3`
-- Self-defense: `toughness_pct < 0.30 AND num_nearby >= 2` — shout fully restores toughness (`toughness_replenish_percent = 1`)
+- Self-defense: `toughness_pct < 0.30 AND num_nearby >= 2`. The base taunt restores no toughness; with No Pain! the shout restores 10% at once, then 0.5% per second for each enemy it hit (up to 20) over 3.25s
 - Just before throwing a Big Box of Hurt at an elite cluster — the +20% damage debuff amplifies the AoE
 
 ### DON'T USE WHEN
@@ -60,24 +65,24 @@ IF count_elites >= 2 AND big_box_of_hurt_ready THEN activate, then throw grenade
 BLOCK IF num_nearby <= 2 AND challenge_rating_sum < 1.5
 BLOCK IF toughness_pct < 0.20 AND health_pct < 0.30
 ```
-**Confidence:** HIGH — 25s CD makes Taunt an opportunity-gated tool, not an emergency-only one. Community top play uses it as a +20% team damage amp combo, with the toughness refill as a free defensive byproduct.
+**Confidence:** HIGH — at 50s Taunt is still an opportunity-gated tool, not an emergency-only one: holding it for a panic moment wastes most of its uses. Community top play uses it as a +20% team damage amp combo (Valuable Distraction), and No Pain! adds toughness on the shout. Go Again! (`ogryn_taunt_staggers_reduce_cooldown`, in the shipped `ogryn` template) restores 1.5% of the cooldown per melee or push stagger hit (`ogryn_buff_templates.lua:439-470`), so a bot landing staggering heavies gets the next cast sooner.
 
 **Mechanics:**
-- The taunted enemy gets `damage_taken_multiplier = 1.2` (+20% incoming damage) for 15s — applies to *all* damage sources, not just the Ogryn's
-- The Ogryn also gets `toughness_replenish_percent = 1` on shout (100% toughness refill)
-- Talents granting `damage_taken_vs_taunted` stack on top of the +20% base debuff
-- Cooldown was previously documented as 50s, then 30s; 1.13.0 sets `talent_settings_ogryn.lua:287` `ogryn_2.combat_ability.cooldown = 25`
+- With Valuable Distraction, the taunted enemy gets `damage_taken_multiplier = 1.2` (+20% incoming damage) for 15s (`ogryn_buff_templates.lua:479-488`, applied through `special_rule_buff_enemy` in `shout_target_templates.lua:76`) — applies to *all* damage sources, not just the Ogryn's
+- The base shout restores no toughness: `action_shout` sets `refill_toughness = false` (`ogryn_taunt_shout.lua:78`), and `action_ogryn_shout.lua:77-79` reads only that flag. Its `toughness_replenish_percent = 1` (`:82`) is never read for the Ogryn shout. Toughness on taunt comes from No Pain! (`ogryn_buff_templates.lua:3366-3398`)
+- Talents granting `damage_taken_vs_taunted` stack on top of that +20% debuff
+- Cooldown is 50s (`ogryn_abilities.lua:114`; the talent tooltip reads the same value, `ogryn_talents.lua:106-108`). This doc used to give 30s, then 25s: `talent_settings_ogryn.lua:287` `ogryn_2.combat_ability.cooldown = 25` is Bull Rush's cooldown (`ogryn_abilities.lua:18`), not the taunt's
 
 **Boss timing:**
 - Against monstrosities, fire Taunt during the boss's recovery / idle phase, not mid-charge or mid-slam — the 15s debuff window aligns with the team's damage burst after the boss exits its active animation
 - Bots cannot reliably read boss animation state. Practical proxy: `target_is_monster AND target_velocity < 2 AND no_recent_boss_attack` (heuristic for "boss is idling"). Without a reliable proxy, default to firing Taunt when a monstrosity *first becomes attackable* — community top play also accepts this opener as second-best timing.
-- Cooldown is 25s, so a single boss fight will see 2-3 Taunt windows — no need to save the first cast for the perfect moment
+- Cooldown is 50s against a 15s taunt window, so a missed opener costs a long wait. Still fire on first attackable rather than holding for the perfect moment: a late first cast also delays the second, and Go Again! shortens the wait while the bot keeps staggering enemies
 
 ---
 
 ## Point-Blank Barrage (`ogryn_gunlugger_stance`)
 
-**Cooldown:** 80s | **Role:** Ranged DPS stance
+**Cooldown:** 60s (`talent_settings_ogryn.lua:198`, read by `ogryn_abilities.lua:104`) | **Role:** Ranged DPS stance
 
 ### USE WHEN
 - Monster visible with no melee pressure (`urgent_target AND num_nearby <= 1 AND target_dist > 5`)
@@ -89,7 +94,7 @@ BLOCK IF toughness_pct < 0.20 AND health_pct < 0.30
 
 ### DON'T USE WHEN
 - In melee (`num_nearby >= 3` or `target_dist < 4`) — locked into ranged weapon
-- Only trash enemies (`challenge_rating_sum < 2.0`) — 80s too expensive
+- Only trash enemies (`challenge_rating_sum < 2.0`) — 60s too expensive
 - No target
 
 ### PROPOSED BOT RULES

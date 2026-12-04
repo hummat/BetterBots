@@ -25,6 +25,33 @@ the default Steam Proton prefix, run `python3 scripts/profile-authoring-referenc
 make profile-authoring-reference
 ```
 
+## Built-In Profiles
+
+The base-class templates on `dev/dlc-classes` follow published [Games Lantern](https://darktide.gameslantern.com/)
+builds for patch 1.13. Each entry names its source build and lists every talent the bot swaps out, in the comment above
+its `talents` table. Most swaps replace talents that pay off on dodges, backstabs or block timing, which bots rarely
+trigger.
+
+| Key | Ability, blitz, keystone | Weapons | Source build |
+| --- | --- | --- | --- |
+| `veteran` | Voice of Command, Focus Target, Shredder Frag | Power Sword, Plasma Gun | "Veteran: Squad Leader" by seventhcodex |
+| `zealot` | Fury of the Faithful (Redoubled Zeal), Martyrdom, Stunstorm Grenade | Heavy Eviscerator, Bolt Pistol | "Holy Gains - Havoc 40" by charname |
+| `zealot_chorus` | Chorus of Spiritual Fortitude, Blazing Piety, Blades of Faith | Relic Blade, Purgation Flamer | "SPICY'S META HAVOC 40 ZEALOT" by randomspicy |
+| `psyker` | Scrier's Gaze (Warp Unbound), Empowered Psionics, Smite | Force Greatsword, Electrokinetic Staff | "[Newcomer friendly] Unlimited Power" by IVCrusader |
+| `psyker_dome` | Telekine Dome, Warp Siphon, Brain Rupture | Force Sword, Inferno Staff | "Novice's Havoc 40 build: All-rounder" by krjpnovice |
+| `psyker_shriek` | Venting Shriek, Warp Siphon, Brain Rupture | Force Greatsword, Electrokinetic Staff | "Electro Shriek! Big Damage!" by Mizumelon |
+| `ogryn` | Loyal Protector, Heavy Hitter | Delver's Pickaxe, Ripper Gun | "BONKtide Havoc 40 by NRGaa" by Nrgaa |
+| `ogryn_gunlugger` | Point-Blank Barrage, Burst Limiter Override | Bully Club, Twin-Linked Heavy Stubber | "UNIVERSAL SCREEN MULCH - DotD" by Vittsul, no swaps |
+| `adamant_charge` | Break the Line, Forceful, Lone Wolf (no Cyber-Mastiff), Voltaic Shock Mine | Arbites Shock Maul, Exterminator Shotgun | "Arby's OP Melee Meta Havoc-40" by B-To-The-Ryan |
+| `adamant_stance` | Castigator's Stance, Execution Order, Whistle, Cyber-Mastiff | Arbites Shock Maul, Exterminator Shotgun | "BUSTED - Havoc 40" by charname |
+
+The Hive Scum and Skitarii templates (`broker_rage`, `broker_stimm`, `cryptic_discharge`, `cryptic_chordclaw`) cite
+their Games Lantern sources the same way.
+
+`adamant_drone` (Nuncio-Aquila) is retired. A slot saved with that value loads `adamant_stance` through
+`RETIRED_PROFILE_CHOICES` in `bot_profiles.lua`, but the mod settings menu shows the saved value as "Unavailable" until
+you pick a profile again.
+
 ## Editing A Profile
 
 1. Open `scripts/mods/BetterBots/bot_profile_templates.lua`.

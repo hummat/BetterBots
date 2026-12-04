@@ -2,6 +2,8 @@
 
 > Sources: community guides, Steam discussions, decompiled source v1.11.6. See bottom for links.
 
+**Shipped bot template** (`scripts/mods/BetterBots/bot_profile_templates.lua`; build source and bot swaps in the comment above the entry's `talents`): `veteran` runs Voice of Command, Focus Target and Shredder Frag with a power sword and plasma gun, based on "Veteran: Squad Leader" by seventhcodex. Executioner's Stance and Infiltrate have no template.
+
 ## Executioner's Stance (`veteran_ranger_stance`)
 
 **Cooldown:** 30s | **Duration:** 6s base / 9s with Big Game Hunter (1.11) | **Role:** Ranged DPS burst vs elites/specials

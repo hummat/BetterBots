@@ -2,6 +2,11 @@
 
 > Sources: community guides, Steam discussions, decompiled source v1.11.6. See bottom for links.
 
+**Shipped bot templates** (`scripts/mods/BetterBots/bot_profile_templates.lua`; build sources and bot swaps in the comment above each entry's `talents`):
+- `zealot`: Fury of the Faithful (Redoubled Zeal), Martyrdom, Stunstorm Grenade, heavy eviscerator and bolt pistol. Based on "Holy Gains - Havoc 40" by charname.
+- `zealot_chorus`: Chorus of Spiritual Fortitude, Blazing Piety, Blades of Faith, relic blade and purgation flamer. Based on "SPICY'S META HAVOC 40 ZEALOT" by randomspicy.
+- Shroudfield has no template.
+
 ## Fury of the Faithful (`zealot_dash`)
 
 **Cooldown:** 30s | **Role:** Gap-closer + toughness recovery + burst damage

@@ -105,7 +105,7 @@ This is the exhaustive reference. For a concise summary, see `class-talents.md`.
 |----------|------|-------|
 | veteran_damage_coherency | damage | +0.075 |
 | veteran_movement_speed_coherency | movement_speed | +0.05 |
-| veteran_combat_ability_increase_toughness_to_coherency | toughness_bonus_flat | +50 | 10s on ability |
+| veteran_combat_ability_increase_toughness_to_coherency | toughness_bonus_flat | +75 (1.13.4) | 10s on ability |
 
 ### Deployables
 
@@ -493,10 +493,11 @@ At zero stacks: explosion + 50% toughness restore (30s CD).
 | Template | Stat | Value | Duration |
 |----------|------|-------|----------|
 | adamant_hunt_stance | movement_speed | +0.15 | 10s |
-| | damage_taken_multiplier | 0.20 | (×0.2 = −80% DR) |
+| | damage_taken_multiplier | 0.30 | (×0.3 = −70% damage taken) |
+| | power_level_modifier | +0.20 | |
 | | movespeed_reduction | 0 | |
-| adamant_hunt_stance_linger_dr | damage_taken_multiplier | 0.20 | 2s post-stance |
-| adamant_hunt_stance_damage | damage | +0.05/stack | 10s, max 10 (on elite kills) |
+| adamant_hunt_stance_linger_dr | damage_taken_multiplier | 0.30 | 2s post-stance |
+| adamant_hunt_stance_damage | damage | +0.075/stack | 12s, max 6 (on elite/special kills) |
 | adamant_hunt_stance_dog_bloodlust | companion_damage_modifier | +0.75 | during stance |
 
 ### Charge
@@ -615,7 +616,7 @@ At max stacks:
 | adamant_clip_size | clip_size_modifier | +0.15 |
 | adamant_grenade_radius_increase | explosion_radius_frag | +0.50 |
 | adamant_grenade_damage_increase | frag_damage | +0.50 |
-| adamant_disable_companion_buff | damage +0.10, TDR −0.15, attack_speed +0.10 | +1 grenade |
+| adamant_disable_companion_buff | damage +0.20, TDR −0.15, attack_speed +0.10 | +1 grenade |
 | adamant_sprinting_sliding | sprint_movement_speed | +0.05 | 5s on slide |
 
 ### Companion (Cyber-Mastiff)

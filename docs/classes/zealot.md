@@ -349,11 +349,11 @@ Four mutually exclusive aura options.
 | Field | Value |
 |---|---|
 | Buff | `zealot_resist_death` |
-| Active duration | **5s** (invulnerability window) |
+| Active duration | **8s** (Unkillable window; `talent_settings_zealot.lua:335-338`, 1.13.4) |
 | Cooldown | **120s** (2 minutes) |
 | Trigger | `on_damage_taken` that would kill |
 
-**Effect**: When you would die, instead become invulnerable for 5s. 120s internal cooldown. Shows `resist_death` keyword while off cooldown (via `off_cooldown_keywords`). Note: `stun_immune` is NOT on this buff -- it exists on the separate `bolstering_prayer_resist_death` buff.
+**Effect**: When you would die, instead become Unkillable (`proc_keywords = { unkillable }`, `zealot_buff_templates.lua:3473-3490`) for 8s. 120s internal cooldown. Shows `resist_death` keyword while off cooldown (via `off_cooldown_keywords`). Note: `stun_immune` is NOT on this buff -- it exists on the separate `bolstering_prayer_resist_death` buff.
 
 #### Improved Variant (with Leech)
 - Buff: `zealot_resist_death_improved_with_leech`

@@ -106,17 +106,17 @@ upgraded node (`adamant_area_buff_drone_improved`) enhances it; taking Charge or
 | Action kind | `stance_change` |
 | Cooldown | **50s**, 1 charge |
 | Duration | **10s** (+ 2s linger for damage reduction) |
-| Effects | **Refills toughness to 100%** on activation. +15% movement speed, removes ADS/weapon action movement penalty, **-80% damage taken** (`damage_taken_multiplier = 0.2`), disables sprint (`no_sprint` keyword). On expiry: 2s lingering DR at same 80% reduction. |
+| Effects | **Refills toughness to 100%** on activation. +15% movement speed, removes ADS/weapon action movement penalty, +20% strength (`power_level_modifier = 0.2`), **-70% damage taken** (`damage_taken_multiplier = 0.3`), disables sprint (`no_sprint` keyword). On expiry: 2s lingering DR at the same 70% reduction. |
 | `ability_meta_data` | **Yes** -- has `activation.action_input = "stance_pressed"`. Bots can use this natively. |
 | Buff applied | `adamant_hunt_stance` (proc buff, duration-based) |
 
 **Key modifying talents:**
 - `adamant_stance_dog_bloodlust`: During stance, companion gets +75% damage
-- `adamant_stance_damage`: +25% damage during stance
-- `adamant_stance_elite_kills_stack_damage`: Elite/special kills during stance grant +5% damage stacks (max 10, 10s duration)
+- `adamant_stance_damage`: tooltip node showing the stance's +20% damage; in 1.13.4 it carries no buff or special rule of its own (the +20% is in the base `adamant_hunt_stance` buff)
+- `adamant_stance_elite_kills_stack_damage`: Elite/special kills during stance grant +7.5% damage stacks (max 6, 12s duration)
 - `adamant_stance_ranged_kills_transfer_ammo`: Ranged kills during stance transfer 10% ammo from reserve to clip (1.5s ICD)
 
-**Bot usage notes:** This is the easiest ability for bots -- single-press activation with pre-existing `ability_meta_data`. Massive 80% DR plus full toughness refill makes it ideal as a defensive panic button. Bot should activate when taking heavy damage or before engaging a dangerous pack. The `no_sprint` keyword means bot will walk during stance -- factor this into movement logic. Note: internal identifiers still use `adamant_stance`/`adamant_hunt_stance`.
+**Bot usage notes:** This is the easiest ability for bots -- single-press activation with pre-existing `ability_meta_data`. Massive 70% DR plus full toughness refill makes it ideal as a defensive panic button. Bot should activate when taking heavy damage or before engaging a dangerous pack. The `no_sprint` keyword means bot will walk during stance -- factor this into movement logic. Note: internal identifiers still use `adamant_stance`/`adamant_hunt_stance`.
 
 ---
 
@@ -238,7 +238,7 @@ Note: When `adamant_wield_speed_aura` is selected, it replaces the companion coh
 ### 0. Lone Wolf (Keystone) -- `adamant_disable_companion`
 
 A keystone talent that **disables the companion entirely** in exchange for:
-- +10% damage
+- +20% damage
 - +15% TDR
 - +10% attack speed
 - +1 grenade charge
@@ -426,7 +426,7 @@ Stacks: max 10, duration 12s. Each stack: +4% damage, +4% companion damage.
 
 - **Nuncio-Aquila**: Deploy at hold positions. The damage amp zone benefits the whole team. The upgraded variant provides suppression immunity -- critical for ranged play. 60s cooldown means you should save it for key holdouts.
 - **Charge**: With only 20s cooldown, use aggressively. Good for closing distance to specials, repositioning, or escaping. The blocking-during-charge makes it safe. Post-charge damage buff (+25%) encourages using it offensively before a fight.
-- **Castigator's Stance**: The 80% damage reduction + full toughness refill makes this a powerful defensive tool. Best used when holding a position or tanking a boss. The `no_sprint` keyword means you commit to standing your ground. Pair with companion damage talents for synergy.
+- **Castigator's Stance**: The 70% damage reduction + full toughness refill makes this a powerful defensive tool. Best used when holding a position or tanking a boss. The `no_sprint` keyword means you commit to standing your ground. Pair with companion damage talents for synergy.
 
 ### When to Use Blitz
 
@@ -438,7 +438,7 @@ Stacks: max 10, duration 12s. Each stack: +4% damage, +4% companion damage.
 
 - The Arbites excels at frontline control. Shield weapons + companion create a strong defensive line.
 - Execution Order is the strongest keystone for overall builds -- the +150% companion damage is additive (not multiplicative), making it by far the highest single-node damage value.
-- "Lone Wolf" (disable companion) is surprisingly strong -- +10% damage, +15% TDR, +10% attack speed with self-replenishing grenades.
+- "Lone Wolf" (disable companion) is surprisingly strong -- +20% damage, +15% TDR, +10% attack speed with self-replenishing grenades.
 - Toughness recovery is the Arbites' bread and butter. "Up Close" (close kills restore toughness) and "Force of Will" (stagger replenishes toughness) are near-universal picks.
 - The Arbites Shotpistol's secondary fire (shield brace) allows shooting while blocking -- unique weapon synergy for defensive play.
 

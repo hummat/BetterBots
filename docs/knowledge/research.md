@@ -29,7 +29,7 @@ MEMORY.md has brief summaries — this file has the full details.
   - Hive Scum: toughness-reactive (both stances activate at < 40% toughness)
   - Ogryn Taunt: ally health awareness (only if Ogryn can survive aggro)
   - Veteran: Voice of Command vs Executioner's Stance share template, need `class_tag` detection
-  - Cooldown length matters: 20s (Arbites Charge) = liberal, 80s (Point-Blank Barrage) = conservative
+  - Cooldown length matters: 20s (Arbites Charge) = liberal, 60s (Point-Blank Barrage, `talent_settings_ogryn.lua:198` in 1.13.4) = conservative
 
 ## Stage 1 research findings (2026-03-06)
 - `docs/classes/grenade-inventory.md` — 19 grenade/blitz templates mapped. ALL lack `ability_template` (except `adamant_whistle`). Need item-based fallback.

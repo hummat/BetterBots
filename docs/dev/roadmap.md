@@ -271,6 +271,7 @@ Lower ROI for now: `#80` and `#22` are architectural follow-ups; `#86` is cool b
 |---|-------|-----------|
 | 8 | Hive Scum ability support | All abilities, blitzes and the Cartel Special validated 2026-12-03 on `dev/dlc-classes` (unreleased), including the Boom Bringer charge line and the Stimm Lab-scaled recharge. Open: Stimm Supply on the balanced preset (every cast so far was a testing-preset override). |
 | 113 | Dedicated Skitarii support | Voltaic Emitter, Precision Stance, Chordclaw Strike, the flamer servo-skull order and the base skull order validated 2026-12-03 on `dev/dlc-classes` (unreleased). Open: inject-ally skull order, Arc Grenade, Force Field, Precision Stance on the balanced preset. |
+| — | Base-class templates rebased on Games Lantern builds | Ten base-class templates on `dev/dlc-classes` (unreleased), four of them new: `zealot_chorus`, `psyker_shriek`, `ogryn_gunlugger`, `adamant_stance`; `adamant_drone` retired. Open: in-game runs for each template. |
 
 ## September 2026 Nexus follow-ups
 

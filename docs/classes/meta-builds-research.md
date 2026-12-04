@@ -93,7 +93,7 @@ Note: VoC and Executioner's share `veteran_combat_ability` template -- need `cla
 - Melee: Lawbringer Mk IIb Power Falchion -- Cranial Grounding, Heatsink (+Flak, +Maniacs)
 - Ranged: M35 Magnacore Mk II Plasma Gun -- Rising Heat, Gets Hot! (+Maniacs, +Unyielding)
 - Curios: 2x Blessed Bullet +Toughness, 1x +Health; Sniper DR, Gunner DR
-- Playstyle: VoC is the core tool: "Use this reflexively and often — the best practice is *preventing* damage, not replenishing toughness after the fact." Shield team during pushes through hordes or into open spaces. Duty and Honour converts VoC into +50 overheal for team. Shredder Frag is CC, not damage: "toss nearest the toughest targets in a horde (ragers, maulers, crushers) — a tool you can and *should* abuse for every tough encounter." Plasma Gun: Gets Hot is "the PG's anchor blessing," ~8s reload, ~4s full vent, 3 charged shots before venting. Focus Target: prioritize toughest enemy first, always max stacks on monstrosities.
+- Playstyle: VoC is the core tool: "Use this reflexively and often — the best practice is *preventing* damage, not replenishing toughness after the fact." Shield team during pushes through hordes or into open spaces. Duty and Honour converts VoC into +75 bonus toughness for the team for 10s (`toughness_bonus_flat = 75`, `veteran_buff_templates.lua:2307-2316` in 1.13.4). Shredder Frag is CC, not damage: "toss nearest the toughest targets in a horde (ragers, maulers, crushers) — a tool you can and *should* abuse for every tough encounter." Plasma Gun: Gets Hot is "the PG's anchor blessing," ~8s reload, ~4s full vent, 3 charged shots before venting. Focus Target: prioritize toughest enemy first, always max stacks on monstrosities.
 - **Rating: S (33/35)** — Perk: 5, Blessing: 5, Talent: 5, Breakpoint: 4, Curio: 5, Role: 5, Difficulty: 4 | Bot: BOT:AIM_DEPENDENT, BOT:ABILITY_OK
 
 **Assault Veteran** (Graf) — [GL link](https://darktide.gameslantern.com/builds/a0461ea4-4701-473d-ba0d-cb8b91fd3479/assault-veteran)
@@ -318,8 +318,8 @@ Note: VoC and Executioner's share `veteran_combat_ability` template -- need `cla
 | Ability | Template | Meta Tier | Input | Role |
 |---------|----------|-----------|-------|------|
 | **Loyal Protector (Taunt)** | `ogryn_taunt_shout` | S | `shout_pressed` -> `shout_released` | Taunts 12m for 15s. Boss aggro + Valuable Distraction damage amp. 50s CD. |
-| **Bull Rush (Indomitable)** | `ogryn_charge` | A | `aim_pressed` -> `aim_released` | Charge through enemies. Counts as dodging (blocks dogs/nets/bullets). 30s CD. |
-| **Point-Blank Barrage** | `ogryn_gunlugger_stance` | B | `stance_pressed` | +25% fire rate, +65% reload, +15% close damage for 10s. 80s CD = conservative. |
+| **Bull Rush (Indomitable)** | `ogryn_charge` | A | `aim_pressed` -> `aim_released` | Charge through enemies. Counts as dodging (blocks dogs/nets/bullets). 25s CD in 1.13.4 (`talent_settings_ogryn.lua:287`). |
+| **Point-Blank Barrage** | `ogryn_gunlugger_stance` | B | `stance_pressed` | +25% fire rate, +65% reload, +15% close damage for 10s. 60s CD in 1.13.4 (`talent_settings_ogryn.lua:198`) = conservative. |
 
 Charge variants: `ogryn_charge_cooldown_reduction`, `ogryn_charge_damage`, `ogryn_charge_increased_distance`, `ogryn_charge_bleed`
 
@@ -626,10 +626,10 @@ Syringe: `broker_ability_syringe` (pocketable item, 15-75s CD)
 | Archetype | Classes | Bot trigger |
 |-----------|---------|-------------|
 | **Stance/buff on engage** | Vet (Exec Stance), Psyker (Scrier's), Hive Scum (Desperado/Rampage), Arbites (Castigator's Stance — 1.11 reframe) | Activate when combat starts, not preemptively. Opportunity-gated, not toughness-gated. |
-| **Team support on pressure** | Vet (VoC), Zealot (Chorus), Psyker (Dome), Ogryn (Taunt) | Activate on team-pressure signal (toughness drop, monstrosity spawn, corruption modifier). Ogryn Taunt is *also* a proactive damage-amp combo (+20% damage debuff to taunted) — not only pressure-reactive. |
+| **Team support on pressure** | Vet (VoC), Zealot (Chorus), Psyker (Dome), Ogryn (Taunt) | Activate on team-pressure signal (toughness drop, monstrosity spawn, corruption modifier). Ogryn Taunt is *also* a proactive damage-amp combo (+20% damage debuff to taunted with Valuable Distraction) — not only pressure-reactive. |
 | **Dash/charge to gap-close** | Zealot (Fury), Ogryn (Bull Rush), Arbites (Break the Line) | Close distance to elites/specials or rescue downed allies |
-| **Emergency panic button** | Zealot (Stealth), Vet (Infiltrate) | Low health/toughness when surrounded. Note: Ogryn Taunt is NOT a panic button (25s CD since 1.13.0, 30s before; primary use is engagement-gated damage amp). |
-| **Cooldown-gated nuke** | Ogryn (PBB at 80s) | Long CD = conservative, save for high-value moments. (Hive Scum Desperado at 45s is now opportunity-gated, not panic-gated — moved up to Stance/buff on engage row.) |
+| **Emergency panic button** | Zealot (Stealth), Vet (Infiltrate) | Low health/toughness when surrounded. Note: Ogryn Taunt is NOT a panic button (50s CD, `ogryn_abilities.lua:114`; primary use is engagement-gated damage amp and aggro relief, which an emergency-only trigger wastes). |
+| **Cooldown-gated nuke** | Ogryn (PBB at 60s) | Long CD = conservative, save for high-value moments. (Hive Scum Desperado at 45s is now opportunity-gated, not panic-gated — moved up to Stance/buff on engage row.) |
 
 ### Most Popular Ability Per Class (Havoc meta)
 
@@ -694,7 +694,7 @@ Compiled from 6 GPT Researcher autonomous reports (cached at `/tmp/bb-research/*
 | Per-type grenade replenishment (Krak 90s / Frag 60s / Smoke 60s) | | ✓ | Krak builds plan around 90s cycles, not single-pool depletion. Bot heuristics may need per-type charge tracking rather than a shared pool. |
 | Hive Scum Adrenaline Junkie kill-on-bonus (1.11 sub_2 path) | | partial | Base trigger remains on_melee_hit; the +4/+14 elite-kill bonus via sub_2 is the new path. Affects build choice (sub_2 vs sub_1 weakspot path) but not Desperado uptime materially. |
 | Hive Scum flash grenade 2/2 charges | ✓ | | Same blitz, more uses per mission |
-| Ogryn Taunt CD (confirmed 30s, never 50s) | | ✓ | The 50s figure was a documentation bug, never a real CD value. The 30s CD reclassifies Taunt as engagement-gated, not panic-gated — see archetype table revision above. |
+| Ogryn Taunt CD 50s (`ogryn_abilities.lua:114`) | | | Corrected 2026-12: earlier revisions of this table gave 30s and called 50s a documentation bug. 50s is the real value; the 25s/30s figures came from `ogryn_2.combat_ability.cooldown` in `talent_settings_ogryn.lua`, which is Bull Rush's cooldown (`ogryn_abilities.lua:18`). Taunt stays engagement-gated, not panic-gated, at 50s — see archetype table above. |
 
 **Builds whose meta ranking changed in 1.11 (community consensus, 2026 sources):**
 
@@ -746,7 +746,7 @@ Bots equipped via Tertium 5/6 should ideally get meta weapon pairings. The most 
 ### Heuristic tuning signals
 
 - **Combat Ability Regen on curios is universal** -> abilities should be used more liberally (lower thresholds)
-- **Cooldown length correlates with conservatism**: 20-30s = use freely, 45-50s = moderate, 80s = save for high-value
+- **Cooldown length correlates with conservatism**: 20-30s = use freely, 45-50s = moderate, 60s+ = save for high-value
 - **Team support abilities (VoC, Chorus, Dome, Taunt) trigger on team pressure**, not preemptively
 - **Stance/DPS abilities trigger on combat engagement**, not before
 

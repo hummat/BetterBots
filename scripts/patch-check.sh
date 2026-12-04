@@ -947,10 +947,16 @@ check_anchor \
 	"Chordclaw ability stays active until the claw leaves its slot (no active weapon-switch lock)"
 
 # Ability cooldown anchors — pin specific CDs our heuristics docs/tuning rely on.
+# ogryn_2.combat_ability feeds ogryn_charge (Bull Rush) in ogryn_abilities.lua;
+# the taunt (Loyal Protector) sets its own cooldown inline in its ability block.
 check_anchor_multiline \
 	"scripts/settings/talent/talent_settings_ogryn.lua" \
 	'ogryn_2 = \{\s+combat_ability = \{\s+active_duration = 5,\s+cooldown = 25,' \
-	"Ogryn Loyal Protector (taunt) cooldown = 25s"
+	"Ogryn Bull Rush (ogryn_charge) cooldown = 25s"
+check_anchor_multiline \
+	"scripts/settings/ability/player_abilities/abilities/ogryn_abilities.lua" \
+	'ogryn_taunt_shout = \{\s+ability_group = "ogryn_taunt_shout",\s+ability_template = "ogryn_taunt_shout",\s+cooldown = 50,' \
+	"Ogryn Loyal Protector (ogryn_taunt_shout) cooldown = 50s"
 
 check_minion_attack_damage_hooks
 

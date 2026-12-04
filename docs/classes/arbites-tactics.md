@@ -2,9 +2,14 @@
 
 > Sources: community guides, Steam discussions, decompiled source v1.11.6. See bottom for links.
 
+**Shipped bot templates** (`scripts/mods/BetterBots/bot_profile_templates.lua`; build sources and bot swaps are in the comment above each entry's `talents`; per-key table in `docs/bot/custom-profiles.md`):
+- `adamant_charge`: Break the Line, Forceful, Lone Wolf (no Cyber-Mastiff), Voltaic Shock Mine. Based on "Arby's OP Melee Meta Havoc-40" by B-To-The-Ryan.
+- `adamant_stance`: Castigator's Stance, Execution Order, Whistle with the Cyber-Mastiff. Based on "BUSTED - Havoc 40" by charname.
+- The Nuncio-Aquila drone template (`adamant_drone`) is retired; a saved choice resolves to `adamant_stance` (`RETIRED_PROFILE_CHOICES` in `bot_profiles.lua`). The drone rules below still apply to player-made profiles.
+
 ## Castigator's Stance (`adamant_stance`)
 
-**Cooldown:** 50s | **Duration:** 10s | **Role:** Combat stance — toughness refill, 80% DR, melee engagement opener
+**Cooldown:** 50s | **Duration:** 10s | **Role:** Combat stance — toughness refill, 70% DR (`damage_taken_multiplier = 0.3`, `talent_settings_adamant.lua:42`), melee engagement opener
 
 ### USE WHEN
 - Toughness below 30% — refills toughness completely (defensive)

@@ -2,6 +2,11 @@
 
 > Sources: community guides, Steam discussions, decompiled source v1.11.6. See bottom for links.
 
+**Shipped bot templates** (`scripts/mods/BetterBots/bot_profile_templates.lua`; build sources and bot swaps in the comment above each entry's `talents`):
+- `psyker`: Scrier's Gaze with Warp Unbound, Empowered Psionics, Smite, force greatsword and electrokinetic staff. Based on "[Newcomer friendly] Unlimited Power" by IVCrusader.
+- `psyker_dome`: Telekine Dome, Warp Siphon, Brain Rupture, force sword and inferno staff. Based on "Novice's Havoc 40 build: All-rounder" by krjpnovice.
+- `psyker_shriek`: Venting Shriek, Warp Siphon, Brain Rupture, force greatsword and electrokinetic staff. Based on "Electro Shriek! Big Damage!" by Mizumelon.
+
 ## CRITICAL: Peril Awareness
 
 Psyker is unique: all warp abilities share a Peril resource. **Without Peril tracking, bots WILL explode.**
@@ -96,7 +101,7 @@ IF has(psyker_overcharge_stance_infinite_casting)
 
 ## Telekine Shield (`psyker_force_field`)
 
-**Cooldown:** 45s | **Role:** Deployable shield (Tier 3 item-based, 100% reliability post-fix)
+**Cooldown:** 40s wall, 60s dome (`talent_settings_psyker.lua:268-270`, `psyker_abilities.lua:27-77`) | **Role:** Deployable shield (Tier 3 item-based, 100% reliability post-fix)
 
 ### USE WHEN
 - `num_nearby >= 3 AND toughness_pct < 0.40` — under pressure

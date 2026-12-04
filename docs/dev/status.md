@@ -28,6 +28,16 @@
   and Force Field (in no template). Stimm Supply and Precision Stance have fired only
   through testing-preset overrides, so their balanced-preset rules are unconfirmed.
 - Not supported: #114 servo-skull objective hacking.
+- Base-class templates rebased on Games Lantern builds for patch 1.13 (08820ff):
+  `veteran`, `zealot`, `psyker`, `psyker_dome`, `ogryn` and `adamant_charge` follow
+  a published build, and the new `zealot_chorus`, `psyker_shriek`, `ogryn_gunlugger`
+  and `adamant_stance` add Chorus, Venting Shriek, Point-Blank Barrage and Castigator's
+  Stance builds. `adamant_charge` now runs Lone Wolf without a Cyber-Mastiff. Each
+  entry cites its source build and bot swaps in `bot_profile_templates.lua`; the
+  per-key table is in `docs/bot/custom-profiles.md`. `adamant_drone` is retired: a
+  saved choice loads `adamant_stance` (`RETIRED_PROFILE_CHOICES` in
+  `bot_profiles.lua`), and the DMF menu shows it as "Unavailable" until the slot is
+  picked again. In-game validation of the rebased templates is pending.
 
 ### November 2026: review fixes (unreleased, branch `fix/review-2026-11`)
 
