@@ -1,8 +1,8 @@
-# Status Snapshot (December 3, 2026)
+# Status Snapshot (December 4, 2026)
 
 ## Current work
 
-### December 2026: Hive Scum and Skitarii (unreleased, branch `dev/dlc-classes`)
+### December 2026: Hive Scum, Skitarii and base-class profiles (v1.4.0)
 
 - Tracked under #8 (Hive Scum, `broker`) and #113 (Skitarii, `cryptic`). Both issues stay
   open until the remaining gaps below are closed.
@@ -43,7 +43,7 @@
   peril, where the critical-peril guard also dropped its blocks and swings, and it
   went down three times. Fixed in c86a9d0, with a skip log in b6250c4.
 
-### November 2026: review fixes (unreleased, branch `fix/review-2026-11`)
+### November 2026: review fixes (v1.3.0)
 
 - Full review of the mod against Darktide 1.13.4. Findings, what landed, the debug-log line to
   look for per fix, and per-ID status: `docs/dev/review-2026-11.md`.
@@ -53,8 +53,8 @@
   which bypassed every BetterBots gate. Both are deleted.
 - `patch-check` now derives its hook anchors from the mod's hook calls and pins the vanilla
   Veteran `stance_pressed` input the new activation path relies on.
-- Not validated in game. The branch stays unmerged until a cold-boot SoloPlay run confirms the
-  tracker's checks.
+- Shipped in v1.3.0 after six Solo Play runs with BetterBots first and last in the load
+  order (`docs/dev/validation-tracker.md`).
 
 ### Darktide 1.13 compatibility (v1.2.4)
 
@@ -154,7 +154,7 @@
 
 ## Evidence Source
 
-- Latest analyzed log: `console-2026-12-03-21.11.36` (Skitarii run 2 on `dev/dlc-classes`)
+- Latest analyzed log: `console-2026-12-04-07.52.45` (base-class psyker skip-log rerun, v1.4.0 tree)
 - Full evidence matrix: `docs/dev/validation-tracker.md`
 - Log timestamps are UTC, not local timezone
 

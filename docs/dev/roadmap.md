@@ -269,8 +269,8 @@ Lower ROI for now: `#80` and `#22` are architectural follow-ups; `#86` is cool b
 
 | # | Issue | Remaining |
 |---|-------|-----------|
-| 8 | Hive Scum ability support | All abilities, blitzes and the Cartel Special validated 2026-12-03 on `dev/dlc-classes` (unreleased), including the Boom Bringer charge line and the Stimm Lab-scaled recharge. Open: Stimm Supply on the balanced preset (every cast so far was a testing-preset override). |
-| 113 | Dedicated Skitarii support | Voltaic Emitter, Precision Stance, Chordclaw Strike, the flamer servo-skull order and the base skull order validated 2026-12-03 on `dev/dlc-classes` (unreleased). Open: inject-ally skull order, Arc Grenade, Force Field, Precision Stance on the balanced preset. |
+| 8 | Hive Scum ability support | Shipped in v1.4.0. All abilities, blitzes and the Cartel Special validated 2026-12-03, including the Boom Bringer charge line and the Stimm Lab-scaled recharge. Open: Stimm Supply on the balanced preset (every cast so far was a testing-preset override). |
+| 113 | Dedicated Skitarii support | Shipped in v1.4.0. Voltaic Emitter, Precision Stance, Chordclaw Strike, the flamer servo-skull order and the base skull order validated 2026-12-03. Open: inject-ally skull order, Arc Grenade, Force Field, Precision Stance on the balanced preset. |
 
 ## September 2026 Nexus follow-ups
 
@@ -280,7 +280,7 @@ not shipped behavior changes.
 | # | Scope | Next evidence |
 |---|-------|---------------|
 | 13 | Arbites charge report | Fresh mission log, versions, Break the Line build and settings; distinguish heuristic holds from nav rejection and failed execution. |
-| 113 | Dedicated Skitarii support | Implemented on `dev/dlc-classes`; remaining validation under "Validation open" above. |
+| 113 | Dedicated Skitarii support | Shipped in v1.4.0; remaining validation under "Validation open" above. |
 | 114 | Servo-skull objective hacking | Test bot-owned command routing through the engine decoding/hacking path, separately from combat support. |
 | 115 | Longer ranged engagements | Identify the blocking selection, follow, or firing decision before choosing a setting. |
 | 28 | Four-person team with DLC profiles | Archive question resolved: uncheck Tertium 7's **Enable 4 bots**; profile assignment remains active. Source/hook verification only; broader profile-management proposal stays open. |

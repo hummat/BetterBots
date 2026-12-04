@@ -22,9 +22,9 @@ BetterBots opens that system back up and adds the missing decision logic around 
 
 [b]Abilities and blitzes[/b]
 
-Bots can use the full combat-ability set for Veteran, Zealot, Psyker, Ogryn, Arbites, and Hive Scum. The same goes for the grenade/blitz slot: frags, kraks, smoke, fire, shock grenades, Ogryn rocks and clusters, Zealot knives, Psyker Assail/Smite/Chain Lightning, Arbites whistle/mine, and the Hive Scum tools.
+Bots can use the full combat-ability set for Veteran, Zealot, Psyker, Ogryn, Arbites, Hive Scum, and Skitarii. The same goes for the grenade/blitz slot: frags, kraks, smoke, fire, shock grenades, Ogryn rocks and clusters, Zealot knives, Psyker Assail/Smite/Chain Lightning, Arbites whistle/mine, the Hive Scum tools, and the Skitarii Arc Grenade, Force Field and servo-skull orders.
 
-The next version adds Skitarii. Skitarius bots use Voltaic Emitter, Chordclaw Strike and Precision Stance, throw Arc Grenades, raise the Force Field, and send their servo-skull to flame a target or inject a downed ally. I have also run Hive Scum bots in my own test missions now, and they use Desperado, Rampage!, Stimm Supply, their blitzes, and the Cartel Special.
+Skitarius bots use Voltaic Emitter, Chordclaw Strike and Precision Stance, throw Arc Grenades, raise the Force Field, and send their servo-skull to flame a target or inject a downed ally. Hive Scum bots use Desperado, Rampage!, Stimm Supply, their blitzes, and the Cartel Special syringe, which they hold back while Stimm Supply is about to spend its charge.
 
 The important bit is that they do not just fire everything on cooldown. Abilities have per-class rules: shouts get used under pressure, charges are aimed toward useful targets or rescues, shields and relics are treated as defensive tools, and team cooldowns are staggered so three bots do not spend overlapping abilities at the same moment.
 
@@ -49,7 +49,7 @@ This is conservative on purpose. I would rather have bots miss a marginal pickup
 
 [b]Bot profiles[/b]
 
-With [url=https://www.nexusmods.com/warhammer40kdarktide/mods/725]Tertium 6[/url], BetterBots can run class-diverse bot squads with bot-optimized loadouts, talents, blessings, and curios. The built-in BetterBots profiles cover the original four classes and Arbites: Psyker comes in a regular and a Telekine Dome build, and Arbites comes as a Break the Line charge build or a Nuncio-Aquila drone build, each with its Cyber-Mastiff. Hive Scum bots come from your own Tertium 6 profiles for now. The next version adds two Hive Scum builds (Rampage! with Chem Grenades, Stimm Supply with the Boom Bringer) and two Skitarii builds (Voltaic Emitter or Chordclaw Strike, each with a servo-skull). It also rebuilds the Veteran, Zealot, Psyker, Ogryn and Arbites profiles on popular Games Lantern builds for patch 1.13, with a few talents swapped out where a bot can't trigger them. New in that set are a Chorus of Spiritual Fortitude Zealot, a Venting Shriek Psyker, a Point-Blank Barrage Ogryn with a heavy stubber, and a Castigator's Stance Arbites. The Break the Line build now runs Lone Wolf, without the Cyber-Mastiff. The drone build is gone. If you had it picked, your bot loads the Castigator's Stance build instead, and the mod menu shows the old choice as "Unavailable" until you pick again. The defaults are meant to be durable, low-maintenance builds that bots can actually pilot.
+With [url=https://www.nexusmods.com/warhammer40kdarktide/mods/725]Tertium 6[/url], BetterBots can run class-diverse bot squads with bot-optimized loadouts, talents, blessings, and curios. Every built-in profile copies a popular Games Lantern build for patch 1.13, with a few talents swapped out where a bot can't trigger them (mostly dodge, backstab and weakspot picks). Veteran has one, built around Voice of Command. Zealot comes as Fury of the Faithful or Chorus of Spiritual Fortitude, Psyker as Scrier's Gaze, Telekine Dome or Venting Shriek, and Ogryn as Loyal Protector or Point-Blank Barrage with a heavy stubber. Arbites runs either Break the Line with Lone Wolf (so no Cyber-Mastiff) or Castigator's Stance with its Cyber-Mastiff. Hive Scum gets Rampage! with Chem Grenades or Stimm Supply with the Boom Bringer, and Skitarii get Voltaic Emitter or Chordclaw Strike, each with a servo-skull. The Nuncio-Aquila drone build is gone. If you had it picked, your bot loads the Castigator's Stance build instead, and the mod menu shows the old choice as "Unavailable" until you pick again. The defaults are meant to be durable, low-maintenance builds that bots can actually pilot.
 
 Advanced users can edit BetterBots profiles manually. The guide is here: [url=https://github.com/hummat/BetterBots/blob/main/docs/bot/custom-profiles.md]Custom Bot Profiles[/url]. It is source editing, not an in-game editor or preset browser, so copy exact strings from the reference tables if you go down that road.
 
@@ -65,6 +65,18 @@ BetterBots is not trying to decide the one correct way to play Solo Play. The se
 [/list]
 
 [size=3][b]Latest update[/b][/size]
+
+[b]v1.4.0[/b]
+
+[list]
+[*]Hive Scum and Skitarii bots. BetterBots now ships two profiles for each: Rampage! with Chem Grenades or Stimm Supply with the Boom Bringer for Hive Scum, and Voltaic Emitter or Chordclaw Strike for Skitarii, each with a servo-skull. All four copy top Games Lantern builds, minus the picks a bot can't play (dodge and weakspot talents, manual skull orders), and each one wears its own class outfit.
+[*]Skitarius bots use Voltaic Emitter, Precision Stance and Chordclaw Strike, and they order their servo-skull to flame a close horde or elite or to inject a downed ally. They can also throw Arc Grenades and raise the Force Field (more on those below). Hive Scum bots use the Cartel Special syringe under heavy pressure, and the built-in Hive Scum profiles now spend their Stimm Lab points, so the syringe recharges in about a minute instead of the full 75 seconds.
+[*]The Veteran, Zealot, Psyker, Ogryn and Arbites profiles are rebuilt on Games Lantern builds for patch 1.13, with four new options: a Chorus of Spiritual Fortitude Zealot, a Venting Shriek Psyker, a Point-Blank Barrage Ogryn with a heavy stubber, and a Castigator's Stance Arbites. The old profiles turned out to still carry talents that 1.13 had removed from the trees. The game applied them anyway, so my Veteran ran with 31 talents.
+[*]The Nuncio-Aquila drone build is retired: it is a niche pick on Games Lantern and a weak one on a bot. If you had it picked, your bot loads the Castigator's Stance build, and the mod menu shows the old choice as "Unavailable" until you pick again. The Break the Line build now runs Lone Wolf, so it comes without a Cyber-Mastiff.
+[*]Fixed force-sword Psykers locking up at critical peril. Near 100% peril BetterBots dropped every warp-weapon input except venting, blocks and swings included, while the force-sword special kept pushing the bot back to the top. In one test run my Telekine Dome bot sat at full peril for 45 seconds and went down three times. Blocks and swings cost no peril, so they go through now, and the bot skips the special when it would hit the peril limit.
+[*]Smaller fixes: a crash during mission teardown when a Stimm Field was still lingering (reported on Nexus against v1.2.1), Ogryn and Skitarius bots named "<bot_character_name>" instead of a real name, and Skitarius bots being handed the Cyber-Mastiff orders meant for Arbites.
+[*]Checked in ten test missions, four with Hive Scum and Skitarii bots and six with the base-class profiles: every built-in profile used its combat ability, and BetterBots logged no errors or warnings. All ten ran on the Testing preset. I have not seen the servo-skull inject a downed ally (nobody went down), an Arc Grenade, or the Force Field in game yet, and Stimm Supply and Precision Stance only fired through Testing-preset overrides, so their Balanced rules are unconfirmed.
+[/list]
 
 [b]v1.3.0[/b]
 
@@ -149,10 +161,10 @@ No. Those bots run on Fatshark's dedicated servers, even when the lobby is priva
 No. BetterBots changes bot behavior. Rewards, progression, and backend access are separate from this mod.
 
 [b]Do I need multiple leveled characters?[/b]
-No. BetterBots ships bot-optimized profiles for the original classes and Arbites, and the next version adds Hive Scum and Skitarii profiles. Tertium 6 can also use your own characters as bots if you prefer that setup.
+No. BetterBots ships bot-optimized profiles for every class, Hive Scum and Skitarii included. Tertium 6 can also use your own characters as bots if you prefer that setup.
 
 [b]Can I get multiple built-in loadouts per class?[/b]
-Psyker and Arbites have two each in the bot slot options. In the next version Psyker has three, and every class except Veteran has two or more. Beyond that, manual profile editing is documented, but a proper profile manager is future-work territory.
+Psyker has three in the bot slot options, and every other class except Veteran has two. Beyond that, manual profile editing is documented, but a proper profile manager is future-work territory.
 
 [size=3][b]Install[/b][/size]
 
@@ -168,9 +180,9 @@ Darktide disables mods after game updates. If the mod suddenly stops loading aft
 [size=3][b]Known limits[/b][/size]
 
 [list]
-[*]I have not tested Hive Scum in game on the current release. For the next version I ran Hive Scum and Skitarii bots through test missions, and most of their abilities and blitzes worked. Not seen yet: the servo-skull injecting a downed ally (nobody went down), Arc Grenades, and the Force Field.
+[*]I have not seen the Skitarius servo-skull inject a downed ally (nobody went down in my runs), an Arc Grenade, or the Force Field in game yet. Stimm Supply and Precision Stance only fired through Testing-preset overrides, so I don't know yet how often bots use them on Balanced.
 [*]Skitarius bots do not use their servo-skull to hack objectives.
-[*]Item-style abilities such as Zealot relic, Psyker Force Field, Arbites Cyber-Mastiff, and Hive Scum Stimm Supply use wield/use/unwield sequences. Darktide patches can break those paths until the mod is updated.
+[*]Item-style abilities such as Zealot relic, Psyker Force Field, Arbites Cyber-Mastiff, Hive Scum Stimm Supply, and Skitarii Chordclaw Strike use wield/use/unwield sequences. Darktide patches can break those paths until the mod is updated.
 [*]Bots do not rescue teammates who have died and respawned tied up. Darktide filters those teammates out before its rescue logic runs, and BetterBots does not patch that path yet. Ordinary revives, net removal, and ledge rescues are separate and still supported.
 [*]Bots are still bots. They do not animation-cancel, dodge, aim, or manage risk like a strong human player. The goal is better Solo Play support, not human-level play.
 [/list]

@@ -12,7 +12,7 @@ Track manual Darktide validation runs with consistent evidence so issue decision
 4. Regression sanity checks (revive/rescue/navigation/basic combat)
 5. Post-v1.1.0 `needs-testing` issues: #8, #13, #43, #56, #88, #92, #97, #101
 6. v1.2.3 Ogryn animation-slot regression: cold boot with BetterBots first and last in the mod order; exercise a Rock/grenade Ogryn with Gunlugger stance and a Poxburster catapult; require zero `animation_event failed`, `airtime_bwd`, `mid_reload_finished`, Lua errors, or crash lines
-7. DLC classes on `dev/dlc-classes` (#8 Hive Scum, #113 Skitarii): an inject-ally servo-skull order (needs a downed ally), Arc Grenade and Force Field (in no template), and Stimm Supply and Precision Stance on the balanced preset (every in-game cast so far was a testing-preset override). #114 objective hacking is not supported.
+7. DLC classes shipped in v1.4.0 (#8 Hive Scum, #113 Skitarii): an inject-ally servo-skull order (needs a downed ally), Arc Grenade and Force Field (in no template), and Stimm Supply and Precision Stance on the balanced preset (every in-game cast so far was a testing-preset override). #114 objective hacking is not supported.
 
 Expected v1.2.3 coordination markers when the collision paths occur:
 

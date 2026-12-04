@@ -27,7 +27,7 @@ make profile-authoring-reference
 
 ## Built-In Profiles
 
-The base-class templates on `dev/dlc-classes` follow published [Games Lantern](https://darktide.gameslantern.com/)
+Since v1.4.0 the base-class templates follow published [Games Lantern](https://darktide.gameslantern.com/)
 builds for patch 1.13. Each entry names its source build and lists every talent the bot swaps out, in the comment above
 its `talents` table. Most swaps replace talents that pay off on dodges, backstabs or block timing, which bots rarely
 trigger.
