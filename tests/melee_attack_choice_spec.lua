@@ -1388,12 +1388,23 @@ describe("melee_attack_choice", function()
 			end,
 		}
 
+		local debug_logs = {}
+		local function find_skip_log()
+			for i = 1, #debug_logs do
+				if debug_logs[i].key:find("melee_special_peril_skip:", 1, true) == 1 then
+					return debug_logs[i]
+				end
+			end
+			return nil
+		end
 		MeleeAttackChoice.init({
 			mod = stub_mod,
 			unit_label = tostring,
-			debug_log = function() end,
+			debug_log = function(key, _fixed_t, message)
+				debug_logs[#debug_logs + 1] = { key = key, message = message }
+			end,
 			debug_enabled = function()
-				return false
+				return true
 			end,
 			fixed_time = function()
 				return 13
@@ -1456,12 +1467,17 @@ describe("melee_attack_choice", function()
 
 		local chosen = choose_attack_handler(original, nil, "target_unit", executor, scratchpad)
 		assert.equals("special_action", chosen.action_inputs[1].action_input)
+		assert.is_nil(find_skip_log())
 
 		-- bot3 (psyker_dome) queued the prelude at 0.70 peril in the 22:38 run: 0.70 + 0.5 saturates.
 		warp_charge.current_percentage = 0.7
 		chosen = choose_attack_handler(original, nil, "target_unit", executor, scratchpad)
 
 		assert.equals(heavy_attack, chosen)
+		local skip_log = find_skip_log()
+		assert.is_truthy(skip_log)
+		assert.equals("melee_special_peril_skip:bot_3", skip_log.key)
+		assert.equals("skipped special_action prelude for bot_3 (peril=70%, cost=50%, stop=99%)", skip_log.message)
 	end)
 
 	it("does not prepend 2h force sword specials into armored or high-value targets", function()

@@ -690,7 +690,27 @@ local function _special_would_saturate_peril(scratchpad, special_action_meta)
 	local threshold = _warp_weapon_peril_threshold and _warp_weapon_peril_threshold()
 		or DEFAULT_WARP_WEAPON_PERIL_THRESHOLD
 
-	return peril + cost >= threshold
+	if peril + cost < threshold then
+		return false
+	end
+
+	if _debug_log and _debug_enabled and _debug_enabled() then
+		local label = _unit_label(unit)
+		_debug_log(
+			"melee_special_peril_skip:" .. label,
+			_fixed_time(),
+			string.format(
+				"skipped %s prelude for %s (peril=%.0f%%, cost=%.0f%%, stop=%.0f%%)",
+				tostring(special_action_meta.action_input),
+				label,
+				peril * 100,
+				cost * 100,
+				threshold * 100
+			)
+		)
+	end
+
+	return true
 end
 
 local function _direct_special_on_cooldown(scratchpad, special_action_meta)
