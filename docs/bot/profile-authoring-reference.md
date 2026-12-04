@@ -603,14 +603,13 @@ Use these under `weapon_overrides.<slot>.perks` via `_perk_override("...")` or `
 
 | In-game name | Slot | Engine trait | Override path |
 | --- | --- | --- | --- |
-| 10-25% Damage (Carapace Armoured Enemies) | melee | weapon_trait_melee_common_wield_increased_super_armor_damage | content/items/perks/melee_common/wield_increase_super_armor_damage |
-| 10-25% Damage (Flak Armoured Enemies) | melee | weapon_trait_melee_common_wield_increased_armored_damage | content/items/perks/melee_common/wield_increase_armored_damage |
-| 10-25% Damage (Infested Enemies) | melee | weapon_trait_melee_common_wield_increased_disgustingly_resilient_damage | content/items/perks/melee_common/wield_increase_disgustingly_resilient_damage |
-| 10-25% Damage (Maniacs) | melee | weapon_trait_melee_common_wield_increased_berserker_damage | content/items/perks/melee_common/wield_increase_berserker_damage |
-| 10-25% Damage (Unarmoured Enemies) | melee | weapon_trait_melee_common_wield_increased_unarmored_damage | content/items/perks/melee_common/wield_increase_unarmored_damage |
-| 10-25% Damage (Unyielding Enemies) | melee | weapon_trait_melee_common_wield_increased_resistant_damage | content/items/perks/melee_common/wield_increase_resistant_damage |
-| 5-20% Block Efficiency | melee | weapon_trait_reduced_block_cost | content/items/perks/melee_common/wield_reduce_block_cost |
-| 5-20% Sprint Efficiency | melee | weapon_trait_reduce_sprint_cost | content/items/perks/melee_common/wield_reduce_sprint_cost |
+| Block Efficiency | melee | weapon_trait_reduced_block_cost | content/items/perks/melee_common/wield_reduce_block_cost |
+| Damage (Carapace Armoured Enemies) | melee | weapon_trait_melee_common_wield_increased_super_armor_damage | content/items/perks/melee_common/wield_increase_super_armor_damage |
+| Damage (Flak Armoured Enemies) | melee | weapon_trait_melee_common_wield_increased_armored_damage | content/items/perks/melee_common/wield_increase_armored_damage |
+| Damage (Infested Enemies) | melee | weapon_trait_melee_common_wield_increased_disgustingly_resilient_damage | content/items/perks/melee_common/wield_increase_disgustingly_resilient_damage |
+| Damage (Maniacs) | melee | weapon_trait_melee_common_wield_increased_berserker_damage | content/items/perks/melee_common/wield_increase_berserker_damage |
+| Damage (Unarmoured Enemies) | melee | weapon_trait_melee_common_wield_increased_unarmored_damage | content/items/perks/melee_common/wield_increase_unarmored_damage |
+| Damage (Unyielding Enemies) | melee | weapon_trait_melee_common_wield_increased_resistant_damage | content/items/perks/melee_common/wield_increase_resistant_damage |
 | Impact (Melee) | melee | weapon_trait_increase_impact | content/items/perks/melee_common/wield_increase_impact |
 | Increased Melee Damage (Specialists) | melee | weapon_trait_increase_damage_specials | content/items/perks/melee_common/wield_increase_special_enemy_damage |
 | Melee Critical Hit Chance | melee | weapon_trait_increase_crit_chance | content/items/perks/melee_common/wield_increase_crit_chance |
@@ -618,13 +617,14 @@ Use these under `weapon_overrides.<slot>.perks` via `_perk_override("...")` or `
 | Melee Damage (Elites) | melee | weapon_trait_increase_damage_elites | content/items/perks/melee_common/wield_increase_elite_enemy_damage |
 | Melee Damage (Groaners, Poxwalkers) | melee | weapon_trait_increase_damage_hordes | content/items/perks/melee_common/wield_increase_horde_enemy_damage |
 | Melee Weak Spot Damage | melee | weapon_trait_increase_weakspot_damage | content/items/perks/melee_common/wield_increase_weakspot_damage |
+| Sprint Efficiency | melee | weapon_trait_reduce_sprint_cost | content/items/perks/melee_common/wield_reduce_sprint_cost |
 | Stamina | melee | weapon_trait_increase_stamina | content/items/perks/melee_common/wield_increase_stamina |
-| 10-25% Damage (Carapace Armoured Enemies) | ranged | weapon_trait_ranged_common_wield_increased_super_armor_damage | content/items/perks/ranged_common/wield_increase_super_armor_damage |
-| 10-25% Damage (Flak Armoured Enemies) | ranged | weapon_trait_ranged_common_wield_increased_armored_damage | content/items/perks/ranged_common/wield_increase_armored_damage |
-| 10-25% Damage (Infested Enemies) | ranged | weapon_trait_ranged_common_wield_increased_disgustingly_resilient_damage | content/items/perks/ranged_common/wield_increase_disgustingly_resilient_damage |
-| 10-25% Damage (Maniacs) | ranged | weapon_trait_ranged_common_wield_increased_berserker_damage | content/items/perks/ranged_common/wield_increase_berserker_damage |
-| 10-25% Damage (Unarmoured Enemies) | ranged | weapon_trait_ranged_common_wield_increased_unarmored_damage | content/items/perks/ranged_common/wield_increase_unarmored_damage |
-| 10-25% Damage (Unyielding Enemies) | ranged | weapon_trait_ranged_common_wield_increased_resistant_damage | content/items/perks/ranged_common/wield_increase_resistant_damage |
+| Damage (Carapace Armoured Enemies) | ranged | weapon_trait_ranged_common_wield_increased_super_armor_damage | content/items/perks/ranged_common/wield_increase_super_armor_damage |
+| Damage (Flak Armoured Enemies) | ranged | weapon_trait_ranged_common_wield_increased_armored_damage | content/items/perks/ranged_common/wield_increase_armored_damage |
+| Damage (Infested Enemies) | ranged | weapon_trait_ranged_common_wield_increased_disgustingly_resilient_damage | content/items/perks/ranged_common/wield_increase_disgustingly_resilient_damage |
+| Damage (Maniacs) | ranged | weapon_trait_ranged_common_wield_increased_berserker_damage | content/items/perks/ranged_common/wield_increase_berserker_damage |
+| Damage (Unarmoured Enemies) | ranged | weapon_trait_ranged_common_wield_increased_unarmored_damage | content/items/perks/ranged_common/wield_increase_unarmored_damage |
+| Damage (Unyielding Enemies) | ranged | weapon_trait_ranged_common_wield_increased_resistant_damage | content/items/perks/ranged_common/wield_increase_resistant_damage |
 | Increase Ranged Critical Strike Chance by | ranged | weapon_trait_ranged_increase_crit_chance | content/items/perks/ranged_common/wield_increase_crit_chance |
 | Ranged Damage | ranged | weapon_trait_ranged_increase_damage | content/items/perks/ranged_common/wield_increase_damage |
 | Ranged Damage (Elites) | ranged | weapon_trait_ranged_increase_damage_elites | content/items/perks/ranged_common/wield_increase_elite_enemy_damage |

@@ -104,15 +104,21 @@ def _label_for_entity(entity: JsonObject, registry: Registry) -> str:
         return ui_name.strip()
 
     aliases = registry.aliases_by_entity_id.get(str(entity.get("id")), [])
+    # Game text first: loc:apply writes a scoped "ui_name" alias when an in-game name is shared
+    # across slots or weapon families and so cannot be the entity's ui_name.
     preferred = sorted(
         (
             alias
             for alias in aliases
             if alias.get("confidence") == "high"
-            and alias.get("alias_kind") in {"gameslantern_name", "community_name", "guide_name"}
+            and alias.get("alias_kind") in {"ui_name", "gameslantern_name", "community_name", "guide_name"}
             and isinstance(alias.get("text"), str)
         ),
-        key=lambda alias: (-int(alias.get("rank_weight", 0)), str(alias.get("text"))),
+        key=lambda alias: (
+            alias.get("alias_kind") != "ui_name",
+            -int(alias.get("rank_weight", 0)),
+            str(alias.get("text")),
+        ),
     )
     if preferred:
         return str(preferred[0]["text"])
