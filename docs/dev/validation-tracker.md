@@ -266,8 +266,13 @@ Skill dashboard: PASS (run 4 screenshots)
   for empty rates. Run 2's screenshots fired at quit because the console log is
   buffered; fixed in 83daccb (marker file).
 
+HTML report: PASS with the real history (4 records after run 5) opened from the Proton
+prefix in headless Chromium at 1440 px: no overflow, the combat section shows `-` tiles
+and gaps for the empty player metrics. `/bb_skill_report` opening it from the game was
+not exercised.
+
 Not exercised: material pickup (#121), the player's own aim, melee, dodge and special
-clear metrics, the HTML report opened in the browser.
+clear metrics.
 
 Conclusion: PARTIAL. Startup, adaptation, tracking, history and the dashboard work in
 game; the player-driven combat metrics need a played mission.
