@@ -215,32 +215,25 @@ describe("player_adaptation", function()
 	describe("gear caps", function()
 		local snapshot = PlayerAdaptation.snapshot_from_profile(human_profile())
 
-		it("uses the same weapon slot, else the mean of the player's weapons", function()
+		it("takes weapon power from the same slot only", function()
 			assert.equals(360, PlayerAdaptation.weapon_power_for_slot(snapshot, "slot_primary"))
 			assert.equals(300, PlayerAdaptation.weapon_power_for_slot(snapshot, "slot_secondary"))
 
 			local one_weapon = PlayerAdaptation.snapshot_from_profile(human_profile())
 			one_weapon.slots.slot_secondary = nil
-			assert.equals(360, PlayerAdaptation.weapon_power_for_slot(one_weapon, "slot_secondary"))
-
-			one_weapon.slots.slot_primary = nil
-			assert.is_nil(PlayerAdaptation.weapon_power_for_slot(one_weapon, "slot_primary"))
+			assert.is_nil(PlayerAdaptation.weapon_power_for_slot(one_weapon, "slot_secondary"))
 		end)
 
-		it("caps an empty curio slot at the max over the player's curios", function()
+		it("caps a slot at what the player's same slot carries", function()
 			assert.same({
 				traits = { count = 1, max_rank = 1 },
 				perks = { count = 2, max_rank = 4 },
-			}, PlayerAdaptation.override_caps_for_slot(snapshot, "slot_attachment_3"))
+			}, PlayerAdaptation.override_caps_for_slot(snapshot, "slot_attachment_2"))
 		end)
 
-		it("caps curios at zero when the player carries none", function()
-			local no_curios = PlayerAdaptation.snapshot_from_profile(human_profile())
-			no_curios.slots.slot_attachment_2 = nil
-			assert.same(
-				{ traits = { count = 0 }, perks = { count = 0 } },
-				PlayerAdaptation.override_caps_for_slot(no_curios, "slot_attachment_1")
-			)
+		it("returns no caps for a slot the player leaves empty", function()
+			assert.is_nil(PlayerAdaptation.override_caps_for_slot(snapshot, "slot_attachment_1"))
+			assert.is_nil(PlayerAdaptation.override_caps_for_slot(snapshot, "slot_attachment_3"))
 		end)
 
 		it("keeps template order and clamps ranks", function()

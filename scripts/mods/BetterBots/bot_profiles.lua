@@ -411,9 +411,10 @@ local function _resolve_profile_template(class_name)
 	local quality_setting = _mod and _mod:get("bot_weapon_quality") or "auto"
 	local adapt_level = _feature_enabled("adapt_player_level")
 	local adapt_outfit = _feature_enabled("adapt_player_outfit")
-	local adapt_gear = quality_setting == "match_player"
+	local adapt_gear = _feature_enabled("adapt_player_gear")
 	local snapshot = (adapt_level or adapt_outfit or adapt_gear) and _mission_player_snapshot() or nil
-	local adapted = snapshot and {} or nil
+	-- Parts applied to this template, for the one adaptation log line (only with a snapshot).
+	local adapted = {}
 	if snapshot and adapt_level then
 		profile.current_level = snapshot.level
 	end
@@ -495,7 +496,8 @@ local function _resolve_profile_template(class_name)
 		end
 	end
 
-	-- match_player: cap blessing/perk count and rank at the player's same slot.
+	-- Player gear: cap blessing/perk count and rank at the player's same slot; an empty
+	-- player slot keeps the template's.
 	if snapshot and adapt_gear then
 		local kept, total = 0, 0
 		for slot_name, overrides in pairs(item_overrides) do
@@ -560,8 +562,9 @@ local function _resolve_profile_template(class_name)
 			_warn_missing_overrides(item_definitions, class_name, slot_name, master_overrides)
 			local is_weapon_slot = slot_name == "slot_primary" or slot_name == "slot_secondary"
 			local slot_power = target_power
-			local adapted_power = is_weapon_slot and adapted and adapted.power
+			local adapted_power = is_weapon_slot and adapted.power
 			if adapted_power then
+				-- An empty player slot keeps the bot_weapon_quality power.
 				slot_power = _player_adaptation.weapon_power_for_slot(snapshot, slot_name) or target_power
 				adapted_power[slot_name] = slot_power
 			end
@@ -753,7 +756,7 @@ local function _resolve_profile_template(class_name)
 			"resolved profile for " .. class_name .. " (archetype=" .. tostring(profile.archetype) .. ")"
 		)
 	end
-	if adapted and _debug_enabled() then
+	if snapshot and _debug_enabled() then
 		_log_adaptation(class_name, snapshot, adapted)
 	end
 

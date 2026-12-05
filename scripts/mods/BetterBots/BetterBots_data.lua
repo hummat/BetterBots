@@ -125,7 +125,6 @@ return {
 							{ text = "bot_weapon_quality_medium", value = "medium" },
 							{ text = "bot_weapon_quality_high", value = "high" },
 							{ text = "bot_weapon_quality_max", value = "max" },
-							{ text = "bot_weapon_quality_match_player", value = "match_player" },
 						},
 					},
 					{
@@ -147,6 +146,7 @@ return {
 				type = "group",
 				sub_widgets = {
 					make_checkbox("enable_adapt_player_level"),
+					make_checkbox("enable_adapt_player_gear"),
 					{
 						setting_id = "adapt_player_skill_mode",
 						type = "dropdown",
@@ -159,6 +159,15 @@ return {
 						},
 					},
 					make_checkbox("enable_adapt_player_outfit"),
+					make_checkbox("enable_skill_tracking"),
+					{
+						setting_id = "skill_dashboard_keybind",
+						type = "keybind",
+						default_value = {},
+						keybind_trigger = "pressed",
+						keybind_type = "function_call",
+						function_name = "toggle_skill_dashboard",
+					},
 				},
 			},
 			{

@@ -2959,8 +2959,9 @@ describe("bot_profiles", function()
 			assert.equals("adapted adapt_test to player level 3: talents kept 3/4 (points 3)", line.message)
 		end)
 
-		it("match_player sets weapon power and trims blessings and perks to the player's gear", function()
-			local result = resolve({ human = low_level_human(), features = {}, quality = "match_player" })
+		it("player gear sets weapon power and trims blessings and perks to the player's slots", function()
+			_debug_enabled_result = true
+			local result = resolve({ human = low_level_human(), features = { adapt_player_gear = true } })
 			local primary = result.instances.slot_primary
 			local secondary = result.instances.slot_secondary
 			local curio = result.instances.slot_attachment_1
@@ -2972,10 +2973,35 @@ describe("bot_profiles", function()
 			assert.same({ "primary_perk_1@3", "primary_perk_2@3" }, ids(primary.perks))
 			assert.same({}, ids(secondary.traits))
 			assert.same({ "secondary_perk_1@2" }, ids(secondary.perks))
-			-- The player carries no curio, so the bot's curio keeps no blessing or perk.
-			assert.same({}, curio.traits)
-			assert.same({}, curio.perks)
-			assert.equals(30, result.profile.current_level, "match_player alone keeps the level")
+			-- The player's curio slot is empty, so the bot's curio keeps the template's.
+			assert.same({ "curio_trait_1@4" }, ids(curio.traits))
+			assert.same({ "curio_perk_1@4", "curio_perk_2@4" }, ids(curio.perks))
+			assert.equals(30, result.profile.current_level, "player gear alone keeps the level")
+
+			local line
+			for _, entry in ipairs(_debug_logs) do
+				if entry.key == "bot_profiles:adapted:adapt_test" then
+					line = entry
+				end
+			end
+			assert.is_truthy(line)
+			assert.equals(
+				"adapted adapt_test to player level 3: weapon power 360/300, traits/perks kept 7/11",
+				line.message
+			)
+		end)
+
+		it("player gear falls back to the bot_weapon_quality power for an empty player slot", function()
+			local human = low_level_human()
+			human.loadout.slot_secondary = nil
+			local result = resolve({ human = human, features = { adapt_player_gear = true }, quality = "high" })
+			local secondary = result.instances.slot_secondary
+
+			-- high = power 450 -> 450 / 10 * 6 + 80 = 350; the primary still follows the player.
+			assert.equals(350, secondary.baseItemLevel)
+			assert.equals(296, result.instances.slot_primary.baseItemLevel)
+			assert.same({ "secondary_trait_1@4", "secondary_trait_2@4" }, ids(secondary.traits))
+			assert.same({ "secondary_perk_1@4", "secondary_perk_2@4" }, ids(secondary.perks))
 		end)
 
 		it("swaps gear and body slots to the player's level tier", function()

@@ -95,7 +95,9 @@ local FEATURE_GATES = {
 	chordclaw = "enable_chordclaw",
 	material_pickup = "enable_material_pickup",
 	adapt_player_level = "enable_adapt_player_level",
+	adapt_player_gear = "enable_adapt_player_gear",
 	adapt_player_outfit = "enable_adapt_player_outfit",
+	skill_tracking = "enable_skill_tracking",
 }
 
 -- Preset system
@@ -158,11 +160,14 @@ M.DEFAULTS = {
 	pressure_leash_floor_m = 7,
 	enable_bot_grimoire_pickup = false,
 	pickup_require_tag = false,
-	enable_material_pickup = false,
+	enable_material_pickup = true,
 	material_pickup_radius = 20,
-	enable_adapt_player_level = false,
+	enable_adapt_player_level = true,
+	enable_adapt_player_gear = true,
 	adapt_player_skill_mode = "off",
-	enable_adapt_player_outfit = false,
+	enable_adapt_player_outfit = true,
+	enable_skill_tracking = true,
+	skill_dashboard_keybind = {},
 	sprint_follow_distance = 12,
 	daemonhost_keepout_distance = 14,
 	hazard_avoidance_buffer = 1.5,

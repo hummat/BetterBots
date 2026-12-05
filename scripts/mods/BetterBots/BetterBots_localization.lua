@@ -587,7 +587,7 @@ return {
 	},
 	bot_weapon_quality_description = {
 		en = "Sets bot weapon power level for every configured bot slot. Auto scales with mission difficulty. "
-			.. "Match player copies weapon power, blessings and perks from your equipped gear.",
+			.. "With Match player gear on, this only applies to slots where you have no weapon equipped.",
 	},
 	bot_weapon_quality_auto = {
 		en = "Auto (scales with difficulty)",
@@ -604,22 +604,27 @@ return {
 	bot_weapon_quality_max = {
 		en = "Max (fully upgraded)",
 	},
-	bot_weapon_quality_match_player = {
-		en = "Match player (follows your equipped gear)",
-	},
 	enable_adapt_player_level = {
 		en = "Match player level",
 	},
 	enable_adapt_player_level_description = {
 		en = "Bots take your character level and trim their talent build to the talent points you have.",
 	},
+	enable_adapt_player_gear = {
+		en = "Match player gear",
+	},
+	enable_adapt_player_gear_description = {
+		en = "Bot weapons take the power, blessings and perks of the weapon in your same slot. "
+			.. "Slots where you have nothing equipped fall back to the Bot weapon quality setting.",
+	},
 	adapt_player_skill_mode = {
 		en = "Adapt bot skill to player",
 	},
 	adapt_player_skill_mode_description = {
-		en = "Adjusts bot reaction time and ability timing based on your level and how you play this mission. "
+		en = "Adjusts bot reaction time based on your level and how you play this mission. "
 			.. "Match: bots react slower when you struggle and sharper when you do well. "
-			.. "Compensate: the reverse. Builds on the human-likeness timing profile.",
+			.. "Compensate: the reverse. Builds on the human-likeness timing profile. "
+			.. "Only changes bot reaction timing; skill tracking is a separate setting.",
 	},
 	adapt_player_skill_mode_off = {
 		en = "Off",
@@ -635,6 +640,19 @@ return {
 	},
 	enable_adapt_player_outfit_description = {
 		en = "Bots wear starter outfits at low player level and curated outfits at high player level.",
+	},
+	enable_skill_tracking = {
+		en = "Track player skill",
+	},
+	enable_skill_tracking_description = {
+		en = "Records your skill score for each mission for the skill dashboard (/bb_skill, /bb_skill_report). "
+			.. "Works whether or not bot skill adaptation is on.",
+	},
+	skill_dashboard_keybind = {
+		en = "Skill dashboard keybind",
+	},
+	skill_dashboard_keybind_description = {
+		en = "Opens or closes the in-game skill dashboard. Same as /bb_skill.",
 	},
 	bot_survivability_profile = {
 		en = "Bot survivability",

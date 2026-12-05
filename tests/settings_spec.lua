@@ -895,22 +895,29 @@ describe("settings", function()
 			assert.is_true(Settings.is_feature_enabled("charge_nav_validation"))
 		end)
 
-		it("keeps opt-in player adaptation and material gates off when unset under every preset", function()
+		it("enables adaptation, material and skill tracking gates when unset under every preset", function()
 			for _, preset in ipairs({ "testing", "aggressive", "balanced", "conservative" }) do
 				Settings.init(mock_mod({ behavior_profile = preset }))
-				assert.is_false(Settings.is_feature_enabled("material_pickup"), preset)
-				assert.is_false(Settings.is_feature_enabled("adapt_player_level"), preset)
-				assert.is_false(Settings.is_feature_enabled("adapt_player_outfit"), preset)
+				assert.is_true(Settings.is_feature_enabled("material_pickup"), preset)
+				assert.is_true(Settings.is_feature_enabled("adapt_player_level"), preset)
+				assert.is_true(Settings.is_feature_enabled("adapt_player_gear"), preset)
+				assert.is_true(Settings.is_feature_enabled("adapt_player_outfit"), preset)
+				assert.is_true(Settings.is_feature_enabled("skill_tracking"), preset)
+				assert.equals("off", Settings.adapt_player_skill_mode(), preset)
 			end
 
 			Settings.init(mock_mod({
-				enable_material_pickup = true,
-				enable_adapt_player_level = true,
-				enable_adapt_player_outfit = true,
+				enable_material_pickup = false,
+				enable_adapt_player_level = false,
+				enable_adapt_player_gear = false,
+				enable_adapt_player_outfit = false,
+				enable_skill_tracking = false,
 			}))
-			assert.is_true(Settings.is_feature_enabled("material_pickup"))
-			assert.is_true(Settings.is_feature_enabled("adapt_player_level"))
-			assert.is_true(Settings.is_feature_enabled("adapt_player_outfit"))
+			assert.is_false(Settings.is_feature_enabled("material_pickup"))
+			assert.is_false(Settings.is_feature_enabled("adapt_player_level"))
+			assert.is_false(Settings.is_feature_enabled("adapt_player_gear"))
+			assert.is_false(Settings.is_feature_enabled("adapt_player_outfit"))
+			assert.is_false(Settings.is_feature_enabled("skill_tracking"))
 		end)
 
 		it("returns true for unknown feature names", function()

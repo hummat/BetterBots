@@ -126,71 +126,21 @@ function M.snapshot()
 	return M.snapshot_from_profile(profile)
 end
 
--- Target power for one bot weapon slot: the human's same slot, else the mean over the
--- human's weapons that report one, else nil (caller falls back to its own table).
+-- Target power for one bot weapon slot: the human's same slot, else nil (the caller
+-- falls back to the bot_weapon_quality dropdown).
 function M.weapon_power_for_slot(snapshot, slot_name)
-	local slots = snapshot and snapshot.slots
-	if not slots then
-		return nil
-	end
-	local own = slots[slot_name]
-	if own and own.power then
-		return own.power
-	end
-	local sum, n = 0, 0
-	for _, weapon_slot in ipairs(M.WEAPON_SLOTS) do
-		local summary = slots[weapon_slot]
-		if summary and summary.power then
-			sum = sum + summary.power
-			n = n + 1
-		end
-	end
-	if n == 0 then
-		return nil
-	end
-	return math.floor(sum / n / 10 + 0.5) * 10
+	local own = snapshot and snapshot.slots and snapshot.slots[slot_name]
+	return own and own.power or nil
 end
 
-local function _merge_max(into, summary)
-	into.count = math.max(into.count, summary.count)
-	if summary.max_rank and (not into.max_rank or summary.max_rank > into.max_rank) then
-		into.max_rank = summary.max_rank
-	end
-end
-
--- Trait/perk caps for one bot slot: { traits = {count, max_rank}, perks = {...} } or nil
--- (keep the template). Weapons use the human's same slot. Curios use the same attachment
--- slot, else the max over the human's curios; a human without any curio caps at zero.
+-- Trait/perk caps for one bot slot from the human's same slot:
+-- { traits = {count, max_rank}, perks = {...} }, or nil when that slot is empty (keep the template).
 function M.override_caps_for_slot(snapshot, slot_name)
-	local slots = snapshot and snapshot.slots
-	if not slots then
+	local own = snapshot and snapshot.slots and snapshot.slots[slot_name]
+	if not own then
 		return nil
 	end
-	local own = slots[slot_name]
-	if own then
-		return { traits = own.traits, perks = own.perks }
-	end
-
-	local is_attachment = false
-	for _, attachment_slot in ipairs(M.ATTACHMENT_SLOTS) do
-		if attachment_slot == slot_name then
-			is_attachment = true
-			break
-		end
-	end
-	if not is_attachment then
-		return nil
-	end
-
-	local caps = { traits = { count = 0 }, perks = { count = 0 } }
-	for _, attachment_slot in ipairs(M.ATTACHMENT_SLOTS) do
-		local summary = slots[attachment_slot]
-		if summary then
-			_merge_max(caps.traits, summary.traits)
-			_merge_max(caps.perks, summary.perks)
-		end
-	end
-	return caps
+	return { traits = own.traits, perks = own.perks }
 end
 
 -- Keeps the first cap.count entries in template order and clamps each rarity to
