@@ -219,6 +219,40 @@ Conclusion:
 
 ## Recorded Runs
 
+### Run 2026-12-05-tower-quick-session-report-probe
+
+```text
+Run ID: 2026-12-05-tower-quick-session-report-probe
+Date (local): 2026-12-05 (UTC+1)
+Git commit: fac0819 (session); fix 6d409a9 (not yet run in game)
+Branch: dev/121-122-player-adaptation
+Log file: console-2026-12-05-13.00.26-00df74e9-851f-49af-8a9b-ce474eeb5ff8.log
+Machine: tower, played by hand online (no FullSoloOffline)
+Mission: dm_rise challenge 3, quit to desktop after 129 s. Operative: broker level 1.
+
+Level adaptation (#122): PASS. All three bots: `talents kept 1/30 (points 1)`.
+
+Blocks (#122): PASS. `blocks 6` in the combat line; the 0 in the played mission was
+the player not blocking.
+
+Dashboard (#122): PASS in the mission. `skill dashboard opened (5 records, live=true)`
+twice; the user confirmed the view. Esc closes it through the UI manager, so no
+`skill dashboard closed` line appears. Not opened in the hub.
+
+Report (#122): FAIL, fixed in 6d409a9. `/bb_skill_report` logged `skill report opened
+in browser: file:///C:/...` and no browser appeared. A probe mod (no BetterBots)
+opened three targets 12 s apart while dbus-monitor watched the portal:
+- Application.open_url_in_browser(file:///C:/.../copy.html): no portal call
+- os.execute('start "" "C:\...\copy.html"'): rc 0 in 0.31 s, portal OpenFile
+- Application.open_url_in_browser(https://example.com/?bbprobe): portal OpenURI
+The fix opens the report with `start`. Needs one `/bb_skill_report` in game.
+
+Quit: hung after `Lua signals application exit` with no `[Log end]` (the known native
+shutdown hang, FullSolo #10). The probe launch quit cleanly.
+
+Conclusion: blocks and the in-mission dashboard PASS; the report needs a retest.
+```
+
 ### Run 2026-12-05-tower-fullsolo-played-mission
 
 ```text
