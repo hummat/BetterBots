@@ -61,6 +61,10 @@ local function _ensure_dir()
 	end
 end
 
+function M.storage_dir()
+	return _storage_dir()
+end
+
 function M.history_path()
 	return _storage_dir() .. HISTORY_FILE
 end

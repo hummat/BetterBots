@@ -456,6 +456,8 @@ function M.load_and_init(ctx)
 		mod = mod,
 		scenario_harness = ScenarioHarness,
 		skill_dashboard = modules.SkillDashboard,
+		io = mods_lua and mods_lua.lua and mods_lua.lua.io,
+		storage_dir = modules.SkillHistory and modules.SkillHistory.storage_dir,
 	})
 
 	HazardAvoidance.init({

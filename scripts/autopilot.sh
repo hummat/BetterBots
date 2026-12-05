@@ -34,8 +34,9 @@ Usage: scripts/autopilot.sh [--duration S] [--scenarios a,b] [--interval S] [--i
   --dashboard-at S  open the in-game skill dashboard S seconds after mission settle and close it
                     15 s later (S + 15 must not exceed --duration)
   --screenshot-dir DIR
-                    with --dashboard-at: once the console log shows "skill dashboard opened",
-                    capture the screen twice, 5 s apart, with spectacle (KDE) to
+                    with --dashboard-at: once BetterBots writes betterbots_autopilot_dashboard.txt
+                    next to user_settings.config (it does so when it opens the dashboard), capture
+                    the screen twice, 5 s apart, with spectacle (KDE) to
                     DIR/skill-dashboard-<time>.png
 
 Needs darktide-devkit checked out next to BetterBots (../darktide-devkit); its autopilot mod
@@ -57,7 +58,9 @@ SETTINGS_FILE="${BB_SETTINGS_FILE:-$(dirname "$LOG_DIR")/user_settings.config}"
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SETTINGS_LUA="$REPO_DIR/scripts/mods/BetterBots/settings.lua"
 DEVKIT_AUTOPILOT="$REPO_DIR/../darktide-devkit/tools/autopilot.sh"
-DASHBOARD_LOG_LINE="skill dashboard opened"
+# BetterBots' autopilot.lua writes this file when it opens the dashboard. The console log is no
+# use as a trigger: Darktide buffers it, and the "opened" line reached the file minutes late.
+DASHBOARD_MARKER="$(dirname "$LOG_DIR")/betterbots_autopilot_dashboard.txt"
 DASHBOARD_OPEN_S=15
 
 duration=600
@@ -298,17 +301,14 @@ if [[ -n "$bots" || -n "$preset" || -n "$bb_lines" ]]; then
 fi
 
 # Runs in the background, started by the devkit runner's --on-start once Darktide.exe runs
-# (AUTOPILOT_GAME_PID is set there). Finds the run's console log (the first console-*.log newer
-# than the launch marker), waits for the dashboard log line, then takes two full-screen captures
-# 5 s apart. Gives up when the game exits or after limit_s seconds.
+# (AUTOPILOT_GAME_PID is set there). Waits for the dashboard marker file to be written after the
+# launch marker, then takes two full-screen captures 5 s apart. Gives up when the game exits or
+# after limit_s seconds.
 dashboard_watcher() {
-	local log_dir="$1" marker="$2" shot_dir="$3" limit_s="$4" line="$5"
-	local log="" shot n start=$SECONDS
+	local marker="$1" shot_dir="$2" limit_s="$3" dashboard_marker="$4"
+	local shot n start=$SECONDS
 	while kill -0 "$AUTOPILOT_GAME_PID" 2>/dev/null && ((SECONDS - start < limit_s)); do
-		if [[ -z "$log" ]]; then
-			log="$(find "$log_dir" -maxdepth 1 -type f -name 'console-*.log' -newer "$marker" -printf '%T@ %p\n' 2>/dev/null |
-				sort -rn | awk 'NR == 1 { sub(/^[^ ]+ /, ""); print }')"
-		elif grep -qF "$line" "$log"; then
+		if [[ "$dashboard_marker" -nt "$marker" ]]; then
 			# Give the view a moment to draw before the first capture.
 			sleep 2
 			for n in 1 2; do
@@ -324,7 +324,7 @@ dashboard_watcher() {
 		fi
 		sleep 1
 	done
-	echo "No '$line' line before the game exited or ${limit_s} s passed; no dashboard screenshots"
+	echo "$dashboard_marker was not written before the game exited or ${limit_s} s passed; no dashboard screenshots"
 }
 
 args=(--duration "$duration" --timeout "$timeout")
@@ -347,8 +347,8 @@ if [[ -n "$screenshot_dir" ]]; then
 	# output goes to stderr so it does not hold the tee pipe below open; its pid lets cleanup stop
 	# it. The runner kills the game at --timeout + 300 s, so the watcher never needs longer.
 	export -f dashboard_watcher
-	printf -v on_start 'dashboard_watcher %q %q %q %q %q </dev/null >&2 & echo $! >%q' \
-		"$LOG_DIR" "$run_dir/launch" "$screenshot_dir" "$((timeout + 300))" "$DASHBOARD_LOG_LINE" \
+	printf -v on_start 'dashboard_watcher %q %q %q %q </dev/null >&2 & echo $! >%q' \
+		"$run_dir/launch" "$screenshot_dir" "$((timeout + 300))" "$DASHBOARD_MARKER" \
 		"$run_dir/watcher.pid"
 	args+=(--on-start "$on_start")
 fi

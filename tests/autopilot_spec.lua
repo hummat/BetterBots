@@ -150,6 +150,45 @@ describe("autopilot", function()
 			}, _echoes)
 		end)
 
+		it("writes the marker file scripts/autopilot.sh watches when it opens the dashboard", function()
+			-- Darktide buffers its console log for minutes, so the screenshot watcher cannot
+			-- wait for the "opened" log line; it waits for this file instead.
+			local files = {}
+			Autopilot.init({
+				mod = mod_stub(),
+				scenario_harness = {
+					run = function()
+						return true
+					end,
+				},
+				skill_dashboard = dashboard_stub(),
+				-- Mods.lua.io: only open/write/close of the standard Lua io library.
+				io = {
+					open = function(path, mode)
+						assert.equals("w", mode)
+						local parts = {}
+						return {
+							write = function(_self, text)
+								parts[#parts + 1] = text
+							end,
+							close = function()
+								files[path] = table.concat(parts)
+							end,
+						}
+					end,
+				},
+				storage_dir = function()
+					return "C:/Roaming/Fatshark/Darktide/"
+				end,
+			})
+			_devkit = devkit({ skill_dashboard_at_s = "40" })
+			at(0)
+			at(39)
+			assert.same({}, files)
+			at(40)
+			assert.same({ ["C:/Roaming/Fatshark/Darktide/betterbots_autopilot_dashboard.txt"] = "40\n" }, files)
+		end)
+
 		it("keeps the dashboard schedule running after the last scenario", function()
 			init_autopilot(dashboard_stub())
 			_devkit = devkit({ scenarios = "crusher_pack", skill_dashboard_at_s = "90" })
