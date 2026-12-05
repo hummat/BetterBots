@@ -1,15 +1,15 @@
-Darktide's Solo Play bots carry combat abilities, grenades and blitzes, but they never use them; the game's code for that is switched off. BetterBots decides when each bot should use what it carries and triggers it.
+Darktide's Solo Play bots never use their combat abilities, grenades or blitzes; the game's code for that is switched off. BetterBots decides when each bot should use them and triggers them.
 
 [b]Solo Play only.[/b] BetterBots changes the bots in missions you host on your own PC through [url=https://www.nexusmods.com/warhammer40kdarktide/mods/176]Solo Play[/url]. In public matches, public Havoc and private duo lobbies the bots run on Fatshark's servers, even when the lobby is private or starts with empty slots, and no mod on your PC can change them there.
 
 [size=3][b]Abilities, grenades and blitzes[/b][/size]
 
-Bots use the combat abilities, grenades and blitzes of all seven classes, Hive Scum and Skitarii included. Each ability has its own rules for when to use it, based on the bot's health, toughness and peril, the enemies around it and the state of its teammates. After one bot uses a shout, taunt or charge, the others wait 4 to 8 seconds before using the same kind, except in a few emergencies such as a Psyker at high peril.
+Bots use the combat abilities, grenades and blitzes of every class. Each ability has its own rules for when to use it, based on the bot's health, toughness and peril, the enemies around it and the state of its teammates. After one bot uses a shout, taunt or charge, the others wait a few seconds before using the same kind, except in emergencies.
 
 [size=3][b]In combat[/b][/size]
 
 [list]
-[*]Bots use weapon specials: power and force swords, thunder hammers, chain weapons, combat axes, Ogryn shovels, clubs and pickaxes, shotgun special shells, rippergun bayonets and gun bashes.
+[*]Bots use weapon specials, such as power swords, thunder hammers, chain weapons, Ogryn shovels, shotgun special shells and rippergun bayonets.
 [*]They hold the trigger on flamers and other sustained-fire weapons instead of tapping them.
 [*]They use a defensive combat ability right before they revive or rescue a teammate.
 [*]They shoot Poxbursters from a distance and push them away up close.
@@ -19,27 +19,17 @@ Bots use the combat abilities, grenades and blitzes of all seven classes, Hive S
 
 [size=3][b]Pickups[/b][/size]
 
-Bots carry tomes, and grimoires only if you turn on [i]Bot grimoire pickup[/i]. They leave ammo to you until your reserve is above 80%, and health stations and med-crates until their own health drops below 25% (both adjustable). When no enemies are close, a bot carrying a med or ammo crate puts it down if the team is grouped up and someone needs it, or when you call [font=Courier New]Need Ammo[/font] or [font=Courier New]Need Health[/font]. [font=Courier New]For the Emperor[/font] switches the bots to the Aggressive preset for 5 seconds.
+Bots carry tomes, and grimoires only if you allow them in the settings. They leave ammo to you until your own reserve is mostly full, and health stations and med-crates unless they're badly hurt (both adjustable). When no enemies are close, a bot carrying a med or ammo crate puts it down if the team is grouped up and someone needs it, or when you call [font=Courier New]Need Ammo[/font] or [font=Courier New]Need Health[/font]. [font=Courier New]For the Emperor[/font] switches the bots to aggressive settings for a few seconds.
 
-[i]Pickups require ping[/i] makes bots wait for your tag before they take ammo, grenade refills, books, crates or stims, and a separate option does the same for health stations.
+The settings can also make bots wait for your tag before they take ammo, grenade refills, books, crates or stims, or use a health station.
 
 Bots also pick up plasteel and diamantine between fights. Solo Play doesn't pay out materials, so on its own this only raises the count in the tactical overlay. An offline reward mod like [url=https://github.com/hummat/FullSolo]FullSolo[/url] does pay them.
 
 [size=3][b]Bot profiles[/b][/size]
 
-BetterBots replaces the base game's all-Veteran bots with its own builds: a Zealot, a Psyker and an Ogryn by default, and you can pick the build for each bot slot in the mod settings. Each build is based on a Games Lantern build:
+BetterBots replaces the base game's bots with its own builds for every class, based on Games Lantern builds. You pick the build for each bot slot in the mod settings.
 
-[list]
-[*]Veteran: Voice of Command
-[*]Zealot: Fury of the Faithful or Chorus of Spiritual Fortitude
-[*]Psyker: Scrier's Gaze, Telekine Dome or Venting Shriek
-[*]Ogryn: Loyal Protector, or Point-Blank Barrage with a heavy stubber
-[*]Arbites: Break the Line with Lone Wolf (no Cyber-Mastiff), or Castigator's Stance with its Cyber-Mastiff
-[*]Hive Scum: Rampage! with Chem Grenades, or Stimm Supply with the Boom Bringer
-[*]Skitarii: Voltaic Emitter or Chordclaw Strike, both with a servo-skull
-[/list]
-
-By default these bots match your character. A bot takes your level and keeps only as many talents as you have points for, so a level-1 character gets bots with one talent each. Its weapons copy the power, blessings and perks of yours, and its outfit goes from starter gear (up to level 10) through a mid tier to the build's own look from level 25. For full-strength bots, turn off [i]Match player level[/i], [i]Match player gear[/i] and [i]Match player outfit tier[/i] under Player Adaptation.
+By default these bots match your character: they get your level and only as many talents as you have points for, weapons with the power, blessings and perks of yours, and an outfit that fits your level. Turn off the matching options under Player Adaptation for full-strength bots.
 
 [url=https://www.nexusmods.com/warhammer40kdarktide/mods/183]Tertium 5[/url] can add a fourth bot and lets you use your own characters as bots. Your characters take priority over the slot setting and keep their own builds.
 
@@ -47,13 +37,13 @@ You can also edit the builds by hand. [url=https://github.com/hummat/BetterBots/
 
 [size=3][b]Skill dashboard[/b][/size]
 
-BetterBots records a skill score and combat stats for each mission you play, such as hit rates, dodges, blocks and damage taken. [font=Courier New]/bb_skill[/font] (or a keybind you set) opens them in game, and [font=Courier New]/bb_skill_report[/font] opens the whole history in your browser. The file stays on your PC.
+BetterBots records a skill score and combat stats for each mission you play. [font=Courier New]/bb_skill[/font] (or a keybind you set) opens them in game, and [font=Courier New]/bb_skill_report[/font] opens the whole history in your browser. The file stays on your PC.
 
-[i]Adapt bot skill to player[/i] ties the bots' reaction times to your score: with Match they react slower when you're struggling, with Compensate faster. It's off by default.
+[i]Adapt bot skill to player[/i] can tie the bots' reaction times to your score, either to match your skill or to make up for it. It's off by default.
 
 [size=3][b]Settings[/b][/size]
 
-You can switch off or tune almost every part of this in the mod settings: four presets (Testing, Aggressive, Balanced, Conservative), a toggle per feature and sliders for distances and thresholds.
+You can switch off or tune almost every part of this in the mod settings, from presets down to single features and thresholds.
 
 [size=3][b]Requirements[/b][/size]
 
@@ -78,7 +68,7 @@ Darktide disables mods after every game update. If the mod stops loading after a
 [size=3][b]Common questions[/b][/size]
 
 [b]Does this add rewards or progression to Solo Play?[/b]
-No, BetterBots only changes how the bots play. [url=https://github.com/hummat/FullSolo]FullSolo[/url] (still in alpha) is a separate mod that adds rewards and progression offline.
+No, BetterBots only changes how the bots play. [url=https://github.com/hummat/FullSolo]FullSolo[/url] is a separate mod that adds rewards and progression offline.
 
 [b]Do I need several leveled characters?[/b]
 No. BetterBots brings its own builds for every class. They match your level by default, so turn off the matching options under Player Adaptation if you want full builds on a new character. Tertium 5 can also use your own characters as bots.
