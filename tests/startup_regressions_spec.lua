@@ -642,6 +642,11 @@ local function make_bootstrap_harness(module_overrides)
 			return false
 		end,
 	})
+	modules.MaterialPickup = make_runtime_module("MaterialPickup", install_calls, {
+		install_bot_group_hooks = function(target)
+			record_install("MaterialPickup", "install_bot_group_hooks", target)
+		end,
+	})
 	modules.PocketablePickup = make_runtime_module("PocketablePickup", install_calls, {
 		patch_pickups = function() end,
 	})
@@ -796,6 +801,7 @@ local function make_bootstrap_harness(module_overrides)
 		["BetterBots/scripts/mods/BetterBots/ammo_policy"] = modules.AmmoPolicy,
 		["BetterBots/scripts/mods/BetterBots/com_wheel_response"] = modules.ComWheelResponse,
 		["BetterBots/scripts/mods/BetterBots/mule_pickup"] = modules.MulePickup,
+		["BetterBots/scripts/mods/BetterBots/material_pickup"] = modules.MaterialPickup,
 		["BetterBots/scripts/mods/BetterBots/pocketable_pickup"] = modules.PocketablePickup,
 		["BetterBots/scripts/mods/BetterBots/servo_skull_order"] = modules.ServoSkullOrder,
 		["BetterBots/scripts/mods/BetterBots/smart_tag_orders"] = modules.SmartTagOrders,

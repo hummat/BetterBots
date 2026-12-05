@@ -35,6 +35,9 @@ describe("smart_tag_orders", function()
 	local health_station_tags
 	local smart_tag_orders_enabled
 	local fixed_time
+	local material_pickup_enabled
+	local material_reserve_by_unit
+	local material_reservations
 
 	local function find_debug_log(fragment)
 		for i = 1, #debug_logs do
@@ -82,6 +85,9 @@ describe("smart_tag_orders", function()
 		health_station_tags = {}
 		smart_tag_orders_enabled = true
 		fixed_time = 10
+		material_pickup_enabled = true
+		material_reserve_by_unit = {}
+		material_reservations = {}
 
 		package.loaded["scripts/settings/pickup/pickups"] = {
 			by_name = pickup_defs,
@@ -267,6 +273,21 @@ describe("smart_tag_orders", function()
 				health_station_reservations[#health_station_reservations + 1] = {
 					bot_unit = unit,
 					station_unit = station_unit,
+				}
+
+				return true
+			end,
+			is_material_pickup_enabled = function()
+				return material_pickup_enabled
+			end,
+			can_reserve_material_pickup = function(unit, _pickup_unit)
+				local reason = material_reserve_by_unit[unit]
+				return reason == true, reason ~= true and (reason or "has_mule_pickup") or nil
+			end,
+			reserve_material_pickup = function(unit, pickup_unit)
+				material_reservations[#material_reservations + 1] = {
+					bot_unit = unit,
+					pickup_unit = pickup_unit,
 				}
 
 				return true
@@ -662,6 +683,88 @@ describe("smart_tag_orders", function()
 			bot_unit = bot_one,
 			pickup_unit = target_unit,
 		}, grenade_reservations[1])
+		assert.equals(0, #pickup_orders)
+	end)
+
+	local function setup_material_tag(pickup_type)
+		target_unit.pickup_type = pickup_type
+		-- Material template fields (small_metal_pickup.lua:3-17).
+		pickup_defs[pickup_type] = {
+			group = "forge_material",
+			interaction_type = "forge_material",
+			name = pickup_type,
+		}
+		players_by_unit[human_unit] = {
+			is_human_controlled = function()
+				return true
+			end,
+		}
+		players_by_unit[bot_one] = {
+			is_human_controlled = function()
+				return false
+			end,
+		}
+		players_by_unit[bot_two] = {
+			is_human_controlled = function()
+				return false
+			end,
+		}
+		side_units = { human_unit, bot_one, bot_two }
+		_G.ALIVE[bot_one] = true
+		_G.ALIVE[bot_two] = true
+		_G.POSITION_LOOKUP[target_unit] = { x = 10, y = 0, z = 0 }
+		_G.POSITION_LOOKUP[bot_one] = { x = 4, y = 0, z = 0 }
+		_G.POSITION_LOOKUP[bot_two] = { x = 8, y = 0, z = 0 }
+	end
+
+	it("routes material tags to the nearest eligible bot through the material lane", function()
+		setup_material_tag("small_platinum")
+		material_reserve_by_unit[bot_one] = true
+		material_reserve_by_unit[bot_two] = true
+
+		local handled, selected_bot = SmartTagOrders.try_dispatch(human_unit, target_unit, nil)
+
+		assert.is_true(handled)
+		assert.equals(bot_two, selected_bot)
+		assert.same({
+			bot_unit = bot_two,
+			pickup_unit = target_unit,
+		}, material_reservations[1])
+		assert.equals(0, #pickup_orders)
+		assert.is_truthy(find_debug_log("(family=material)"))
+	end)
+
+	it("skips bots the material lane rejects and logs why", function()
+		setup_material_tag("large_metal")
+		material_reserve_by_unit[bot_one] = true
+		material_reserve_by_unit[bot_two] = "in_combat"
+
+		local handled, selected_bot = SmartTagOrders.try_dispatch(human_unit, target_unit, nil)
+
+		assert.is_true(handled)
+		assert.equals(bot_one, selected_bot)
+		assert.equals(1, #material_reservations)
+
+		material_reservations = {}
+		material_reserve_by_unit[bot_one] = "has_mule_pickup"
+		local handled_again, reason = SmartTagOrders.try_dispatch(human_unit, target_unit, nil)
+
+		assert.is_false(handled_again)
+		assert.equals("no_eligible_bot", reason)
+		assert.equals(0, #material_reservations)
+		assert.is_truthy(find_debug_log("bot=2:in_combat"))
+	end)
+
+	it("leaves material tags unsupported while material pickup is off", function()
+		setup_material_tag("small_metal")
+		material_pickup_enabled = false
+		material_reserve_by_unit[bot_one] = true
+
+		local handled, reason = SmartTagOrders.try_dispatch(human_unit, target_unit, nil)
+
+		assert.is_false(handled)
+		assert.equals("unsupported_pickup_family", reason)
+		assert.equals(0, #material_reservations)
 		assert.equals(0, #pickup_orders)
 	end)
 

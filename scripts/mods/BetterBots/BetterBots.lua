@@ -395,6 +395,7 @@ local RangedSpecialAction, SustainedFire, ConditionPatch =
 	Modules.RangedSpecialAction, Modules.SustainedFire, Modules.ConditionPatch
 local GrenadeFallback, HealingDeferral = Modules.GrenadeFallback, Modules.HealingDeferral
 local AmmoPolicy, ComWheelResponse, MulePickup = Modules.AmmoPolicy, Modules.ComWheelResponse, Modules.MulePickup
+local MaterialPickup = Modules.MaterialPickup
 local PocketablePickup, SmartTagOrders, BotProfiles =
 	Modules.PocketablePickup, Modules.SmartTagOrders, Modules.BotProfiles
 local BotCompensation, HumanLikeness = Modules.BotCompensation, Modules.HumanLikeness
@@ -598,6 +599,7 @@ HealingDeferral.register_hooks()
 AmmoPolicy.register_hooks()
 ComWheelResponse.register_hooks()
 MulePickup.register_hooks()
+MaterialPickup.register_hooks()
 SmartTagOrders.register_hooks()
 BotProfiles.register_hooks()
 EngagementLeash.register_hooks()
@@ -771,8 +773,8 @@ end)
 
 -- DMF hook_require is keyed by (path, mod_name) — multiple callbacks from the
 -- same mod on the same path silently clobber each other. Install all BotGroup
--- hooks through one callback so healing deferral, mule pickup, and hazard
--- diagnostics all survive.
+-- hooks through one callback so healing deferral, mule pickup, material pickup,
+-- and hazard diagnostics all survive.
 local BOT_GROUP_DISPATCHER_SENTINEL = "__bb_bot_group_dispatcher_installed"
 mod:hook_require_now("scripts/extension_systems/group/bot_group", function(BotGroup)
 	if not BotGroup or rawget(BotGroup, BOT_GROUP_DISPATCHER_SENTINEL) == LOAD_TOKEN then
@@ -782,6 +784,7 @@ mod:hook_require_now("scripts/extension_systems/group/bot_group", function(BotGr
 	BotGroup[BOT_GROUP_DISPATCHER_SENTINEL] = LOAD_TOKEN
 	HealingDeferral.install_bot_group_hooks(BotGroup)
 	MulePickup.install_bot_group_hooks(BotGroup)
+	MaterialPickup.install_bot_group_hooks(BotGroup)
 	Modules.HazardAvoidance.install_bot_group_hooks(BotGroup)
 end)
 

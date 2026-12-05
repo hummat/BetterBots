@@ -28,6 +28,9 @@ local _can_reserve_grenade_pickup
 local _reserve_grenade_pickup
 local _can_reserve_health_station
 local _reserve_health_station
+local _is_material_pickup_enabled
+local _can_reserve_material_pickup
+local _reserve_material_pickup
 
 local SUPPORTED_SLOT_NAMES = {
 	slot_pocketable = true,
@@ -267,6 +270,21 @@ local function _classify_pickup_target(target_unit)
 		}
 	end
 
+	-- Crafting materials (group "forge_material", small_metal_pickup.lua:5) have no slot, so
+	-- BotOrder.pickup cannot carry them (bot_order.lua:64-125); material_pickup.lua routes
+	-- them through pickup_component.mule_pickup instead (#121).
+	if
+		pickup_settings.group == "forge_material"
+		and _is_material_pickup_enabled
+		and _is_material_pickup_enabled()
+		and _reserve_material_pickup
+	then
+		return {
+			family = "material",
+			pickup_name = pickup_name,
+		}
+	end
+
 	if EXPLICIT_SLOT_PICKUPS[pickup_name] then
 		return {
 			family = "slot_order",
@@ -377,6 +395,14 @@ local function _eligible_bot_for_family(bot_unit, descriptor)
 		end
 
 		return _can_reserve_health_station(bot_unit, descriptor.pickup_unit)
+	end
+
+	if descriptor.family == "material" then
+		if not _can_reserve_material_pickup then
+			return false, "material_reservation_unavailable"
+		end
+
+		return _can_reserve_material_pickup(bot_unit, descriptor.pickup_unit)
 	end
 
 	return false, "unsupported_family"
@@ -534,21 +560,29 @@ function M.try_dispatch(interactor_unit, target_unit, optional_alternate)
 		return false, select_reason
 	end
 
+	local reserve_pickup = nil
 	if descriptor.family == "grenade" then
+		reserve_pickup = _reserve_grenade_pickup
+	elseif descriptor.family == "material" then
+		reserve_pickup = _reserve_material_pickup
+	end
+
+	if descriptor.family == "grenade" or descriptor.family == "material" then
 		local reserved, reserve_reason
-		if _reserve_grenade_pickup then
-			reserved, reserve_reason = _reserve_grenade_pickup(bot_unit, target_unit)
+		if reserve_pickup then
+			reserved, reserve_reason = reserve_pickup(bot_unit, target_unit)
 		end
 		if not reserved then
+			local failure_reason = reserve_reason or (descriptor.family .. "_reservation_failed")
 			_log(
 				"smart_tag_order_reject:" .. _unit_label(target_unit),
 				"smart-tag pickup ignored for "
 					.. tostring(descriptor.pickup_name)
 					.. " (reason="
-					.. tostring(reserve_reason or "grenade_reservation_failed")
+					.. tostring(failure_reason)
 					.. ")"
 			)
-			return false, reserve_reason or "grenade_reservation_failed"
+			return false, failure_reason
 		end
 	else
 		_bot_order_module().pickup(bot_unit, target_unit, ordering_player)
@@ -623,6 +657,9 @@ function M.wire(refs)
 	_reserve_grenade_pickup = refs.reserve_grenade_pickup
 	_can_reserve_health_station = refs.can_reserve_health_station
 	_reserve_health_station = refs.reserve_health_station
+	_is_material_pickup_enabled = refs.is_material_pickup_enabled
+	_can_reserve_material_pickup = refs.can_reserve_material_pickup
+	_reserve_material_pickup = refs.reserve_material_pickup
 end
 
 function M.health_station_recently_tagged(target_unit)

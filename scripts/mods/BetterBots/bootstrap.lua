@@ -111,6 +111,7 @@ function M.load_and_init(ctx)
 	modules.AmmoPolicy = load_module(mod, "ammo_policy")
 	modules.ComWheelResponse = load_module(mod, "com_wheel_response")
 	modules.MulePickup = load_module(mod, "mule_pickup")
+	modules.MaterialPickup = load_module(mod, "material_pickup")
 	modules.PocketablePickup = load_module(mod, "pocketable_pickup")
 	modules.ServoSkullOrder = load_module(mod, "servo_skull_order")
 	modules.SmartTagOrders = load_module(mod, "smart_tag_orders")
@@ -183,6 +184,7 @@ function M.load_and_init(ctx)
 	local AmmoPolicy = modules.AmmoPolicy
 	local ComWheelResponse = modules.ComWheelResponse
 	local MulePickup = modules.MulePickup
+	local MaterialPickup = modules.MaterialPickup
 	local PocketablePickup = modules.PocketablePickup
 	local ServoSkullOrder = modules.ServoSkullOrder
 	local SmartTagOrders = modules.SmartTagOrders
@@ -838,6 +840,26 @@ function M.load_and_init(ctx)
 		end,
 	})
 
+	MaterialPickup.init({
+		mod = mod,
+		debug_log = ctx.debug_log,
+		unit_label = Debug.unit_label,
+		debug_enabled = ctx.debug_enabled,
+		fixed_time = ctx.fixed_time,
+		bot_slot_for_unit = Debug.bot_slot_for_unit,
+		is_enabled = function()
+			return Settings.is_feature_enabled("material_pickup")
+		end,
+		pickup_radius = function()
+			return Settings.material_pickup_radius()
+		end,
+		pickups_require_tag = Settings.pickups_require_tag,
+		pickup_recently_tagged = SmartTagOrders.pickup_recently_tagged,
+		is_host_singleplay = function()
+			return local_solo_session()
+		end,
+	})
+
 	SmartTagOrders.wire({
 		should_block_pickup_order = MulePickup.should_block_pickup_order,
 		needs_ammo_pickup = function(unit)
@@ -854,6 +876,9 @@ function M.load_and_init(ctx)
 		reserve_grenade_pickup = AmmoPolicy.reserve_tagged_grenade_pickup,
 		can_reserve_health_station = HealingDeferral.can_reserve_health_station,
 		reserve_health_station = HealingDeferral.reserve_tagged_health_station,
+		is_material_pickup_enabled = MaterialPickup.is_enabled,
+		can_reserve_material_pickup = MaterialPickup.can_assign_tagged,
+		reserve_material_pickup = MaterialPickup.assign_tagged,
 	})
 
 	Settings.wire({
