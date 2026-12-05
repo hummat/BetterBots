@@ -34,7 +34,7 @@ Mods are disabled after every game update. Re-patch from the game root with `tog
 - `make check-ci` — CI quality gate: format-check + lint + lsp + test + patch-check + doc-check
 
 **In-game** (manual verification):
-1. Launch with SoloPlay + Tertium5/6 mods active
+1. Launch with SoloPlay + Tertium4Or5 (Tertium 5, 26.10.12 or newer) active
 2. Check for `BetterBots loaded` in game chat
 3. After mission: `bb-log summary` to verify activations and hold rules
 4. See `docs/dev/validation-tracker.md` for structured run entries and the heuristic validation matrix

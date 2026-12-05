@@ -63,7 +63,7 @@ The repo does not modify your shell `PATH`. `make tool-info` prints exactly whic
 
 - Darktide + [Darktide Mod Loader](https://www.nexusmods.com/warhammer40kdarktide/mods/19) + [DMF](https://www.nexusmods.com/warhammer40kdarktide/mods/8)
 - [Solo Play](https://www.nexusmods.com/warhammer40kdarktide/mods/176) — required to host missions locally
-- [Tertium 5](https://www.nexusmods.com/warhammer40kdarktide/mods/183) or [Tertium 6](https://www.nexusmods.com/warhammer40kdarktide/mods/725) — recommended; without one, vanilla bots are all veterans
+- [Tertium 5](https://www.nexusmods.com/warhammer40kdarktide/mods/183) (Tertium4Or5 26.10.12 or newer): optional; adds a fourth bot and lets your own characters play as bots. Without it, BetterBots fills the three Solo Play slots with its own profiles.
 
 ### Installing from source
 
@@ -323,7 +323,7 @@ docs/                             # Architecture, class refs, status, roadmap, v
 ## Gotchas
 
 - **Mods are disabled every patch.** Re-run the toggle/patch script after every Darktide update.
-- **Tertium 5 can crash** on Arbites/Hive Scum archetypes; Tertium 6 supports all six classes. Both are optional — without either, vanilla bots are all veterans.
+- **Use Tertium 5 (Tertium4Or5 26.10.12 or newer).** Older Tertium4Or5 builds and the Tertium 6/7 files (Nexus mod 725, last updated June 2026) predate Darktide 1.13: they hook the removed `ProfileUtils.generate_random_name` and index personalities without nil guards. Tertium is optional; without it, BetterBots fills the three Solo Play slots with its own profiles.
 - **Decompiled source drift.** The decompiled-source checkout is the source of truth for engine anchors. `make patch-check-refresh` validates it; if you invent fields on existing stubs in tests, cross-check against the real source first (`docs/dev/mock-api-audit.md` tracks known drift).
 - **DMF hot-reload.** Anything installed via `mod:hook`/`mod:hook_require` must be idempotent. Use sentinel guards attached to the engine class, not module-local, so state survives hot-reload.
 - **`fassert` is a no-op.** Engine `fassert(...)` computes the error message then returns. Use `if <condition> then error(...) end` for actual runtime guards.

@@ -532,7 +532,7 @@ end
 **Patch-migration check.** Before trusting bot spawns on the next Darktide release:
 1. Re-confirm the `not profile.is_local_profile` gate still exists in `unit_templates.lua`.
 2. Re-confirm `ProfileSynchronizerClient` still overwrites via `set_profile`.
-3. Run a Tertium5/6 mission with a non-veteran bot profile to catch regressions.
+3. Run a Tertium 5 mission with a non-veteran bot profile to catch regressions.
 
 ---
 

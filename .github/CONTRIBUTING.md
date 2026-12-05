@@ -10,7 +10,7 @@ Thanks for your interest in contributing! This document covers development setup
 - [luacheck](https://github.com/mpeterv/luacheck)
 - [StyLua](https://github.com/JohnnyMorganz/StyLua)
 - [lua-language-server](https://github.com/LuaLS/lua-language-server)
-- Darktide with [DMF](https://github.com/Darktide-Mod-Framework/Darktide-Mod-Framework), [Solo Play](https://www.nexusmods.com/warhammer40kdarktide/mods/176), and either [Tertium 5](https://www.nexusmods.com/warhammer40kdarktide/mods/183) or [Tertium 6](https://www.nexusmods.com/warhammer40kdarktide/mods/725) for class-diverse bots
+- Darktide with [DMF](https://github.com/Darktide-Mod-Framework/Darktide-Mod-Framework), [Solo Play](https://www.nexusmods.com/warhammer40kdarktide/mods/176), and optionally [Tertium 5](https://www.nexusmods.com/warhammer40kdarktide/mods/183) (26.10.12 or newer) for a fourth bot or your own characters as bots
 
 ### Quick Start
 
@@ -90,7 +90,7 @@ The commit-msg hook validates this locally; CI also checks on PRs.
 3. **Make your changes** following the style guide
 4. **Add or update tests** under `tests/` — new features and fixes should ship with busted coverage
 5. **Run `make check`** — all checks must pass
-6. **Test in-game** with Solo Play + Tertium 5 or 6 if changing bot behavior
+6. **Test in-game** with Solo Play (plus Tertium 5 for a fourth bot) if changing bot behavior
 7. **Submit PR** using the template
 
 ## Project status

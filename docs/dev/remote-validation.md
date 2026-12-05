@@ -41,9 +41,9 @@ Record the commit and checksum in `docs/dev/validation-tracker.md`.
 
 A fresh AirGPU machine has Darktide but no mods, so build a game-root bundle. Download
 the current Nexus files into `~/Downloads`: Darktide Mod Loader (mod 19), Darktide Mod
-Framework (mod 8), SoloPlay (mod 176), and the Tertium variant you want (Tertium 6/7
-is mod 725 and ships as a `.rar`; Tertium4Or5 is mod 183). DMF and SoloPlay also
-live on GitHub (`Darktide-Mod-Framework/Darktide-Mod-Framework`,
+Framework (mod 8), SoloPlay (mod 176), and Tertium4Or5 (Tertium 5, mod 183, 26.10.12 or
+newer). Skip the Tertium 6/7 files on mod 725; they predate Darktide 1.13. DMF and
+SoloPlay also live on GitHub (`Darktide-Mod-Framework/Darktide-Mod-Framework`,
 `deluxghost/darktide-mods/SoloPlay`), but the GitHub copy of SoloPlay can lag
 the Nexus release by a version.
 
@@ -54,17 +54,16 @@ W=$(mktemp -d) && cd "$W" && mkdir root t
 unzip -q ~/Downloads/Darktide\ Mod\ Loader*.zip -d root
 unzip -q ~/Downloads/Darktide\ Mod\ Framework*.zip -d root/mods
 unzip -q ~/Downloads/SoloPlay*.zip -d root/mods
-bsdtar -xf ~/Downloads/Tertium\ 7*.rar -C root/mods
+unzip -q ~/Downloads/Tertium4Or5*.zip -d root/mods
 unzip -q ~/git/BetterBots/BetterBots.zip -d root/mods
 ```
 
-The Tertium 6, Tertium 7, and Tertium4Or5 26.09.05 archives all index
+Tertium4Or5 26.10.12 nil-guards the personality and archetype lookups in its
+`fetch_all_profiles` hook and hooks `ProfileUtils.bot_character_name`, so it needs no
+local patch. Older Tertium4Or5 builds and the Tertium 6/7 archives index
 `Personalities[profile.lore.backstory.personality]` and
-`profile.archetype.archetype_name` without nil checks in its `fetch_all_profiles`
-hook (see `docs/dev/known-issues.md`). Before zipping, guard those two lookups in
-`root/mods/Tertium4Or5/scripts/mods/Tertium4Or5/Tertium4Or5.lua` so a missing
-personality or archetype falls back to an empty string, then syntax-check the file
-with `luajit -bl <file> >/dev/null`.
+`profile.archetype.archetype_name` without nil checks and hook the
+`generate_random_name` that 1.13 removed (see `docs/dev/known-issues.md`).
 
 Append the user mods to the loader's `root/mods/mod_load_order.txt` below its comment
 header, BetterBots first for the first cold boot:
@@ -205,9 +204,8 @@ $lines = Get-Content $f
 Get-Content $f
 ```
 
-Tertium 7's checkbox is labeled **Enable 4 bots** but adds three extra slots.
-For a normal four-person team, keep the mod enabled, untick the checkbox, and assign
-characters to Bot 1–3 (see `docs/related-mods.md`).
+Tertium 5's **Enable 4 bots** checkbox adds one bot slot. For a normal four-person
+team, leave it unticked and assign characters to Bot 1–3 (see `docs/related-mods.md`).
 
 Follow the active checklist in `docs/dev/validation-tracker.md`. For the v1.2.3
 animation-slot regression, use an Ogryn bot with Rock and Gunlugger stance. A bot's
