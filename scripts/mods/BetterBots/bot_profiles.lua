@@ -11,6 +11,14 @@
 local _mod
 local _debug_log
 local _debug_enabled
+-- Player adaptation (#122): player_adaptation.lua, outfit_tiers.lua and the settings gate,
+-- all through init deps. Every adaptation is opt-in; with all off nothing here runs.
+local _player_adaptation
+local _outfit_tiers
+local _is_feature_enabled
+-- One human snapshot per mission (reset()), so the per-class resolved cache stays valid.
+local _player_snapshot
+local _player_snapshot_missing_logged = false
 
 -- Spawn counter: incremented per add_bot call within a mission, maps to slot 1-5.
 -- Reset on GameplayStateRun enter.
@@ -279,6 +287,65 @@ local function _talents_from_template(class_name, archetype, template_talents)
 	return talents, selected_nodes, points
 end
 
+local function _feature_enabled(feature_name)
+	return _is_feature_enabled ~= nil and _is_feature_enabled(feature_name) == true
+end
+
+-- Retries until the local player has a profile; logs the miss once per mission.
+local function _mission_player_snapshot()
+	if _player_snapshot then
+		return _player_snapshot
+	end
+	_player_snapshot = _player_adaptation and _player_adaptation.snapshot() or nil
+	if not _player_snapshot and not _player_snapshot_missing_logged then
+		_player_snapshot_missing_logged = true
+		if _debug_enabled() then
+			_debug_log(
+				"bot_profiles:adapt_no_player",
+				0,
+				"player adaptation enabled but the local player has no profile yet; resolving bots unadapted",
+				nil,
+				"info"
+			)
+		end
+	end
+	return _player_snapshot
+end
+
+local function _log_adaptation(class_name, snapshot, adapted)
+	local parts = {}
+	local talents = adapted.talents
+	if talents then
+		parts[#parts + 1] = "talents kept "
+			.. tostring(talents.kept)
+			.. "/"
+			.. tostring(talents.total)
+			.. " (points "
+			.. tostring(talents.budget)
+			.. ")"
+	end
+	if adapted.power then
+		parts[#parts + 1] = "weapon power "
+			.. tostring(adapted.power.slot_primary)
+			.. "/"
+			.. tostring(adapted.power.slot_secondary)
+		parts[#parts + 1] = "traits/perks kept "
+			.. tostring(adapted.overrides_kept)
+			.. "/"
+			.. tostring(adapted.overrides_total)
+	end
+	if adapted.outfit then
+		parts[#parts + 1] = "outfit tier " .. tostring(adapted.outfit_tier)
+	end
+	_debug_log(
+		"bot_profiles:adapted:" .. class_name,
+		0,
+		"adapted " .. class_name .. " to player level " .. tostring(snapshot.level) .. ": " .. table.concat(parts, ", "),
+		nil,
+		"info"
+	)
+end
+
 local function _resolve_profile_template(class_name)
 	if _resolved_profiles[class_name] then
 		return _resolved_profiles[class_name]
@@ -340,11 +407,42 @@ local function _resolve_profile_template(class_name)
 	end
 	profile.archetype = archetype_table
 
+	-- Player adaptation (#122). The snapshot is only read when one of them is on.
+	local quality_setting = _mod and _mod:get("bot_weapon_quality") or "auto"
+	local adapt_level = _feature_enabled("adapt_player_level")
+	local adapt_outfit = _feature_enabled("adapt_player_outfit")
+	local adapt_gear = quality_setting == "match_player"
+	local snapshot = (adapt_level or adapt_outfit or adapt_gear) and _mission_player_snapshot() or nil
+	local adapted = snapshot and {} or nil
+	if snapshot and adapt_level then
+		profile.current_level = snapshot.level
+	end
+
 	-- Add cosmetic overrides (e.g. ogryn body meshes) to loadout for resolution
 	if template.cosmetic_overrides then
 		for slot_name, item_id in pairs(template.cosmetic_overrides) do
 			profile.loadout[slot_name] = item_id
 		end
+	end
+
+	-- Level-tier outfit: the tier's gear slots replace the template's; nil keeps it.
+	if snapshot and adapt_outfit and _outfit_tiers then
+		local outfit, tier = _outfit_tiers.overrides_for(template.archetype, template.gender, snapshot.level)
+		if type(outfit) == "table" and next(outfit) then
+			for slot_name, item_id in pairs(outfit) do
+				profile.loadout[slot_name] = item_id
+			end
+			-- Starter and mid tops hide less of the body than the curated gear, so the tier
+			-- names the body slots (arms, legs) it needs; nil keeps the template's.
+			local body = _outfit_tiers.body_overrides_for(template.archetype, template.gender, tier)
+			if type(body) == "table" then
+				for slot_name, item_id in pairs(body) do
+					profile.loadout[slot_name] = item_id
+				end
+			end
+		end
+		adapted.outfit = true
+		adapted.outfit_tier = tier
 	end
 
 	local item_overrides = {}
@@ -397,6 +495,23 @@ local function _resolve_profile_template(class_name)
 		end
 	end
 
+	-- match_player: cap blessing/perk count and rank at the player's same slot.
+	if snapshot and adapt_gear then
+		local kept, total = 0, 0
+		for slot_name, overrides in pairs(item_overrides) do
+			local caps = _player_adaptation.override_caps_for_slot(snapshot, slot_name)
+			total = total + #overrides.traits + #overrides.perks
+			if caps then
+				overrides.traits = _player_adaptation.trim_entries(overrides.traits, caps.traits)
+				overrides.perks = _player_adaptation.trim_entries(overrides.perks, caps.perks)
+			end
+			kept = kept + #overrides.traits + #overrides.perks
+		end
+		adapted.power = {}
+		adapted.overrides_kept = kept
+		adapted.overrides_total = total
+	end
+
 	-- Resolve all template strings to item objects.
 	-- For weapon slots with overrides (blessings/perks), use get_item_instance with a
 	-- synthetic gear table so overrides are merged onto the base item via the proxy metatable.
@@ -427,7 +542,6 @@ local function _resolve_profile_template(class_name)
 		[5] = 500, -- damnation/havoc
 	}
 
-	local quality_setting = _mod and _mod:get("bot_weapon_quality") or "auto"
 	local target_power = QUALITY_POWER_LEVELS[quality_setting]
 	if not target_power then
 		-- Auto: read difficulty
@@ -445,6 +559,12 @@ local function _resolve_profile_template(class_name)
 			}
 			_warn_missing_overrides(item_definitions, class_name, slot_name, master_overrides)
 			local is_weapon_slot = slot_name == "slot_primary" or slot_name == "slot_secondary"
+			local slot_power = target_power
+			local adapted_power = is_weapon_slot and adapted and adapted.power
+			if adapted_power then
+				slot_power = _player_adaptation.weapon_power_for_slot(snapshot, slot_name) or target_power
+				adapted_power[slot_name] = slot_power
+			end
 
 			if is_weapon_slot then
 				-- Read the master item definition to discover its stat names,
@@ -476,7 +596,7 @@ local function _resolve_profile_template(class_name)
 					end
 				end
 				local num_stats = math.max(1, #base_stats_override)
-				local total_stat_points = target_power / 10 * 6 + 80
+				local total_stat_points = slot_power / 10 * 6 + 80
 				local stat_value = math.min(1.0, total_stat_points / num_stats / 100)
 				for _, stat in ipairs(base_stats_override) do
 					stat.value = stat_value
@@ -529,7 +649,7 @@ local function _resolve_profile_template(class_name)
 							.. " quality="
 							.. tostring(quality_setting)
 							.. " power="
-							.. tostring(target_power)
+							.. tostring(slot_power)
 							.. " stat_value="
 							.. string.format("%.2f", stat_value)
 							.. " baseItemLevel="
@@ -578,11 +698,29 @@ local function _resolve_profile_template(class_name)
 		end
 	end
 
-	local talents, selected_nodes, points = _talents_from_template(class_name, archetype_table, template.talents)
+	local template_talents = template.talents
+	local talent_budget
+	if snapshot and adapt_level then
+		-- Budget applies to the main tree only; the specialization tree keeps its picks.
+		local layout_path = archetype_table.talent_layout_file_path
+		local ok_layout, layout = false, nil
+		if layout_path then
+			ok_layout, layout = pcall(require, layout_path)
+		end
+		if ok_layout and type(layout) == "table" and layout.nodes then
+			local tree_points = layout.talent_points or layout.node_points
+			talent_budget = tree_points and math.min(snapshot.talent_points, tree_points) or snapshot.talent_points
+			local info
+			template_talents, info = _player_adaptation.prune_talents(layout, template_talents, talent_budget)
+			adapted.talents = info
+		end
+	end
+
+	local talents, selected_nodes, points = _talents_from_template(class_name, archetype_table, template_talents)
 	profile.talents = talents
 	-- parse_profile keeps these when already set (local_profile_backend_parser.lua:24-29).
 	profile.selected_nodes = selected_nodes
-	profile.talent_points = points.talent_points or 0
+	profile.talent_points = talent_budget or points.talent_points or 0
 	profile.expertise_points = points.expertise_points or 0
 
 	-- Run parse_profile to inject base talents and build loadout metadata.
@@ -614,6 +752,9 @@ local function _resolve_profile_template(class_name)
 			0,
 			"resolved profile for " .. class_name .. " (archetype=" .. tostring(profile.archetype) .. ")"
 		)
+	end
+	if adapted and _debug_enabled() then
+		_log_adaptation(class_name, snapshot, adapted)
 	end
 
 	return profile
@@ -941,6 +1082,8 @@ local function reset()
 	for k in pairs(_warned_resolution) do
 		_warned_resolution[k] = nil
 	end
+	_player_snapshot = nil
+	_player_snapshot_missing_logged = false
 end
 
 return {
@@ -949,6 +1092,9 @@ return {
 		_debug_log = deps.debug_log
 		_debug_enabled = deps.debug_enabled
 		_profile_templates = deps.profile_templates
+		_player_adaptation = deps.player_adaptation
+		_outfit_tiers = deps.outfit_tiers
+		_is_feature_enabled = deps.is_feature_enabled
 		assert(_profile_templates, "BetterBots: bot_profiles requires profile_templates")
 	end,
 	register_hooks = register_hooks,

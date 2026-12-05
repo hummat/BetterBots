@@ -115,6 +115,8 @@ function M.load_and_init(ctx)
 	modules.ServoSkullOrder = load_module(mod, "servo_skull_order")
 	modules.SmartTagOrders = load_module(mod, "smart_tag_orders")
 	modules.BotProfileTemplates = load_module(mod, "bot_profile_templates")
+	modules.PlayerAdaptation = load_module(mod, "player_adaptation")
+	modules.OutfitTiers = load_module(mod, "outfit_tiers")
 	modules.BotProfiles = load_module(mod, "bot_profiles")
 	modules.BotCompensation = load_module(mod, "bot_compensation")
 	modules.HumanLikeness = load_module(mod, "human_likeness")
@@ -209,6 +211,9 @@ function M.load_and_init(ctx)
 		debug_log = ctx.debug_log,
 		debug_enabled = ctx.debug_enabled,
 		profile_templates = BotProfileTemplates,
+		player_adaptation = modules.PlayerAdaptation,
+		outfit_tiers = modules.OutfitTiers,
+		is_feature_enabled = Settings.is_feature_enabled,
 	})
 
 	BotCompensation.init({

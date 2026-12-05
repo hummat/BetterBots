@@ -655,6 +655,16 @@ local function make_bootstrap_harness(module_overrides)
 	modules.BotProfileTemplates = make_runtime_module("BotProfileTemplates", install_calls, {
 		DEFAULT_PROFILE_TEMPLATES = {},
 	})
+	modules.PlayerAdaptation = {
+		snapshot = function()
+			return nil
+		end,
+	}
+	modules.OutfitTiers = {
+		overrides_for = function()
+			return nil, "endgame"
+		end,
+	}
 	modules.BotProfiles = make_runtime_module("BotProfiles", install_calls, {
 		reset = function() end,
 		register_hooks = function()
@@ -780,6 +790,8 @@ local function make_bootstrap_harness(module_overrides)
 		["BetterBots/scripts/mods/BetterBots/servo_skull_order"] = modules.ServoSkullOrder,
 		["BetterBots/scripts/mods/BetterBots/smart_tag_orders"] = modules.SmartTagOrders,
 		["BetterBots/scripts/mods/BetterBots/bot_profile_templates"] = modules.BotProfileTemplates,
+		["BetterBots/scripts/mods/BetterBots/player_adaptation"] = modules.PlayerAdaptation,
+		["BetterBots/scripts/mods/BetterBots/outfit_tiers"] = modules.OutfitTiers,
 		["BetterBots/scripts/mods/BetterBots/bot_profiles"] = modules.BotProfiles,
 		["BetterBots/scripts/mods/BetterBots/bot_compensation"] = modules.BotCompensation,
 		["BetterBots/scripts/mods/BetterBots/human_likeness"] = modules.HumanLikeness,
@@ -1257,6 +1269,9 @@ describe("startup regressions", function()
 
 		local bot_profiles_init = find_named_call(harness.init_calls, "BotProfiles")
 		assert.equals(harness.modules.BotProfileTemplates, bot_profiles_init.deps.profile_templates)
+		assert.equals(harness.modules.PlayerAdaptation, bot_profiles_init.deps.player_adaptation)
+		assert.equals(harness.modules.OutfitTiers, bot_profiles_init.deps.outfit_tiers)
+		assert.equals(harness.modules.Settings.is_feature_enabled, bot_profiles_init.deps.is_feature_enabled)
 
 		local item_fallback_init = find_named_call(harness.init_calls, "ItemFallback")
 		assert.equals(harness.modules.ItemProfiles, item_fallback_init.deps.item_profiles)
