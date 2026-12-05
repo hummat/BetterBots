@@ -10,12 +10,13 @@ A [DMF](https://github.com/Darktide-Mod-Framework/Darktide-Mod-Framework) mod th
 
 ## Project status
 
-- **v1.4.0 is the latest release.** It adds Hive Scum and Skitarii bot support, rebuilds the base-class bot profiles on Games Lantern builds, and fixes force-sword Psykers locking up at critical peril. v1.1.0 was the post-1.0 hardening release (daemonhost avoidance, hazard movement safety, pickup follow-through, healing priority, scenarios, regression checks). See [`docs/dev/status.md`](docs/dev/status.md) for the detailed snapshot and [`docs/dev/roadmap.md`](docs/dev/roadmap.md) for the full history.
+- **v1.5.0 is the latest release.** BetterBots profile bots now match the player's level (talent points), weapon power, blessings and perks, and outfit tier, each with its own toggle; a skill dashboard (`/bb_skill`) and HTML report (`/bb_skill_report`) track the player's missions, and an optional skill mode (off by default) adjusts bot reaction time from that record. Bots also pick up plasteel and diamantine, which only pays off with an offline reward mod such as [FullSolo](https://github.com/hummat/FullSolo). v1.4.0 added Hive Scum and Skitarii; v1.1.0 was the post-1.0 hardening release. See [`docs/dev/status.md`](docs/dev/status.md) for the detailed snapshot and [`docs/dev/roadmap.md`](docs/dev/roadmap.md) for the full history.
 - **Primary maintainer is stepping back.** The project is stable and feature-complete against its original scope. Issues, PRs, and forks are welcome; review cadence will be best-effort.
 - **Post-1.0 scope is open-ended.** Items in the "may never ship" bucket (utility scoring, user-authored profiles, Tier 3 revive cover, grenade tactical evaluator) are good entry points for new contributors who want to pick up significant work.
-- **Active validation gaps** (none block v1.4.0, but they remain open):
+- **Active validation gaps** (none block v1.5.0, but they remain open):
   - Hive Scum and Skitarii (#8, #113), shipped in v1.4.0. Not confirmed in game yet: the servo-skull injecting a downed ally, Arc Grenades, the Force Field, and Stimm Supply and Precision Stance on the Balanced preset. Servo-skull objective hacking (#114) isn't supported.
   - Base-class bot profiles (v1.4.0): the Veteran, Zealot, Psyker, Ogryn and Arbites profiles copy top Games Lantern builds for patch 1.13, plus four new options (Chorus Zealot, Venting Shriek Psyker, Point-Blank Barrage Ogryn, Castigator's Stance Arbites). The Nuncio-Aquila drone build is gone; a saved drone choice loads the Castigator's Stance build and shows as "Unavailable" in the mod menu until you pick again.
+  - Player adaptation (v1.5.0): `/bb_skill_report` is tested under Proton only; on Windows the `start` call that opens it may flash a console window.
   - Some broad post-1.0 follow-ups remain open by design. The core post-v1 validation items for daemonhost avoidance, scripted scenarios, hazard avoidance, revive priority, and the perf cap have live evidence and are closed.
 
 ## Project orientation

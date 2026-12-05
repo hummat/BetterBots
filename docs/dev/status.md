@@ -1,6 +1,37 @@
-# Status Snapshot (December 4, 2026)
+# Status Snapshot (December 5, 2026)
 
 ## Current work
+
+### December 2026: player adaptation and material pickup (v1.5.0)
+
+- Shipped in v1.5.0: #121 material pickup and #122 player adaptation.
+- #121: bots pick up plasteel and diamantine near the team between fights
+  (`material_pickup.lua`, `enable_material_pickup`, radius 20 m). In a played FullSolo
+  mission on 2026-12-05 the bots collected 17 of the team's 29 material pickups and
+  FullSolo paid +310 plasteel and +70 diamantine. Plain SoloPlay pays nothing, so there
+  the pickups only raise the tactical overlay tally.
+- #122: BetterBots profile bots (not Tertium-assigned player characters) take the local
+  player's level and prune their talent build to the player's talent points, keeping the
+  ability, blitz and aura nodes (`player_adaptation.lua`); weapons take the power and the
+  blessing and perk count and rank of the player's weapon in the same slot; outfits follow
+  a level tier (`outfit_tiers.lua`). All three are on by default and each has its own
+  toggle. Skill tracking (`skill_adaptation.lua`, `skill_history.lua`, on by default)
+  saves a per-mission score plus combat metrics (aim, melee, dodges, blocks, damage taken
+  by type, special clear time) for the `/bb_skill` dashboard and the `/bb_skill_report`
+  HTML report. The skill mode that changes bot reaction time (`match`/`compensate`) is off
+  by default.
+- Validated in played missions at level 8 and level 1 (`talents kept 8/30` and `1/30`),
+  cold boots with BetterBots first and last, and the 2026-12-05 pre-release launches:
+  clean cold boot in the installed 31-mod order, in-mission dashboard, `/bb_skill_report`
+  handed to the desktop portal, dashboard in the hub (`live=false`). Details:
+  `docs/dev/validation-tracker.md`, runs from `2026-12-05-tower-autopilot-player-adaptation`
+  to `2026-12-05-tower-pre-release`.
+- Fixed during validation: `Application.open_url_in_browser` ignores `file://` URLs under
+  Proton, so `/bb_skill_report` opens the report with `start` (6d409a9). Untested on
+  Windows, where `start` may flash a console window.
+- Open, cause unknown: quitting to desktop sometimes hangs in native shutdown after Lua has
+  finished (FullSolo #10; seen with and without long missions on 2026-12-05). The skill
+  record is saved before that point.
 
 ### December 2026: Hive Scum, Skitarii and base-class profiles (v1.4.0)
 
@@ -284,4 +315,4 @@ All post-v1.0 validation items are closed with live evidence:
 - **`#97` partial evidence**: May 2-3 logs validate tiny ammo top-off, world grenade pickups, and practical medicae use; keep open for med-crate / health-deployable use completion and clearer ammo-driven grenade refill evidence.
 - **Closed from focused non-game evidence**: #98 sparse metadata hardening, because the acceptance criteria are boundary guards plus sparse-shape regressions rather than a naturally reproducible gameplay trigger.
 
-See `docs/dev/roadmap.md` for the milestone plan (v1.5.0 to v1.7.0, Validation, Architecture backlog) and batch details.
+See `docs/dev/roadmap.md` for the milestone plan (v1.6.0 to v1.7.0, Validation, Architecture backlog) and batch details.

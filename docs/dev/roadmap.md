@@ -8,15 +8,6 @@ Make Darktide bots as capable as VT2's modded bots (Grimalackt's Bot Improvement
 
 Every open issue sits in one GitHub milestone. Version milestones ship in order; `Validation` and `Architecture backlog` carry no version.
 
-### v1.5.0: player adaptation
-
-For FullSolo's offline progression. Work runs on `dev/121-122-player-adaptation`.
-
-| # | Issue | Next step |
-|---|-------|-----------|
-| 122 | Bots adapt to the player's level, gear, talents, skill and outfit | Implemented. Level and talent trimming, gear matching (`enable_adapt_player_gear`) and level-tier outfits are on by default; the skill mode (`match`/`compensate`) is off by default. Skill tracking (on by default) saves a per-mission history for the `/bb_skill` dashboard and the `/bb_skill_report` HTML report, including combat metrics (aim, melee, defense, special clear time) that do not feed the skill score. Validated 2026-12-05: level-8 and level-1 trimming, full combat tracking including blocks in played missions, the in-mission dashboard, cold boots with BetterBots first and last. Still open: the dashboard in the hub, and `/bb_skill_report` opening the browser after the `start` fix (6d409a9). |
-| 121 | Bots pick up plasteel and diamantine | Implemented, on by default (`enable_material_pickup`). Validated 2026-12-05 in a played FullSolo mission: bots collected 13 of the team's 25 plasteel pickups and all 4 diamantine pickups, and FullSolo's mission reward paid +310 plasteel and +70 diamantine. In plain SoloPlay the pickups only raise the tactical overlay tally. |
-
 ### v1.6.0: team positioning and support
 
 | # | Issue | Next step |
@@ -154,6 +145,9 @@ Unscheduled (formerly the `Post-1.0` milestone): #22, #28, #80, #84, #86. Detail
 
 ### v1.4.0 (2026-12-04)
 - Hive Scum (#8) and Skitarii (#113) support, Games Lantern-based templates for all seven classes, psyker critical-peril fix.
+
+### v1.5.0 (2026-12-05)
+- Player adaptation (#122): BetterBots profile bots take the player's level (talent trimming), weapon power, blessings and perks, and a level-tier outfit; skill tracking with the `/bb_skill` dashboard and the `/bb_skill_report` HTML report; optional skill mode, off by default. Bots pick up plasteel and diamantine (#121).
 
 ## Planned batches
 

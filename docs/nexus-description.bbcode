@@ -13,8 +13,9 @@ BetterBots opens that system back up and adds the missing decision logic around 
 [*]Bots throw grenades and blitzes, including Psyker powers, Zealot knives, Arbites tools, and Ogryn rocks.
 [*]Bots revive more intelligently, free netted allies, prioritize disablers when someone is pinned or grabbed, and use defensive tools before committing to danger.
 [*]Bots ping elites and specials, push poxbursters, avoid sleeping daemonhosts, and stop chasing distant specials quite so eagerly.
-[*]Bots carry books, respond to tagged pickups and limited command-wheel calls, and leave scarce ammo and healing for humans first.
-[*]Bot profiles give you a class-diverse squad instead of the default all-veteran lineup.
+[*]Bots carry books, pick up plasteel and diamantine, respond to tagged pickups and limited command-wheel calls, and leave scarce ammo and healing for humans first.
+[*]Bot profiles give you a class-diverse squad instead of the default all-veteran lineup. By default they match your level and gear, so a new character doesn't get an endgame squad.
+[*]A skill dashboard shows how your recent missions went.
 [*]Almost everything new can be toggled or tuned in the mod settings.
 [/list]
 
@@ -47,11 +48,21 @@ Bots can carry tomes and scriptures, pick up tagged items, deploy crates when th
 
 This is conservative on purpose. I would rather have bots miss a marginal pickup than take the medicae charge you needed.
 
+Bots also pick up plasteel and diamantine between fights. Solo Play doesn't pay materials out, so on its own this only fills the tally in the tactical overlay. It's there for offline reward mods such as FullSolo, which do pay them.
+
 [b]Bot profiles[/b]
 
 With [url=https://www.nexusmods.com/warhammer40kdarktide/mods/725]Tertium 6[/url], BetterBots can run class-diverse bot squads with bot-optimized loadouts, talents, blessings, and curios. Every built-in profile copies a popular Games Lantern build for patch 1.13, with a few talents swapped out where a bot can't trigger them. Veteran has one, built around Voice of Command. Zealot comes as Fury of the Faithful or Chorus of Spiritual Fortitude, Psyker as Scrier's Gaze, Telekine Dome or Venting Shriek, and Ogryn as Loyal Protector or Point-Blank Barrage with a heavy stubber. Arbites runs either Break the Line with Lone Wolf (so no Cyber-Mastiff) or Castigator's Stance with its Cyber-Mastiff. Hive Scum gets Rampage! with Chem Grenades or Stimm Supply with the Boom Bringer, and Skitarii get Voltaic Emitter or Chordclaw Strike, each with a servo-skull. The defaults are meant to be durable, low-maintenance builds that bots can actually pilot.
 
+By default the built-in profiles match your character. A bot takes your level and keeps only as many talents as you have points for, its weapons take the power, blessings and perks of your weapon in the same slot, and its outfit goes from starter gear (up to level 10) through a mid tier to the profile's own look from level 25. A level-1 character gets bots with one talent each. If you want full-strength bots from the start, turn off the three matching options under Player Adaptation. Your own characters used as bots through Tertium keep their own builds.
+
 Advanced users can edit BetterBots profiles manually. The guide is here: [url=https://github.com/hummat/BetterBots/blob/main/docs/bot/custom-profiles.md]Custom Bot Profiles[/url]. It is source editing, not an in-game editor or preset browser, so copy exact strings from the reference tables if you go down that road.
+
+[b]Skill dashboard[/b]
+
+BetterBots keeps a record of each mission you play: a skill score, plus your hit rate with guns and in melee, dodges and blocks, damage taken by type, and how long specials live before you kill them. [font=Courier New]/bb_skill[/font] (or a keybind you set) opens it in game, and [font=Courier New]/bb_skill_report[/font] opens the full history as a page in your browser. The file stays on your PC.
+
+If you turn on [i]Adapt bot skill to player[/i], the bots use that score to set their reaction time. Match makes them slower when you struggle and sharper when you do well; Compensate does the reverse. It's off by default.
 
 [size=3][b]Settings[/b][/size]
 
@@ -59,12 +70,22 @@ BetterBots is not trying to decide the one correct way to play Solo Play. The se
 
 [list]
 [*]behavior presets: Testing, Aggressive, Balanced, Conservative
-[*]toggles for ability groups, grenades/blitzes, melee/ranged behavior, weapon specials, daemonhost safety, poxburster safety, healing deferral, ping-only health-station use, ping-only pickup use, grimoire pickup, and debug logging
-[*]sliders for sprint range, chase range, ammo reserve rules, melee horde bias, player-tag response, close-melee danger, peril thresholds, and human-likeness timing
+[*]toggles for ability groups, grenades/blitzes, melee/ranged behavior, weapon specials, daemonhost safety, poxburster safety, healing deferral, ping-only health-station use, ping-only pickup use, grimoire pickup, material pickup, and debug logging
+[*]sliders for sprint range, chase range, ammo reserve rules, melee horde bias, player-tag response, close-melee danger, peril thresholds, human-likeness timing, and material pickup range
 [*]profile options for bot class selection, weapon quality, survivability tier, and incoming damage reduction
+[*]player adaptation: matching your level, gear and outfit (on by default), skill tracking, a dashboard keybind, and the optional bot skill mode
 [/list]
 
 [size=3][b]Latest update[/b][/size]
+
+[b]v1.5.0[/b]
+
+[list]
+[*]New: the built-in bot profiles match your character by default. Bots take your level and keep only as many talents as you have points for, their weapons copy the power, blessings and perks of yours, and their outfits follow your level. A level-1 character now gets bots with one talent each. To get full-strength bots back, turn off [i]Match player level[/i], [i]Match player gear[/i] and [i]Match player outfit tier[/i] under Player Adaptation.
+[*]New: a skill dashboard. [font=Courier New]/bb_skill[/font] shows your recent missions in game, and [font=Courier New]/bb_skill_report[/font] opens the full history in your browser. [i]Adapt bot skill to player[/i] can use that record to change how fast bots react. It's off by default.
+[*]New: bots pick up plasteel and diamantine. Solo Play doesn't pay those out, so this only matters with an offline reward mod like FullSolo. In my test mission there, the bots brought in 17 of the team's 29 material pickups.
+[*]Tested in played missions at levels 1 and 8, and in cold-boot runs with BetterBots first, last and in my usual 31-mod load order: no BetterBots errors or warnings. [font=Courier New]/bb_skill_report[/font] has only been tested under Proton on Linux so far.
+[/list]
 
 [b]v1.4.0[/b]
 
@@ -157,10 +178,10 @@ BetterBots is not trying to decide the one correct way to play Solo Play. The se
 No. Those bots run on Fatshark's dedicated servers, even when the lobby is private or starts with empty slots. BetterBots needs a locally hosted Solo Play mission.
 
 [b]Does this add rewards or progression to Solo Play?[/b]
-No. BetterBots changes bot behavior. Rewards, progression, and backend access are separate from this mod.
+No. BetterBots changes bot behavior. Bots do pick up plasteel and diamantine, but Solo Play doesn't pay them out. Rewards, progression, and backend access are separate from this mod.
 
 [b]Do I need multiple leveled characters?[/b]
-No. BetterBots ships bot-optimized profiles for every class, Hive Scum and Skitarii included. Tertium 6 can also use your own characters as bots if you prefer that setup.
+No. BetterBots ships bot-optimized profiles for every class, Hive Scum and Skitarii included. By default those bots match your level, so turn off the matching options under Player Adaptation if you want full builds on a new character. Tertium 6 can also use your own characters as bots if you prefer that setup.
 
 [b]Can I get multiple built-in loadouts per class?[/b]
 Psyker has three in the bot slot options, and every other class except Veteran has two. Beyond that, manual profile editing is documented, but a proper profile manager is future-work territory.
@@ -183,6 +204,8 @@ Darktide disables mods after game updates. If the mod suddenly stops loading aft
 [*]Skitarius bots do not use their servo-skull to hack objectives.
 [*]Item-style abilities such as Zealot relic, Psyker Force Field, Arbites Cyber-Mastiff, Hive Scum Stimm Supply, and Skitarii Chordclaw Strike use wield/use/unwield sequences. Darktide patches can break those paths until the mod is updated.
 [*]Bots do not rescue teammates who have died and respawned tied up. Darktide filters those teammates out before its rescue logic runs, and BetterBots does not patch that path yet. Ordinary revives, net removal, and ledge rescues are separate and still supported.
+[*]The matching options only change BetterBots' built-in profiles. Your own characters used as bots through Tertium keep their own builds.
+[*][font=Courier New]/bb_skill_report[/font] is only tested under Proton on Linux. On Windows it may flash a console window for a moment.
 [*]Bots are still bots. They do not animation-cancel, dodge, aim, or manage risk like a strong human player. The goal is better Solo Play support, not human-level play.
 [/list]
 
