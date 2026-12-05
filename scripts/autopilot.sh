@@ -195,10 +195,12 @@ fi
 # The devkit runner needs its autopilot mod in the load order. Without --load-order and with
 # autopilot already listed, the installed order is used unchanged; otherwise this builds the
 # run's order: installed mods, autopilot appended when missing, BetterBots moved first or last.
+# A line is one mod name, which may contain spaces ("Lantern of the Omnissiah").
 mods="$(awk -v where="$load_order" '
 	/^[[:space:]]*(--|$)/ { next }
-	where != "" && $1 == "BetterBots" { next }
-	{ list[++n] = $1; if ($1 == "autopilot") has_autopilot = 1 }
+	{ name = $0; sub(/^[[:space:]]+/, "", name); sub(/[[:space:]]+$/, "", name) }
+	where != "" && name == "BetterBots" { next }
+	{ list[++n] = name; if (name == "autopilot") has_autopilot = 1 }
 	END {
 		if (!has_autopilot) list[++n] = "autopilot"
 		out = where == "first" ? "BetterBots" : ""
