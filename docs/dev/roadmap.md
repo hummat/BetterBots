@@ -14,7 +14,7 @@ For FullSolo's offline progression. Work runs on `dev/121-122-player-adaptation`
 
 | # | Issue | Next step |
 |---|-------|-----------|
-| 122 | Bots adapt to the player's level, gear, talents, skill and outfit | Implemented. Level and talent trimming, gear matching (`enable_adapt_player_gear`) and level-tier outfits are on by default; the skill mode (`match`/`compensate`) is off by default. Skill tracking (on by default) saves a per-mission history for the `/bb_skill` dashboard and the `/bb_skill_report` HTML report. Needs an in-game run with a low-level FullSolo character, a check that the dashboard opens in hub and mission, then a cold boot with BetterBots first and last (new hooks). |
+| 122 | Bots adapt to the player's level, gear, talents, skill and outfit | Implemented. Level and talent trimming, gear matching (`enable_adapt_player_gear`) and level-tier outfits are on by default; the skill mode (`match`/`compensate`) is off by default. Skill tracking (on by default) saves a per-mission history for the `/bb_skill` dashboard and the `/bb_skill_report` HTML report, including combat metrics (aim, melee, defense, special clear time) that do not feed the skill score. Needs an in-game run with a low-level FullSolo character, a check that the dashboard opens in hub and mission, then a cold boot with BetterBots first and last (new hooks). |
 | 121 | Bots pick up plasteel and diamantine | Implemented, on by default (`enable_material_pickup`). Needs an in-game run showing `material pickup collected` and the FullSolo mission reward. In plain SoloPlay the pickups only raise the tactical overlay tally. |
 
 ### v1.6.0: team positioning and support

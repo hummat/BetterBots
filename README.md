@@ -133,7 +133,7 @@ The mod ships with structured diagnostics for post-mission analysis:
 - **`/bb_state`, `/bb_decide`, `/bb_brain`** — in-game chat commands that dump bot decision state.
 - **`/bb_perf`** — per-hook runtime recorder. Mission-end totals are the documented benchmark metric.
 - **JSONL event log** — toggle in settings; authoritative for smite/assail/chain-grenade validation because bb-log's `consumes` view is profile-dependent.
-- **`/bb_skill`, `/bb_skill_report`**: `/bb_skill` opens or closes the in-game skill dashboard (the `Skill dashboard keybind` setting does the same, unbound by default). `/bb_skill_report` opens the HTML skill report in your browser. Both read the per-mission history that `enable_skill_tracking` (on by default) saves to `%APPDATA%/Fatshark/Darktide/betterbots_skill_history.json`; `lua scripts/render_skill_report.lua` previews the report outside the game.
+- **`/bb_skill`, `/bb_skill_report`**: `/bb_skill` opens or closes the in-game skill dashboard (the `Skill dashboard keybind` setting does the same, unbound by default). `/bb_skill_report` opens the HTML skill report in your browser. Both read the per-mission history that `enable_skill_tracking` (on by default) saves to `%APPDATA%/Fatshark/Darktide/betterbots_skill_history.json`, which also holds your aim, melee, defense and special clear time; `lua scripts/render_skill_report.lua` previews the report outside the game.
 
 [`docs/dev/debugging.md`](docs/dev/debugging.md) and [`docs/dev/logging.md`](docs/dev/logging.md) have the full reference.
 

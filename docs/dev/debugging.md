@@ -200,6 +200,7 @@ tail -f "<path>/console_logs/console-*.log" | grep --line-buffered "BetterBots\|
 | `skill tracking start: <mission> (<label>) challenge <c> resistance <r> circumstance <c>, <archetype> level <N>, mode <mode>, prior <p>` | Info level, once per real mission when tracking runs (`enable_skill_tracking` on or skill mode not `off`). Key: `skill_tracking:start` |
 | `skill tracking skipped: not a real mission (game mode <name>)` | Info level. `GameplayStateRun` entered a hub, prologue, shooting range or training grounds game mode, so nothing is tracked or recorded. Key: `skill_tracking:skip:<game_mode>` |
 | `skill tracking record: <mission> <challenge> <result>, <N>s, mode <m>, score <s>-><e> (mean, min, max), kills <n> (elite, special, monster) of <team>, downs, deaths, revives, dmg taken, dmg dealt` | Info level, at `GameplayStateRun` exit. The mission ran at least 30 s of tracked time and produced a history record. `result` is `won`/`lost` from `_gamemode_complete`, else `unknown`. Key: `skill_tracking:record` |
+| `skill tracking combat: shots <n> (hit <r>, weakspot <r>, kills <n>), swings <n> (hit <r>, weakspot <r>, heavy <n>, enemies hit <n>), dodges <n> (melee <n>, ranged <n>), blocks <n>, toughness breaks <n>, dmg taken melee <n> ranged <n> other <n>, special clear <s> s (n <n>)` | Info level, right after `skill tracking record`. The player's combat counts for that record. The rates print `-` below 10 shots, hits or swings, and the special clear median prints `-` below 3 timed specials. Key: `skill_tracking:record_combat` |
 | `skill history saved (<n> records) to <path>` / `skill history loaded (<n> records) from <path>` | Info / debug level. The history JSON was written after a recorded mission, or read on first use. Keys: `skill_history:saved`, `skill_history:loaded` |
 | `skill history moved unreadable <path> to <path>.bak` | Info level. The history file failed to decode on load (a `mod:warning` said so then); the next save moved it aside and started a new file. Key: `skill_history:backup` |
 | `skill report written (<n> records) to <path>` / `skill report opened in browser: file:///...` | Info level. The HTML report was refreshed after a save, or `/bb_skill_report` opened it. Keys: `skill_report:write`, `skill_report:open`. `skill report not written (no report path or io)` (warning, `skill_report:unavailable`) means `Mods.lua` io or the path was missing |
@@ -519,6 +520,16 @@ passed 1718 tests without covering this checker; the new cases failed on both th
 lookup move and the cross-function false match before the anchor repair. This
 format-aware anchor follows the decompiler's indented bodies; it is not a Lua
 semantic proof or a substitute for the cold-boot animation checks.
+
+**`BetterBots duplicate hook_require for <path>` at mod init, mod does not load:** two
+modules registered the same `hook_require` path, so the duplicate-path guard in
+`BetterBots.lua` raised during load. On 2026-12-05 skill tracking and bot compensation both
+hooked `game_modes/game_mode_coop_complete_objective`, and BetterBots failed on a cold boot.
+Fix: one dispatcher in `BetterBots.lua` registers the shared path and calls each module's
+installer (here `BotCompensation.install_game_mode_hooks` and
+`SkillAdaptation.install_game_mode_hooks`); the modules no longer register that path
+themselves. `startup_regressions_spec.lua` boots `BetterBots.lua` with the real module files
+through the real guard, and its static scan fails on a `hook_require` path it cannot resolve.
 
 ### Engine stubs
 
