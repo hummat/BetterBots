@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
-# Unattended in-game validation run with BetterBots: sets the bot lineup and behavior preset for
-# one launch, then hands over to darktide-devkit's tools/autopilot.sh, which writes the plan,
-# launches Darktide through Steam, waits for the game to quit and prints the autopilot lines and
-# cold-boot checks. BetterBots' scenarios run from scripts/mods/BetterBots/autopilot.lua.
+# Unattended in-game validation run with BetterBots: sets the bot lineup, behavior preset and any
+# other BetterBots settings for one launch, then hands over to darktide-devkit's tools/autopilot.sh,
+# which writes the plan, launches Darktide through Steam, waits for the game to quit and prints the
+# autopilot lines and cold-boot checks. BetterBots' scenarios and the skill dashboard capture run
+# from scripts/mods/BetterBots/autopilot.lua.
 set -euo pipefail
 
 usage() {
 	cat <<'EOF'
-Usage: scripts/autopilot.sh [--duration S] [--scenarios a,b] [--interval S] [--invulnerable] [--timeout S] [--load-order first|last] [--bots a,b,c] [--preset P]
+Usage: scripts/autopilot.sh [--duration S] [--scenarios a,b] [--interval S] [--invulnerable] [--timeout S] [--load-order first|last] [--bots a,b,c] [--preset P] [--bb-set KEY=VALUE]... [--dashboard-at S [--screenshot-dir DIR]]
 
   --duration S      seconds in the mission after it settles before the game quits (default 600)
   --scenarios a,b   /bb_scenario names to run in order, one per interval (default none)
@@ -24,6 +25,18 @@ Usage: scripts/autopilot.sh [--duration S] [--scenarios a,b] [--interval S] [--i
   --preset P        BetterBots behavior preset for this run: testing, aggressive, balanced or
                     conservative (testing fires abilities on most combat signals; default:
                     unchanged)
+  --bb-set K=V      set the BetterBots option K (a key of M.DEFAULTS in settings.lua) to V for this
+                    run, e.g. --bb-set adapt_player_skill_mode=match --bb-set enable_event_log=true;
+                    repeatable. V must fit the option's type: true/false, a number, or text
+                    (written quoted). The option is added when user_settings.config lacks it;
+                    the file is restored after the game exits. Not for options --preset or --bots
+                    already set
+  --dashboard-at S  open the in-game skill dashboard S seconds after mission settle and close it
+                    15 s later (S + 15 must not exceed --duration)
+  --screenshot-dir DIR
+                    with --dashboard-at: once the console log shows "skill dashboard opened",
+                    capture the screen twice, 5 s apart, with spectacle (KDE) to
+                    DIR/skill-dashboard-<time>.png
 
 Needs darktide-devkit checked out next to BetterBots (../darktide-devkit); its autopilot mod
 is added to the load order for the run when it is not listed. Mission and difficulty come from
@@ -32,12 +45,20 @@ then the BetterBots slot options).
 EOF
 }
 
+die() {
+	echo "$1" >&2
+	exit 2
+}
+
 GAME_DIR="${DARKTIDE_DIR:-$HOME/.local/share/Steam/steamapps/common/Warhammer 40,000 DARKTIDE}"
 LOG_DIR="${BB_LOG_DIR:-$HOME/.local/share/Steam/steamapps/compatdata/1361210/pfx/drive_c/users/steamuser/AppData/Roaming/Fatshark/Darktide/console_logs}"
 LOAD_ORDER_FILE="$GAME_DIR/mods/mod_load_order.txt"
 SETTINGS_FILE="${BB_SETTINGS_FILE:-$(dirname "$LOG_DIR")/user_settings.config}"
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+SETTINGS_LUA="$REPO_DIR/scripts/mods/BetterBots/settings.lua"
 DEVKIT_AUTOPILOT="$REPO_DIR/../darktide-devkit/tools/autopilot.sh"
+DASHBOARD_LOG_LINE="skill dashboard opened"
+DASHBOARD_OPEN_S=15
 
 duration=600
 scenarios=""
@@ -48,7 +69,11 @@ load_order=""
 bots=""
 settings_backup=""
 preset=""
+bb_sets=()
+dashboard_at=""
+screenshot_dir=""
 output=""
+run_dir=""
 
 while [[ $# -gt 0 ]]; do
 	case "$1" in
@@ -60,10 +85,16 @@ while [[ $# -gt 0 ]]; do
 	--load-order) load_order="$2"; shift 2 ;;
 	--bots) bots="$2"; shift 2 ;;
 	--preset) preset="$2"; shift 2 ;;
+	--bb-set) bb_sets+=("$2"); shift 2 ;;
+	--dashboard-at) dashboard_at="$2"; shift 2 ;;
+	--screenshot-dir) screenshot_dir="$2"; shift 2 ;;
 	-h | --help) usage; exit 0 ;;
 	*) echo "unknown argument: $1" >&2; usage >&2; exit 2 ;;
 	esac
 done
+
+[[ "$duration" =~ ^[0-9]+$ ]] || die "--duration takes whole seconds"
+[[ "$timeout" =~ ^[0-9]+$ ]] || die "--timeout takes whole seconds"
 
 case "$load_order" in
 "" | first | last) ;;
@@ -88,6 +119,62 @@ if [[ -n "$bots" ]]; then
 			exit 2
 		fi
 	done
+fi
+
+# One "key = value" line per --bb-set, in the form user_settings.config stores it.
+bb_lines=""
+if ((${#bb_sets[@]} > 0)); then
+	# "<setting id> <boolean|number|string|table|other>" for each M.DEFAULTS entry.
+	setting_types="$(awk '
+		/^M\.DEFAULTS = \{$/ { inside = 1; next }
+		inside && /^\}/ { exit }
+		inside && match($0, /^\t[A-Za-z0-9_]+ = /) {
+			value = substr($0, RLENGTH + 1)
+			if (value ~ /^"/) type = "string"
+			else if (value ~ /^\{/) type = "table"
+			else if (value ~ /^(true|false),/) type = "boolean"
+			else if (value ~ /^-?[0-9.]+,/) type = "number"
+			else type = "other"
+			print $1, type
+		}
+	' "$SETTINGS_LUA")"
+	[[ -n "$setting_types" ]] || die "found no M.DEFAULTS table in $SETTINGS_LUA"
+	unquotable='["\\]'
+	bb_keys=" "
+	for entry in "${bb_sets[@]}"; do
+		key="${entry%%=*}"
+		value="${entry#*=}"
+		[[ "$entry" == *=* && -n "$key" ]] || die "--bb-set takes KEY=VALUE: '$entry'"
+		type="$(awk -v key="$key" '$1 == key { print $2 }' <<<"$setting_types")"
+		[[ -n "$type" ]] || die "--bb-set: unknown setting '$key' (not a key of M.DEFAULTS in scripts/mods/BetterBots/settings.lua)"
+		[[ "$bb_keys" != *" $key "* ]] || die "--bb-set: '$key' given twice"
+		[[ "$key" != behavior_profile || -z "$preset" ]] || die "--bb-set behavior_profile conflicts with --preset; use one"
+		[[ ! ("$key" =~ ^bot_slot_[0-9]+_profile$ && -n "$bots") ]] || die "--bb-set $key conflicts with --bots; use one"
+		case "$type" in
+		boolean) [[ "$value" == true || "$value" == false ]] || die "--bb-set $key takes true or false, not '$value'" ;;
+		number) [[ "$value" =~ ^-?[0-9]+(\.[0-9]+)?$ ]] || die "--bb-set $key takes a number, not '$value'" ;;
+		string)
+			[[ ! "$value" =~ $unquotable && "$value" != *$'\n'* ]] ||
+				die "--bb-set $key: the value must not contain quotes, backslashes or newlines"
+			value="\"$value\""
+			;;
+		*) die "--bb-set cannot set $key (its default in settings.lua is a $type value, e.g. a keybind)" ;;
+		esac
+		bb_keys+="$key "
+		bb_lines+="$key = $value"$'\n'
+	done
+fi
+
+if [[ -n "$dashboard_at" ]]; then
+	[[ "$dashboard_at" =~ ^[0-9]+$ ]] || die "--dashboard-at takes whole seconds after mission settle"
+	((dashboard_at + DASHBOARD_OPEN_S <= duration)) ||
+		die "--dashboard-at $dashboard_at: the dashboard stays open ${DASHBOARD_OPEN_S} s, so it needs --duration of at least $((dashboard_at + DASHBOARD_OPEN_S))"
+fi
+if [[ -n "$screenshot_dir" ]]; then
+	[[ -n "$dashboard_at" ]] || die "--screenshot-dir needs --dashboard-at"
+	command -v spectacle >/dev/null || die "--screenshot-dir needs spectacle (KDE) on PATH"
+	mkdir -p "$screenshot_dir"
+	screenshot_dir="$(cd "$screenshot_dir" && pwd)"
 fi
 
 if [[ ! -f "$DEVKIT_AUTOPILOT" ]]; then
@@ -124,18 +211,47 @@ cleanup() {
 		cp "$settings_backup" "$SETTINGS_FILE"
 		rm -f "$settings_backup"
 	fi
+	if [[ -n "$run_dir" ]]; then
+		if [[ -s "$run_dir/watcher.pid" ]]; then
+			kill "$(<"$run_dir/watcher.pid")" 2>/dev/null || true
+		fi
+		rm -rf "$run_dir"
+	fi
 }
 trap cleanup EXIT
 
-if [[ -n "$bots" || -n "$preset" ]]; then
+if [[ -n "$bots" || -n "$preset" || -n "$bb_lines" ]]; then
 	settings_backup="$(mktemp)"
 	cp "$SETTINGS_FILE" "$settings_backup"
-	# Rewrites behavior_profile and bot_slot_<N>_profile inside the BetterBots block and
+	# Rewrites behavior_profile, bot_slot_<N>_profile and the --bb-set options inside the
+	# BetterBots block (--bb-set options it lacks go in before the block's closing brace) and
 	# character_<N> inside any Tertium block, so Tertium passes vanilla bots through for
-	# BetterBots to replace.
-	awk -v bots="$bots" -v preset="$preset" '
-		BEGIN { n = bots == "" ? 0 : split(bots, b, ",") }
+	# BetterBots to replace. Exit 3: no BetterBots block; exit 1: preset or slot lines missing.
+	rewrite_status=0
+	BB_SETS="$bb_lines" awk -v bots="$bots" -v preset="$preset" '
+		BEGIN {
+			n = bots == "" ? 0 : split(bots, b, ",")
+			m = split(ENVIRON["BB_SETS"], set_lines, "\n")
+			for (i = 1; i <= m; i++) {
+				if (set_lines[i] == "") continue
+				key = set_lines[i]
+				sub(/ = .*$/, "", key)
+				set_line[key] = set_lines[i]
+				set_order[++set_count] = key
+			}
+		}
 		/^\t[A-Za-z0-9_]+ = \{$/ { block = $1 }
+		block == "BetterBots" && /^\t\t[^\t]/ && ($1 in set_line) {
+			print "\t\t" set_line[$1]
+			set_written[$1] = 1
+			next
+		}
+		block == "BetterBots" && /^\t\}$/ {
+			betterbots_seen = 1
+			for (i = 1; i <= set_count; i++) {
+				if (!(set_order[i] in set_written)) print "\t\t" set_line[set_order[i]]
+			}
+		}
 		/^\t\}$/ { block = "" }
 		block == "BetterBots" && preset != "" && $1 == "behavior_profile" {
 			print "\t\tbehavior_profile = \"" preset "\""
@@ -153,19 +269,63 @@ if [[ -n "$bots" || -n "$preset" ]]; then
 		}
 		n > 0 && block ~ /^Tertium/ && $1 ~ /^character_[0-9]+$/ { print "\t\t" $1 " = \"none\""; next }
 		{ print }
-		END { if (written != n || (preset != "" && !preset_written)) exit 1 }
-	' "$settings_backup" >"$SETTINGS_FILE" || {
+		END {
+			if (set_count > 0 && !betterbots_seen) exit 3
+			if (written != n || (preset != "" && !preset_written)) exit 1
+		}
+	' "$settings_backup" >"$SETTINGS_FILE" || rewrite_status=$?
+	case "$rewrite_status" in
+	0) ;;
+	3)
+		echo "$SETTINGS_FILE has no BetterBots block; change any BetterBots option once in the mod options" >&2
+		exit 1
+		;;
+	*)
 		echo "$SETTINGS_FILE lacks behavior_profile or bot_slot_N_profile in the BetterBots block;" \
 			"change the preset and each slot once in the mod options" >&2
 		exit 1
-	}
+		;;
+	esac
 	if [[ -n "$bots" ]]; then
 		echo "Bot lineup: $bots (Tertium characters set to none for this run)"
 	fi
 	if [[ -n "$preset" ]]; then
 		echo "Behavior preset: $preset"
 	fi
+	if [[ -n "$bb_lines" ]]; then
+		echo "BetterBots settings for this run: ${bb_sets[*]}"
+	fi
 fi
+
+# Runs in the background, started by the devkit runner's --on-start once Darktide.exe runs
+# (AUTOPILOT_GAME_PID is set there). Finds the run's console log (the first console-*.log newer
+# than the launch marker), waits for the dashboard log line, then takes two full-screen captures
+# 5 s apart. Gives up when the game exits or after limit_s seconds.
+dashboard_watcher() {
+	local log_dir="$1" marker="$2" shot_dir="$3" limit_s="$4" line="$5"
+	local log="" shot n start=$SECONDS
+	while kill -0 "$AUTOPILOT_GAME_PID" 2>/dev/null && ((SECONDS - start < limit_s)); do
+		if [[ -z "$log" ]]; then
+			log="$(find "$log_dir" -maxdepth 1 -type f -name 'console-*.log' -newer "$marker" -printf '%T@ %p\n' 2>/dev/null |
+				sort -rn | awk 'NR == 1 { sub(/^[^ ]+ /, ""); print }')"
+		elif grep -qF "$line" "$log"; then
+			# Give the view a moment to draw before the first capture.
+			sleep 2
+			for n in 1 2; do
+				shot="$shot_dir/skill-dashboard-$(date +%Y%m%d-%H%M%S).png"
+				if spectacle -b -n -f -o "$shot"; then
+					echo "Dashboard screenshot: $shot"
+				else
+					echo "spectacle failed to capture $shot"
+				fi
+				((n == 2)) || sleep 5
+			done
+			return 0
+		fi
+		sleep 1
+	done
+	echo "No '$line' line before the game exited or ${limit_s} s passed; no dashboard screenshots"
+}
 
 args=(--duration "$duration" --timeout "$timeout")
 if [[ "$invulnerable" == true ]]; then
@@ -174,13 +334,36 @@ fi
 if [[ -n "$scenarios" ]]; then
 	args+=(--set "scenarios=$scenarios" --set "scenario_interval_s=$interval")
 fi
+if [[ -n "$dashboard_at" ]]; then
+	args+=(--set "skill_dashboard_at_s=$dashboard_at")
+fi
 if [[ -n "$mods" ]]; then
 	args+=(--mods "$mods")
 fi
 
+run_dir="$(mktemp -d)"
+if [[ -n "$screenshot_dir" ]]; then
+	# The runner starts the watcher through bash -c, which inherits the exported function. Its
+	# output goes to stderr so it does not hold the tee pipe below open; its pid lets cleanup stop
+	# it. The runner kills the game at --timeout + 300 s, so the watcher never needs longer.
+	export -f dashboard_watcher
+	printf -v on_start 'dashboard_watcher %q %q %q %q %q </dev/null >&2 & echo $! >%q' \
+		"$LOG_DIR" "$run_dir/launch" "$screenshot_dir" "$((timeout + 300))" "$DASHBOARD_LOG_LINE" \
+		"$run_dir/watcher.pid"
+	args+=(--on-start "$on_start")
+fi
+touch "$run_dir/launch"
+
 output="$(mktemp)"
 status=0
 DARKTIDE_DIR="$GAME_DIR" DARKTIDE_LOG_DIR="$LOG_DIR" bash "$DEVKIT_AUTOPILOT" "${args[@]}" | tee "$output" || status=$?
+
+if [[ -n "$screenshot_dir" ]]; then
+	echo
+	echo "=== Skill dashboard screenshots ==="
+	find "$screenshot_dir" -maxdepth 1 -type f -name 'skill-dashboard-*.png' -newer "$run_dir/launch" | sort | grep . ||
+		echo "(none)"
+fi
 
 # The devkit runner prints the console log path as its last line.
 log="$(awk '/^AUTOPILOT_LOG=/ { path = substr($0, 15) } END { print path }' "$output")"

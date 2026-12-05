@@ -5,6 +5,40 @@ local Autopilot
 local _devkit
 local _scenarios_run
 local _echoes
+local _dashboard_calls
+
+local function mod_stub()
+	return {
+		echo = function(_self, message)
+			_echoes[#_echoes + 1] = message
+		end,
+	}
+end
+
+-- SkillDashboard's open/close API (skill_dashboard.lua); records the calls.
+local function dashboard_stub()
+	return {
+		open = function()
+			_dashboard_calls[#_dashboard_calls + 1] = "open"
+		end,
+		close = function()
+			_dashboard_calls[#_dashboard_calls + 1] = "close"
+		end,
+	}
+end
+
+local function init_autopilot(skill_dashboard)
+	Autopilot.init({
+		mod = mod_stub(),
+		scenario_harness = {
+			run = function(name)
+				_scenarios_run[#_scenarios_run + 1] = name
+				return true
+			end,
+		},
+		skill_dashboard = skill_dashboard,
+	})
+end
 
 -- Stub of the darktide-devkit `autopilot` mod's pull API (is_active, plan_value,
 -- mission_elapsed_s); a test mod, not an engine class.
@@ -43,24 +77,13 @@ before_each(function()
 	_devkit = nil
 	_scenarios_run = {}
 	_echoes = {}
+	_dashboard_calls = {}
 	_G.get_mod = function(name)
 		assert.equals("autopilot", name)
 		return _devkit
 	end
 	Autopilot = dofile("scripts/mods/BetterBots/autopilot.lua")
-	Autopilot.init({
-		mod = {
-			echo = function(_self, message)
-				_echoes[#_echoes + 1] = message
-			end,
-		},
-		scenario_harness = {
-			run = function(name)
-				_scenarios_run[#_scenarios_run + 1] = name
-				return true
-			end,
-		},
-	})
+	init_autopilot(nil)
 end)
 
 describe("autopilot", function()
@@ -105,5 +128,52 @@ describe("autopilot", function()
 		assert.same({ "crusher_pack" }, _scenarios_run)
 		at(60)
 		assert.same({ "crusher_pack", "poxburster_push" }, _scenarios_run)
+	end)
+
+	describe("skill dashboard capture", function()
+		it("opens the dashboard at skill_dashboard_at_s and closes it 15 s later", function()
+			init_autopilot(dashboard_stub())
+			_devkit = devkit({ skill_dashboard_at_s = "40" })
+			at(0)
+			at(39)
+			assert.same({}, _dashboard_calls)
+			at(40)
+			assert.same({ "open" }, _dashboard_calls)
+			at(54)
+			assert.same({ "open" }, _dashboard_calls)
+			at(55)
+			at(500)
+			assert.same({ "open", "close" }, _dashboard_calls)
+			assert.same({
+				"BetterBots autopilot: skill dashboard opened at 40s",
+				"BetterBots autopilot: skill dashboard closed at 55s",
+			}, _echoes)
+		end)
+
+		it("keeps the dashboard schedule running after the last scenario", function()
+			init_autopilot(dashboard_stub())
+			_devkit = devkit({ scenarios = "crusher_pack", skill_dashboard_at_s = "90" })
+			at(0)
+			at(90)
+			at(105)
+			assert.same({ "crusher_pack" }, _scenarios_run)
+			assert.same({ "open", "close" }, _dashboard_calls)
+		end)
+
+		it("ignores the plan key without the dashboard module or with an invalid value", function()
+			_devkit = devkit({ skill_dashboard_at_s = "10" })
+			at(0)
+			at(10)
+			at(30)
+			assert.same({ "BetterBots autopilot: ignored skill_dashboard_at_s: skill dashboard not loaded" }, _echoes)
+
+			_echoes = {}
+			init_autopilot(dashboard_stub())
+			_devkit = devkit({ skill_dashboard_at_s = "soon" })
+			at(0)
+			at(500)
+			assert.same({}, _dashboard_calls)
+			assert.same({ "BetterBots autopilot: ignored skill_dashboard_at_s 'soon'" }, _echoes)
+		end)
 	end)
 end)
