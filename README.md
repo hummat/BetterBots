@@ -4,20 +4,15 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Nexus Mods](https://img.shields.io/badge/Nexus-BetterBots-orange)](https://www.nexusmods.com/warhammer40kdarktide/mods/745)
 
-A [DMF](https://github.com/Darktide-Mod-Framework/Darktide-Mod-Framework) mod that enables bot combat abilities, weapon specials, and resource management in Darktide Solo Play. User-facing overview lives on [Nexus](https://www.nexusmods.com/warhammer40kdarktide/mods/745); this README is for developers, contributors, and maintainers.
+A [DMF](https://github.com/Darktide-Mod-Framework/Darktide-Mod-Framework) mod that makes Darktide's Solo Play bots use their combat abilities, grenades, blitzes, weapon specials and pickups. Players should read the [Nexus page](https://www.nexusmods.com/warhammer40kdarktide/mods/745); this README is for developers and contributors.
 
 > **Solo Play only.** Darktide uses dedicated servers. Gameplay mods only affect missions hosted locally through the [Solo Play](https://www.nexusmods.com/warhammer40kdarktide/mods/176) mod. Public matchmaking is unaffected.
 
 ## Project status
 
-- **v1.5.0 is the latest release.** BetterBots profile bots now match the player's level (talent points), weapon power, blessings and perks, and outfit tier, each with its own toggle; a skill dashboard (`/bb_skill`) and HTML report (`/bb_skill_report`) track the player's missions, and an optional skill mode (off by default) adjusts bot reaction time from that record. Bots also pick up plasteel and diamantine, which only pays off with an offline reward mod such as [FullSolo](https://github.com/hummat/FullSolo). v1.4.0 added Hive Scum and Skitarii; v1.1.0 was the post-1.0 hardening release. See [`docs/dev/status.md`](docs/dev/status.md) for the detailed snapshot and [`docs/dev/roadmap.md`](docs/dev/roadmap.md) for the full history.
-- **Primary maintainer is stepping back.** The project is stable and feature-complete against its original scope. Issues, PRs, and forks are welcome; review cadence will be best-effort.
-- **Post-1.0 scope is open-ended.** Items in the "may never ship" bucket (utility scoring, user-authored profiles, Tier 3 revive cover, grenade tactical evaluator) are good entry points for new contributors who want to pick up significant work.
-- **Active validation gaps** (none block v1.5.0, but they remain open):
-  - Hive Scum and Skitarii (#8, #113), shipped in v1.4.0. Not confirmed in game yet: the servo-skull injecting a downed ally, Arc Grenades, the Force Field, and Stimm Supply and Precision Stance on the Balanced preset. Servo-skull objective hacking (#114) isn't supported.
-  - Base-class bot profiles (v1.4.0): the Veteran, Zealot, Psyker, Ogryn and Arbites profiles copy top Games Lantern builds for patch 1.13, plus four new options (Chorus Zealot, Venting Shriek Psyker, Point-Blank Barrage Ogryn, Castigator's Stance Arbites). The Nuncio-Aquila drone build is gone; a saved drone choice loads the Castigator's Stance build and shows as "Unavailable" in the mod menu until you pick again.
-  - Player adaptation (v1.5.0): `/bb_skill_report` is tested under Proton only; on Windows the `start` call that opens it may flash a console window.
-  - Some broad post-1.0 follow-ups remain open by design. The core post-v1 validation items for daemonhost avoidance, scripted scenarios, hazard avoidance, revive priority, and the perf cap have live evidence and are closed.
+- The [releases page](https://github.com/hummat/BetterBots/releases) has the latest version and what changed in each one. [`docs/dev/status.md`](docs/dev/status.md) describes the current state and [`docs/dev/roadmap.md`](docs/dev/roadmap.md) the milestones.
+- The primary maintainer is stepping back. The mod is stable and covers its original scope; issues, PRs and forks are welcome, and reviews happen when time allows.
+- Every open issue sits in a GitHub milestone: v1.6.0 and v1.7.0 for planned features, Validation for shipped code that still needs in-game evidence (some Hive Scum and Skitarii abilities among it), and Architecture backlog for larger redesigns such as utility-based ability scoring or user-authored profiles. The backlog suits a contributor who wants to take on something big.
 
 ## Project orientation
 
@@ -179,12 +174,12 @@ make release VERSION=X.Y.Z
 
 ### Nexus upload
 
-`make release` stops at GitHub. Nexus is manual. Every release needs **all four** of these fields updated — this is a frequent miss:
+`make release` stops at GitHub; the Nexus side is manual. Each release touches these fields:
 
-1. **Brief overview** (≤350 chars, plain text, shown in search results).
-2. **File description** (≤255 chars, plain text). Format: `vX.Y.Z: <feature1>, <feature2>, ...`.
-3. **Changelog** — use Nexus's "Separate text fields" form. Version column is `X.Y.Z` (no `v` prefix — Nexus natural-sorts). One change per row.
-4. **Mod page description** — [`docs/nexus-description.bbcode`](docs/nexus-description.bbcode). Update the "New in vX.Y.Z" section and the "What I want to fix next" list before each release; commit to `main`, then paste the file contents into Nexus's Description tab.
+1. Summary (≤350 chars, plain text): what the mod does as a whole. It sits at the top of the mod page and on the mod's tile in search results, which shows about the first 150 characters. Leave it alone unless the mod's scope changes, and keep version news out of it.
+2. File description (≤255 chars, plain text): what this release brings, as a short list of changes. Nexus prints the version next to the file, so it needs no `vX.Y.Z:` prefix.
+3. Changelog: Nexus's "Separate text fields" form, version `X.Y.Z` without a `v` (Nexus natural-sorts), one short change per row. Nexus shows these in the Changelogs section of the mod page.
+4. Description: paste [`docs/nexus-description.bbcode`](docs/nexus-description.bbcode). It describes the mod as it is and carries no release notes. Update it when a release changes what the bots do, the settings or the known limits, and commit it to `main` before pasting.
 
 ### Hotfixes
 

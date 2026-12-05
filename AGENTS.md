@@ -129,11 +129,11 @@ Use project-local tooling configs before handing off changes:
 - `make package` → build Nexus-ready `BetterBots.zip`
 - `make release VERSION=X.Y.Z` → patch-check-refresh + check + package + tag + push + upload ZIP (CI also attaches ZIP)
   - **`CI did not create release vX.Y.Z within timeout` after the tag push is usually a false failure.** `scripts/release.sh` waits 60 s, and the `Create GitHub Release` workflow reruns the checks first (1m16s for v1.2.4). Run `gh run watch <id>`, then confirm `BetterBots.zip` with `gh release view vX.Y.Z`; do not re-run `make release`, the tag already exists.
-  - **Post-release (all 4 Nexus fields required):**
-    1. Update `docs/nexus-description.bbcode` — remove fixed bugs from "Known issues", update "New in vX.Y.Z", move shipped features to ✓ in roadmap. Commit + push.
-    2. Brief overview (≤350 chars, plain text) for the Nexus "Summary" field.
-    3. File description (≤255 chars, plain text) for the upload's "File description" field.
-    4. Changelog row (version + summary of user-facing changes) via the Nexus "Add new changelog" form.
+  - **Post-release (Nexus; see README "Nexus upload" for what each field is):**
+    1. Update `docs/nexus-description.bbcode` where the release changes what the bots do, the settings or the "Known limits" list. It carries no per-version notes; the Nexus changelog does. Commit + push.
+    2. Summary (≤350 chars, plain text) describes the whole mod; it shows at the top of the page and on search tiles (about 150 characters visible). Change it only when the mod's scope changes, never for version news.
+    3. File description (≤255 chars, plain text) for the upload: what this release brings, with no `vX.Y.Z:` prefix (Nexus shows the version next to the file).
+    4. Changelog rows (version `X.Y.Z`, one short change per row) via the Nexus "Add new changelog" form.
     5. Close every issue the release finished (see **GitHub issues** below) and close its version milestone (`gh api -X PATCH repos/hummat/BetterBots/milestones/<N> -f state=closed`).
 
 Notes:
@@ -319,15 +319,15 @@ Do not jump to web search first for Darktide mechanics or patch-impact questions
 | You just... | Update |
 |---|---|
 | Added/removed a `_can_activate_*` function | Function count in this file + `docs/dev/debugging.md` |
-| Changed tier status or validation result | Tier table in this file + `docs/dev/validation-tracker.md` + `docs/dev/status.md` + `docs/nexus-description.bbcode` ("What works" + "Known issues") |
+| Changed tier status or validation result | Tier table in this file + `docs/dev/validation-tracker.md` + `docs/dev/status.md` + `docs/nexus-description.bbcode` (feature sections + "Known limits") |
 | Closed a GitHub issue | Remove from active tables in `docs/dev/roadmap.md` + `docs/dev/status.md` |
 | Added a new module under `scripts/mods/BetterBots/` | `docs/dev/architecture.md` + README.md repo layout block + AGENTS.md "Mod file structure" block. `make doc-check` will fail until the file inventories are restored. |
 | Added a new hook (no new module) | `docs/dev/architecture.md` |
 | Added a new `tests/*_spec.lua` file | AGENTS.md test list. `make doc-check` will fail until the spec inventory is restored. |
 | Changed debug commands or log patterns | `docs/dev/debugging.md` |
-| Fixed a user-reported bug or known issue | `docs/nexus-description.bbcode` ("Known issues") + relevant GitHub issue |
-| Added/changed user-visible behavior | README.md highlights + `docs/nexus-description.bbcode` (roadmap, "What works", version notes) |
-| Released a new version (`make release`) | Update `docs/nexus-description.bbcode` + post all 4 Nexus fields (brief overview, file description, changelog row, mod page description) |
+| Fixed a user-reported bug or known issue | `docs/nexus-description.bbcode` ("Known limits") + relevant GitHub issue |
+| Added/changed user-visible behavior | `docs/nexus-description.bbcode` (the section for that feature, "Settings") |
+| Released a new version (`make release`) | Nexus file description + changelog rows; summary and `docs/nexus-description.bbcode` only when the release changes what the mod does (see "Post-release" above) |
 
 ### Doc index by activity
 
@@ -340,7 +340,7 @@ Do not jump to web search first for Darktide mechanics or patch-impact questions
 | Understand what vanilla bots can/cannot do | `docs/bot/vanilla-capabilities.md` |
 | Modify bot behavior (targeting, movement, weapons) | Relevant `docs/bot/*.md` file(s) |
 | Modify input queueing or action sequences | `docs/bot/input-system.md` |
-| Assess what works / what's broken | `docs/dev/validation-tracker.md` + `docs/dev/known-issues.md` + `docs/nexus-description.bbcode` ("Known issues") |
+| Assess what works / what's broken | `docs/dev/validation-tracker.md` + `docs/dev/known-issues.md` + `docs/nexus-description.bbcode` ("Known limits") |
 | Work on Tier 3 item abilities | `docs/bot/input-system.md` + `docs/related-mods.md` |
 | Work on grenade/blitz support | `docs/classes/grenade-inventory.md` + `docs/bot/input-system.md` |
 | Gate ability activation on bot state | `docs/classes/character-state-api.md` |

@@ -1,165 +1,59 @@
-[size=4][b]BetterBots — Smarter bots for Darktide Solo Play[/b][/size]
+Darktide's Solo Play bots carry combat abilities, grenades and blitzes, yet they hardly ever use them. The game has the code for bots to use abilities, but a hardcoded list switches it off for nearly all of them. BetterBots lifts that limit and adds the logic that decides when each bot uses what it carries.
 
-Vanilla Solo Play bots leave most of their tools unused. The game already gives them a way to fire abilities and use player-like inputs, but only a small part of that system is active by default.
+[b]Solo Play only.[/b] BetterBots changes the bots in missions you host on your own PC through [url=https://www.nexusmods.com/warhammer40kdarktide/mods/176]Solo Play[/url]. In public matches, public Havoc and private duo lobbies the bots run on Fatshark's servers, even when the lobby is private or starts with empty slots, and no mod on your PC can change them there.
 
-BetterBots opens that system back up and adds the missing decision logic around it. The aim is simple: bots should use the abilities, grenades, blitzes, weapons, and pickups they already have in ways that make Solo Play less frustrating.
+[size=3][b]Abilities, grenades and blitzes[/b][/size]
 
-[b]Solo Play only.[/b] Darktide uses dedicated servers for public and matched games. Gameplay mods only affect locally hosted missions through [url=https://www.nexusmods.com/warhammer40kdarktide/mods/176]Solo Play[/url]. BetterBots does [b]not[/b] command bots in public matchmaking, public Havoc, or private duo lobbies with server-side bots.
+Bots use the combat abilities of all seven classes, Hive Scum and Skitarii included, and throw whatever sits in their grenade slot: frag, krak, smoke, fire and shock grenades, Ogryn rocks and clusters, Zealot knives, Psyker Assail, Smite and Chain Lightning, the Arbites whistle and mine, the Hive Scum tools, and the Skitarii Arc Grenade, Force Field and servo-skull orders.
 
-[size=3][b]The short version[/b][/size]
+Each ability has its own rules. Shouts go off under pressure, charges aim at useful targets or at a teammate who needs rescuing, and shields and relics are kept for defense. The bots also stagger their cooldowns, so three of them don't burn their abilities in the same second.
 
-[list]
-[*]Bots use combat abilities instead of holding them all mission.
-[*]Bots throw grenades and blitzes, including Psyker powers, Zealot knives, Arbites tools, and Ogryn rocks.
-[*]Bots revive more intelligently, free netted allies, prioritize disablers when someone is pinned or grabbed, and use defensive tools before committing to danger.
-[*]Bots ping elites and specials, push poxbursters, avoid sleeping daemonhosts, and stop chasing distant specials quite so eagerly.
-[*]Bots carry books, pick up plasteel and diamantine, respond to tagged pickups and limited command-wheel calls, and leave scarce ammo and healing for humans first.
-[*]Bot profiles give you a class-diverse squad instead of the default all-veteran lineup. By default they match your level and gear, so a new character doesn't get an endgame squad.
-[*]A skill dashboard shows how your recent missions went.
-[*]Almost everything new can be toggled or tuned in the mod settings.
-[/list]
-
-[size=3][b]What changes in-game[/b][/size]
-
-[b]Abilities and blitzes[/b]
-
-Bots can use the full combat-ability set for Veteran, Zealot, Psyker, Ogryn, Arbites, Hive Scum, and Skitarii. The same goes for the grenade/blitz slot: frags, kraks, smoke, fire, shock grenades, Ogryn rocks and clusters, Zealot knives, Psyker Assail/Smite/Chain Lightning, Arbites whistle/mine, the Hive Scum tools, and the Skitarii Arc Grenade, Force Field and servo-skull orders.
-
-Skitarius bots use Voltaic Emitter, Chordclaw Strike and Precision Stance, throw Arc Grenades, raise the Force Field, and send their servo-skull to flame a target or inject a downed ally. Hive Scum bots use Desperado, Rampage!, Stimm Supply, their blitzes, and the Cartel Special syringe, which they hold back while Stimm Supply is about to spend its charge.
-
-The important bit is that they do not just fire everything on cooldown. Abilities have per-class rules: shouts get used under pressure, charges are aimed toward useful targets or rescues, shields and relics are treated as defensive tools, and team cooldowns are staggered so three bots do not spend overlapping abilities at the same moment.
-
-[b]Combat behavior[/b]
-
-BetterBots also patches several smaller behaviors that matter in actual missions:
+[size=3][b]In combat[/b][/size]
 
 [list]
-[*]melee attacks are biased toward light/heavy/special choices that fit the target
-[*]many weapon specials are used deliberately, including power weapons, chain weapons, thunder hammers, force swords, Ogryn shovels/clubs/pickaxes, rippergun bayonets, and supported shotgun special shells
-[*]staff charged attacks, sustained-fire weapons, and close-range ranged weapons behave more sensibly
-[*]poxbursters are pushed at close range instead of being shot beside the player
-[*]daemonhosts, barrels, ledges, and hazards get extra safety handling
-[*]the Arbites Cyber-Mastiff gets smarter target tags
+[*]Bots pick light, heavy or special melee attacks to fit the target.
+[*]They use many weapon specials on purpose: power and chain weapons, thunder hammers, force swords, Ogryn shovels, clubs and pickaxes, rippergun bayonets and shotgun special shells.
+[*]Staff charged attacks and sustained-fire weapons work better, and bots put away close-range guns for melee once enemies are on top of them.
+[*]They revive more sensibly, free netted allies, go for the disabler when someone is pinned or grabbed, and use a defensive ability before they commit to a revive.
+[*]They push Poxbursters away instead of shooting them next to you, keep clear of sleeping daemonhosts, barrels, ledges and hazards, and chase far-off specials less eagerly.
+[*]They ping elites and specials, and Arbites bots tag better targets for their Cyber-Mastiff.
 [/list]
 
-[b]Resources and team play[/b]
+[size=3][b]Pickups[/b][/size]
 
-Bots can carry tomes and scriptures, pick up tagged items, deploy crates when the team can actually use them, and defer healing/ammo to humans first. If you call [font=Courier New]Need Ammo[/font] or [font=Courier New]Need Health[/font] while a bot is carrying the matching crate, that bot will drop it right away instead of waiting for a quiet moment. If you want stricter resource behavior, settings can require a human tag before bots use health stations or before they proactively take ammo, grenade refills, books, crates, and stims. [font=Courier New]For the Emperor[/font] still makes the bots a little more aggressive for a short window.
+Bots carry tomes and scriptures (grimoires only if you allow it in the settings), deploy med and ammo crates when the team needs them, and leave scarce ammo and healing to you first. Call [font=Courier New]Need Ammo[/font] or [font=Courier New]Need Health[/font] and a bot carrying the matching crate puts it down as soon as no enemies are close. The settings can also make bots wait for your tag before they use a health station or take ammo, grenade refills, books, crates or stims. [font=Courier New]For the Emperor[/font] makes them a bit more aggressive for a short while.
 
-This is conservative on purpose. I would rather have bots miss a marginal pickup than take the medicae charge you needed.
+All of this leans conservative. I'd rather have a bot skip a marginal pickup than take the medicae charge you needed.
 
-Bots also pick up plasteel and diamantine between fights. Solo Play doesn't pay materials out, so on its own this only fills the tally in the tactical overlay. It's there for offline reward mods such as [url=https://github.com/hummat/FullSolo]FullSolo[/url], which do pay them.
+Bots also pick up plasteel and diamantine between fights. Solo Play doesn't pay out materials, so on its own this only raises the count in the tactical overlay. An offline reward mod like [url=https://github.com/hummat/FullSolo]FullSolo[/url] does pay them.
 
-[b]Bot profiles[/b]
+[size=3][b]Bot profiles[/b][/size]
 
-With [url=https://www.nexusmods.com/warhammer40kdarktide/mods/725]Tertium 6[/url], BetterBots can run class-diverse bot squads with bot-optimized loadouts, talents, blessings, and curios. Every built-in profile copies a popular Games Lantern build for patch 1.13, with a few talents swapped out where a bot can't trigger them. Veteran has one, built around Voice of Command. Zealot comes as Fury of the Faithful or Chorus of Spiritual Fortitude, Psyker as Scrier's Gaze, Telekine Dome or Venting Shriek, and Ogryn as Loyal Protector or Point-Blank Barrage with a heavy stubber. Arbites runs either Break the Line with Lone Wolf (so no Cyber-Mastiff) or Castigator's Stance with its Cyber-Mastiff. Hive Scum gets Rampage! with Chem Grenades or Stimm Supply with the Boom Bringer, and Skitarii get Voltaic Emitter or Chordclaw Strike, each with a servo-skull. The defaults are meant to be durable, low-maintenance builds that bots can actually pilot.
+With [url=https://www.nexusmods.com/warhammer40kdarktide/mods/725]Tertium 6[/url], BetterBots gives you a mixed squad instead of the default all-Veteran lineup. Each built-in build copies a popular Games Lantern build for patch 1.13, with a few talents swapped where a bot can't use them, and you pick one per bot slot in the mod settings:
 
-By default the built-in profiles match your character. A bot takes your level and keeps only as many talents as you have points for, its weapons take the power, blessings and perks of your weapon in the same slot, and its outfit goes from starter gear (up to level 10) through a mid tier to the profile's own look from level 25. A level-1 character gets bots with one talent each. If you want full-strength bots from the start, turn off the three matching options under Player Adaptation. Your own characters used as bots through Tertium keep their own builds.
+[list]
+[*]Veteran: Voice of Command
+[*]Zealot: Fury of the Faithful or Chorus of Spiritual Fortitude
+[*]Psyker: Scrier's Gaze, Telekine Dome or Venting Shriek
+[*]Ogryn: Loyal Protector, or Point-Blank Barrage with a heavy stubber
+[*]Arbites: Break the Line with Lone Wolf (no Cyber-Mastiff), or Castigator's Stance with its Cyber-Mastiff
+[*]Hive Scum: Rampage! with Chem Grenades, or Stimm Supply with the Boom Bringer
+[*]Skitarii: Voltaic Emitter or Chordclaw Strike, both with a servo-skull
+[/list]
 
-Advanced users can edit BetterBots profiles manually. The guide is here: [url=https://github.com/hummat/BetterBots/blob/main/docs/bot/custom-profiles.md]Custom Bot Profiles[/url]. It is source editing, not an in-game editor or preset browser, so copy exact strings from the reference tables if you go down that road.
+By default these bots match your character. A bot takes your level and keeps only as many talents as you have points for, so a level-1 character gets bots with one talent each. Its weapons copy the power, blessings and perks of yours, and its outfit goes from starter gear (up to level 10) through a mid tier to the build's own look from level 25. For full-strength bots, turn off [i]Match player level[/i], [i]Match player gear[/i] and [i]Match player outfit tier[/i] under Player Adaptation. Your own characters used as bots through Tertium keep their own builds.
 
-[b]Skill dashboard[/b]
+You can also edit the builds by hand. [url=https://github.com/hummat/BetterBots/blob/main/docs/bot/custom-profiles.md]Custom Bot Profiles[/url] explains how; it means editing the mod's Lua files, as there's no in-game editor.
 
-BetterBots keeps a record of each mission you play: a skill score, plus your hit rate with guns and in melee, dodges and blocks, damage taken by type, and how long specials live before you kill them. [font=Courier New]/bb_skill[/font] (or a keybind you set) opens it in game, and [font=Courier New]/bb_skill_report[/font] opens the full history as a page in your browser. The file stays on your PC.
+[size=3][b]Skill dashboard[/b][/size]
 
-If you turn on [i]Adapt bot skill to player[/i], the bots use that score to set their reaction time. Match makes them slower when you struggle and sharper when you do well; Compensate does the reverse. It's off by default.
+BetterBots keeps a record of each mission you play: a skill score, your hit rate with guns and in melee, dodges and blocks, damage taken by type, and how long specials live before you kill them. [font=Courier New]/bb_skill[/font] (or a keybind you set) opens it in game, and [font=Courier New]/bb_skill_report[/font] opens the whole history in your browser. The file stays on your PC.
+
+Turn on [i]Adapt bot skill to player[/i] and the bots set their reaction time from your score. Match makes them slower when you struggle and sharper when you do well; Compensate does the reverse. It's off by default.
 
 [size=3][b]Settings[/b][/size]
 
-BetterBots is not trying to decide the one correct way to play Solo Play. The settings let you tune the broad behavior of the bots and disable pieces you dislike.
-
-[list]
-[*]behavior presets: Testing, Aggressive, Balanced, Conservative
-[*]toggles for ability groups, grenades/blitzes, melee/ranged behavior, weapon specials, daemonhost safety, poxburster safety, healing deferral, ping-only health-station use, ping-only pickup use, grimoire pickup, material pickup, and debug logging
-[*]sliders for sprint range, chase range, ammo reserve rules, melee horde bias, player-tag response, close-melee danger, peril thresholds, human-likeness timing, and material pickup range
-[*]profile options for bot class selection, weapon quality, survivability tier, and incoming damage reduction
-[*]player adaptation: matching your level, gear and outfit (on by default), skill tracking, a dashboard keybind, and the optional bot skill mode
-[/list]
-
-[size=3][b]Latest update[/b][/size]
-
-[b]v1.5.0[/b]
-
-[list]
-[*]New: the built-in bot profiles match your character by default. Bots take your level and keep only as many talents as you have points for, their weapons copy the power, blessings and perks of yours, and their outfits follow your level. A level-1 character now gets bots with one talent each. To get full-strength bots back, turn off [i]Match player level[/i], [i]Match player gear[/i] and [i]Match player outfit tier[/i] under Player Adaptation.
-[*]New: a skill dashboard. [font=Courier New]/bb_skill[/font] shows your recent missions in game, and [font=Courier New]/bb_skill_report[/font] opens the full history in your browser. [i]Adapt bot skill to player[/i] can use that record to change how fast bots react. It's off by default.
-[*]New: bots pick up plasteel and diamantine. Solo Play doesn't pay those out, so this only matters with an offline reward mod like [url=https://github.com/hummat/FullSolo]FullSolo[/url]. In my test mission there, the bots brought in 17 of the team's 29 material pickups.
-[*]Tested in played missions at levels 1 and 8, and in cold-boot runs with BetterBots first, last and in my usual 31-mod load order: no BetterBots errors or warnings. [font=Courier New]/bb_skill_report[/font] has only been tested under Proton on Linux so far.
-[/list]
-
-[b]v1.4.0[/b]
-
-[list]
-[*]New: Hive Scum and Skitarii bots, with two built-in profiles each (Rampage! or Stimm Supply, Voltaic Emitter or Chordclaw Strike), all based on top Games Lantern builds.
-[*]Skitarius bots use Voltaic Emitter, Precision Stance and Chordclaw Strike, and send their servo-skull to flame enemies or inject a downed ally. Hive Scum bots use the Cartel Special syringe when things get rough.
-[*]The Veteran, Zealot, Psyker, Ogryn and Arbites profiles are rebuilt on Games Lantern builds for patch 1.13, with four new options: a Chorus Zealot, a Venting Shriek Psyker, a Point-Blank Barrage Ogryn and a Castigator's Stance Arbites.
-[*]The Nuncio-Aquila drone build is gone (it was weak on a bot). If you had it picked, your bot loads the Castigator's Stance build, and the menu shows "Unavailable" until you pick again.
-[*]Fixed force-sword Psykers getting stuck at max peril, unable to block or swing.
-[*]Fixed a crash at mission end caused by the Stimm Field. Ogryn and Skitarius bots now get real names instead of "<bot_character_name>", and Skitarius bots no longer receive Cyber-Mastiff orders.
-[/list]
-
-[b]v1.3.0[/b]
-
-[list]
-[*]I went through the whole mod against Darktide 1.13.4 and fixed what turned up. Veteran bots partly bypassed BetterBots: the base game's own rule could still fire Voice of Command at any elite or special, and with Veteran abilities switched off in the settings, a bot could get stuck re-picking the blocked ability and stop switching weapons. Veteran abilities now follow the same rules and settings as every other class.
-[*]Ogryn and Arbites charges are now checked along the direction the bot actually lunges. BetterBots used to check the path to wherever the bot was walking, so a bot that had already arrived never charged.
-[*]Telekine Dome and the Arbites drone no longer drag the bot back into the ability slot after the cast. The Zealot relic channel also runs its full length now; it used to stop at 2.4 of 3.7 seconds whenever the bot's melee or shooting logic took over.
-[*]Smaller fixes from the same review: bots keep blocking when a Crusher or Mauler swings at them while they fight something else, Krak grenades no longer go to unarmored packs, Voice of Command and the relic treat flamer fire as a hazard, bots no longer dodge off deep drops, throwing knives check line of sight first, and the Arbites whistle no longer stops a bot from switching weapons.
-[*]Pings and Cyber-Mastiff tags no longer retry a tag the game rejected on every frame, and the mastiff no longer cancels your tag to replace it with one the game then refuses. Bots also switch to an enemy you ping when it isn't already attacking them.
-[*]New bot profiles: a Psyker that casts Telekine Dome, and two Arbites builds, one around the Break the Line charge and one around the Nuncio-Aquila drone. Their Cyber-Mastiffs come with a body and a name. My first test runs had invisible dogs with "<Missing Name>" floating above them.
-[*]The built-in Veteran's curios now carry their blessing and perks. I had written the engine's trait names where the game expects item ids, and the game drops unknown ids without a warning, so all three curios loaded bare. BetterBots now logs a warning when a profile names a blessing or perk the game doesn't know.
-[*]Checked in six Solo Play runs, with BetterBots both first and last in the load order: no BetterBots errors or warnings. Some fixes never came up in those runs (shielded twins, wizard projectiles, tomes behind walls, cancelling your own item tag), so the tests cover them but no mission has yet.
-[/list]
-
-[b]v1.2.4[/b]
-
-[list]
-[*]Fixed for Darktide 1.13. The patch removed the inputs BetterBots used to switch a bot into its ability or grenade slot, so the Zealot relic (Chorus), Psyker Force Field, the Arbites drone, and every grenade or blitz the bot has to take in hand first quietly stopped firing. Thanks to DiomedeBro for the report. Bots use all of them again.
-[*]1.13 also removed the function BetterBots watched to see when an ability or grenade charge was spent. BetterBots listens to its replacement now, so grenade charge tracking and team cooldown staggering work again, and [font=Courier New]/bb_state[/font] shows cooldowns again.
-[*]The built-in BetterBots bot profiles load again. 1.13 changed how talents are stored, so the profiles failed to load and bots fell back to their vanilla loadouts.
-[*]Fixed a relic Zealot spending both charges back to back. 1.13 shortened the relic channel, and BetterBots pulled the bot back into the relic as the channel ended, which started a second one. My test bots only had one relic charge, so the tests cover this fix but no mission run has. If your relic bot still double-dips, please send me the log.
-[*]The relic (and the other held abilities) no longer collides with a knife or grenade throw from the same bot. In one run the relic came about 14 seconds late because of it.
-[*]Fixed bots crashing in melee after a mod hot reload ([font=Courier New]Ctrl+Shift+R[/font]). After a reload BetterBots stayed unhooked, and vanilla melee code then tripped over weapon data BetterBots normally filters out. Thanks to RussKie for the report and crash log.
-[*]Checked in five Solo Play runs on Darktide 1.13.2, with BetterBots both first and last in the load order and one hot reload: no BetterBots errors or warnings. The same Nexus report mentioned a crash in the Mourningstar after 1.13. None of my runs crashed there, so if you hit it, the console log would help a lot.
-[/list]
-
-[b]v1.2.3[/b]
-
-[list]
-[*]Fixed two Ogryn animation crashes reported on Nexus: one after a Poxburster launched a bot during Rock use, and one when Gunlugger stance collided with the grenade slot.
-[*]Combat abilities and grenade throws now wait for each other instead of trying to take the same slot at once. Forced unarmed states can also interrupt a grenade lock, as the game expects.
-[*]Bots now let go of the grenade slot when they start reviving someone or picking something up. That collision has the same shape as the Poxburster one and happens a lot more often, so it is my best guess for anyone who was crashing every mission.
-[*]Added a backstop. If a bot animation still ends up somewhere the game does not expect, BetterBots logs a warning instead of taking the whole run down with it.
-[*]Checked across four Solo Play missions on Damnation with Ogryn bots running Rock and Point-Blank Barrage: no crashes, no errors, and the two abilities correctly waiting for each other. I could not get a Poxburster to launch a bot on command, though, so the original crash is fixed by reasoning rather than by reproduction. If you still hit it, please send me the log.
-[/list]
-
-[b]v1.2.2[/b]
-
-[list]
-[*]Fixed the game-update safe-hook spam reported on Nexus when bot pocketable/resource pickup support was active. The failing path was the bot pocketable-pickup update, which could read engine userdata like an ordinary Lua table after Darktide 1.12.1.
-[*]Bots carrying med or ammo crates now answer [font=Courier New]Need Health[/font] / [font=Courier New]Need Ammo[/font] by dropping the matching crate when combat is quiet. If enemies are already close, they keep fighting instead of starting a vulnerable deploy sequence.
-[*]Hardened several hot paths around missing engine extensions, stale pickup/healing reservations, unsafe target-facing reads, and reload/packaging edge cases. Mostly boring work. Good.
-[*]Validated in a fresh Solo Play run after the fix: no BetterBots errors, no old safe-hook signature, and the pocketable-pickup path ran through a full mission segment without spamming the console.
-[/list]
-
-[b]v1.2.1[/b]
-
-[list]
-[*]Fixed close-range guns — shotguns, the Rumbler, and other close-range families — staying out when enemies are already in melee range. There is a new [i]immediate melee pressure cutoff[/i] slider (default 2.5m, range 1–6m) if that is too tight for your setup.
-[*]Retuned Arbites Remote Detonation so bots spend it when the mastiff is in a real cluster — 5 enemies, 3 elites/specials, or any monster within 5m of the dog — instead of wasting it on one elite or holding because the dog drifted away from the bot's current target.
-[*]Added a crash guard for the vanilla [font=Courier New]suppression.lua:344 UnitApi node failed[/font] crash MFL87 reported on Nexus. The guarded case is an attacker unit missing the [font=Courier New]enemy_aim_target_03[/font] node during minion suppression.
-[*]Hardened mod cold boot and hot reload: cached [font=Courier New]hook_require[/font] installers replay correctly across reloads, and the ability metadata patch survives a Lua state reset without re-warning.
-[/list]
-
-[b]v1.2.0[/b]
-
-[list]
-[*]New tag-required pickup mode. Turn it on and bots only pick up items you have tagged, instead of hoovering everything in reach. Off by default — the original "grab opportunistically" behavior still works.
-[*]New bot compensation controls. The base game silently buffs bots on coop and expedition (extra HP, toughness, an extra wound, stun immunity above Malice). The mod now lets you toggle the buff off or pick a different tier, so you can run a real squad of "no-buff" bots if you want the harder fight.
-[*]Fixed bots interacting with medicaes and downed allies from way too far away. Both paths now respect the game's interaction distance, the same one humans are held to.
-[*]Fixed several smart-tag pickup edge cases — tag orders from non-owning bots no longer get lost, owners route to the correct target, and Solo Play tag sessions are detected properly.
-[*]Tightened mule-pickup visibility so bots stop trying to fetch items they cannot actually reach.
-[/list]
+You can switch off or tune almost every part of this in the mod settings. There are four presets (Testing, Aggressive, Balanced, Conservative), a toggle for each feature, and sliders for things like sprint and chase range, ammo reserves, melee horde bias, peril thresholds and reaction timing. The profile options set the build per bot slot, weapon quality, the survivability tier and incoming damage.
 
 [size=3][b]Requirements[/b][/size]
 
@@ -167,24 +61,10 @@ BetterBots is not trying to decide the one correct way to play Solo Play. The se
 [*][url=https://www.nexusmods.com/warhammer40kdarktide/mods/19]Darktide Mod Loader[/url]
 [*][url=https://www.nexusmods.com/warhammer40kdarktide/mods/8]Darktide Mod Framework (DMF)[/url]
 [*][url=https://www.nexusmods.com/warhammer40kdarktide/mods/176]Solo Play[/url]
-[*][url=https://www.nexusmods.com/warhammer40kdarktide/mods/725]Tertium 6[/url] is recommended for class-diverse bots
+[*][url=https://www.nexusmods.com/warhammer40kdarktide/mods/725]Tertium 6[/url], recommended for a mixed squad
 [/list]
 
-[b]Tertium 5 note:[/b] Tertium 5 can crash on Arbites and Hive Scum profiles. Use [url=https://www.nexusmods.com/warhammer40kdarktide/mods/725]Tertium 6[/url] if you want all current classes.
-
-[size=3][b]Common questions[/b][/size]
-
-[b]Does this work in public matches, public Havoc, or private duo?[/b]
-No. Those bots run on Fatshark's dedicated servers, even when the lobby is private or starts with empty slots. BetterBots needs a locally hosted Solo Play mission.
-
-[b]Does this add rewards or progression to Solo Play?[/b]
-No. BetterBots changes bot behavior. Bots do pick up plasteel and diamantine, but Solo Play doesn't pay them out. Rewards, progression, and backend access are separate from this mod.
-
-[b]Do I need multiple leveled characters?[/b]
-No. BetterBots ships bot-optimized profiles for every class, Hive Scum and Skitarii included. By default those bots match your level, so turn off the matching options under Player Adaptation if you want full builds on a new character. Tertium 6 can also use your own characters as bots if you prefer that setup.
-
-[b]Can I get multiple built-in loadouts per class?[/b]
-Psyker has three in the bot slot options, and every other class except Veteran has two. Beyond that, manual profile editing is documented, but a proper profile manager is future-work territory.
+Tertium 5 can crash on Arbites and Hive Scum profiles, so use Tertium 6 if you want every class.
 
 [size=3][b]Install[/b][/size]
 
@@ -195,23 +75,29 @@ Psyker has three in the bot slot options, and every other class except Veteran h
 [*]Start a Solo Play mission and check for [font=Courier New]BetterBots loaded[/font] in chat.
 [/list]
 
-Darktide disables mods after game updates. If the mod suddenly stops loading after a patch, re-run the mod toggle/patch script first.
+Darktide disables mods after every game update. If the mod stops loading after a patch, run the mod toggle/patch script again.
+
+[size=3][b]Common questions[/b][/size]
+
+[b]Does this add rewards or progression to Solo Play?[/b]
+No, BetterBots only changes how the bots play. [url=https://github.com/hummat/FullSolo]FullSolo[/url] (still in alpha) is a separate mod that adds rewards and progression offline.
+
+[b]Do I need several leveled characters?[/b]
+No. BetterBots brings its own builds for every class. They match your level by default, so turn off the matching options under Player Adaptation if you want full builds on a new character. Tertium 6 can also use your own characters as bots.
 
 [size=3][b]Known limits[/b][/size]
 
 [list]
-[*]The Skitarius servo-skull inject, Arc Grenades and the Force Field may not fire reliably yet.
-[*]Skitarius bots do not use their servo-skull to hack objectives.
-[*]Item-style abilities such as Zealot relic, Psyker Force Field, Arbites Cyber-Mastiff, Hive Scum Stimm Supply, and Skitarii Chordclaw Strike use wield/use/unwield sequences. Darktide patches can break those paths until the mod is updated.
-[*]Bots do not rescue teammates who have died and respawned tied up. Darktide filters those teammates out before its rescue logic runs, and BetterBots does not patch that path yet. Ordinary revives, net removal, and ledge rescues are separate and still supported.
-[*]The matching options only change BetterBots' built-in profiles. Your own characters used as bots through Tertium keep their own builds.
-[*][font=Courier New]/bb_skill_report[/font] is only tested under Proton on Linux. On Windows it may flash a console window for a moment.
-[*]Bots are still bots. They do not animation-cancel, dodge, aim, or manage risk like a strong human player. The goal is better Solo Play support, not human-level play.
+[*]The Skitarius servo-skull inject, Arc Grenades and the Force Field may not fire reliably yet, and Skitarius bots don't use their servo-skull to hack objectives.
+[*]Bots use item-style abilities (Zealot relic, Psyker Force Field, Arbites Cyber-Mastiff, Hive Scum Stimm Supply, Skitarii Chordclaw Strike) through a wield, use and unwield sequence, and Darktide patches can break it until BetterBots is updated.
+[*]Bots don't rescue teammates who died and respawned tied up. Darktide drops those teammates before its rescue logic runs, and BetterBots doesn't patch that yet. Revives, net removal and ledge rescues work.
+[*][font=Courier New]/bb_skill_report[/font] is only tested under Proton on Linux. On Windows a console window may flash for a moment.
+[*]Bots still play like bots. They don't animation-cancel, dodge, aim or manage risk like a strong human player.
 [/list]
 
 [size=3][b]Bug reports and source[/b][/size]
 
-If something breaks, the most useful report is: what happened, your bot lineup, whether you were in Solo Play, and the relevant [font=Courier New]bb-log summary[/font] / [font=Courier New]bb-log warnings[/font] output if you can grab it.
+If something breaks, tell me what happened, which bots you had and whether you were in Solo Play. The console log helps most; you'll find it in [font=Courier New]%APPDATA%\Fatshark\Darktide\console_logs[/font].
 
-[url=https://github.com/hummat/BetterBots]Source on GitHub[/url] — MIT License
-[url=https://github.com/hummat/BetterBots/issues]Issue tracker[/url] — bug reports and feature requests
+[url=https://github.com/hummat/BetterBots]Source on GitHub[/url] (MIT license)
+[url=https://github.com/hummat/BetterBots/issues]Issue tracker[/url] for bugs and feature requests
