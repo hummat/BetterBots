@@ -4,32 +4,30 @@ Darktide's Solo Play bots carry combat abilities, grenades and blitzes, but they
 
 [size=3][b]Abilities, grenades and blitzes[/b][/size]
 
-Bots use the combat abilities of all seven classes, Hive Scum and Skitarii included, and throw whatever sits in their grenade slot: frag, krak, smoke, fire and shock grenades, Ogryn rocks and clusters, Zealot knives, Psyker Assail, Smite and Chain Lightning, the Arbites whistle and mine, the Hive Scum tools, and the Skitarii Arc Grenade, Force Field and servo-skull orders.
-
-Each ability has its own rules. Shouts go off under pressure, charges aim at useful targets or at a teammate who needs rescuing, and shields and relics are kept for defense. The bots also stagger their cooldowns, so three of them don't burn their abilities in the same second.
+Bots use the combat abilities, grenades and blitzes of all seven classes, Hive Scum and Skitarii included. Each ability has its own rules for when to use it, based on the bot's health, toughness and peril, the enemies around it and the state of its teammates. After one bot uses a shout, taunt or charge, the others wait 4 to 8 seconds before using the same kind, except in a few emergencies such as a Psyker at high peril.
 
 [size=3][b]In combat[/b][/size]
 
 [list]
-[*]Bots pick light, heavy or special melee attacks to fit the target.
-[*]They use many weapon specials on purpose: power and chain weapons, thunder hammers, force swords, Ogryn shovels, clubs and pickaxes, rippergun bayonets and shotgun special shells.
-[*]Staff charged attacks and sustained-fire weapons work better, and bots put away close-range guns for melee once enemies are on top of them.
-[*]They revive more sensibly, free netted allies, go for the disabler when someone is pinned or grabbed, and use a defensive ability before they commit to a revive.
-[*]They push Poxbursters away instead of shooting them next to you, keep clear of sleeping daemonhosts, barrels, ledges and hazards, and chase far-off specials less eagerly.
-[*]They ping elites and specials, and Arbites bots tag better targets for their Cyber-Mastiff.
+[*]Bots use weapon specials: power and force swords, thunder hammers, chain weapons, combat axes, Ogryn shovels, clubs and pickaxes, shotgun special shells, rippergun bayonets and gun bashes.
+[*]They hold the trigger on flamers and other sustained-fire weapons instead of tapping them.
+[*]They use a defensive combat ability right before they revive or rescue a teammate.
+[*]They shoot Poxbursters from a distance and push them away up close.
+[*]They stop fighting and sprinting near a sleeping daemonhost, move out of fused-barrel blasts and avoid dodging off ledges.
+[*]They ping elites and specials, and Arbites bots send their Cyber-Mastiff after high-priority enemies.
 [/list]
 
 [size=3][b]Pickups[/b][/size]
 
-Bots carry tomes and scriptures (grimoires only if you allow it in the settings), deploy med and ammo crates when the team needs them, and leave scarce ammo and healing to you first. Call [font=Courier New]Need Ammo[/font] or [font=Courier New]Need Health[/font] and a bot carrying the matching crate puts it down as soon as no enemies are close. The settings can also make bots wait for your tag before they use a health station or take ammo, grenade refills, books, crates or stims. [font=Courier New]For the Emperor[/font] makes them a bit more aggressive for a short while.
+Bots carry tomes, and grimoires only if you turn on [i]Bot grimoire pickup[/i]. They leave ammo to you until your reserve is above 80%, and health stations and med-crates until their own health drops below 25% (both adjustable). When no enemies are close, a bot carrying a med or ammo crate puts it down if the team is grouped up and someone needs it, or when you call [font=Courier New]Need Ammo[/font] or [font=Courier New]Need Health[/font]. [font=Courier New]For the Emperor[/font] switches the bots to the Aggressive preset for 5 seconds.
 
-All of this leans conservative. I'd rather have a bot skip a marginal pickup than take the medicae charge you needed.
+[i]Pickups require ping[/i] makes bots wait for your tag before they take ammo, grenade refills, books, crates or stims, and a separate option does the same for health stations.
 
 Bots also pick up plasteel and diamantine between fights. Solo Play doesn't pay out materials, so on its own this only raises the count in the tactical overlay. An offline reward mod like [url=https://github.com/hummat/FullSolo]FullSolo[/url] does pay them.
 
 [size=3][b]Bot profiles[/b][/size]
 
-BetterBots replaces the base game's all-Veteran bots with its own builds: a Zealot, a Psyker and an Ogryn by default, and you can pick the class for each bot slot in the mod settings. Each build copies a popular Games Lantern build for patch 1.13, with a few talents swapped where a bot can't use them:
+BetterBots replaces the base game's all-Veteran bots with its own builds: a Zealot, a Psyker and an Ogryn by default, and you can pick the build for each bot slot in the mod settings. Each build is based on a Games Lantern build:
 
 [list]
 [*]Veteran: Voice of Command
@@ -49,13 +47,13 @@ You can also edit the builds by hand. [url=https://github.com/hummat/BetterBots/
 
 [size=3][b]Skill dashboard[/b][/size]
 
-BetterBots keeps a record of each mission you play: a skill score, your hit rate with guns and in melee, dodges and blocks, damage taken by type, and how long specials live before you kill them. [font=Courier New]/bb_skill[/font] (or a keybind you set) opens it in game, and [font=Courier New]/bb_skill_report[/font] opens the whole history in your browser. The file stays on your PC.
+BetterBots records a skill score and combat stats for each mission you play, such as hit rates, dodges, blocks and damage taken. [font=Courier New]/bb_skill[/font] (or a keybind you set) opens them in game, and [font=Courier New]/bb_skill_report[/font] opens the whole history in your browser. The file stays on your PC.
 
-Turn on [i]Adapt bot skill to player[/i] and the bots set their reaction time from your score. Match makes them slower when you struggle and sharper when you do well; Compensate does the reverse. It's off by default.
+[i]Adapt bot skill to player[/i] ties the bots' reaction times to your score: with Match they react slower when you're struggling, with Compensate faster. It's off by default.
 
 [size=3][b]Settings[/b][/size]
 
-You can switch off or tune almost every part of this in the mod settings. There are four presets (Testing, Aggressive, Balanced, Conservative), a toggle for each feature, and sliders for things like sprint and chase range, ammo reserves, melee horde bias, peril thresholds and reaction timing. The profile options set the build per bot slot, weapon quality, the survivability tier and incoming damage.
+You can switch off or tune almost every part of this in the mod settings: four presets (Testing, Aggressive, Balanced, Conservative), a toggle per feature and sliders for distances and thresholds.
 
 [size=3][b]Requirements[/b][/size]
 
@@ -88,11 +86,9 @@ No. BetterBots brings its own builds for every class. They match your level by d
 [size=3][b]Known limits[/b][/size]
 
 [list]
-[*]The Skitarius servo-skull inject, Arc Grenades and the Force Field may not fire reliably yet, and Skitarius bots don't use their servo-skull to hack objectives.
-[*]Bots use item-style abilities (Zealot relic, Psyker Force Field, Arbites Cyber-Mastiff, Hive Scum Stimm Supply, Skitarii Chordclaw Strike) through a wield, use and unwield sequence, and Darktide patches can break it until BetterBots is updated.
+[*]Bots have code for the Skitarius inject order, Arc Grenades and the Force Field, but I haven't seen them used in a game yet. Skitarius bots don't use their servo-skull to hack objectives.
 [*]Bots don't rescue teammates who died and respawned tied up. Darktide drops those teammates before its rescue logic runs, and BetterBots doesn't patch that yet. Revives, net removal and ledge rescues work.
-[*][font=Courier New]/bb_skill_report[/font] is only tested under Proton on Linux. On Windows a console window may flash for a moment.
-[*]Bots still play like bots. They don't animation-cancel, dodge, aim or manage risk like a strong human player.
+[*][font=Courier New]/bb_skill_report[/font] has only been tested under Proton on Linux.
 [/list]
 
 [size=3][b]Bug reports and source[/b][/size]
