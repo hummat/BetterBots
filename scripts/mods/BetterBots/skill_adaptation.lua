@@ -9,7 +9,8 @@
 --
 -- Signals come from the engine's stat triggers, which the host records for
 -- every player whether or not the stats session tracks them:
---   hook_damage_taken  attack.lua:897  (health damage only, not while knocked down)
+--   hook_damage_taken  attack.lua:897  (health damage only, not while knocked down;
+--                                       damage_dealt, attack_type, attacker_breed)
 --   hook_damage_dealt  attack.lua:854  (_attack_table.damage_dealt, attack.lua:834)
 --   hook_kill          attack.lua:857  (any player-owned attacker, bots included;
 --                                       _attack_table.target_breed_name, attack.lua:848)
@@ -17,8 +18,25 @@
 --   hook_death         player_death.lua:33
 --   hook_assist_ally   revive/pull_up/remove_net_interaction.lua via
 --   hook_rescue_ally   assist_base_interaction.lua:42-44 (interactor is the player)
+--   hook_ranged_attack_concluded  action_shoot.lua:1179 (hit_minion, hit_weakspot,
+--                                 killing_blow, last_round_in_clip; projectile
+--                                 launchers and chain lightning never report)
+--   hook_sweep_finished  action_sweep.lua:963 (num_hit_enemies, num_killed_enemies,
+--                        combo_count, hit_weakspot, is_heavy; every melee sweep)
+--   hook_dodged_attack   dodge.lua:224 (melee), hit_scan.lua:193 (ranged)
+--                        (breed_name, attack_type, ...)
+--   hook_blocked_damage  attack.lua:881
+--   hook_toughness_broken  player_unit_toughness_extension.lua:498
 -- all funnelled through StatsManager.record_private (stats_manager.lua:1033),
 -- which we hook_safe before its tracking-state guard.
+--
+-- Special clear time: seconds from a special's spawn (MinionSpawnManager.
+-- spawn_minion, minion_spawn_manager.lua:121-247) to its death by the player.
+-- Spawn and kill meet on the unit's blackboard table: BLACKBOARDS[unit] exists
+-- right after spawn_network_unit returns (minion_spawn_manager.lua:178,200;
+-- blackboard_extension.lua:10) and the kill carries it as
+-- _attack_table.target_blackboard (attack.lua:801,847). It is the director's
+-- spawn time, so it includes the special's approach, not a reaction time.
 local M = {}
 
 local _mod
@@ -31,10 +49,8 @@ local _breeds
 local _os
 
 local STATS_MANAGER_PATH = "scripts/managers/stats/stats_manager"
-local COOP_GAME_MODE_PATH = "scripts/managers/game_mode/game_modes/game_mode_coop_complete_objective"
-local EXPEDITION_GAME_MODE_PATH = "scripts/managers/game_mode/game_modes/game_mode_expedition"
-local SURVIVAL_GAME_MODE_PATH = "scripts/managers/game_mode/game_modes/game_mode_survival"
 local BREEDS_PATH = "scripts/settings/breed/breeds"
+local MINION_SPAWN_MANAGER_PATH = "scripts/managers/minion/minion_spawn_manager"
 local HOOK_SENTINEL = "__bb_skill_adaptation_installed"
 
 -- Game modes that are real missions (game_mode_settings_*.lua `name`). The hub,
@@ -88,6 +104,18 @@ local RECORD_VERSION = 1
 local LOG_INTERVAL_S = 10
 local APPLY_LOG_FORMAT = "skill adaptation %s: score %.2f (prior %.2f, perf %+.2f: dmg/min %.0f, downs %d, "
 	.. "kill share %.2f) -> reaction x%.2f"
+-- Hit and weakspot rates stay nil until their denominator reaches this.
+local RATIO_MIN_SAMPLES = 10
+-- Special clear median stays nil below this many timed special kills.
+local SPECIAL_CLEAR_MIN_N = 3
+-- AttackSettings.attack_types (attack_settings.lua:20).
+local ATTACK_TYPE_MELEE = "melee"
+local ATTACK_TYPE_RANGED = "ranged"
+local WEAK_KEYS = { __mode = "k" }
+local COMBAT_LOG_FORMAT = "skill tracking combat: shots %d (hit %s, weakspot %s, kills %d), "
+	.. "swings %d (hit %s, weakspot %s, heavy %d, enemies hit %d), dodges %d (melee %d, ranged %d), "
+	.. "blocks %d, toughness breaks %d, dmg taken melee %.0f ranged %.0f other %.0f, "
+	.. "special clear %s s (n %d)"
 
 local _active = false
 local _tracking = false
@@ -100,19 +128,50 @@ local _next_tick_t = 0
 local _max_health
 local _mode_seen = "off"
 
--- Events since the last tick. The tracking gate is re-read only on the tick,
--- so events land here first and reach the windows and mission totals only
--- when that tick is still tracking; a tick that finds the gate off drops them.
-local _pending_damage = 0
-local _pending_downs = 0
-local _pending_human_kills = 0
-local _pending_team_kills = 0
-local _pending_damage_dealt = 0
-local _pending_deaths = 0
-local _pending_revives = 0
-local _pending_kills_elite = 0
-local _pending_kills_special = 0
-local _pending_kills_monster = 0
+-- Event counters, named as their record fields. Events since the last tick
+-- land in _pending first; the tracking gate is re-read only on the tick, so
+-- they reach the windows and the mission totals (_totals) only when that tick
+-- is still tracking, and a tick that finds the gate off drops them. Tables
+-- instead of one local per counter keep the closures below LuaJIT's upvalue
+-- limit (60).
+local COUNTERS = {
+	"damage_taken",
+	"damage_taken_melee",
+	"damage_taken_ranged",
+	"damage_taken_other",
+	"damage_dealt",
+	"knockdowns",
+	"deaths",
+	"kills",
+	"kills_elite",
+	"kills_special",
+	"kills_monster",
+	"team_kills",
+	"revives",
+	"shots",
+	"shots_hit",
+	"shots_weakspot",
+	"shots_kill",
+	"swings",
+	"swings_hit",
+	"swings_weakspot",
+	"swings_heavy",
+	"melee_enemies_hit",
+	"dodges",
+	"dodges_melee",
+	"dodges_ranged",
+	"blocks",
+	"toughness_breaks",
+}
+local _pending = {}
+local _totals = {}
+
+-- Special clear times: spawn time by blackboard (weak keys, so despawned
+-- specials drop out), durations since the last tick, and the mission's
+-- committed durations kept sorted for the median.
+local _special_spawn_t = setmetatable({}, WEAK_KEYS)
+local _pending_clear_s = {}
+local _special_clear_s = {}
 
 local _dmg_per_min = 0
 local _down_pressure = 0
@@ -120,18 +179,6 @@ local _human_kills_w = 0
 local _team_kills_w = 0
 local _last_perf = 0
 local _last_kill_share = EXPECTED_KILL_SHARE
-
--- Mission totals.
-local _damage_taken = 0
-local _damage_dealt = 0
-local _downs_total = 0
-local _deaths = 0
-local _kills = 0
-local _kills_elite = 0
-local _kills_special = 0
-local _kills_monster = 0
-local _team_kills = 0
-local _revives = 0
 
 -- Score statistics over tracked time.
 local _tracked_s = 0
@@ -171,29 +218,31 @@ local function _lerp(a, b, t)
 end
 
 local function _clear_pending()
-	_pending_damage = 0
-	_pending_downs = 0
-	_pending_human_kills = 0
-	_pending_team_kills = 0
-	_pending_damage_dealt = 0
-	_pending_deaths = 0
-	_pending_revives = 0
-	_pending_kills_elite = 0
-	_pending_kills_special = 0
-	_pending_kills_monster = 0
+	for i = 1, #COUNTERS do
+		_pending[COUNTERS[i]] = 0
+	end
+	for i = #_pending_clear_s, 1, -1 do
+		_pending_clear_s[i] = nil
+	end
+end
+
+local function _insert_sorted(list, value)
+	local i = #list
+	while i > 0 and list[i] > value do
+		list[i + 1] = list[i]
+		i = i - 1
+	end
+	list[i + 1] = value
 end
 
 local function _commit_pending()
-	_damage_taken = _damage_taken + _pending_damage
-	_downs_total = _downs_total + _pending_downs
-	_kills = _kills + _pending_human_kills
-	_team_kills = _team_kills + _pending_team_kills
-	_damage_dealt = _damage_dealt + _pending_damage_dealt
-	_deaths = _deaths + _pending_deaths
-	_revives = _revives + _pending_revives
-	_kills_elite = _kills_elite + _pending_kills_elite
-	_kills_special = _kills_special + _pending_kills_special
-	_kills_monster = _kills_monster + _pending_kills_monster
+	for i = 1, #COUNTERS do
+		local name = COUNTERS[i]
+		_totals[name] = _totals[name] + _pending[name]
+	end
+	for i = 1, #_pending_clear_s do
+		_insert_sorted(_special_clear_s, _pending_clear_s[i])
+	end
 end
 
 local function _reset_state()
@@ -214,16 +263,11 @@ local function _reset_state()
 	_last_perf = 0
 	_last_kill_share = EXPECTED_KILL_SHARE
 
-	_damage_taken = 0
-	_damage_dealt = 0
-	_downs_total = 0
-	_deaths = 0
-	_kills = 0
-	_kills_elite = 0
-	_kills_special = 0
-	_kills_monster = 0
-	_team_kills = 0
-	_revives = 0
+	for i = 1, #COUNTERS do
+		_totals[COUNTERS[i]] = 0
+	end
+	_special_spawn_t = setmetatable({}, WEAK_KEYS)
+	_special_clear_s = {}
 
 	_tracked_s = 0
 	_score_start = nil
@@ -424,42 +468,136 @@ local function _count_kill_category(attack_table)
 	end
 
 	if tags.monster then
-		_pending_kills_monster = _pending_kills_monster + 1
+		_pending.kills_monster = _pending.kills_monster + 1
 	elseif tags.special then
-		_pending_kills_special = _pending_kills_special + 1
+		_pending.kills_special = _pending.kills_special + 1
 	elseif tags.elite then
-		_pending_kills_elite = _pending_kills_elite + 1
+		_pending.kills_elite = _pending.kills_elite + 1
 	end
 end
 
-local function _on_stat(stat_name, player, value)
+-- Specials only (special tag, not monster: the tags _count_kill_category uses).
+local function _record_special_spawn(unit, breed_name)
+	local tags = _breed_tags(breed_name)
+	if not tags or not tags.special or tags.monster then
+		return
+	end
+
+	local blackboard = BLACKBOARDS and BLACKBOARDS[unit]
+	if blackboard then
+		_special_spawn_t[blackboard] = _fixed_time()
+	end
+end
+
+-- Any kill retires the spawn entry; only the player's kills time it.
+local function _record_special_kill(attack_table, by_human)
+	local blackboard = type(attack_table) == "table" and attack_table.target_blackboard or nil
+	if not blackboard then
+		return
+	end
+	local spawn_t = _special_spawn_t[blackboard]
+	if not spawn_t then
+		return
+	end
+
+	_special_spawn_t[blackboard] = nil
+	if by_human then
+		_pending_clear_s[#_pending_clear_s + 1] = _fixed_time() - spawn_t
+	end
+end
+
+local function _count_damage_taken(damage, attack_type)
+	if type(damage) ~= "number" then
+		return
+	end
+
+	_pending.damage_taken = _pending.damage_taken + damage
+	if attack_type == ATTACK_TYPE_MELEE then
+		_pending.damage_taken_melee = _pending.damage_taken_melee + damage
+	elseif attack_type == ATTACK_TYPE_RANGED then
+		_pending.damage_taken_ranged = _pending.damage_taken_ranged + damage
+	else
+		_pending.damage_taken_other = _pending.damage_taken_other + damage
+	end
+end
+
+local function _count_shot(hit_minion, hit_weakspot, killing_blow)
+	_pending.shots = _pending.shots + 1
+	if hit_minion then
+		_pending.shots_hit = _pending.shots_hit + 1
+	end
+	if hit_weakspot then
+		_pending.shots_weakspot = _pending.shots_weakspot + 1
+	end
+	if killing_blow then
+		_pending.shots_kill = _pending.shots_kill + 1
+	end
+end
+
+local function _count_swing(num_hit_enemies, _, _, hit_weakspot, is_heavy)
+	_pending.swings = _pending.swings + 1
+	if type(num_hit_enemies) == "number" and num_hit_enemies > 0 then
+		_pending.swings_hit = _pending.swings_hit + 1
+		_pending.melee_enemies_hit = _pending.melee_enemies_hit + num_hit_enemies
+	end
+	if hit_weakspot then
+		_pending.swings_weakspot = _pending.swings_weakspot + 1
+	end
+	if is_heavy then
+		_pending.swings_heavy = _pending.swings_heavy + 1
+	end
+end
+
+local function _count_dodge(_, attack_type)
+	_pending.dodges = _pending.dodges + 1
+	if attack_type == ATTACK_TYPE_MELEE then
+		_pending.dodges_melee = _pending.dodges_melee + 1
+	elseif attack_type == ATTACK_TYPE_RANGED then
+		_pending.dodges_ranged = _pending.dodges_ranged + 1
+	end
+end
+
+-- `...` are record_private's arguments after the player.
+local function _on_stat(stat_name, player, ...)
 	if not _tracking or player == nil then
 		return
 	end
 
 	if stat_name == "hook_kill" then
-		_pending_team_kills = _pending_team_kills + 1
-		if player == _human_player then
-			_pending_human_kills = _pending_human_kills + 1
-			_count_kill_category(value)
+		local attack_table = ...
+		local by_human = player == _human_player
+		_pending.team_kills = _pending.team_kills + 1
+		_record_special_kill(attack_table, by_human)
+		if by_human then
+			_pending.kills = _pending.kills + 1
+			_count_kill_category(attack_table)
 		end
 	elseif player ~= _human_player then
 		return
 	elseif stat_name == "hook_damage_dealt" then
-		local damage = type(value) == "table" and value.damage_dealt
+		local attack_table = ...
+		local damage = type(attack_table) == "table" and attack_table.damage_dealt
 		if type(damage) == "number" then
-			_pending_damage_dealt = _pending_damage_dealt + damage
+			_pending.damage_dealt = _pending.damage_dealt + damage
 		end
 	elseif stat_name == "hook_damage_taken" then
-		if type(value) == "number" then
-			_pending_damage = _pending_damage + value
-		end
+		_count_damage_taken(...)
+	elseif stat_name == "hook_ranged_attack_concluded" then
+		_count_shot(...)
+	elseif stat_name == "hook_sweep_finished" then
+		_count_swing(...)
+	elseif stat_name == "hook_dodged_attack" then
+		_count_dodge(...)
+	elseif stat_name == "hook_blocked_damage" then
+		_pending.blocks = _pending.blocks + 1
+	elseif stat_name == "hook_toughness_broken" then
+		_pending.toughness_breaks = _pending.toughness_breaks + 1
 	elseif stat_name == "hook_knocked_down" then
-		_pending_downs = _pending_downs + 1
+		_pending.knockdowns = _pending.knockdowns + 1
 	elseif stat_name == "hook_death" then
-		_pending_deaths = _pending_deaths + 1
+		_pending.deaths = _pending.deaths + 1
 	elseif stat_name == "hook_assist_ally" or stat_name == "hook_rescue_ally" then
-		_pending_revives = _pending_revives + 1
+		_pending.revives = _pending.revives + 1
 	end
 end
 
@@ -475,14 +613,14 @@ M._on_gamemode_complete = _on_gamemode_complete
 
 local function _integrate(dt)
 	local signal_alpha = 1 - math.exp(-dt / SIGNAL_TAU_S)
-	local instant_dmg_per_min = _pending_damage * 60 / dt
+	local instant_dmg_per_min = _pending.damage_taken * 60 / dt
 	_dmg_per_min = _dmg_per_min + (instant_dmg_per_min - _dmg_per_min) * signal_alpha
 
-	_down_pressure = _down_pressure * math.exp(-dt / DOWN_TAU_S) + _pending_downs
+	_down_pressure = _down_pressure * math.exp(-dt / DOWN_TAU_S) + _pending.knockdowns
 
 	local keep = 1 - signal_alpha
-	_human_kills_w = _human_kills_w * keep + _pending_human_kills
-	_team_kills_w = _team_kills_w * keep + _pending_team_kills
+	_human_kills_w = _human_kills_w * keep + _pending.kills
+	_team_kills_w = _team_kills_w * keep + _pending.team_kills
 	_commit_pending()
 	_clear_pending()
 
@@ -546,7 +684,7 @@ local function _log_apply(mode, t, factor)
 			_prior,
 			_last_perf,
 			_dmg_per_min,
-			_downs_total,
+			_totals.knockdowns,
 			_last_kill_share,
 			factor
 		),
@@ -670,11 +808,34 @@ function M.reaction_factor()
 end
 
 local function _mission_kill_share()
-	if _team_kills < KILL_SHARE_MIN_KILLS then
+	if _totals.team_kills < KILL_SHARE_MIN_KILLS then
 		return nil
 	end
 
-	return _kills / _team_kills
+	return _totals.kills / _totals.team_kills
+end
+
+-- part / total, nil while total is below RATIO_MIN_SAMPLES.
+local function _ratio(part, total)
+	if total < RATIO_MIN_SAMPLES then
+		return nil
+	end
+
+	return part / total
+end
+
+local function _special_clear_median()
+	local n = #_special_clear_s
+	if n < SPECIAL_CLEAR_MIN_N then
+		return nil
+	end
+
+	local mid = math.floor((n + 1) / 2)
+	if n % 2 == 1 then
+		return _special_clear_s[mid]
+	end
+
+	return (_special_clear_s[mid] + _special_clear_s[mid + 1]) / 2
 end
 
 -- Fills the metric fields shared by the record and live_status.
@@ -701,17 +862,17 @@ local function _fill_metrics(out)
 		out.perf_mean = 0
 		out.factor_mean = 1
 	end
-	out.damage_taken = _damage_taken
-	out.knockdowns = _downs_total
-	out.deaths = _deaths
-	out.kills = _kills
-	out.kills_elite = _kills_elite
-	out.kills_special = _kills_special
-	out.kills_monster = _kills_monster
-	out.team_kills = _team_kills
+	for i = 1, #COUNTERS do
+		local name = COUNTERS[i]
+		out[name] = _totals[name]
+	end
 	out.kill_share = _mission_kill_share()
-	out.revives = _revives
-	out.damage_dealt = _damage_dealt
+	out.ranged_accuracy = _ratio(_totals.shots_hit, _totals.shots)
+	out.ranged_weakspot_rate = _ratio(_totals.shots_weakspot, _totals.shots_hit)
+	out.melee_hit_rate = _ratio(_totals.swings_hit, _totals.swings)
+	out.melee_weakspot_rate = _ratio(_totals.swings_weakspot, _totals.swings_hit)
+	out.special_clear_n = #_special_clear_s
+	out.special_clear_s = _special_clear_median()
 	out.samples = _samples
 
 	return out
@@ -767,6 +928,11 @@ function M.start_mission()
 	end
 end
 
+-- Formats an optional number for the logs; nil prints as `-`.
+local function _optional_number_text(value, format)
+	return value and string.format(format, value) or "-"
+end
+
 local function _log_record(record)
 	if not _log_enabled() then
 		return
@@ -799,6 +965,35 @@ local function _log_record(record)
 			record.revives,
 			record.damage_taken,
 			record.damage_dealt
+		),
+		0,
+		"info"
+	)
+
+	_debug_log(
+		"skill_tracking:record_combat",
+		0,
+		string.format(
+			COMBAT_LOG_FORMAT,
+			record.shots,
+			_optional_number_text(record.ranged_accuracy, "%.2f"),
+			_optional_number_text(record.ranged_weakspot_rate, "%.2f"),
+			record.shots_kill,
+			record.swings,
+			_optional_number_text(record.melee_hit_rate, "%.2f"),
+			_optional_number_text(record.melee_weakspot_rate, "%.2f"),
+			record.swings_heavy,
+			record.melee_enemies_hit,
+			record.dodges,
+			record.dodges_melee,
+			record.dodges_ranged,
+			record.blocks,
+			record.toughness_breaks,
+			record.damage_taken_melee,
+			record.damage_taken_ranged,
+			record.damage_taken_other,
+			_optional_number_text(record.special_clear_s, "%.1f"),
+			record.special_clear_n
 		),
 		0,
 		"info"
@@ -839,51 +1034,47 @@ function M.register_hooks()
 			return
 		end
 
-		_mod:hook_safe(StatsManager, "record_private", function(_, stat_name, player, value)
-			_on_stat(stat_name, player, value)
+		_mod:hook_safe(StatsManager, "record_private", function(_, stat_name, player, ...)
+			_on_stat(stat_name, player, ...)
 		end)
 
 		StatsManager[HOOK_SENTINEL] = M
 	end)
 
-	-- Mission result: each game mode calls its own _gamemode_complete("won"/"lost")
-	-- once on the host (game_mode_coop_complete_objective.lua:107,132,153;
-	-- game_mode_expedition.lua:330,365,386; game_mode_survival.lua:242,267,288).
-	_mod:hook_require_now(COOP_GAME_MODE_PATH, function(GameModeCoopCompleteObjective)
-		if not GameModeCoopCompleteObjective or GameModeCoopCompleteObjective[HOOK_SENTINEL] == M then
+	-- The final breed may differ from the argument (replacement_breed,
+	-- minion_spawn_manager.lua:122-126), so look it up again after the spawn.
+	_mod:hook_require_now(MINION_SPAWN_MANAGER_PATH, function(MinionSpawnManager)
+		if not MinionSpawnManager or MinionSpawnManager[HOOK_SENTINEL] == M then
 			return
 		end
 
-		_mod:hook_safe(GameModeCoopCompleteObjective, "_gamemode_complete", function(_, result)
-			_on_gamemode_complete(result)
+		_mod:hook(MinionSpawnManager, "spawn_minion", function(func, self, breed_name, ...)
+			local unit = func(self, breed_name, ...)
+			if _tracking then
+				_record_special_spawn(unit, self:replacement_breed(breed_name) or breed_name)
+			end
+
+			return unit
 		end)
 
-		GameModeCoopCompleteObjective[HOOK_SENTINEL] = M
+		MinionSpawnManager[HOOK_SENTINEL] = M
+	end)
+end
+
+-- Mission result: each game mode calls its own _gamemode_complete("won"/"lost")
+-- once on the host (game_mode_coop_complete_objective.lua:107,132,153;
+-- game_mode_expedition.lua:330,365,386; game_mode_survival.lua:242,267,288).
+-- BetterBots.lua owns the hook_require of those paths and calls this per class.
+function M.install_game_mode_hooks(GameMode)
+	if not GameMode or GameMode[HOOK_SENTINEL] == M then
+		return
+	end
+
+	_mod:hook_safe(GameMode, "_gamemode_complete", function(_, result)
+		_on_gamemode_complete(result)
 	end)
 
-	_mod:hook_require_now(EXPEDITION_GAME_MODE_PATH, function(GameModeExpedition)
-		if not GameModeExpedition or GameModeExpedition[HOOK_SENTINEL] == M then
-			return
-		end
-
-		_mod:hook_safe(GameModeExpedition, "_gamemode_complete", function(_, result)
-			_on_gamemode_complete(result)
-		end)
-
-		GameModeExpedition[HOOK_SENTINEL] = M
-	end)
-
-	_mod:hook_require_now(SURVIVAL_GAME_MODE_PATH, function(GameModeSurvival)
-		if not GameModeSurvival or GameModeSurvival[HOOK_SENTINEL] == M then
-			return
-		end
-
-		_mod:hook_safe(GameModeSurvival, "_gamemode_complete", function(_, result)
-			_on_gamemode_complete(result)
-		end)
-
-		GameModeSurvival[HOOK_SENTINEL] = M
-	end)
+	GameMode[HOOK_SENTINEL] = M
 end
 
 M.TICK_S = TICK_S

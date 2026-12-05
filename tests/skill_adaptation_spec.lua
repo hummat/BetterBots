@@ -12,7 +12,14 @@ local SkillAdaptation = dofile("scripts/mods/BetterBots/skill_adaptation.lua")
 -- (circumstance_manager.lua:25); GameMode*._gamemode_complete
 -- (game_mode_coop_complete_objective.lua:153); breed.tags
 -- (renegade_executor_breed.lua:63-64, chaos_hound_breed.lua:66, chaos_spawn_breed.lua:68);
--- _attack_table.target_breed_name / damage_dealt (attack.lua:834,848).
+-- _attack_table.target_breed_name / damage_dealt / target_blackboard (attack.lua:834,847,848);
+-- record_private arguments of hook_ranged_attack_concluded (action_shoot.lua:1179),
+-- hook_sweep_finished (action_sweep.lua:963), hook_dodged_attack (dodge.lua:224,
+-- hit_scan.lua:193), hook_blocked_damage (attack.lua:881), hook_toughness_broken
+-- (player_unit_toughness_extension.lua:498), hook_damage_taken (attack.lua:897);
+-- attack types (attack_settings.lua:20), dodge types (dodge_settings.lua:5);
+-- MinionSpawnManager.spawn_minion / replacement_breed (minion_spawn_manager.lua:36,121);
+-- the BLACKBOARDS global (global_tables.lua:5, filled by blackboard_extension.lua:10).
 local HUMAN_UNIT = { name = "human_unit" }
 local MAX_HEALTH = 200
 local BREEDS = {
@@ -26,6 +33,7 @@ describe("skill_adaptation", function()
 	local saved_managers
 	local saved_script_unit
 	local saved_localize
+	local saved_blackboards
 	local now
 	local mode
 	local tracking_enabled
@@ -122,6 +130,8 @@ describe("skill_adaptation", function()
 		saved_managers = _G.Managers
 		saved_script_unit = _G.ScriptUnit
 		saved_localize = rawget(_G, "Localize")
+		saved_blackboards = rawget(_G, "BLACKBOARDS")
+		rawset(_G, "BLACKBOARDS", {})
 		now = 0
 		mode = "match"
 		tracking_enabled = false
@@ -194,6 +204,7 @@ describe("skill_adaptation", function()
 		_G.Managers = saved_managers
 		_G.ScriptUnit = saved_script_unit
 		rawset(_G, "Localize", saved_localize)
+		rawset(_G, "BLACKBOARDS", saved_blackboards)
 	end)
 
 	describe("prior", function()
@@ -538,6 +549,91 @@ describe("skill_adaptation", function()
 			assert.is_near(150.5, record.damage_dealt, 1e-9)
 		end)
 
+		it("derives aim and melee rates from the player's shots and swings, nil below 10 samples", function()
+			local stat = SkillAdaptation._on_stat
+			tracking_enabled = true
+			SkillAdaptation.start_mission()
+			run_ticks(1)
+			run_ticks(40, function(i)
+				if i == 1 then
+					-- hit_minion, hit_weakspot, killing_blow, last_round_in_clip
+					for shot = 1, 9 do
+						stat("hook_ranged_attack_concluded", human, true, shot <= 3, shot == 1, false)
+					end
+					-- num_hit_enemies, num_killed_enemies, combo_count, hit_weakspot, is_heavy
+					for swing = 1, 12 do
+						local hits = swing <= 10 and 2 or 0
+						stat("hook_sweep_finished", human, hits, 0, swing, swing <= 4, swing == 12)
+					end
+					stat("hook_ranged_attack_concluded", bot, true, true, true, false)
+					stat("hook_sweep_finished", bot, 3, 1, 1, true, true)
+				end
+			end)
+
+			local status = SkillAdaptation.live_status()
+			assert.equals(9, status.shots)
+			assert.equals(9, status.shots_hit)
+			assert.equals(3, status.shots_weakspot)
+			assert.equals(1, status.shots_kill)
+			assert.is_nil(status.ranged_accuracy)
+			assert.is_nil(status.ranged_weakspot_rate)
+			assert.equals(12, status.swings)
+			assert.equals(10, status.swings_hit)
+			assert.equals(4, status.swings_weakspot)
+			assert.equals(1, status.swings_heavy)
+			assert.equals(20, status.melee_enemies_hit)
+			assert.is_near(10 / 12, status.melee_hit_rate, 1e-9)
+			assert.is_near(0.4, status.melee_weakspot_rate, 1e-9)
+
+			-- A miss after the last tick still counts at the mission end.
+			stat("hook_ranged_attack_concluded", human, false, false, false, true)
+			local record = SkillAdaptation.end_mission()
+
+			assert.equals(10, record.shots)
+			assert.is_near(0.9, record.ranged_accuracy, 1e-9)
+			assert.is_nil(record.ranged_weakspot_rate)
+			assert.is_near(10 / 12, record.melee_hit_rate, 1e-9)
+			assert.is_truthy(find_log("skill_tracking:record_combat").message:find("weakspot -,", 1, true))
+		end)
+
+		it("splits the player's dodges and damage taken by attack type and counts blocks", function()
+			local stat = SkillAdaptation._on_stat
+			tracking_enabled = true
+			SkillAdaptation.start_mission()
+			run_ticks(1)
+			run_ticks(40, function(i)
+				if i == 1 then
+					-- breed_name, attack_type, dodge_type, attack_action, previously_dodged, buff_keywords
+					stat("hook_dodged_attack", human, "renegade_executor", "melee", "dodge", nil, false, {})
+					stat("hook_dodged_attack", human, "renegade_executor", "melee", "slide", nil, true, {})
+					stat("hook_dodged_attack", human, "chaos_hound", "ranged", "sprint", nil, false, {})
+					stat("hook_dodged_attack", bot, "chaos_hound", "melee", "dodge", nil, false, {})
+					stat("hook_blocked_damage", human, "combatsword_p1_m1", 12)
+					stat("hook_blocked_damage", bot, "combatsword_p1_m1", 12)
+					stat("hook_toughness_broken", human)
+					stat("hook_toughness_broken", bot)
+					-- damage_dealt, attack_type, attacker_breed
+					stat("hook_damage_taken", human, 30, "melee", "renegade_executor")
+					stat("hook_damage_taken", human, 20, "ranged", "chaos_hound")
+					stat("hook_damage_taken", human, 5, "explosion", "chaos_poxwalker")
+					stat("hook_damage_taken", human, 5, "buff", "none")
+					stat("hook_damage_taken", bot, 99, "melee", "renegade_executor")
+				end
+			end)
+
+			local record = SkillAdaptation.end_mission()
+
+			assert.equals(3, record.dodges)
+			assert.equals(2, record.dodges_melee)
+			assert.equals(1, record.dodges_ranged)
+			assert.equals(1, record.blocks)
+			assert.equals(1, record.toughness_breaks)
+			assert.equals(60, record.damage_taken)
+			assert.equals(30, record.damage_taken_melee)
+			assert.equals(20, record.damage_taken_ranged)
+			assert.equals(10, record.damage_taken_other)
+		end)
+
 		it("stops counting while tracking is off mid-mission", function()
 			mode = "off"
 			tracking_enabled = true
@@ -545,7 +641,14 @@ describe("skill_adaptation", function()
 			run_ticks(40)
 
 			tracking_enabled = false
-			run_ticks(100, bad_second)
+			run_ticks(100, function()
+				bad_second()
+				SkillAdaptation._on_stat("hook_ranged_attack_concluded", human, true, true, false, false)
+				SkillAdaptation._on_stat("hook_sweep_finished", human, 1, 0, 1, true, false)
+				SkillAdaptation._on_stat("hook_dodged_attack", human, "renegade_executor", "melee", "dodge")
+				SkillAdaptation._on_stat("hook_blocked_damage", human, "combatsword_p1_m1", 12)
+				SkillAdaptation._on_stat("hook_toughness_broken", human)
+			end)
 			tracking_enabled = true
 			run_ticks(10)
 
@@ -553,97 +656,212 @@ describe("skill_adaptation", function()
 
 			assert.equals(49, record.duration_s)
 			assert.equals(0, record.damage_taken)
+			assert.equals(0, record.damage_taken_other)
+			assert.equals(0, record.shots)
+			assert.equals(0, record.swings)
+			assert.equals(0, record.melee_enemies_hit)
+			assert.equals(0, record.dodges)
+			assert.equals(0, record.blocks)
+			assert.equals(0, record.toughness_breaks)
 		end)
 	end)
 
 	describe("hooks", function()
 		local StatsManager
-		local game_modes
+		local MinionSpawnManager
+		local replacements
+		local last_spawned
 		local hook_count
+
+		local function hook_mod()
+			return {
+				hook_require_now = function(_, path, callback)
+					local targets = {
+						["scripts/managers/stats/stats_manager"] = StatsManager,
+						["scripts/managers/minion/minion_spawn_manager"] = MinionSpawnManager,
+					}
+					local target = targets[path]
+					assert.is_not_nil(target, "unexpected hook path " .. path)
+					callback(target)
+					callback(target)
+				end,
+				hook_safe = function(_, target, method_name, handler)
+					hook_count = hook_count + 1
+					local original = target[method_name]
+					target[method_name] = function(...)
+						original(...)
+						handler(...)
+					end
+				end,
+				hook = function(_, target, method_name, handler)
+					hook_count = hook_count + 1
+					local original = target[method_name]
+					target[method_name] = function(...)
+						return handler(original, ...)
+					end
+				end,
+			}
+		end
 
 		local function init_with_hooks()
 			StatsManager = { record_private = function() end }
-			game_modes = {
-				["scripts/managers/game_mode/game_modes/game_mode_coop_complete_objective"] = {
-					_gamemode_complete = function() end,
-				},
-				["scripts/managers/game_mode/game_modes/game_mode_expedition"] = {
-					_gamemode_complete = function() end,
-				},
-				["scripts/managers/game_mode/game_modes/game_mode_survival"] = {
-					_gamemode_complete = function() end,
-				},
+			replacements = {}
+			MinionSpawnManager = {
+				replacement_breed = function(_, breed_name)
+					return replacements[breed_name]
+				end,
+				spawn_minion = function()
+					local unit = {}
+					_G.BLACKBOARDS[unit] = {}
+					last_spawned = unit
+
+					return unit
+				end,
 			}
 			hook_count = 0
-			init({
-				mod = {
-					hook_require_now = function(_, path, callback)
-						local target = path == "scripts/managers/stats/stats_manager" and StatsManager
-							or game_modes[path]
-						assert.is_not_nil(target, "unexpected hook path " .. path)
-						callback(target)
-						callback(target)
-					end,
-					hook_safe = function(_, target, method_name, handler)
-						hook_count = hook_count + 1
-						local original = target[method_name]
-						target[method_name] = function(...)
-							original(...)
-							handler(...)
-						end
-					end,
-				},
-			})
+			init({ mod = hook_mod() })
 			SkillAdaptation.register_hooks()
 		end
 
 		it("installs each hook once and routes record_private into the tracker", function()
 			init_with_hooks()
-			assert.equals(4, hook_count)
+			assert.equals(2, hook_count)
 
 			SkillAdaptation.start_mission()
 			run_ticks(1)
 			local reapplies = run_ticks(180, function()
-				StatsManager:record_private("hook_damage_taken", human, 10)
+				StatsManager:record_private("hook_damage_taken", human, 10, "melee", "renegade_executor")
 				StatsManager:record_private("hook_kill", bot, { target_breed_name = "chaos_spawn" })
 			end)
 
 			assert.is_true(reapplies > 0)
 			assert.is_true(SkillAdaptation.reaction_factor() > SkillAdaptation.factor(0.5, "match"))
+			assert.equals(1800, SkillAdaptation.live_status().damage_taken_melee)
 		end)
 
-		it("captures the mission result from _gamemode_complete", function()
+		it("times special clears from spawn to the player's kill", function()
 			init_with_hooks()
-			local coop = game_modes["scripts/managers/game_mode/game_modes/game_mode_coop_complete_objective"]
+			replacements.chaos_poxwalker = "chaos_hound"
+			tracking_enabled = true
 			SkillAdaptation.start_mission()
-			run_ticks(60)
+			run_ticks(1)
 
-			coop:_gamemode_complete("won", "objectives_complete")
+			local units = {}
+			local function spawn(key, breed_name)
+				-- self, breed_name, position, rotation, side_id
+				local unit = MinionSpawnManager:spawn_minion(breed_name, nil, nil, 2)
+				assert.equals(last_spawned, unit)
+				units[key] = unit
+			end
+			local function kill(player, key, breed_name)
+				local blackboard = _G.BLACKBOARDS[units[key]]
+				StatsManager:record_private(
+					"hook_kill",
+					player,
+					{ target_breed_name = breed_name, target_blackboard = blackboard }
+				)
+			end
 
-			assert.equals("won", SkillAdaptation.end_mission().result)
+			-- Spawns at t = 2; tick i runs at t = 1 + i.
+			run_ticks(10, function(i)
+				if i == 1 then
+					spawn("hound_a", "chaos_hound")
+					spawn("hound_b", "chaos_hound")
+					spawn("replaced", "chaos_poxwalker")
+					spawn("bot_hound", "chaos_hound")
+					spawn("executor", "renegade_executor")
+					spawn("spawn", "chaos_spawn")
+				elseif i == 5 then
+					kill(human, "hound_a", "chaos_hound")
+					kill(bot, "bot_hound", "chaos_hound")
+					kill(human, "executor", "renegade_executor")
+					kill(human, "spawn", "chaos_spawn")
+				elseif i == 7 then
+					kill(human, "hound_b", "chaos_hound")
+				end
+			end)
+
+			local status = SkillAdaptation.live_status()
+			assert.equals(2, status.special_clear_n)
+			assert.is_nil(status.special_clear_s)
+
+			run_ticks(40, function(i)
+				if i == 2 then
+					kill(human, "replaced", "chaos_hound")
+					-- Already killed by a bot: no spawn time left.
+					kill(human, "bot_hound", "chaos_hound")
+				end
+			end)
+
+			local record = SkillAdaptation.end_mission()
+
+			assert.equals(3, record.special_clear_n)
+			-- Clear times 4, 6 and 11 s.
+			assert.equals(6, record.special_clear_s)
 		end)
 
-		it("captures a lost survival mission", function()
+		it("does not time specials spawned while tracking is off", function()
 			init_with_hooks()
-			local survival = game_modes["scripts/managers/game_mode/game_modes/game_mode_survival"]
-			game_mode_name = "survival"
+			mode = "off"
 			SkillAdaptation.start_mission()
-			run_ticks(60)
+			local unit = MinionSpawnManager:spawn_minion("chaos_hound", nil, nil, 2)
+			assert.equals(last_spawned, unit)
 
-			survival:_gamemode_complete("lost", "all_players_dead")
+			tracking_enabled = true
+			run_ticks(40, function(i)
+				if i == 2 then
+					StatsManager:record_private("hook_kill", human, {
+						target_breed_name = "chaos_hound",
+						target_blackboard = _G.BLACKBOARDS[unit],
+					})
+				end
+			end)
 
-			assert.equals("lost", SkillAdaptation.end_mission().result)
+			local record = SkillAdaptation.end_mission()
+
+			assert.equals(1, record.kills_special)
+			assert.equals(0, record.special_clear_n)
 		end)
 
-		it("ignores a result outside a tracked mission", function()
-			init_with_hooks()
-			local coop = game_modes["scripts/managers/game_mode/game_modes/game_mode_coop_complete_objective"]
-			coop:_gamemode_complete("won", "objectives_complete")
+		describe("game mode result", function()
+			local GameMode
 
-			SkillAdaptation.start_mission()
-			run_ticks(60)
+			before_each(function()
+				hook_count = 0
+				GameMode = { _gamemode_complete = function() end }
+				init({ mod = hook_mod() })
+				SkillAdaptation.install_game_mode_hooks(GameMode)
+				SkillAdaptation.install_game_mode_hooks(GameMode)
+			end)
 
-			assert.equals("unknown", SkillAdaptation.end_mission().result)
+			it("hooks a game mode class once and records the result", function()
+				assert.equals(1, hook_count)
+				SkillAdaptation.start_mission()
+				run_ticks(60)
+
+				GameMode:_gamemode_complete("won", "objectives_complete")
+
+				assert.equals("won", SkillAdaptation.end_mission().result)
+			end)
+
+			it("captures a lost survival mission", function()
+				game_mode_name = "survival"
+				SkillAdaptation.start_mission()
+				run_ticks(60)
+
+				GameMode:_gamemode_complete("lost", "all_players_dead")
+
+				assert.equals("lost", SkillAdaptation.end_mission().result)
+			end)
+
+			it("ignores a result outside a tracked mission", function()
+				GameMode:_gamemode_complete("won", "objectives_complete")
+
+				SkillAdaptation.start_mission()
+				run_ticks(60)
+
+				assert.equals("unknown", SkillAdaptation.end_mission().result)
+			end)
 		end)
 	end)
 end)

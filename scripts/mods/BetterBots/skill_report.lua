@@ -154,6 +154,8 @@ local HTML_HEAD = [==[<!doctype html>
 	--deaths: #ec6a58;
 	--dmg: #cf8b70;
 	--band: rgba(217, 164, 65, 0.16);
+	--hit: #6fb6e8; --weak: #e3b35a; --dodge: #62c3a8; --block: #9aa6e6; --tough: #ec8a58;
+	--dt-melee: #cf8b70; --dt-ranged: #a58bdc; --dt-other: #6e685d;
 	--d1: #5d5a52; --d2: #7e7559; --d3: #a88a45; --d4: #d0772f; --d5: #e54b35;
 	--font: "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
 	--display: Bahnschrift, "DIN Alternate", "Roboto Condensed", "Arial Narrow", var(--font);
@@ -166,6 +168,8 @@ local HTML_HEAD = [==[<!doctype html>
 		--k-other: #b1a993; --k-elite: #c08a1e; --k-special: #2f7fb0; --k-monster: #a54a98;
 		--downs: #c07a12; --deaths: #c23b2a; --band: rgba(154, 106, 16, 0.14);
 		--d1: #c9c2b2; --d2: #bba779; --d3: #c39337; --d4: #d0702a; --d5: #c8361f;
+		--hit: #2f7fb0; --weak: #946208; --dodge: #1d8269; --block: #4c5cb4; --tough: #c2582a;
+		--dt-melee: #a5573f; --dt-ranged: #6c4fb0; --dt-other: #b1a993;
 	}
 }
 * { box-sizing: border-box; }
@@ -239,8 +243,14 @@ tbody tr:hover { background: var(--panel-2); }
 code { font-family: Consolas, "SFMono-Regular", Menlo, monospace; font-size: 12.5px; background: var(--panel-2); border: 1px solid var(--line); padding: 1px 5px; border-radius: 3px; }
 footer { color: var(--faint); font-size: 12px; margin-top: 26px; border-top: 1px solid var(--line); padding-top: 12px; }
 .note { margin-top: 8px; color: var(--muted); font-size: 12.5px; }
+.section-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px;
+	margin: 34px 0 12px; padding-top: 16px; border-top: 1px solid var(--line); }
+.section-head h2 { font-size: 17px; color: var(--text); letter-spacing: .08em; }
+.kpis.wide { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.kpis.wide .kpi .v { font-size: 24px; }
 @media (max-width: 860px) {
 	.hero { grid-template-columns: 1fr; }
+	.kpis.wide { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 	.grid2 { grid-template-columns: 1fr; }
 }
 @media (max-width: 520px) {
@@ -314,6 +324,13 @@ function diffName(r) { var c = num(r.challenge); return c && DIFFICULTY[c] ? DIF
 function resultKey(r) { return r.result === "won" || r.result === "lost" ? r.result : "unknown"; }
 function minutes(r) { var d = num(r.duration_s); return d && d > 0 ? d / 60 : null; }
 function dmgPerMin(r) { var m = minutes(r), d = num(r.damage_taken); return m && d !== null ? d / m : null; }
+var COMBAT_KEYS = ["shots", "swings", "dodges", "blocks", "toughness_breaks", "damage_taken_melee", "special_clear_n"];
+function hasCombat(r) { return COMBAT_KEYS.some(function (k) { return num(r[k]) !== null; }); }
+function perMin(r, key) { var m = minutes(r), v = num(r[key]); return m && v !== null ? v / m : null; }
+function pct(v) { v = num(v); return v === null ? "-" : Math.round(v * 100) + "%"; }
+function rateFmt(v) { v = num(v); return v === null ? "-" : v.toFixed(v < 1 ? 2 : 1); }
+function secs(v) { v = num(v); return v === null ? "-" : v.toFixed(1) + " s"; }
+function median(list) { var v = list.filter(function (x) { return num(x) !== null; }).sort(function (a, b) { return a - b; }); return v.length ? v[Math.floor((v.length - 1) / 2)] : null; }
 function duration(r) { var d = num(r.duration_s); if (d === null) return "-"; var m = Math.floor(d / 60); return m + ":" + String(Math.round(d % 60)).padStart(2, "0"); }
 function mean(list) { var t = 0, n = 0; list.forEach(function (v) { if (num(v) !== null) { t += v; n++; } }); return n ? t / n : null; }
 function niceStep(range, ticks) {
@@ -532,6 +549,13 @@ function setHover(i, cx, cy) {
 	row("Kill share", num(r.kill_share) === null ? "-" : Math.round(r.kill_share * 100) + "%");
 	row("Damage taken / min", fmt(dmgPerMin(r)));
 	row("Knockdowns / deaths", fmt(r.knockdowns) + " / " + fmt(r.deaths));
+	if (hasCombat(r)) {
+		row("Accuracy / weakspot", pct(r.ranged_accuracy) + " / " + pct(r.ranged_weakspot_rate));
+		row("Melee hit / weakspot", pct(r.melee_hit_rate) + " / " + pct(r.melee_weakspot_rate));
+		row("Dodge / block / break per min", rateFmt(perMin(r, "dodges")) + " / " + rateFmt(perMin(r, "blocks")) + " / " + rateFmt(perMin(r, "toughness_breaks")));
+		row("Damage melee / ranged / other", fmt(r.damage_taken_melee) + " / " + fmt(r.damage_taken_ranged) + " / " + fmt(r.damage_taken_other));
+		row("Special clear time", secs(r.special_clear_s));
+	}
 	row("Bot adaptation", MODE_LABEL[r.mode] || "-");
 	tip.style.display = "block";
 	var tw = tip.offsetWidth, th = tip.offsetHeight;
@@ -699,6 +723,145 @@ function shareChart(host) {
 	xAxis(f);
 	f.svg.setAttribute("aria-label", "Your share of team kills per mission, with the even split of 25 percent");
 	return hoverLayer(f, host);
+}
+
+// Line per series over the mission slots; a nil value breaks the line, so a
+// gap reads as "no data", never as zero. opts.hi/opts.step fix the y scale.
+function linesChart(host, opts) {
+	var list = visible();
+	var f = frame(host, 190, { t: 10, r: 12, b: 26, l: 40 });
+	var hi = opts.hi;
+	if (!hi) {
+		var maxV = 0;
+		list.forEach(function (r) { opts.series.forEach(function (sr) { var v = num(sr.value(r)); if (v !== null && v > maxV) maxV = v; }); });
+		hi = niceMax(maxV, 4);
+	}
+	var stp = opts.step || niceStep(hi, 4);
+	var y = function (v) { return f.pad.t + (1 - v / hi) * (f.bottom - f.pad.t); };
+	var ticks = []; for (var t = 0; t <= hi + 1e-9; t += stp) ticks.push(t);
+	yAxis(f, y, ticks, opts.tick);
+	var mr = Math.max(2, Math.min(3.5, f.step * 0.25));
+	opts.series.forEach(function (sr) {
+		var d = "", on = false;
+		list.forEach(function (r, i) {
+			var v = num(sr.value(r));
+			if (v === null) { on = false; return; }
+			d += (on ? "L" : "M") + f.x(i) + "," + y(v); on = true;
+		});
+		if (d) s("path", { d: d, fill: "none", stroke: sr.color, "stroke-width": 1.8, "stroke-linejoin": "round", "stroke-dasharray": sr.dash }, f.svg);
+		list.forEach(function (r, i) {
+			var v = num(sr.value(r));
+			if (v === null) return;
+			if (sr.dash) s("circle", { cx: f.x(i), cy: y(v), r: mr * 0.85, fill: "var(--panel)", stroke: sr.color, "stroke-width": 1.6 }, f.svg);
+			else s("circle", { cx: f.x(i), cy: y(v), r: mr, fill: sr.color, stroke: "var(--panel)", "stroke-width": 1 }, f.svg);
+		});
+	});
+	xAxis(f);
+	f.svg.setAttribute("aria-label", opts.aria);
+	return hoverLayer(f, host);
+}
+
+// ---------- combat ----------
+function combatTiles(parent, r) {
+	var kp = el("div", "kpis wide");
+	var tracked = hasCombat(r), none = "not tracked in this mission";
+	function ratio(label, value, part, whole, unit, partUnit) {
+		var p = num(part), w = num(whole), note;
+		if (!tracked || w === null) note = none;
+		else if (num(value) === null) note = w === 0 ? "no " + unit : "only " + w + " " + unit + " (10 needed)";
+		else note = (p === null ? "-" : p) + " of " + w + " " + partUnit;
+		kpi(kp, label, pct(value), note);
+	}
+	ratio("Ranged accuracy", r.ranged_accuracy, r.shots_hit, r.shots, "shots", "shots hit");
+	ratio("Ranged weakspots", r.ranged_weakspot_rate, r.shots_weakspot, r.shots_hit, "hits", "hits");
+	ratio("Melee hit rate", r.melee_hit_rate, r.swings_hit, r.swings, "swings", "swings connected");
+	ratio("Melee weakspots", r.melee_weakspot_rate, r.swings_weakspot, r.swings_hit, "hits", "hits");
+	var cn = num(r.special_clear_n), cs = num(r.special_clear_s);
+	kpi(kp, "Special clear time", secs(cs), !tracked || cn === null ? none : cs === null ? cn + " specials timed (3 needed)" : "median of " + cn + " specials");
+	function rate(label, key, note) {
+		var v = num(r[key]);
+		kpi(kp, label, rateFmt(perMin(r, key)), !tracked || v === null ? none : note(v));
+	}
+	rate("Dodges / min", "dodges", function (v) { return v + " dodges (" + fmt(r.dodges_melee) + " melee, " + fmt(r.dodges_ranged) + " ranged)"; });
+	rate("Blocks / min", "blocks", function (v) { return v + " blocks"; });
+	rate("Toughness breaks / min", "toughness_breaks", function (v) { return v + (v === 1 ? " break" : " breaks"); });
+	var dm = num(r.damage_taken_melee), dr = num(r.damage_taken_ranged), dother = num(r.damage_taken_other);
+	var dt = (dm || 0) + (dr || 0) + (dother || 0);
+	function share(v) { return dt > 0 ? Math.round(100 * v / dt) + "% of damage taken" : "no damage taken"; }
+	kpi(kp, "Melee damage taken", fmt(dm), !tracked || dm === null ? none : share(dm));
+	kpi(kp, "Ranged damage taken", fmt(dr), !tracked || dr === null ? none : share(dr) + (dother ? " \u00B7 other " + fmt(dother) : ""));
+	parent.appendChild(kp);
+}
+
+function renderCombat() {
+	var last = all[all.length - 1];
+	var head = el("div", "section-head");
+	head.appendChild(el("h2", null, "Combat"));
+	app.appendChild(head);
+	if (!all.some(hasCombat)) {
+		var c = el("section", "card");
+		c.appendChild(el("div", "empty-chart", "No combat stats recorded yet. Missions you finish from now on add aim, melee, defense and special clear time here."));
+		app.appendChild(c);
+		return;
+	}
+	head.appendChild(el("div", "sub", "Last mission: " + missionName(last) + " \u00B7 " + shortDate(date(last)) + ". Missions recorded before combat tracking show as gaps."));
+	combatTiles(app, last);
+	var pctTick = function (v) { return Math.round(v * 100) + "%"; };
+	var grid = el("div", "grid2"); app.appendChild(grid);
+
+	var aim = card(grid, "Aim", "Shots that hit, and hits on a weakspot. Gaps: under 10 shots or hits.");
+	legend(aim.card, [{ label: "Accuracy", svg: lineSvg("var(--hit)") }, { label: "Weakspot rate", svg: lineSvg("var(--weak)", "5 3") }]);
+	var ah = el("div", "chart"); aim.card.appendChild(ah);
+	charts.push({ host: ah, draw: function () {
+		return linesChart(ah, { aria: "Ranged accuracy and ranged weakspot rate per mission", hi: 1, step: 0.25, tick: pctTick, series: [
+			{ color: "var(--hit)", value: function (r) { return r.ranged_accuracy; } },
+			{ color: "var(--weak)", dash: "5 3", value: function (r) { return r.ranged_weakspot_rate; } },
+		] });
+	} });
+
+	var mel = card(grid, "Melee", "Swings that hit an enemy, and hits on a weakspot. Gaps: under 10 swings or hits.");
+	legend(mel.card, [{ label: "Hit rate", svg: lineSvg("var(--hit)") }, { label: "Weakspot rate", svg: lineSvg("var(--weak)", "5 3") }]);
+	var mh = el("div", "chart"); mel.card.appendChild(mh);
+	charts.push({ host: mh, draw: function () {
+		return linesChart(mh, { aria: "Melee hit rate and melee weakspot rate per mission", hi: 1, step: 0.25, tick: pctTick, series: [
+			{ color: "var(--hit)", value: function (r) { return r.melee_hit_rate; } },
+			{ color: "var(--weak)", dash: "5 3", value: function (r) { return r.melee_weakspot_rate; } },
+		] });
+	} });
+
+	var def = card(grid, "Defense", "Per minute. Fewer toughness breaks is better.");
+	legend(def.card, [{ label: "Dodges", svg: lineSvg("var(--dodge)") }, { label: "Blocks", svg: lineSvg("var(--block)") }, { label: "Toughness breaks", svg: lineSvg("var(--tough)", "5 3") }]);
+	var dh = el("div", "chart"); def.card.appendChild(dh);
+	charts.push({ host: dh, draw: function () {
+		return linesChart(dh, { aria: "Dodges, blocks and toughness breaks per minute for each mission", series: [
+			{ color: "var(--dodge)", value: function (r) { return perMin(r, "dodges"); } },
+			{ color: "var(--block)", value: function (r) { return perMin(r, "blocks"); } },
+			{ color: "var(--tough)", dash: "5 3", value: function (r) { return perMin(r, "toughness_breaks"); } },
+		] });
+	} });
+
+	var dts = card(grid, "Damage taken by attack type", "Health damage per mission. Lower is better.");
+	legend(dts.card, [{ label: "Melee", color: "var(--dt-melee)" }, { label: "Ranged", color: "var(--dt-ranged)" }, { label: "Other", color: "var(--dt-other)" }]);
+	var dth = el("div", "chart"); dts.card.appendChild(dth);
+	charts.push({ host: dth, draw: function () {
+		return barsChart(dth, { aria: "Damage taken per mission, stacked by melee, ranged and other attacks", series: [
+			{ color: "var(--dt-melee)", value: function (r) { return r.damage_taken_melee; } },
+			{ color: "var(--dt-ranged)", value: function (r) { return r.damage_taken_ranged; } },
+			{ color: "var(--dt-other)", value: function (r) { return r.damage_taken_other; } },
+		] });
+	} });
+
+	var cmed = median(all.map(function (r) { return r.special_clear_s; }));
+	var sc = card(el("div", "stack"), "Special clear time", "Median seconds from a special's spawn to your kill. Lower is better. Gaps: under 3 specials timed.");
+	app.appendChild(sc.card.parentNode);
+	var scItems = [{ label: "Special clear time (s)", color: "var(--k-special)" }];
+	if (cmed !== null) scItems.push({ label: "Your median (" + cmed.toFixed(1) + " s)", svg: lineSvg("var(--muted)", "5 4") });
+	legend(sc.card, scItems);
+	var sch = el("div", "chart"); sc.card.appendChild(sch);
+	sc.card.appendChild(el("div", "note", "Timed from the special's spawn, so it includes its approach, not only your reaction."));
+	charts.push({ host: sch, draw: function () {
+		return barsChart(sch, { aria: "Median special clear time in seconds per mission", ref: cmed, series: [{ color: "var(--k-special)", value: function (r) { return r.special_clear_s; } }] });
+	} });
 }
 
 // ---------- newest mission curve ----------
@@ -887,6 +1050,8 @@ function render() {
 	charts.push({ host: kdh, draw: function () {
 		return barsChart(kdh, { aria: "Knockdowns and deaths per mission", integer: true, series: [{ color: "var(--downs)", value: function (r) { return r.knockdowns; } }, { color: "var(--deaths)", value: function (r) { return r.deaths; } }] });
 	} });
+
+	renderCombat();
 
 	var tableHost = el("div", "stack"); app.appendChild(tableHost);
 	renderTable(tableHost);

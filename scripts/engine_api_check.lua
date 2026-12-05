@@ -133,6 +133,14 @@ M.HOOK_ALIASES = {
 			"scripts/extension_systems/interaction/interactions/rescue_interaction",
 		},
 	},
+	["skill_adaptation.lua"] = {
+		-- install_game_mode_hooks: BetterBots.lua passes each game mode class.
+		GameMode = {
+			"scripts/managers/game_mode/game_modes/game_mode_coop_complete_objective",
+			"scripts/managers/game_mode/game_modes/game_mode_expedition",
+			"scripts/managers/game_mode/game_modes/game_mode_survival",
+		},
+	},
 	["smart_targeting.lua"] = {
 		-- TARGETING_MODULE_PATHS
 		TargetingActionModule = {

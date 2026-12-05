@@ -37,6 +37,51 @@ local function embedded_data(html)
 	return html:match("var BB_DATA = (.-);\n</script>")
 end
 
+-- Record objects in the embedded payload, in order. Records hold no nested
+-- objects (samples are arrays), so each one is a single brace-free span.
+local function embedded_records(html)
+	local records = {}
+	for object in embedded_data(html):match('"records":(%b[])'):gmatch("{[^{}]*}") do
+		records[#records + 1] = object
+	end
+	return records
+end
+
+local function add_combat(record, overrides)
+	local combat = {
+		shots = 120,
+		shots_hit = 60,
+		shots_weakspot = 15,
+		shots_kill = 20,
+		swings = 200,
+		swings_hit = 130,
+		swings_weakspot = 26,
+		swings_heavy = 40,
+		melee_enemies_hit = 210,
+		dodges = 50,
+		dodges_melee = 42,
+		dodges_ranged = 8,
+		blocks = 70,
+		toughness_breaks = 4,
+		damage_taken_melee = 400,
+		damage_taken_ranged = 200,
+		damage_taken_other = 40,
+		special_clear_n = 7,
+		ranged_accuracy = 0.5,
+		ranged_weakspot_rate = 0.25,
+		melee_hit_rate = 0.65,
+		melee_weakspot_rate = 0.2,
+		special_clear_s = 8.5,
+	}
+	for key, value in pairs(combat) do
+		record[key] = value
+	end
+	for key, value in pairs(overrides or {}) do
+		record[key] = value
+	end
+	return record
+end
+
 local function make_fake_io(open_result)
 	local fake = { opened = {}, written = {} }
 	function fake.open(path, mode)
@@ -166,6 +211,61 @@ describe("skill_report", function()
 			assert.truthy(data:find('#1"', 1, true) < data:find('#40"', 1, true))
 			local _, closing_tags = html:gsub("</script>", "")
 			assert.equals(2, closing_tags)
+		end)
+
+		it("embeds combat counts and derived ratios", function()
+			local records = embedded_records(SkillReport.render({ add_combat(make_record()) }, { generated_at = 1 }))
+
+			assert.equals(1, #records)
+			for _, field in ipairs({
+				'"shots":120',
+				'"swings_hit":130',
+				'"dodges":50',
+				'"blocks":70',
+				'"toughness_breaks":4',
+				'"damage_taken_melee":400',
+				'"damage_taken_ranged":200',
+				'"damage_taken_other":40',
+				'"special_clear_n":7',
+				'"ranged_accuracy":0.5',
+				'"ranged_weakspot_rate":0.25',
+				'"melee_hit_rate":0.65',
+				'"melee_weakspot_rate":0.2',
+				'"special_clear_s":8.5',
+			}) do
+				assert.truthy(records[1]:find(field, 1, true), field)
+			end
+		end)
+
+		it("omits nil combat ratios instead of embedding zero", function()
+			local record = add_combat(make_record(), { shots = 6, shots_hit = 3, special_clear_n = 2 })
+			record.ranged_accuracy = nil
+			record.ranged_weakspot_rate = nil
+			record.special_clear_s = nil
+
+			local data = embedded_records(SkillReport.render({ record }, { generated_at = 1 }))[1]
+
+			assert.truthy(data:find('"shots":6', 1, true))
+			assert.truthy(data:find('"special_clear_n":2', 1, true))
+			assert.truthy(data:find('"melee_hit_rate":0.65', 1, true))
+			assert.is_nil(data:find("ranged_accuracy", 1, true))
+			assert.is_nil(data:find("ranged_weakspot_rate", 1, true))
+			assert.is_nil(data:find("special_clear_s", 1, true))
+		end)
+
+		it("keeps older records without combat fields beside newer ones", function()
+			local old = make_record({ ended_at = 1733312000, mission = "dm_old" })
+			local new = add_combat(make_record({ ended_at = 1733313000, mission = "dm_new" }))
+
+			local records = embedded_records(SkillReport.render({ old, new }, { generated_at = 1 }))
+
+			assert.equals(2, #records)
+			assert.truthy(records[1]:find('"mission":"dm_old"', 1, true))
+			assert.truthy(records[2]:find('"mission":"dm_new"', 1, true))
+			for _, field in ipairs({ "shots", "swings", "dodges", "damage_taken_melee", "special_clear", "accuracy" }) do
+				assert.is_nil(records[1]:find(field, 1, true), field)
+			end
+			assert.truthy(records[2]:find('"shots":120', 1, true))
 		end)
 
 		it("is deterministic for the same input", function()

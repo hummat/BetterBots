@@ -332,6 +332,13 @@ describe("skill_dashboard controller", function()
 			deaths = 0,
 			mode = "match",
 			factor = 1.2,
+			ranged_accuracy = 0.456,
+			ranged_weakspot_rate = 0.25,
+			melee_hit_rate = 0.8,
+			dodges = 14,
+			blocks = 9,
+			toughness_breaks = 3,
+			special_clear_s = 8.44,
 		}
 
 		local snapshot = SkillDashboard.snapshot()
@@ -348,6 +355,81 @@ describe("skill_dashboard controller", function()
 			{ label = "Damage taken", value = "120" },
 			{ label = "Knockdowns", value = "1" },
 			{ label = "Mode", value = "match x1.20" },
+			{ label = "Ranged accuracy", value = "46%" },
+			{ label = "Ranged weakspots", value = "25%" },
+			{ label = "Melee hit rate", value = "80%" },
+			{ label = "Dodges / Blocks", value = "14 / 9" },
+			{ label = "Toughness breaks", value = "3" },
+			{ label = "Special clear time", value = "8.4 s" },
+		}, snapshot.tiles)
+	end)
+
+	it("shows '-' for live ratios below the sample threshold, never 0%", function()
+		-- live_status() leaves the ratios and special_clear_s nil until enough
+		-- shots, swings and special kills exist; the raw counts start at 0.
+		live = {
+			score = 0.6,
+			elapsed_s = 30,
+			samples = {},
+			shots = 4,
+			shots_hit = 0,
+			swings = 2,
+			dodges = 0,
+			blocks = 0,
+			toughness_breaks = 0,
+			special_clear_n = 1,
+		}
+
+		local tiles = SkillDashboard.snapshot().tiles
+
+		assert.same({ label = "Ranged accuracy", value = "-" }, tiles[7])
+		assert.same({ label = "Ranged weakspots", value = "-" }, tiles[8])
+		assert.same({ label = "Melee hit rate", value = "-" }, tiles[9])
+		assert.same({ label = "Dodges / Blocks", value = "0 / 0" }, tiles[10])
+		assert.same({ label = "Toughness breaks", value = "0" }, tiles[11])
+		assert.same({ label = "Special clear time", value = "-" }, tiles[12])
+	end)
+
+	it("shows the latest record's combat tiles outside a mission", function()
+		records = {
+			record(0.5, { ranged_accuracy = 0.1, dodges = 1, blocks = 1 }),
+			record(0.7, {
+				ranged_accuracy = 0.333,
+				ranged_weakspot_rate = 0.5,
+				melee_hit_rate = 0.62,
+				dodges = 30.0,
+				blocks = 12.0,
+				toughness_breaks = 5.0,
+				special_clear_s = 12,
+			}),
+		}
+
+		local snapshot = SkillDashboard.snapshot()
+
+		assert.is_false(snapshot.live)
+		assert.is_not_nil(snapshot.recent_text)
+		assert.same({
+			{ label = "Ranged accuracy", value = "33%" },
+			{ label = "Ranged weakspots", value = "50%" },
+			{ label = "Melee hit rate", value = "62%" },
+			{ label = "Dodges / Blocks", value = "30 / 12" },
+			{ label = "Toughness breaks", value = "5" },
+			{ label = "Special clear time", value = "12.0 s" },
+		}, snapshot.tiles)
+	end)
+
+	it("shows '-' for every combat tile of a record from before the fields existed", function()
+		records = { record(0.7) }
+
+		local snapshot = SkillDashboard.snapshot()
+
+		assert.same({
+			{ label = "Ranged accuracy", value = "-" },
+			{ label = "Ranged weakspots", value = "-" },
+			{ label = "Melee hit rate", value = "-" },
+			{ label = "Dodges / Blocks", value = "-" },
+			{ label = "Toughness breaks", value = "-" },
+			{ label = "Special clear time", value = "-" },
 		}, snapshot.tiles)
 	end)
 

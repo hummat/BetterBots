@@ -1,8 +1,10 @@
 -- In-game player skill dashboard (#122): a compact modal panel showing the
 -- current or last skill score with a trend arrow, a live score curve and metric
 -- tiles while a mission is tracked, and the end-of-mission score over recent
--- missions plus a short mission list otherwise. The full history lives in the
--- HTML report (/bb_skill_report).
+-- missions plus a short mission list otherwise. Aim, melee, defense and special
+-- clear time tiles show in both states: from live_status() in mission, from the
+-- latest record outside one. The full history lives in the HTML report
+-- (/bb_skill_report).
 --
 -- This module owns opening/closing and all data shaping. The view
 -- (skill_dashboard_view.lua) is a thin BaseView subclass that the engine
@@ -216,24 +218,57 @@ local function _mode_text(live)
 	return string.format("%s x%.2f", mode, live.factor)
 end
 
+-- Ratio as whole percent; nil (below the tracker's sample threshold, or a
+-- record from before the field existed) shows "-", never 0%.
+local function _percent_text(ratio)
+	return type(ratio) == "number" and (_int_text(ratio * 100) .. "%") or "-"
+end
+
+-- Count that older records lack: missing shows "-" instead of a fake 0.
+local function _count_text(value)
+	return type(value) == "number" and _int_text(value) or "-"
+end
+
+local function _defense_text(source)
+	if type(source.dodges) ~= "number" and type(source.blocks) ~= "number" then
+		return "-"
+	end
+
+	return _count_text(source.dodges) .. " / " .. _count_text(source.blocks)
+end
+
+local function _seconds_text(value)
+	return type(value) == "number" and string.format("%.1f s", value) or "-"
+end
+
+-- Aim, melee, defense and special clear time tiles, appended to `tiles`.
+-- `source` is live_status() in mission or the latest record outside one; the
+-- ratios and special_clear_s arrive already thresholded by SkillAdaptation.
+local function _append_combat_tiles(tiles, source)
+	tiles[#tiles + 1] = { label = "Ranged accuracy", value = _percent_text(source.ranged_accuracy) }
+	tiles[#tiles + 1] = { label = "Ranged weakspots", value = _percent_text(source.ranged_weakspot_rate) }
+	tiles[#tiles + 1] = { label = "Melee hit rate", value = _percent_text(source.melee_hit_rate) }
+	tiles[#tiles + 1] = { label = "Dodges / Blocks", value = _defense_text(source) }
+	tiles[#tiles + 1] = { label = "Toughness breaks", value = _count_text(source.toughness_breaks) }
+	tiles[#tiles + 1] = { label = "Special clear time", value = _seconds_text(source.special_clear_s) }
+
+	return tiles
+end
+
 local function _live_tiles(live)
-	local kill_share = live.kill_share
 	local downs = _int_text(live.knockdowns)
 	if type(live.deaths) == "number" and live.deaths > 0 then
 		downs = downs .. " (" .. _int_text(live.deaths) .. " dead)"
 	end
 
-	return {
+	return _append_combat_tiles({
 		{ label = "Kills", value = _int_text(live.kills) },
 		{ label = "Elites / Specials", value = _int_text(live.kills_elite) .. " / " .. _int_text(live.kills_special) },
-		{
-			label = "Kill share",
-			value = type(kill_share) == "number" and (_int_text(kill_share * 100) .. "%") or "-",
-		},
+		{ label = "Kill share", value = _percent_text(live.kill_share) },
 		{ label = "Damage taken", value = _int_text(live.damage_taken) },
 		{ label = "Knockdowns", value = downs },
 		{ label = "Mode", value = _mode_text(live) },
-	}
+	}, live)
 end
 
 local function _mission_name(record)
@@ -358,6 +393,7 @@ function M.snapshot()
 	snapshot.score_line = _score_line("Last mission score", score, trend, delta)
 	snapshot.trend = trend
 	snapshot.chart = _history_chart(records)
+	snapshot.tiles = _append_combat_tiles({}, latest)
 
 	local recent = { "Last missions:" }
 	for i = count, math.max(1, count - M.RECENT_COUNT + 1), -1 do

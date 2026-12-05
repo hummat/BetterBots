@@ -1,10 +1,12 @@
 -- Dev preview for the skill report: renders a synthetic history and writes it
 -- to /tmp so the HTML can be inspected in a browser outside the game.
--- Usage (repo root): lua scripts/render_skill_report.lua [record_count] [out_path]
+-- Usage (repo root): lua scripts/render_skill_report.lua [record_count] [out_path] [combat]
+-- combat: "partial" (default; the oldest ~30% predate combat tracking), "full" or "none".
 local SkillReport = dofile("scripts/mods/BetterBots/skill_report.lua")
 
 local count = tonumber(arg and arg[1]) or 40
 local out_path = arg and arg[2] or "/tmp/bb-skill-report.html"
+local combat_mode = arg and arg[3] or "partial"
 
 -- Deterministic LCG so the preview is stable between runs.
 local seed = 12345
@@ -15,6 +17,49 @@ end
 
 local function clamp(v, lo, hi)
 	return math.max(lo, math.min(hi, v))
+end
+
+-- Combat fields per the skill record schema; ratios stay nil below the
+-- tracker's sample thresholds (10 shots/hits/swings, 3 timed specials).
+local function add_combat(record, progress, perf)
+	local minutes = record.duration_s / 60
+	local shots = record.duration_s % 9 == 0 and 6 or math.floor(minutes * (10 + rand() * 18))
+	local shots_hit = math.floor(shots * clamp(0.42 + progress * 0.15 + perf * 0.1 + (rand() - 0.5) * 0.12, 0.15, 0.9))
+	local swings = math.floor(minutes * (7 + rand() * 7))
+	local swings_hit = math.floor(swings * clamp(0.6 + perf * 0.1 + (rand() - 0.5) * 0.15, 0.3, 0.95))
+	local dodges_melee = math.floor(minutes * (1.2 + progress + rand()))
+	local dodges_ranged = math.floor(minutes * (0.3 + rand() * 0.5))
+	local melee_share = 0.45 + rand() * 0.25
+	local ranged_share = (1 - melee_share) * (0.6 + rand() * 0.3)
+	local damage_taken_melee = math.floor(record.damage_taken * melee_share)
+	local damage_taken_ranged = math.floor(record.damage_taken * ranged_share)
+	local special_clear_n = record.duration_s % 11 == 0 and 2 or math.floor(record.kills_special * (0.6 + rand() * 0.3))
+
+	record.shots = shots
+	record.shots_hit = shots_hit
+	record.shots_weakspot = math.floor(shots_hit * (0.15 + progress * 0.1 + rand() * 0.15))
+	record.shots_kill = math.floor(shots_hit * 0.3)
+	record.swings = swings
+	record.swings_hit = swings_hit
+	record.swings_weakspot = math.floor(swings_hit * (0.08 + rand() * 0.2))
+	record.swings_heavy = math.floor(swings * 0.2)
+	record.melee_enemies_hit = math.floor(swings_hit * (1.4 + rand()))
+	record.dodges = dodges_melee + dodges_ranged
+	record.dodges_melee = dodges_melee
+	record.dodges_ranged = dodges_ranged
+	record.blocks = math.floor(minutes * (2 + rand() * 4))
+	record.toughness_breaks = math.floor(minutes * clamp(0.25 - perf * 0.2 + (rand() - 0.5) * 0.2, 0, 1))
+	record.damage_taken_melee = damage_taken_melee
+	record.damage_taken_ranged = damage_taken_ranged
+	record.damage_taken_other = record.damage_taken - damage_taken_melee - damage_taken_ranged
+	record.special_clear_n = special_clear_n
+	record.ranged_accuracy = shots >= 10 and shots_hit / shots or nil
+	record.ranged_weakspot_rate = shots_hit >= 10 and record.shots_weakspot / shots_hit or nil
+	record.melee_hit_rate = swings >= 10 and swings_hit / swings or nil
+	record.melee_weakspot_rate = swings_hit >= 10 and record.swings_weakspot / swings_hit or nil
+	if special_clear_n >= 3 then
+		record.special_clear_s = math.floor((5 + rand() * 12 - progress * 4 - perf * 2) * 10 + 0.5) / 10
+	end
 end
 
 local MISSIONS = {
@@ -100,6 +145,10 @@ for i = 1, count do
 		damage_dealt = (i % 7 == 0) and nil or kills * 240,
 		samples = samples,
 	}
+	local has_combat = combat_mode == "full" or (combat_mode == "partial" and i > math.floor(count * 0.3))
+	if has_combat then
+		add_combat(records[i], progress, perf)
+	end
 end
 
 local html = SkillReport.render(records, { generated_at = records[#records] and records[#records].ended_at or start_t })

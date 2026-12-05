@@ -6,18 +6,26 @@
 local M = {}
 
 local PANEL_WIDTH = 820
-local PANEL_HEIGHT = 640
 local PAD = 30
 local CHART_LEFT = 70
 local CHART_TOP = 120
 local CHART_WIDTH = PANEL_WIDTH - CHART_LEFT - PAD
 local CHART_HEIGHT = 190
+-- In mission: 6 mission tiles + 6 combat tiles (aim, melee, defense, special
+-- clear time) in 4 rows. Out of mission only the 6 combat tiles of the latest
+-- record show (rows 1-2) and the recent-missions list sits below them.
 local TILE_COLUMNS = 3
-local TILE_COUNT = 6
+local TILE_COUNT = 12
+local TILE_ROWS = math.ceil(TILE_COUNT / TILE_COLUMNS)
 local TILE_WIDTH = 240
 local TILE_HEIGHT = 74
 local TILE_GAP = 15
+local RECENT_TOP = 2 * (TILE_HEIGHT + TILE_GAP)
+-- Header line, 5 missions and the tracking-off note at font size 18.
+local RECENT_HEIGHT = 180
 local BODY_TOP = CHART_TOP + CHART_HEIGHT + 46
+local BODY_HEIGHT = math.max(TILE_ROWS * TILE_HEIGHT + (TILE_ROWS - 1) * TILE_GAP, RECENT_TOP + RECENT_HEIGHT)
+local PANEL_HEIGHT = BODY_TOP + BODY_HEIGHT + 60
 
 -- Pass budget of the chart widget; the controller never sends more points.
 local MAX_POINTS = 64
@@ -117,7 +125,8 @@ local function _scenegraph()
 		chart = _node("panel", CHART_LEFT, CHART_TOP, CHART_WIDTH, CHART_HEIGHT),
 		chart_axis = _node("panel", PAD - 6, CHART_TOP - 10, CHART_LEFT - PAD, CHART_HEIGHT + 20),
 		chart_caption = _node("panel", CHART_LEFT, CHART_TOP + CHART_HEIGHT + 8, CHART_WIDTH, 28),
-		body = _node("panel", PAD, BODY_TOP, PANEL_WIDTH - 2 * PAD, PANEL_HEIGHT - BODY_TOP - 60),
+		body = _node("panel", PAD, BODY_TOP, PANEL_WIDTH - 2 * PAD, BODY_HEIGHT),
+		recent = _node("body", 0, RECENT_TOP, PANEL_WIDTH - 2 * PAD, RECENT_HEIGHT),
 		hint = _node("panel", PAD, PANEL_HEIGHT - 44, PANEL_WIDTH - 2 * PAD, 28),
 	}
 
@@ -238,7 +247,7 @@ function M.build(UIWidget)
 			{ _text_pass("text", _text_style(18, COLORS.dim)) },
 			"chart_caption"
 		),
-		recent = UIWidget.create_definition({ _text_pass("text", _text_style(18, COLORS.text)) }, "body"),
+		recent = UIWidget.create_definition({ _text_pass("text", _text_style(18, COLORS.text)) }, "recent"),
 		hint = UIWidget.create_definition({ _text_pass("text", _text_style(16, COLORS.dim)) }, "hint"),
 	}
 	for i = 1, TILE_COUNT do
