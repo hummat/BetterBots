@@ -109,10 +109,10 @@ local function make_mod()
 end
 
 describe("skill_report", function()
-	local echoes, urls
+	local echoes
 
 	local function init(overrides)
-		echoes, urls = {}, {}
+		echoes = {}
 		local deps = {
 			mod = make_mod(),
 			debug_log = function() end,
@@ -123,9 +123,6 @@ describe("skill_report", function()
 			os = nil,
 			report_path = function()
 				return "C:\\Users\\op\\AppData\\Roaming\\Fatshark\\Darktide\\betterbots_skill_report.html"
-			end,
-			open_url = function(url)
-				urls[#urls + 1] = url
 			end,
 			echo = function(message)
 				echoes[#echoes + 1] = message
@@ -311,33 +308,68 @@ describe("skill_report", function()
 	end)
 
 	describe("open", function()
-		it("opens a file URL with forward slashes and echoes the path", function()
-			local deps = init()
+		local commands
+
+		-- Mods.lua.os: `execute` runs a command through cmd.exe and returns its exit
+		-- status. In game under Proton, `start "" "<report>"` returned 0 and opened
+		-- the report in the browser (2026-12-05 probe).
+		local function make_fake_os(status)
+			commands = {}
+			return {
+				time = function()
+					return 0
+				end,
+				execute = function(command)
+					commands[#commands + 1] = command
+					return status
+				end,
+			}
+		end
+
+		it("hands the report to the shell's start command and echoes the path", function()
+			local deps = init({
+				os = make_fake_os(0),
+				-- skill_history joins APPDATA and the Darktide folder with forward slashes.
+				report_path = function()
+					return "C:\\Users\\op\\AppData\\Roaming/Fatshark/Darktide/betterbots_skill_report.html"
+				end,
+			})
 
 			assert.is_true(SkillReport.open())
-			assert.same({ "file:///C:/Users/op/AppData/Roaming/Fatshark/Darktide/betterbots_skill_report.html" }, urls)
+			assert.same({
+				'start "" "C:\\Users\\op\\AppData\\Roaming\\Fatshark\\Darktide\\betterbots_skill_report.html"',
+			}, commands, "start gets one quoted Windows path with an empty window title before it")
 			assert.equals(1, #echoes)
 			assert.truthy(echoes[1]:find(deps.report_path(), 1, true))
 			assert.same({ { path = deps.report_path(), mode = "r" } }, deps.io.opened)
 		end)
 
-		it("does not open the browser when no report exists yet", function()
-			init({ io = make_fake_io("fail") })
+		it("warns when the start command fails", function()
+			local deps = init({ os = make_fake_os(1) })
 
 			assert.is_false(SkillReport.open())
-			assert.same({}, urls)
+			assert.equals(1, #deps.mod.warnings)
+			assert.truthy(deps.mod.warnings[1]:find(deps.report_path(), 1, true), "the warning names the file to open")
+		end)
+
+		it("does not run start when no report exists yet", function()
+			init({ os = make_fake_os(0), io = make_fake_io("fail") })
+
+			assert.is_false(SkillReport.open())
+			assert.same({}, commands)
 			assert.truthy(echoes[1]:find("no skill report yet", 1, true))
 		end)
 
 		it("only echoes a relative fallback path", function()
 			init({
+				os = make_fake_os(0),
 				report_path = function()
 					return "./dump/betterbots_skill_report.html"
 				end,
 			})
 
 			assert.is_false(SkillReport.open())
-			assert.same({}, urls)
+			assert.same({}, commands)
 			assert.truthy(echoes[1]:find("./dump/betterbots_skill_report.html", 1, true))
 		end)
 	end)

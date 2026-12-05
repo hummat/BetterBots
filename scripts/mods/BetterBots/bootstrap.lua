@@ -259,14 +259,6 @@ function M.load_and_init(ctx)
 		report_path = function()
 			return modules.SkillHistory and modules.SkillHistory.report_path()
 		end,
-		open_url = function(url)
-			local application = rawget(_G, "Application")
-			if not (application and application.open_url_in_browser) then
-				return false
-			end
-			-- Same guard as WebBrowser._open_on_device (web_browser.lua:7).
-			return (pcall(application.open_url_in_browser, url))
-		end,
 		echo = function(message)
 			mod:echo(message)
 		end,

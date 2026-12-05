@@ -10,7 +10,6 @@ local _debug_enabled
 local _io -- Mods.lua.io backup
 local _os -- Mods.lua.os backup
 local _report_path
-local _open_url
 local _echo
 
 local MAX_DEPTH = 32
@@ -1127,8 +1126,12 @@ function M.write(records)
 	return path
 end
 
-local function _is_absolute(path)
-	return path:match("^%a:[\\/]") ~= nil or path:sub(1, 1) == "/" or path:sub(1, 2) == "\\\\"
+-- `start` takes a Windows path; the relative ./dump fallback has no browser target.
+local function _windows_path(path)
+	if not (path:match("^%a:[\\/]") or path:sub(1, 2) == "\\\\") then
+		return nil
+	end
+	return (path:gsub("/", "\\"))
 end
 
 -- Opens the last written report. Writes nothing; the report is refreshed by
@@ -1154,10 +1157,25 @@ function M.open()
 	end
 
 	local opened = false
-	if _open_url and _is_absolute(path) then
-		local url = "file:///" .. path:gsub("\\", "/"):gsub("^/+", "")
-		opened = _open_url(url) ~= false
-		_log("skill_report:open", "skill report opened in browser: " .. url)
+	local windows_path = _os and _os.execute and _windows_path(path)
+	if windows_path then
+		-- Application.open_url_in_browser ignores file:// URLs: under Proton it made no
+		-- portal call while an https URL opened (2026-12-05 probe). `start` hands the
+		-- file to the shell's .html handler: the default browser on Windows,
+		-- winebrowser and xdg-open under Proton.
+		local status = _os.execute('start "" "' .. windows_path .. '"')
+		opened = status == 0 or status == true
+		if opened then
+			_log("skill_report:open", "skill report sent to the system browser: " .. windows_path)
+		elseif _mod then
+			_mod:warning(
+				"BetterBots: skill report could not be opened (start returned "
+					.. tostring(status)
+					.. "); open "
+					.. path
+					.. " in a browser"
+			)
+		end
 	end
 
 	if _echo then
@@ -1174,7 +1192,6 @@ function M.init(deps)
 	_io = deps.io
 	_os = deps.os
 	_report_path = deps.report_path
-	_open_url = deps.open_url
 	_echo = deps.echo
 end
 
