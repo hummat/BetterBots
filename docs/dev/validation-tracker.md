@@ -219,6 +219,49 @@ Conclusion:
 
 ## Recorded Runs
 
+### Run 2026-12-05-tower-fullsolo-played-mission
+
+```text
+Run ID: 2026-12-05-tower-fullsolo-played-mission
+Date (local): 2026-12-05 (UTC+1)
+Git commit: 5dad21a
+Branch: dev/121-122-player-adaptation
+Log file: console-2026-12-05-11.53.00-d843bc83-4d45-4ee0-823c-b4f700dd30af.log
+(copy and FullSolo save in ~/git/FullSolo/evidence/2026-12-05-tower-play1/)
+Machine: tower, played by hand through FullSolo offline
+(`tools/fullsolo-run.sh play --user-mods`; FullSoloOffline, SoloPlay, Tertium4Or5,
+BetterBots and 27 other user mods)
+Mission: Archivum Sycorax challenge 3, won, 1896 s. Operative: broker level 8.
+Bots: zealot, psyker, ogryn. Settings: user's own (adapt_player_skill_mode off).
+
+Startup: PASS. 0 `rehook active | [ERROR] | lua error | CRASH` lines, `bb-log warnings`
+none, `_gamemode_complete` hooked once per game mode.
+
+Level adaptation (#122): PASS. All three bots: `talents kept 8/30 (points 8), weapon
+power 100/100, traits/perks kept 12/20, outfit tier starter`.
+
+Material pickup (#121): PASS. Bots collected 17 pickups (plasteel 10 small, 3 large;
+diamantine 2 small, 2 large) of the team's 29. Assignments dropped on combat (24 times)
+and were picked up again; one smart tag routed a pickup to a bot. FullSolo's mission
+reward: `REWARD won challenge=3 ... plasteel=+310 diamantine=+70`.
+
+Skill tracking (#122): PASS except blocks.
+- Record: `won`, score 0.27 -> 0.28 (mean 0.32, min 0.19, max 0.41), kills 504
+  (elite 63, special 23) of 1476, downs 3, revives 1, dmg taken 872.
+- Combat: shots 3892 (hit 0.35, weakspot 0.14, kills 338), swings 699 (hit 0.58,
+  weakspot 0.65, heavy 181), dodges 223 (melee 34, ranged 188), blocks 0, toughness
+  breaks 15, dmg taken melee 733 ranged 64 other 75, special clear 19.7 s (n 23).
+- First hits: ranged (renegade_sniper), nil (attacker breed `human`, so damage over
+  time owned by a player), melee (chaos_newly_infected). The split adds up to the total.
+- Blocks 0 is unexplained: `hook_blocked_damage` fires for every blocked hit
+  (attack.lua:876-881). Either the player never blocked or the count is broken.
+- History grew to 5 records; the report was rewritten.
+
+Not exercised: `/bb_skill` in the hub, `/bb_skill_report` opening the browser.
+
+Conclusion: PASS for #121; PASS for #122 apart from the open block count.
+```
+
 ### Run 2026-12-05-tower-autopilot-player-adaptation
 
 ```text
