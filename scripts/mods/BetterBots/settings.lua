@@ -93,6 +93,9 @@ local FEATURE_GATES = {
 	hazard_movement_avoidance = "enable_hazard_movement_avoidance",
 	servo_skull_order = "enable_servo_skull_order",
 	chordclaw = "enable_chordclaw",
+	material_pickup = "enable_material_pickup",
+	adapt_player_level = "enable_adapt_player_level",
+	adapt_player_outfit = "enable_adapt_player_outfit",
 }
 
 -- Preset system
@@ -155,6 +158,11 @@ M.DEFAULTS = {
 	pressure_leash_floor_m = 7,
 	enable_bot_grimoire_pickup = false,
 	pickup_require_tag = false,
+	enable_material_pickup = false,
+	material_pickup_radius = 20,
+	enable_adapt_player_level = false,
+	adapt_player_skill_mode = "off",
+	enable_adapt_player_outfit = false,
 	sprint_follow_distance = 12,
 	daemonhost_keepout_distance = 14,
 	hazard_avoidance_buffer = 1.5,
@@ -185,14 +193,16 @@ M.DEFAULTS = {
 	enable_perf_timing = false,
 }
 
+-- Unset gates fall back to their DEFAULTS entry; gates without a boolean
+-- default stay on so legacy toggles keep their opt-out behaviour.
 local function _setting_enabled(setting_id)
 	if not _mod then
-		return true
+		return M.DEFAULTS[setting_id] ~= false
 	end
 
 	local value = _mod:get(setting_id)
 	if value == nil then
-		return true
+		return M.DEFAULTS[setting_id] ~= false
 	end
 
 	return value == true
@@ -542,6 +552,29 @@ end
 
 function M.special_chase_penalty_range()
 	return _read_slider_with_legacy("special_chase_penalty_range", "enable_special_penalty", 18, 0, 30)
+end
+
+function M.material_pickup_radius()
+	return _read_numeric_setting("material_pickup_radius", M.DEFAULTS.material_pickup_radius, 5, 40)
+end
+
+local ADAPT_PLAYER_SKILL_MODES = {
+	off = true,
+	match = true,
+	compensate = true,
+}
+
+function M.adapt_player_skill_mode()
+	if not _mod then
+		return M.DEFAULTS.adapt_player_skill_mode
+	end
+
+	local value = _mod:get("adapt_player_skill_mode")
+	if ADAPT_PLAYER_SKILL_MODES[value] then
+		return value
+	end
+
+	return M.DEFAULTS.adapt_player_skill_mode
 end
 
 function M.human_timing_profile()

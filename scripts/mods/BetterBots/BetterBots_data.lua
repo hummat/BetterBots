@@ -125,6 +125,7 @@ return {
 							{ text = "bot_weapon_quality_medium", value = "medium" },
 							{ text = "bot_weapon_quality_high", value = "high" },
 							{ text = "bot_weapon_quality_max", value = "max" },
+							{ text = "bot_weapon_quality_match_player", value = "match_player" },
 						},
 					},
 					{
@@ -139,6 +140,25 @@ return {
 						},
 					},
 					make_checkbox("enable_bot_incoming_damage_reduction"),
+				},
+			},
+			{
+				setting_id = "player_adaptation_group",
+				type = "group",
+				sub_widgets = {
+					make_checkbox("enable_adapt_player_level"),
+					{
+						setting_id = "adapt_player_skill_mode",
+						type = "dropdown",
+						default_value = DEFAULTS.adapt_player_skill_mode,
+						tooltip = "adapt_player_skill_mode_description",
+						options = {
+							{ text = "adapt_player_skill_mode_off", value = "off" },
+							{ text = "adapt_player_skill_mode_match", value = "match" },
+							{ text = "adapt_player_skill_mode_compensate", value = "compensate" },
+						},
+					},
+					make_checkbox("enable_adapt_player_outfit"),
 				},
 			},
 			{
@@ -253,6 +273,9 @@ return {
 					make_checkbox("enable_pocketable_support"),
 					make_checkbox("enable_bot_tome_pickup"),
 					make_checkbox("enable_bot_grimoire_pickup"),
+					make_checkbox("enable_material_pickup", {
+						make_numeric("material_pickup_radius", { 5, 40 }, 1),
+					}),
 					make_checkbox("pickup_require_tag"),
 					make_checkbox("enable_pinging"),
 					make_checkbox("enable_smart_tag_orders"),

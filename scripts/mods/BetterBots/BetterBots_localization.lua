@@ -36,6 +36,9 @@ return {
 	bot_profiles_group = {
 		en = title("Bot Team Setup"),
 	},
+	player_adaptation_group = {
+		en = title("Player Adaptation"),
+	},
 	diagnostics_group = {
 		en = title("Diagnostics"),
 	},
@@ -321,6 +324,19 @@ return {
 	enable_bot_grimoire_pickup_description = {
 		en = "Lets bots carry grimoires. Off by default because grimoires permanently corrupt the team.",
 	},
+	enable_material_pickup = {
+		en = "Bot material pickup",
+	},
+	enable_material_pickup_description = {
+		en = "Lets bots pick up plasteel and diamantine near the team. Only useful with an offline reward mod "
+			.. "such as FullSolo. In plain Solo Play, collected materials only show in the tactical overlay.",
+	},
+	material_pickup_radius = {
+		en = "Material pickup radius (m)",
+	},
+	material_pickup_radius_description = {
+		en = "How far from the bot a material pickup may be before the bot goes for it, in meters.",
+	},
 	enable_bot_tome_pickup = {
 		en = "Bot tome pickup",
 	},
@@ -570,7 +586,8 @@ return {
 		en = "Bot weapon quality",
 	},
 	bot_weapon_quality_description = {
-		en = "Sets bot weapon power level for every configured bot slot. Auto scales with mission difficulty.",
+		en = "Sets bot weapon power level for every configured bot slot. Auto scales with mission difficulty. "
+			.. "Match player copies weapon power, blessings and perks from your equipped gear.",
 	},
 	bot_weapon_quality_auto = {
 		en = "Auto (scales with difficulty)",
@@ -586,6 +603,38 @@ return {
 	},
 	bot_weapon_quality_max = {
 		en = "Max (fully upgraded)",
+	},
+	bot_weapon_quality_match_player = {
+		en = "Match player (follows your equipped gear)",
+	},
+	enable_adapt_player_level = {
+		en = "Match player level",
+	},
+	enable_adapt_player_level_description = {
+		en = "Bots take your character level and trim their talent build to the talent points you have.",
+	},
+	adapt_player_skill_mode = {
+		en = "Adapt bot skill to player",
+	},
+	adapt_player_skill_mode_description = {
+		en = "Adjusts bot reaction time and ability timing based on your level and how you play this mission. "
+			.. "Match: bots react slower when you struggle and sharper when you do well. "
+			.. "Compensate: the reverse. Builds on the human-likeness timing profile.",
+	},
+	adapt_player_skill_mode_off = {
+		en = "Off",
+	},
+	adapt_player_skill_mode_match = {
+		en = "Match",
+	},
+	adapt_player_skill_mode_compensate = {
+		en = "Compensate",
+	},
+	enable_adapt_player_outfit = {
+		en = "Match player outfit tier",
+	},
+	enable_adapt_player_outfit_description = {
+		en = "Bots wear starter outfits at low player level and curated outfits at high player level.",
 	},
 	bot_survivability_profile = {
 		en = "Bot survivability",

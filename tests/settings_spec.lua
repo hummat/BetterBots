@@ -302,6 +302,36 @@ describe("settings", function()
 		end)
 	end)
 
+	describe("player adaptation and material accessors", function()
+		it("clamps material pickup radius to the default outside 5-40", function()
+			Settings.init(mock_mod({}))
+			assert.equals(20, Settings.material_pickup_radius())
+
+			Settings.init(mock_mod({ material_pickup_radius = 35 }))
+			assert.equals(35, Settings.material_pickup_radius())
+
+			Settings.init(mock_mod({ material_pickup_radius = 4 }))
+			assert.equals(20, Settings.material_pickup_radius())
+
+			Settings.init(mock_mod({ material_pickup_radius = 41 }))
+			assert.equals(20, Settings.material_pickup_radius())
+		end)
+
+		it("returns a valid skill mode and treats anything else as off", function()
+			Settings.init(mock_mod({}))
+			assert.equals("off", Settings.adapt_player_skill_mode())
+
+			Settings.init(mock_mod({ adapt_player_skill_mode = "match" }))
+			assert.equals("match", Settings.adapt_player_skill_mode())
+
+			Settings.init(mock_mod({ adapt_player_skill_mode = "compensate" }))
+			assert.equals("compensate", Settings.adapt_player_skill_mode())
+
+			Settings.init(mock_mod({ adapt_player_skill_mode = "mirror" }))
+			assert.equals("off", Settings.adapt_player_skill_mode())
+		end)
+	end)
+
 	describe("human-likeness profiles", function()
 		it("defaults split profiles and custom defaults to auto", function()
 			Settings.init(mock_mod({}))
@@ -863,6 +893,24 @@ describe("settings", function()
 			assert.is_true(Settings.is_feature_enabled("com_wheel_responses"))
 			assert.is_true(Settings.is_feature_enabled("human_revive_priority"))
 			assert.is_true(Settings.is_feature_enabled("charge_nav_validation"))
+		end)
+
+		it("keeps opt-in player adaptation and material gates off when unset under every preset", function()
+			for _, preset in ipairs({ "testing", "aggressive", "balanced", "conservative" }) do
+				Settings.init(mock_mod({ behavior_profile = preset }))
+				assert.is_false(Settings.is_feature_enabled("material_pickup"), preset)
+				assert.is_false(Settings.is_feature_enabled("adapt_player_level"), preset)
+				assert.is_false(Settings.is_feature_enabled("adapt_player_outfit"), preset)
+			end
+
+			Settings.init(mock_mod({
+				enable_material_pickup = true,
+				enable_adapt_player_level = true,
+				enable_adapt_player_outfit = true,
+			}))
+			assert.is_true(Settings.is_feature_enabled("material_pickup"))
+			assert.is_true(Settings.is_feature_enabled("adapt_player_level"))
+			assert.is_true(Settings.is_feature_enabled("adapt_player_outfit"))
 		end)
 
 		it("returns true for unknown feature names", function()
