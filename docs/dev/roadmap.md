@@ -4,6 +4,59 @@
 
 Make Darktide bots as capable as VT2's modded bots (Grimalackt's Bot Improvements - Combat). Start with ability activation (already shipped), then add smart trigger heuristics, safety guards, and general behavior improvements.
 
+## Milestones
+
+Every open issue sits in one GitHub milestone. Version milestones ship in order; `Validation` and `Architecture backlog` carry no version.
+
+### v1.5.0: player adaptation
+
+For FullSolo's offline progression. Work runs on `dev/121-122-player-adaptation`.
+
+| # | Issue | Next step |
+|---|-------|-----------|
+| 122 | Bots adapt to the player's level, gear, talents, skill and outfit | In progress: level and talent trimming, `match_player` weapon quality, a skill score with `match`/`compensate`, level-tier outfits. All opt-in. |
+| 121 | Bots pick up plasteel and diamantine | In progress behind an opt-in toggle. Pays off only with FullSolo's mission reward; in plain SoloPlay the pickups only raise the tactical overlay tally. |
+
+### v1.6.0: team positioning and support
+
+| # | Issue | Next step |
+|---|-------|-----------|
+| 119 | Place area abilities where they cover the team | Not started. |
+| 120 | Bots move into friendly area effects | Not started; uses the same area data as #119. |
+| 117 | Formation spacing | Investigate before adding a spread setting. |
+| 115 | Short ranged engagements | Find the blocking selection, follow or firing decision before adding a distance setting. |
+| 112 | Rescue hogtied bots | Darktide drops respawned and hogtied allies from `valid_player_units` before the BetterBots rescue selector runs, so this needs its own path. |
+| 24 | Healing item management | Remaining scope: handing carried medicae and stims to allies (deferred from v1.0.0). |
+
+### v1.7.0: class and weapon depth
+
+| # | Issue | Next step |
+|---|-------|-----------|
+| 41 | Weapon- and enemy-aware ADS vs hip-fire | Family-scoped slices, no general fire-control rewrite. |
+| 33 | Weapon special actions | High-value families only: Ogryn specials, mauls, rippergun bayonet and bash. |
+| 38 | Talent-aware behavior | Keystones beyond the shipped batch: Chemical Dependency, Adrenaline Junkie, Carapace Armor, wider Veteran coverage. |
+| 114 | Skitarii servo-skull objective hacking | Test bot-owned command routing through the engine decoding/hacking path. |
+
+### Validation
+
+Shipped code that still needs in-game evidence. Close an issue from a run log, or move it to a version milestone when a run shows a bug.
+
+| # | Issue | Missing evidence |
+|---|-------|------------------|
+| 8 | Hive Scum ability support | Stimm Supply on the balanced preset. |
+| 113 | Skitarii ability support | Inject-ally skull order, Arc Grenade, Force Field, Precision Stance on the balanced preset. |
+| 13 | Navmesh validation for charge/dash | The Arbites charge reporter's log, build and settings. |
+| 43 | Force staff charged fire | Voidblast p1: `voidblast anchor locked` plus a charged-fire override or a real `trigger_explosion`. |
+| 56 | Com-wheel response | Live responses to `com_cheer`, `com_need_ammo` and `com_need_health`. |
+| 88 | Crate carry and deploy | A bot deploying a carried ammo or medical crate. |
+| 92 | Per-breed weakspot aim | The Crusher rear-arc node is provisional; chase it only with a cheap scenario. |
+| 97 | Non-book resource arbitration | Med-crate or health-deployable use to completion, and a clean ammo-driven grenade refill marker. |
+| 101 | Wield timeout on a BetterBots slot lock | A `slot_locked` fast retry in a run log. |
+
+### Architecture backlog
+
+Unscheduled (formerly the `Post-1.0` milestone): #22, #28, #80, #84, #86. Details in the Post-1.0 section below.
+
 ## What's shipped
 
 ### v0.1.0 (2026-03-05)
@@ -84,9 +137,27 @@ Make Darktide bots as capable as VT2's modded bots (Grimalackt's Bot Improvement
 ### v1.1.0 (2026-05-02)
 - Post-1.0 hardening: daemonhost avoidance hardened (#17), hazard movement safety (#107), pickup follow-through fixed, healing priority fixed, rescue priority (#108), non-veteran bot profile refresh, scenario harness expanded (#100), core regression checklist, perf cap verified (#106).
 
+### v1.1.2 (2026-05-06)
+- Pickup hooks gated to local SoloPlay after a public-match crash report.
+
+### v1.2.0 (2026-05-16)
+- Bot compensation controls, tag-required pickups, tagged medicae orders, rescue and smart-tag pickup routing fixes.
+
+### v1.2.1 (2026-05-20) to v1.2.3 (2026-07-25)
+- Hotfixes: cached `hook_require` replay, suppression and grenade animation crashes, close-range and whistle tuning.
+
+### v1.2.4 (2026-10-11)
+- Darktide 1.13 compatibility (#118): item abilities and item grenades fire again after 1.13 removed the slot-switch inputs.
+
+### v1.3.0 (2026-12-03)
+- Review fixes against 1.13.4: combat abilities activate only through `ability_queue.lua` (`docs/dev/review-2026-11.md`).
+
+### v1.4.0 (2026-12-04)
+- Hive Scum (#8) and Skitarii (#113) support, Games Lantern-based templates for all seven classes, psyker critical-peril fix.
+
 ## Planned batches
 
-Issues are tracked on [GitHub](https://github.com/hummat/BetterBots/issues).
+Issues are tracked on [GitHub](https://github.com/hummat/BetterBots/issues). The batches below are the plans as written for v0.9.0 to v1.0.0; open work lives in the milestones at the top of this file.
 
 ### v0.9.0 — "Combat Awareness"
 
@@ -226,7 +297,7 @@ Runway cuts are now mostly moot. The planned code/doc items for v1.0.0 are eithe
 
 **Do not cut:** Sprint 4's shipped MVP (`F2` bootstrap + `#24a/b` + `#88` carry/deploy), `#33-narrow` melee identity, `#38` keystone layer, `#13` + `#92` mechanical polish. These are load-bearing for "v1.0.0 was worth shipping."
 
-### Post-1.0 — "Intelligence Architecture" (may never ship)
+### Post-1.0: "Intelligence Architecture" (milestone `Architecture backlog`)
 
 *Theme: architectural upgrades and research-track items. If post-1.0 happens, each is a mini-project.*
 
@@ -265,7 +336,7 @@ Lower ROI for now: `#80` and `#22` are architectural follow-ups; `#86` is cool b
 - Broad `#92`: replace the provisional Crusher rear-arc proxy with a rig-verified node or stronger live evidence
 - Keystone/build extensions beyond the current shipped batch: deeper Scrier's Gaze vent logic, Broker Chemical Dependency / Adrenaline Junkie, Ogryn Carapace Armor stack mgmt, broader Veteran specialization coverage, and any future Brain Burst proc-cooldown-aware follow-up beyond the shipped `psyker_smite_on_hit` de-prioritization carve-out
 
-### Validation open — slot into any batch when testable
+### Validation open (milestone `Validation`)
 
 | # | Issue | Remaining |
 |---|-------|-----------|

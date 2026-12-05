@@ -277,11 +277,11 @@ All post-v1.0 validation items are closed with live evidence:
 
 ## Open post-1.0 issues
 
-- **Post-1.0 "Intelligence Architecture" (may never ship)**: #22 (utility scoring), #28 (profile management), #80 (grenade tactical evaluator), #84 (user-authored profiles), #86 (Tier 3 revive cover).
+- **Post-1.0 "Intelligence Architecture" (milestone `Architecture backlog`)**: #22 (utility scoring), #28 (profile management), #80 (grenade tactical evaluator), #84 (user-authored profiles), #86 (Tier 3 revive cover).
 - **Broad-scope cuts** (scope-exited under parent issues): broad #24, remaining broad #33, remaining broad #41, Crusher rig verification (#92), deeper keystone/build extensions.
 - **Validation open**: #8 (Hive Scum) and #113 (Skitarii): core abilities validated 2026-12-03; open for the gaps listed under Current work.
 - **`needs-testing`**: #8, #13, #43 (p1 voidblast), #56, #88, #92, #97, #101 — implemented but awaiting further in-game proof.
 - **`#97` partial evidence**: May 2-3 logs validate tiny ammo top-off, world grenade pickups, and practical medicae use; keep open for med-crate / health-deployable use completion and clearer ammo-driven grenade refill evidence.
 - **Closed from focused non-game evidence**: #98 sparse metadata hardening, because the acceptance criteria are boundary guards plus sparse-shape regressions rather than a naturally reproducible gameplay trigger.
 
-See `docs/dev/roadmap.md` for full batch details.
+See `docs/dev/roadmap.md` for the milestone plan (v1.5.0 to v1.7.0, Validation, Architecture backlog) and batch details.
