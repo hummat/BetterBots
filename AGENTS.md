@@ -134,6 +134,7 @@ Use project-local tooling configs before handing off changes:
     2. Brief overview (≤350 chars, plain text) for the Nexus "Summary" field.
     3. File description (≤255 chars, plain text) for the upload's "File description" field.
     4. Changelog row (version + summary of user-facing changes) via the Nexus "Add new changelog" form.
+    5. Close every issue the release finished (see **GitHub issues** below) and close its version milestone (`gh api -X PATCH repos/hummat/BetterBots/milestones/<N> -f state=closed`).
 
 Notes:
 
@@ -309,7 +310,7 @@ Do not jump to web search first for Darktide mechanics or patch-impact questions
 
 **Read first:** Before performing ANY task in this project — implementation, debugging, log analysis, validation, planning — check the doc index below and read the relevant docs first. Do not guess from memory. The docs are the ground truth for game internals, log formats, mod conventions, and validation status. This applies to all tasks, not just code changes.
 
-**GitHub issues:** When asked to work on a GitHub issue (e.g. "implement #X", "fix #X"), always read the full issue including ALL comments before starting — not just the issue body. Comments accumulate design decisions, code review feedback, and implementation notes over time.
+**GitHub issues:** When asked to work on a GitHub issue (e.g. "implement #X", "fix #X"), always read the full issue including ALL comments before starting — not just the issue body. Comments accumulate design decisions, code review feedback, and implementation notes over time. Keep track of the open issues a session touches and close each one as soon as it is done: its acceptance criteria hold on `main` and, for `needs-testing` issues, a run log shows it. Drop the `needs-testing` label and close with a comment naming the commit or release, any deviation from the issue's plan, and the validation run.
 
 **CLI failure handling:** If a critical CLI command fails in a way that looks like sandbox/network/auth-context breakage, retry it once with escalation before declaring the tool unavailable. This especially applies to `gh`: a sandboxed auth failure or API connection error is not evidence that GitHub is actually unreachable from the host.
 

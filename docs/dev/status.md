@@ -4,7 +4,7 @@
 
 ### December 2026: player adaptation and material pickup (v1.5.0)
 
-- Shipped in v1.5.0: #121 material pickup and #122 player adaptation.
+- Shipped in v1.5.0; #121 material pickup and #122 player adaptation are closed.
 - #121: bots pick up plasteel and diamantine near the team between fights
   (`material_pickup.lua`, `enable_material_pickup`, radius 20 m). In a played FullSolo
   mission on 2026-12-05 the bots collected 17 of the team's 29 material pickups and
@@ -30,8 +30,8 @@
   Proton, so `/bb_skill_report` opens the report with `start` (6d409a9). Untested on
   Windows, where `start` may flash a console window.
 - Open, cause unknown: quitting to desktop sometimes hangs in native shutdown after Lua has
-  finished (FullSolo #10; seen with and without long missions on 2026-12-05). The skill
-  record is saved before that point.
+  finished ([FullSolo #10](https://github.com/hummat/FullSolo/issues/10); seen with and
+  without long missions on 2026-12-05). The skill record is saved before that point.
 
 ### December 2026: Hive Scum, Skitarii and base-class profiles (v1.4.0)
 
