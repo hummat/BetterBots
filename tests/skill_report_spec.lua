@@ -1,0 +1,244 @@
+local SkillReport = dofile("scripts/mods/BetterBots/skill_report.lua")
+
+local function make_record(overrides)
+	local record = {
+		v = 1,
+		ended_at = 1733312345,
+		mission = "dm_forge",
+		mission_label = "Ascension Riser 31",
+		challenge = 4,
+		resistance = 4,
+		result = "won",
+		duration_s = 1210,
+		mode = "off",
+		prior = 1,
+		score_start = 1,
+		score_end = 0.88,
+		score_min = 0.8,
+		score_max = 0.97,
+		kills = 212,
+		kills_elite = 18,
+		kills_special = 9,
+		kills_monster = 0,
+		kill_share = 0.3,
+		knockdowns = 1,
+		deaths = 0,
+		damage_taken = 640,
+		samples = { { 0, 1 }, { 20, 0.94 } },
+	}
+	for key, value in pairs(overrides or {}) do
+		record[key] = value
+	end
+	return record
+end
+
+-- Extracts the JS literal assigned to BB_DATA so tests read what the page reads.
+local function embedded_data(html)
+	return html:match("var BB_DATA = (.-);\n</script>")
+end
+
+local function make_fake_io(open_result)
+	local fake = { opened = {}, written = {} }
+	function fake.open(path, mode)
+		fake.opened[#fake.opened + 1] = { path = path, mode = mode }
+		if open_result == "fail" then
+			return nil, path .. ": Permission denied"
+		end
+		return {
+			write = function(self, content)
+				fake.written[#fake.written + 1] = content
+				return self
+			end,
+			close = function() end,
+		}
+	end
+	return fake
+end
+
+local function make_mod()
+	local mod = { warnings = {} }
+	function mod:warning(message)
+		self.warnings[#self.warnings + 1] = message
+	end
+	return mod
+end
+
+describe("skill_report", function()
+	local echoes, urls
+
+	local function init(overrides)
+		echoes, urls = {}, {}
+		local deps = {
+			mod = make_mod(),
+			debug_log = function() end,
+			debug_enabled = function()
+				return false
+			end,
+			io = make_fake_io(),
+			os = nil,
+			report_path = function()
+				return "C:\\Users\\op\\AppData\\Roaming\\Fatshark\\Darktide\\betterbots_skill_report.html"
+			end,
+			open_url = function(url)
+				urls[#urls + 1] = url
+			end,
+			echo = function(message)
+				echoes[#echoes + 1] = message
+			end,
+		}
+		for key, value in pairs(overrides or {}) do
+			deps[key] = value
+		end
+		SkillReport.init(deps)
+		return deps
+	end
+
+	before_each(function()
+		init()
+	end)
+
+	describe("encode", function()
+		it("sorts object keys so output is deterministic", function()
+			assert.equals('{"a":1,"b":[1,2],"c":"x"}', SkillReport.encode({ c = "x", a = 1, b = { 1, 2 } }))
+		end)
+
+		it("escapes characters that could break out of the script element", function()
+			local encoded = SkillReport.encode('</script><!-- "q" \\ & \n')
+
+			assert.is_nil(encoded:find("</", 1, true))
+			assert.is_nil(encoded:find("<!--", 1, true))
+			assert.equals('"\\u003c/script\\u003e\\u003c!-- \\"q\\" \\\\ \\u0026 \\n"', encoded)
+		end)
+
+		it("passes UTF-8 through but escapes JS line terminators and control bytes", function()
+			assert.equals('"Säule ✠"', SkillReport.encode("Säule ✠"))
+			assert.equals('"a\\u2028b\\u2029c\\u0001"', SkillReport.encode("a\226\128\168b\226\128\169c\1"))
+		end)
+
+		it("encodes nil fields as absent and non-finite numbers as null", function()
+			local encoded = SkillReport.encode({ kill_share = nil, score = 0 / 0, hi = math.huge, lo = -math.huge })
+
+			assert.equals('{"hi":null,"lo":null,"score":null}', encoded)
+		end)
+
+		it("keeps integers exact and floats compact", function()
+			assert.equals("[1733312345,0.88,-3,[]]", SkillReport.encode({ 1733312345, 0.88, -3, {} }))
+		end)
+	end)
+
+	describe("render", function()
+		it("embeds an empty record list for the empty state", function()
+			local html = SkillReport.render({}, { generated_at = 100 })
+
+			assert.equals('{"generated_at":100,"records":[],"v":1}', embedded_data(html))
+			assert.truthy(html:find("No missions recorded yet", 1, true))
+		end)
+
+		it("treats nil records like an empty history", function()
+			assert.equals('{"records":[],"v":1}', embedded_data(SkillReport.render(nil)))
+		end)
+
+		it("embeds a single record with nil fields omitted", function()
+			local record = make_record()
+			record.kill_share = nil
+			record.mission_label = nil
+
+			local data = embedded_data(SkillReport.render({ record }, { generated_at = 5 }))
+
+			assert.truthy(data:find('"mission":"dm_forge"', 1, true))
+			assert.is_nil(data:find("kill_share", 1, true))
+			assert.is_nil(data:find("mission_label", 1, true))
+			assert.truthy(data:find('"samples":[[0,1],[20,0.94]]', 1, true))
+		end)
+
+		it("embeds every record in order and stays a single safe script literal", function()
+			local records = {}
+			for i = 1, 40 do
+				records[i] = make_record({ ended_at = 1733312345 + i, mission_label = "</script> #" .. i })
+			end
+
+			local html = SkillReport.render(records, { generated_at = 1 })
+			local data = embedded_data(html)
+
+			assert.truthy(data)
+			local _, record_count = data:gsub('"v":1,?', "")
+			assert.equals(41, record_count) -- 40 records + payload version
+			assert.truthy(data:find('#1"', 1, true) < data:find('#40"', 1, true))
+			local _, closing_tags = html:gsub("</script>", "")
+			assert.equals(2, closing_tags)
+		end)
+
+		it("is deterministic for the same input", function()
+			local records = { make_record(), make_record({ result = "lost" }) }
+
+			assert.equals(
+				SkillReport.render(records, { generated_at = 9 }),
+				SkillReport.render(records, { generated_at = 9 })
+			)
+		end)
+	end)
+
+	describe("write", function()
+		it("writes the rendered report to the report path", function()
+			local deps = init()
+
+			local path = SkillReport.write({ make_record() })
+
+			assert.equals(deps.report_path(), path)
+			assert.same({ { path = path, mode = "w" } }, deps.io.opened)
+			assert.truthy(embedded_data(deps.io.written[1]):find('"mission":"dm_forge"', 1, true))
+		end)
+
+		it("returns nil and warns when the file cannot be opened", function()
+			local deps = init({ io = make_fake_io("fail") })
+
+			assert.is_nil(SkillReport.write({ make_record() }))
+			assert.equals(1, #deps.mod.warnings)
+			assert.truthy(deps.mod.warnings[1]:find("Permission denied", 1, true))
+		end)
+
+		it("returns nil without io or a report path", function()
+			init({ io = false })
+			assert.is_nil(SkillReport.write({}))
+
+			init({
+				report_path = function()
+					return nil
+				end,
+			})
+			assert.is_nil(SkillReport.write({}))
+		end)
+	end)
+
+	describe("open", function()
+		it("opens a file URL with forward slashes and echoes the path", function()
+			local deps = init()
+
+			assert.is_true(SkillReport.open())
+			assert.same({ "file:///C:/Users/op/AppData/Roaming/Fatshark/Darktide/betterbots_skill_report.html" }, urls)
+			assert.equals(1, #echoes)
+			assert.truthy(echoes[1]:find(deps.report_path(), 1, true))
+			assert.same({ { path = deps.report_path(), mode = "r" } }, deps.io.opened)
+		end)
+
+		it("does not open the browser when no report exists yet", function()
+			init({ io = make_fake_io("fail") })
+
+			assert.is_false(SkillReport.open())
+			assert.same({}, urls)
+			assert.truthy(echoes[1]:find("no skill report yet", 1, true))
+		end)
+
+		it("only echoes a relative fallback path", function()
+			init({
+				report_path = function()
+					return "./dump/betterbots_skill_report.html"
+				end,
+			})
+
+			assert.is_false(SkillReport.open())
+			assert.same({}, urls)
+			assert.truthy(echoes[1]:find("./dump/betterbots_skill_report.html", 1, true))
+		end)
+	end)
+end)

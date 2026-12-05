@@ -400,8 +400,10 @@ local PocketablePickup, SmartTagOrders, BotProfiles =
 	Modules.PocketablePickup, Modules.SmartTagOrders, Modules.BotProfiles
 local BotCompensation, HumanLikeness = Modules.BotCompensation, Modules.HumanLikeness
 local TargetTypeHysteresis, SkillAdaptation = Modules.TargetTypeHysteresis, Modules.SkillAdaptation
+local SkillHistory = Modules.SkillHistory
 local WeakspotAim = Modules.WeakspotAim
 local EngagementLeash, ReviveAbility = Modules.EngagementLeash, Modules.ReviveAbility
+local SkillDashboard = Modules.SkillDashboard
 
 local function _patch_human_likeness_bot_settings(BotSettings)
 	_bot_settings = BotSettings
@@ -989,6 +991,28 @@ mod:hook_require_now("scripts/extension_systems/behavior/bot_behavior_extension"
 	end)
 end)
 
+-- DMF keybind `skill_dashboard_keybind` (function_call) lands here.
+mod.toggle_skill_dashboard = function()
+	SkillDashboard.toggle_from_keybind()
+end
+
+mod:command("bb_skill", "Open or close the BetterBots skill dashboard", function()
+	local ok, reason = SkillDashboard.toggle()
+	if not ok and reason then
+		mod:echo("BetterBots: skill dashboard is not available right now (" .. reason .. ")")
+	end
+end)
+
+mod:command("bb_skill_report", "Open the BetterBots skill report (HTML) in your browser", function()
+	local SkillReport = Modules.SkillReport
+	if not SkillReport then
+		mod:echo("BetterBots: skill report is not available")
+		return
+	end
+
+	SkillReport.open()
+end)
+
 mod:command("bb_perf", "Show and clear BetterBots timing stats for the current session", function()
 	Perf.sync_setting()
 
@@ -1102,7 +1126,10 @@ function mod.on_game_state_changed(status, state)
 	if status == "exit" and state == "GameplayStateRun" then
 		_auto_dump_perf_report()
 		EventLog.end_session()
-		SkillAdaptation.end_mission()
+		local record = SkillAdaptation.end_mission()
+		if record and SkillHistory then
+			SkillHistory.append(record)
+		end
 	end
 end
 

@@ -122,11 +122,15 @@ function M.load_and_init(ctx)
 	modules.BotCompensation = load_module(mod, "bot_compensation")
 	modules.HumanLikeness = load_module(mod, "human_likeness")
 	modules.SkillAdaptation = load_module(mod, "skill_adaptation")
+	modules.SkillReport = load_module(mod, "skill_report")
+	modules.SkillHistory = load_module(mod, "skill_history")
 	modules.TargetTypeHysteresis = load_module(mod, "target_type_hysteresis")
 	modules.WeakspotAim = load_module(mod, "weakspot_aim")
 	modules.ChargeNavValidation = load_module(mod, "charge_nav_validation")
 	modules.EngagementLeash = load_module(mod, "engagement_leash")
 	modules.ReviveAbility = load_module(mod, "revive_ability")
+	modules.SkillDashboardDefinitions = load_module(mod, "skill_dashboard_definitions")
+	modules.SkillDashboard = load_module(mod, "skill_dashboard")
 
 	local Settings = modules.Settings
 	local CombatAbilityIdentity = modules.CombatAbilityIdentity
@@ -239,6 +243,64 @@ function M.load_and_init(ctx)
 		skill_mode = function()
 			return Settings.adapt_player_skill_mode()
 		end,
+		is_tracking_enabled = function()
+			return Settings.is_feature_enabled("skill_tracking")
+		end,
+	})
+
+	local mods_lua = rawget(_G, "Mods")
+	local cjson_lib = rawget(_G, "cjson")
+	modules.SkillReport.init({
+		mod = mod,
+		debug_log = ctx.debug_log,
+		debug_enabled = ctx.debug_enabled,
+		io = mods_lua and mods_lua.lua and mods_lua.lua.io,
+		os = mods_lua and mods_lua.lua and mods_lua.lua.os,
+		report_path = function()
+			return modules.SkillHistory and modules.SkillHistory.report_path()
+		end,
+		open_url = function(url)
+			local application = rawget(_G, "Application")
+			if not (application and application.open_url_in_browser) then
+				return false
+			end
+			-- Same guard as WebBrowser._open_on_device (web_browser.lua:7).
+			return (pcall(application.open_url_in_browser, url))
+		end,
+		echo = function(message)
+			mod:echo(message)
+		end,
+	})
+	modules.SkillHistory.init({
+		mod = mod,
+		debug_log = ctx.debug_log,
+		debug_enabled = ctx.debug_enabled,
+		is_enabled = function()
+			return Settings.is_feature_enabled("skill_tracking")
+		end,
+		io = mods_lua and mods_lua.lua and mods_lua.lua.io,
+		os = mods_lua and mods_lua.lua and mods_lua.lua.os,
+		json_encode = cjson_lib and cjson_lib.encode,
+		json_decode = cjson_lib and cjson_lib.decode,
+		write_report = modules.SkillReport and modules.SkillReport.write,
+	})
+
+	modules.SkillDashboard.init({
+		mod = mod,
+		debug_log = ctx.debug_log,
+		records = modules.SkillHistory.records,
+		live_status = SkillAdaptation.live_status,
+		is_tracking_enabled = function()
+			return Settings.is_feature_enabled("skill_tracking")
+		end,
+		-- DMF injects registered views into the UIViewHandler list, which is
+		-- this Views table (ui_manager.lua:79); open_view indexes it unguarded.
+		view_registered = function()
+			local Views = require("scripts/ui/views/views")
+			return Views[modules.SkillDashboard.VIEW_NAME] ~= nil
+		end,
+		definitions = modules.SkillDashboardDefinitions,
+		os = mods_lua and mods_lua.lua and mods_lua.lua.os,
 	})
 
 	HumanLikeness.init({
@@ -393,6 +455,7 @@ function M.load_and_init(ctx)
 	Autopilot.init({
 		mod = mod,
 		scenario_harness = ScenarioHarness,
+		skill_dashboard = modules.SkillDashboard,
 	})
 
 	HazardAvoidance.init({

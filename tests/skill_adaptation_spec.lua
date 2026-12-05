@@ -1,29 +1,48 @@
 local SkillAdaptation = dofile("scripts/mods/BetterBots/skill_adaptation.lua")
 
 -- Doubles carry only members of the real engine classes:
--- PlayerManager.local_player (player_manager.lua:490), HumanPlayer.profile /
--- unit_is_alive / player_unit (human_player.lua:127,188), profile.current_level
--- (profile_utils.lua:89), PlayerUnitHealthExtension.max_health
--- (player_unit_health_extension.lua:181), StatsManager.record_private
--- (stats_manager.lua:1033).
+-- PlayerManager.local_player (player_manager.lua:490); HumanPlayer.profile /
+-- archetype_name / unit_is_alive / player_unit (human_player.lua:127,135,188);
+-- profile.current_level (profile_utils.lua:89); PlayerUnitHealthExtension.max_health
+-- (player_unit_health_extension.lua:181); StatsManager.record_private
+-- (stats_manager.lua:1033); GameModeManager.game_mode_name (game_mode_manager.lua:177);
+-- MissionManager.mission_name / mission (mission_manager.lua:61-67) and the template's
+-- mission_name loc key; DifficultyManager.get_challenge / get_resistance
+-- (difficulty_manager.lua:68-74); CircumstanceManager.circumstance_name
+-- (circumstance_manager.lua:25); GameMode*._gamemode_complete
+-- (game_mode_coop_complete_objective.lua:153); breed.tags
+-- (renegade_executor_breed.lua:63-64, chaos_hound_breed.lua:66, chaos_spawn_breed.lua:68);
+-- _attack_table.target_breed_name / damage_dealt (attack.lua:834,848).
 local HUMAN_UNIT = { name = "human_unit" }
 local MAX_HEALTH = 200
+local BREEDS = {
+	renegade_executor = { tags = { elite = true } },
+	chaos_hound = { tags = { special = true } },
+	chaos_spawn = { tags = { monster = true } },
+	chaos_poxwalker = { tags = { horde = true } },
+}
 
 describe("skill_adaptation", function()
 	local saved_managers
 	local saved_script_unit
+	local saved_localize
 	local now
 	local mode
+	local tracking_enabled
 	local level
+	local game_mode_name
 	local human
 	local bot
 	local logs
 
-	local function make_player(unit, level_getter)
+	local function make_player(unit, level_getter, archetype)
 		return {
 			player_unit = unit,
 			profile = function()
 				return { current_level = level_getter() }
+			end,
+			archetype_name = function()
+				return archetype
 			end,
 			unit_is_alive = function()
 				return true
@@ -31,14 +50,14 @@ describe("skill_adaptation", function()
 		}
 	end
 
-	local function init(debug_enabled)
-		SkillAdaptation.init({
+	local function deps(extra)
+		local result = {
 			mod = {},
 			debug_log = function(key, t, message, interval, log_level)
 				logs[#logs + 1] = { key = key, t = t, message = message, interval = interval, level = log_level }
 			end,
 			debug_enabled = function()
-				return debug_enabled == true
+				return true
 			end,
 			fixed_time = function()
 				return now
@@ -46,7 +65,25 @@ describe("skill_adaptation", function()
 			skill_mode = function()
 				return mode
 			end,
-		})
+			is_tracking_enabled = function()
+				return tracking_enabled
+			end,
+			breeds = BREEDS,
+			os = {
+				time = function()
+					return 1733312345
+				end,
+			},
+		}
+		for key, value in pairs(extra or {}) do
+			result[key] = value
+		end
+
+		return result
+	end
+
+	local function init(extra)
+		SkillAdaptation.init(deps(extra))
 	end
 
 	-- Advances fixed time one tick per step; `each` may record stats before the tick.
@@ -71,25 +108,66 @@ describe("skill_adaptation", function()
 		SkillAdaptation._on_stat("hook_kill", bot)
 	end
 
+	local function find_log(key)
+		for i = 1, #logs do
+			if logs[i].key == key then
+				return logs[i]
+			end
+		end
+
+		return nil
+	end
+
 	before_each(function()
 		saved_managers = _G.Managers
 		saved_script_unit = _G.ScriptUnit
+		saved_localize = rawget(_G, "Localize")
 		now = 0
 		mode = "match"
+		tracking_enabled = false
 		level = 15
+		game_mode_name = "coop_complete_objective"
 		logs = {}
 		human = make_player(HUMAN_UNIT, function()
 			return level
-		end)
+		end, "veteran")
 		bot = make_player({ name = "bot_unit" }, function()
 			return 30
-		end)
+		end, "zealot")
 		_G.Managers = {
 			player = {
 				local_player = function(_, local_player_id)
 					assert.equals(1, local_player_id)
 					return human
 				end,
+			},
+			state = {
+				game_mode = {
+					game_mode_name = function()
+						return game_mode_name
+					end,
+				},
+				mission = {
+					mission_name = function()
+						return "dm_forge"
+					end,
+					mission = function()
+						return { mission_name = "loc_mission_name_dm_forge" }
+					end,
+				},
+				difficulty = {
+					get_challenge = function()
+						return 4
+					end,
+					get_resistance = function()
+						return 3
+					end,
+				},
+				circumstance = {
+					circumstance_name = function()
+						return "default"
+					end,
+				},
 			},
 		}
 		_G.ScriptUnit = {
@@ -105,13 +183,17 @@ describe("skill_adaptation", function()
 				return nil
 			end,
 		}
-		init(false)
+		rawset(_G, "Localize", function(key)
+			return key == "loc_mission_name_dm_forge" and "Ascension Riser 31" or key
+		end)
+		init()
 	end)
 
 	after_each(function()
 		SkillAdaptation.end_mission()
 		_G.Managers = saved_managers
 		_G.ScriptUnit = saved_script_unit
+		rawset(_G, "Localize", saved_localize)
 	end)
 
 	describe("prior", function()
@@ -176,23 +258,25 @@ describe("skill_adaptation", function()
 		end)
 	end)
 
-	describe("mission tracking", function()
-		it("stays at factor 1 and never asks for a re-patch when off", function()
+	describe("adaptation", function()
+		it("does nothing when the mode and tracking are both off", function()
 			mode = "off"
-			init(true)
 			SkillAdaptation.start_mission()
 
 			local reapplies = run_ticks(120, bad_second)
 
 			assert.equals(0, reapplies)
 			assert.equals(1, SkillAdaptation.reaction_factor())
+			assert.is_nil(SkillAdaptation.live_status())
 			assert.equals(0, #logs)
+			assert.is_nil(SkillAdaptation.end_mission())
 		end)
 
-		it("starts from the level prior at mission start", function()
+		it("applies the level prior at mission start", function()
 			SkillAdaptation.start_mission()
 
 			assert.is_near(SkillAdaptation.factor(0.5, "match"), SkillAdaptation.reaction_factor(), 1e-9)
+			assert.equals(0, run_ticks(1))
 		end)
 
 		it("returns 1 until the local player profile resolves, then asks for a re-patch", function()
@@ -226,7 +310,6 @@ describe("skill_adaptation", function()
 		end)
 
 		it("slows bots after sustained damage and knockdowns in match mode, bounded by the prior", function()
-			init(true)
 			SkillAdaptation.start_mission()
 			run_ticks(1)
 
@@ -241,11 +324,9 @@ describe("skill_adaptation", function()
 			assert.is_true(SkillAdaptation.reaction_factor() > SkillAdaptation.factor(0.5, "match") + 0.05)
 			assert.is_true(SkillAdaptation.reaction_factor() <= SkillAdaptation.factor(0.15, "match") + 1e-9)
 
-			local last = logs[#logs]
-			assert.equals("info", last.level)
-			assert.equals("skill_adaptation:match", last.key)
-			assert.is_truthy(last.message:find("skill adaptation match: score ", 1, true))
-			assert.is_truthy(last.message:find("downs [1-3], kill share 0%.00%) %-> reaction x1%.%d%d$"))
+			local apply = find_log("skill_adaptation:match")
+			assert.equals("info", apply.level)
+			assert.is_truthy(apply.message:find("skill adaptation match: score ", 1, true))
 		end)
 
 		it("sharpens bots for the same struggle in compensate mode", function()
@@ -275,6 +356,7 @@ describe("skill_adaptation", function()
 
 		it("resets to factor 1 when the mission ends", function()
 			SkillAdaptation.start_mission()
+			run_ticks(1)
 			SkillAdaptation.end_mission()
 
 			assert.equals(1, SkillAdaptation.reaction_factor())
@@ -282,18 +364,225 @@ describe("skill_adaptation", function()
 		end)
 	end)
 
-	describe("stat hook", function()
-		it("routes StatsManager.record_private into the tracker once", function()
-			local StatsManager = {
-				record_private = function() end,
+	describe("tracking", function()
+		it("tracks with the mode off while keeping the factor at 1", function()
+			mode = "off"
+			tracking_enabled = true
+			SkillAdaptation.start_mission()
+
+			local reapplies = run_ticks(120, bad_second)
+
+			assert.equals(0, reapplies)
+			assert.equals(1, SkillAdaptation.reaction_factor())
+			assert.is_nil(find_log("skill_adaptation:off"))
+			assert.is_not_nil(find_log("skill_tracking:start"))
+
+			local status = SkillAdaptation.live_status()
+			assert.equals("off", status.mode)
+			assert.equals(1, status.factor)
+			assert.is_true(status.score < 0.5)
+			assert.equals(1200, status.damage_taken)
+			assert.equals(120, status.elapsed_s)
+
+			local record = SkillAdaptation.end_mission()
+			assert.equals("off", record.mode)
+			assert.equals(1, record.factor_mean)
+			assert.is_true(record.score_end < record.score_start)
+		end)
+
+		it("skips the hub and other non-mission game modes", function()
+			tracking_enabled = true
+			game_mode_name = "hub"
+			SkillAdaptation.start_mission()
+
+			assert.equals(0, run_ticks(60, bad_second))
+			assert.equals(1, SkillAdaptation.reaction_factor())
+			assert.is_nil(SkillAdaptation.live_status())
+			assert.is_nil(SkillAdaptation.end_mission())
+
+			local skip = find_log("skill_tracking:skip:hub")
+			assert.equals("info", skip.level)
+			assert.is_nil(find_log("skill_tracking:start"))
+		end)
+
+		it("skips training grounds even when adaptation is on", function()
+			game_mode_name = "training_grounds"
+			SkillAdaptation.start_mission()
+
+			assert.equals(0, run_ticks(10, bad_second))
+			assert.equals(1, SkillAdaptation.reaction_factor())
+			assert.is_not_nil(find_log("skill_tracking:skip:training_grounds"))
+		end)
+
+		it("produces no record for less than 30 s of tracked time", function()
+			tracking_enabled = true
+			SkillAdaptation.start_mission()
+			run_ticks(20)
+
+			assert.is_nil(SkillAdaptation.end_mission())
+		end)
+
+		it("builds a schema v1 record with mission context and downsampled samples", function()
+			mode = "off"
+			tracking_enabled = true
+			SkillAdaptation.start_mission()
+			run_ticks(1800, function(i)
+				if i % 10 == 0 then
+					bad_second()
+				end
+			end)
+
+			local record = SkillAdaptation.end_mission()
+
+			assert.equals(1, record.v)
+			assert.equals(1733312345, record.ended_at)
+			assert.equals("dm_forge", record.mission)
+			assert.equals("Ascension Riser 31", record.mission_label)
+			assert.equals(4, record.challenge)
+			assert.equals(3, record.resistance)
+			assert.equals("default", record.circumstance)
+			assert.equals("unknown", record.result)
+			assert.equals(1800, record.duration_s)
+			assert.equals("veteran", record.archetype)
+			assert.equals(15, record.level)
+			assert.is_near(0.5, record.prior, 1e-9)
+			assert.is_near(0.5, record.score_start, 1e-9)
+			assert.is_true(record.score_min <= record.score_mean and record.score_mean <= record.score_max)
+			assert.is_true(record.score_min <= record.score_end and record.score_end <= record.score_max)
+			assert.equals("number", type(record.perf_mean))
+			assert.equals(1800, record.damage_taken)
+			assert.equals(180, record.team_kills)
+			assert.equals(0, record.kills)
+			assert.equals(0, record.kill_share)
+			assert.equals(0, record.revives)
+			assert.equals(0, record.damage_dealt)
+
+			local samples = record.samples
+			assert.is_true(#samples <= SkillAdaptation.MAX_SAMPLES)
+			assert.is_true(#samples >= SkillAdaptation.MAX_SAMPLES / 2)
+			assert.same({ 0, 0.5 }, samples[1])
+			assert.equals(1800, samples[#samples][1])
+			for i = 2, #samples do
+				assert.is_true(samples[i][1] > samples[i - 1][1])
+			end
+
+			local summary = find_log("skill_tracking:record")
+			assert.equals("info", summary.level)
+			assert.is_truthy(summary.message:find("dm_forge 4 unknown, 1800s", 1, true))
+		end)
+
+		it("leaves kill share nil below three team kills", function()
+			tracking_enabled = true
+			SkillAdaptation.start_mission()
+			run_ticks(1)
+			run_ticks(40, function(i)
+				if i <= 2 then
+					SkillAdaptation._on_stat("hook_kill", human)
+				end
+			end)
+
+			local record = SkillAdaptation.end_mission()
+
+			assert.equals(2, record.kills)
+			assert.is_nil(record.kill_share)
+		end)
+
+		it("splits the player's kills into monster, special and elite", function()
+			tracking_enabled = true
+			SkillAdaptation.start_mission()
+			run_ticks(1)
+			run_ticks(40, function(i)
+				if i == 1 then
+					SkillAdaptation._on_stat("hook_kill", human, { target_breed_name = "renegade_executor" })
+					SkillAdaptation._on_stat("hook_kill", human, { target_breed_name = "renegade_executor" })
+					SkillAdaptation._on_stat("hook_kill", human, { target_breed_name = "chaos_hound" })
+					SkillAdaptation._on_stat("hook_kill", human, { target_breed_name = "chaos_spawn" })
+					SkillAdaptation._on_stat("hook_kill", human, { target_breed_name = "chaos_poxwalker" })
+					SkillAdaptation._on_stat("hook_kill", bot, { target_breed_name = "chaos_spawn" })
+				end
+			end)
+
+			local record = SkillAdaptation.end_mission()
+
+			assert.equals(5, record.kills)
+			assert.equals(2, record.kills_elite)
+			assert.equals(1, record.kills_special)
+			assert.equals(1, record.kills_monster)
+			assert.equals(6, record.team_kills)
+			assert.is_near(5 / 6, record.kill_share, 1e-9)
+		end)
+
+		it("counts the player's deaths, knockdowns, revives and damage dealt", function()
+			tracking_enabled = true
+			SkillAdaptation.start_mission()
+			run_ticks(1)
+			run_ticks(40, function(i)
+				if i == 1 then
+					SkillAdaptation._on_stat("hook_knocked_down", human)
+					SkillAdaptation._on_stat("hook_death", human)
+					SkillAdaptation._on_stat("hook_assist_ally", human, 2, "revive")
+					SkillAdaptation._on_stat("hook_rescue_ally", human, 3)
+					SkillAdaptation._on_stat("hook_damage_dealt", human, { damage_dealt = 120 })
+					SkillAdaptation._on_stat("hook_damage_dealt", human, { damage_dealt = 30.5 })
+					SkillAdaptation._on_stat("hook_assist_ally", bot, 1, "revive")
+					SkillAdaptation._on_stat("hook_death", bot)
+					SkillAdaptation._on_stat("hook_damage_dealt", bot, { damage_dealt = 999 })
+				end
+			end)
+
+			local record = SkillAdaptation.end_mission()
+
+			assert.equals(1, record.knockdowns)
+			assert.equals(1, record.deaths)
+			assert.equals(2, record.revives)
+			assert.is_near(150.5, record.damage_dealt, 1e-9)
+		end)
+
+		it("stops counting while tracking is off mid-mission", function()
+			mode = "off"
+			tracking_enabled = true
+			SkillAdaptation.start_mission()
+			run_ticks(40)
+
+			tracking_enabled = false
+			run_ticks(100, bad_second)
+			tracking_enabled = true
+			run_ticks(10)
+
+			local record = SkillAdaptation.end_mission()
+
+			assert.equals(49, record.duration_s)
+			assert.equals(0, record.damage_taken)
+		end)
+	end)
+
+	describe("hooks", function()
+		local StatsManager
+		local game_modes
+		local hook_count
+
+		local function init_with_hooks()
+			StatsManager = { record_private = function() end }
+			game_modes = {
+				["scripts/managers/game_mode/game_modes/game_mode_coop_complete_objective"] = {
+					_gamemode_complete = function() end,
+				},
+				["scripts/managers/game_mode/game_modes/game_mode_expedition"] = {
+					_gamemode_complete = function() end,
+				},
+				["scripts/managers/game_mode/game_modes/game_mode_survival"] = {
+					_gamemode_complete = function() end,
+				},
 			}
-			local hook_count = 0
-			SkillAdaptation.init({
+			hook_count = 0
+			init({
 				mod = {
 					hook_require_now = function(_, path, callback)
-						assert.equals("scripts/managers/stats/stats_manager", path)
-						callback(StatsManager)
-						callback(StatsManager)
+						local target = path == "scripts/managers/stats/stats_manager" and StatsManager
+							or game_modes[path]
+						assert.is_not_nil(target, "unexpected hook path " .. path)
+						callback(target)
+						callback(target)
 					end,
 					hook_safe = function(_, target, method_name, handler)
 						hook_count = hook_count + 1
@@ -304,29 +593,57 @@ describe("skill_adaptation", function()
 						end
 					end,
 				},
-				debug_log = function() end,
-				debug_enabled = function()
-					return false
-				end,
-				fixed_time = function()
-					return now
-				end,
-				skill_mode = function()
-					return mode
-				end,
 			})
 			SkillAdaptation.register_hooks()
-			assert.equals(1, hook_count)
+		end
+
+		it("installs each hook once and routes record_private into the tracker", function()
+			init_with_hooks()
+			assert.equals(4, hook_count)
 
 			SkillAdaptation.start_mission()
 			run_ticks(1)
 			local reapplies = run_ticks(180, function()
 				StatsManager:record_private("hook_damage_taken", human, 10)
-				StatsManager:record_private("hook_kill", bot)
+				StatsManager:record_private("hook_kill", bot, { target_breed_name = "chaos_spawn" })
 			end)
 
 			assert.is_true(reapplies > 0)
 			assert.is_true(SkillAdaptation.reaction_factor() > SkillAdaptation.factor(0.5, "match"))
+		end)
+
+		it("captures the mission result from _gamemode_complete", function()
+			init_with_hooks()
+			local coop = game_modes["scripts/managers/game_mode/game_modes/game_mode_coop_complete_objective"]
+			SkillAdaptation.start_mission()
+			run_ticks(60)
+
+			coop:_gamemode_complete("won", "objectives_complete")
+
+			assert.equals("won", SkillAdaptation.end_mission().result)
+		end)
+
+		it("captures a lost survival mission", function()
+			init_with_hooks()
+			local survival = game_modes["scripts/managers/game_mode/game_modes/game_mode_survival"]
+			game_mode_name = "survival"
+			SkillAdaptation.start_mission()
+			run_ticks(60)
+
+			survival:_gamemode_complete("lost", "all_players_dead")
+
+			assert.equals("lost", SkillAdaptation.end_mission().result)
+		end)
+
+		it("ignores a result outside a tracked mission", function()
+			init_with_hooks()
+			local coop = game_modes["scripts/managers/game_mode/game_modes/game_mode_coop_complete_objective"]
+			coop:_gamemode_complete("won", "objectives_complete")
+
+			SkillAdaptation.start_mission()
+			run_ticks(60)
+
+			assert.equals("unknown", SkillAdaptation.end_mission().result)
 		end)
 	end)
 end)

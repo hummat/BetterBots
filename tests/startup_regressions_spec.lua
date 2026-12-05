@@ -693,7 +693,40 @@ local function make_bootstrap_harness(module_overrides)
 			return false
 		end,
 		start_mission = function() end,
-		end_mission = function() end,
+		end_mission = function()
+			return nil
+		end,
+		live_status = function()
+			return nil
+		end,
+	})
+	modules.SkillReport = make_runtime_module("SkillReport", install_calls, {
+		render = function()
+			return ""
+		end,
+		write = function()
+			return nil
+		end,
+		open = function()
+			return false
+		end,
+	})
+	modules.SkillHistory = make_runtime_module("SkillHistory", install_calls, {
+		records = function()
+			return {}
+		end,
+		latest = function()
+			return nil
+		end,
+		append = function()
+			return false
+		end,
+		history_path = function()
+			return "./dump/betterbots_skill_history.json"
+		end,
+		report_path = function()
+			return "./dump/betterbots_skill_report.html"
+		end,
 	})
 	modules.TargetTypeHysteresis = make_runtime_module("TargetTypeHysteresis", install_calls, {
 		post_update_target_enemy = function() end,
@@ -719,6 +752,15 @@ local function make_bootstrap_harness(module_overrides)
 	modules.ReviveAbility = make_runtime_module("ReviveAbility", install_calls, {
 		install_behavior_ext_hooks = function(target)
 			record_install("ReviveAbility", "install_behavior_ext_hooks", target)
+		end,
+	})
+	modules.SkillDashboardDefinitions = { layout = {}, build = function() end }
+	modules.SkillDashboard = make_runtime_module("SkillDashboard", install_calls, {
+		toggle = function()
+			return true
+		end,
+		toggle_from_keybind = function()
+			return true
 		end,
 	})
 
@@ -812,11 +854,15 @@ local function make_bootstrap_harness(module_overrides)
 		["BetterBots/scripts/mods/BetterBots/bot_compensation"] = modules.BotCompensation,
 		["BetterBots/scripts/mods/BetterBots/human_likeness"] = modules.HumanLikeness,
 		["BetterBots/scripts/mods/BetterBots/skill_adaptation"] = modules.SkillAdaptation,
+		["BetterBots/scripts/mods/BetterBots/skill_report"] = modules.SkillReport,
+		["BetterBots/scripts/mods/BetterBots/skill_history"] = modules.SkillHistory,
 		["BetterBots/scripts/mods/BetterBots/target_type_hysteresis"] = modules.TargetTypeHysteresis,
 		["BetterBots/scripts/mods/BetterBots/weakspot_aim"] = modules.WeakspotAim,
 		["BetterBots/scripts/mods/BetterBots/charge_nav_validation"] = modules.ChargeNavValidation,
 		["BetterBots/scripts/mods/BetterBots/engagement_leash"] = modules.EngagementLeash,
 		["BetterBots/scripts/mods/BetterBots/revive_ability"] = modules.ReviveAbility,
+		["BetterBots/scripts/mods/BetterBots/skill_dashboard_definitions"] = modules.SkillDashboardDefinitions,
+		["BetterBots/scripts/mods/BetterBots/skill_dashboard"] = modules.SkillDashboard,
 	}
 
 	local fake_mod = {
