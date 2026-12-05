@@ -133,6 +133,7 @@ The mod ships with structured diagnostics for post-mission analysis:
 - **`/bb_state`, `/bb_decide`, `/bb_brain`** — in-game chat commands that dump bot decision state.
 - **`/bb_perf`** — per-hook runtime recorder. Mission-end totals are the documented benchmark metric.
 - **JSONL event log** — toggle in settings; authoritative for smite/assail/chain-grenade validation because bb-log's `consumes` view is profile-dependent.
+- **`/bb_skill`, `/bb_skill_report`**: `/bb_skill` opens or closes the in-game skill dashboard (the `Skill dashboard keybind` setting does the same, unbound by default). `/bb_skill_report` opens the HTML skill report in your browser. Both read the per-mission history that `enable_skill_tracking` (on by default) saves to `%APPDATA%/Fatshark/Darktide/betterbots_skill_history.json`; `lua scripts/render_skill_report.lua` previews the report outside the game.
 
 [`docs/dev/debugging.md`](docs/dev/debugging.md) and [`docs/dev/logging.md`](docs/dev/logging.md) have the full reference.
 
@@ -249,13 +250,18 @@ scripts/mods/BetterBots/          # Mod source
   servo_skull_order.lua           #   Skitarii targeted skull order: inject a downed ally / flamer
   poxburster.lua                  #   Poxburster targeting + close-range suppression
   human_likeness.lua              #   Tier A teammate-feel tuning
-  skill_adaptation.lua            #   Player skill score -> reaction/jitter factor for human-likeness
+  skill_adaptation.lua            #   Player skill score + mission records; optional reaction/jitter factor
+  skill_history.lua               #   Mission skill history JSON (load, cap, save, report refresh)
+  skill_report.lua                #   Self-contained HTML skill report + /bb_skill_report
+  skill_dashboard.lua             #   In-game skill dashboard open/close, data shaping, view registration
+  skill_dashboard_view.lua        #   Skill dashboard BaseView subclass
+  skill_dashboard_definitions.lua #   Skill dashboard widget/scenegraph definitions
   engagement_leash.lua            #   Coherency-anchored melee engagement range
   healing_deferral.lua            #   Defer health stations/med-crates to humans; optional ping-only station use
   ammo_policy.lua                 #   Bot ammo + grenade pickup policy
   com_wheel_response.lua          #   Communication-wheel aggression/resource overrides
   mule_pickup.lua                 #   Book mule pickup + grimoire opt-in guard
-  material_pickup.lua             #   Opt-in plasteel/diamantine pickup between fights
+  material_pickup.lua             #   Plasteel/diamantine pickup between fights
   pocketable_pickup.lua           #   Pocketable carry policy + stim/crate use/deploy
   smart_tag_orders.lua            #   Explicit smart-tag pickup orders + resource permission pings
   team_cooldown.lua               #   Team-level ability cooldown staggering
