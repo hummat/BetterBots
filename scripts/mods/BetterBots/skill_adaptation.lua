@@ -127,6 +127,7 @@ local _last_tick_t
 local _next_tick_t = 0
 local _max_health
 local _mode_seen = "off"
+local _damage_types_logged = {} -- attack types already logged this mission
 
 -- Event counters, named as their record fields. Events since the last tick
 -- land in _pending first; the tracking gate is re-read only on the tick, so
@@ -255,6 +256,7 @@ local function _reset_state()
 	_max_health = nil
 	_tracking = false
 	_mode_seen = "off"
+	_damage_types_logged = {}
 	_clear_pending()
 	_dmg_per_min = 0
 	_down_pressure = 0
@@ -506,7 +508,8 @@ local function _record_special_kill(attack_table, by_human)
 	end
 end
 
-local function _count_damage_taken(damage, attack_type)
+-- attacker_breed is the attacker owner's breed table, or "none" (attack.lua:895).
+local function _count_damage_taken(damage, attack_type, attacker_breed)
 	if type(damage) ~= "number" then
 		return
 	end
@@ -519,6 +522,20 @@ local function _count_damage_taken(damage, attack_type)
 	else
 		_pending.damage_taken_other = _pending.damage_taken_other + damage
 	end
+
+	local type_name = tostring(attack_type)
+	if _damage_types_logged[type_name] or not _log_enabled() then
+		return
+	end
+	_damage_types_logged[type_name] = true
+	local breed_name = type(attacker_breed) == "table" and attacker_breed.name or attacker_breed
+	_debug_log(
+		"skill_tracking:damage_type:" .. type_name,
+		_fixed_time(),
+		string.format("skill tracking damage taken: first %s hit (%s, %.0f)", type_name, tostring(breed_name), damage),
+		0,
+		"info"
+	)
 end
 
 local function _count_shot(hit_minion, hit_weakspot, killing_blow)

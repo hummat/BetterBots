@@ -612,12 +612,13 @@ describe("skill_adaptation", function()
 					stat("hook_blocked_damage", bot, "combatsword_p1_m1", 12)
 					stat("hook_toughness_broken", human)
 					stat("hook_toughness_broken", bot)
-					-- damage_dealt, attack_type, attacker_breed
-					stat("hook_damage_taken", human, 30, "melee", "renegade_executor")
-					stat("hook_damage_taken", human, 20, "ranged", "chaos_hound")
-					stat("hook_damage_taken", human, 5, "explosion", "chaos_poxwalker")
+					-- damage_dealt, attack_type, attacker owner breed table or "none" (attack.lua:895)
+					stat("hook_damage_taken", human, 30, "melee", { name = "renegade_executor" })
+					stat("hook_damage_taken", human, 7, "melee", { name = "chaos_poxwalker" })
+					stat("hook_damage_taken", human, 20, "ranged", { name = "chaos_hound" })
+					stat("hook_damage_taken", human, 5, "explosion", { name = "chaos_poxwalker" })
 					stat("hook_damage_taken", human, 5, "buff", "none")
-					stat("hook_damage_taken", bot, 99, "melee", "renegade_executor")
+					stat("hook_damage_taken", bot, 99, "melee", { name = "renegade_executor" })
 				end
 			end)
 
@@ -628,10 +629,24 @@ describe("skill_adaptation", function()
 			assert.equals(1, record.dodges_ranged)
 			assert.equals(1, record.blocks)
 			assert.equals(1, record.toughness_breaks)
-			assert.equals(60, record.damage_taken)
-			assert.equals(30, record.damage_taken_melee)
+			assert.equals(67, record.damage_taken)
+			assert.equals(37, record.damage_taken_melee)
 			assert.equals(20, record.damage_taken_ranged)
 			assert.equals(10, record.damage_taken_other)
+
+			-- One line per attack type per mission, so a run shows which types reached the split.
+			local first_hits = {}
+			for _, entry in ipairs(logs) do
+				if entry.key:find("^skill_tracking:damage_type:") then
+					first_hits[#first_hits + 1] = entry.message
+				end
+			end
+			assert.same({
+				"skill tracking damage taken: first melee hit (renegade_executor, 30)",
+				"skill tracking damage taken: first ranged hit (chaos_hound, 20)",
+				"skill tracking damage taken: first explosion hit (chaos_poxwalker, 5)",
+				"skill tracking damage taken: first buff hit (none, 5)",
+			}, first_hits)
 		end)
 
 		it("stops counting while tracking is off mid-mission", function()
