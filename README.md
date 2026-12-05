@@ -6,7 +6,7 @@
 
 A [DMF](https://github.com/Darktide-Mod-Framework/Darktide-Mod-Framework) mod that makes Darktide's Solo Play bots use their combat abilities, grenades, blitzes, weapon specials and pickups. Players should read the [Nexus page](https://www.nexusmods.com/warhammer40kdarktide/mods/745); this README is for developers and contributors.
 
-> **Solo Play only.** Darktide uses dedicated servers. Gameplay mods only affect missions hosted locally through the [Solo Play](https://www.nexusmods.com/warhammer40kdarktide/mods/176) mod. Public matchmaking is unaffected.
+> **Solo Play only.** Darktide uses dedicated servers. Gameplay mods only affect missions hosted locally through the [Solo Play](https://www.nexusmods.com/warhammer40kdarktide/mods/176) mod. Public matchmaking is unaffected. Solo Play pays out no rewards; [FullSolo](https://github.com/hummat/FullSolo) (alpha) is a separate offline mod that adds rewards and progression, including the plasteel and diamantine bots pick up.
 
 ## Project status
 
