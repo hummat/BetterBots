@@ -219,6 +219,52 @@ Conclusion:
 
 ## Recorded Runs
 
+### Run 2026-12-05-tower-pre-release
+
+```text
+Run ID: 2026-12-05-tower-pre-release
+Date (local): 2026-12-05 (UTC+1)
+Git commit: 78a2dcf (mod code unchanged since 9c7662b)
+Branch: dev/121-122-player-adaptation
+Machine: tower, darktide-devkit tools/autopilot.sh with the installed 31-mod order
+(BetterBots 4th, after FullSoloProbe, SoloPlay, Tertium4Or5) plus autopilot and a
+throwaway helper mod that ran /bb_skill_report and /bb_skill through DMF's run_command.
+Operative: broker level 1.
+
+Launch 1, mission (console-2026-12-05-13.24.16-09bef115-d099-4a52-8a7f-bf45c291fdd4.log):
+dm_rise challenge 3, invulnerable, 150 s.
+- Cold boot: PASS. 0 `rehook active | [ERROR] | lua error | CRASH` lines, `[Log end]`
+  present, bb-log summary error lines 0 and BB warnings 0, `bb-log warnings` none.
+- Level adaptation: zealot, psyker, ogryn each `talents kept 1/30 (points 1), weapon
+  power 100/100, traits/perks kept 12/20, outfit tier starter`.
+- Dashboard: `skill dashboard opened (6 records, live=true)` at 30 s, closed at 45 s.
+- Report: PASS. `/bb_skill_report` at 145 s logged `skill report sent to the system
+  browser: C:\...\betterbots_skill_report.html`; dbus-monitor caught one portal OpenFile
+  call in the same second, and its file descriptor has the report file's inode.
+- Record saved (7 records), report rewritten, clean quit.
+
+Launches 2-4, hub only (console-2026-12-05-13.28.26-96487542-...,
+13.31.15-abe31885-..., 13.34.48-89814f4f-...):
+- Dashboard in the hub: PASS. `skill dashboard opened (7 records, live=false)` and
+  `skill dashboard closed` in all three. In launches 2 and 3 the devkit's vendor and
+  crafting views covered it in the screenshots; launch 4 opened it 0.5 s after the vendor
+  view, and the screenshot shows the score chart of the last 7 missions, the metric
+  tiles and the last-missions list, without the live block.
+- 0 error lines in all three. Launch 3 hung in native shutdown after `Lua signals
+  application exit`; the devkit killed it after 90 s (FullSolo #10). Launches 2 and 4
+  quit cleanly.
+
+Side finding: scripts/autopilot.sh cut mod names at the first space ("Lantern of the
+Omnissiah" became "Lantern"); fixed in 78a2dcf. The devkit's "Mod load order" echo
+still prints only the first word, but the order it writes is complete and the mod
+loaded.
+
+Launch 1 added a 0-kill `unknown` record to the user's skill history (171 s, score
+0.03 -> 0.10).
+
+Conclusion: PASS. Nothing open for #121 or #122.
+```
+
 ### Run 2026-12-05-tower-quick-session-report-probe
 
 ```text
