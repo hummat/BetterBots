@@ -141,6 +141,23 @@ talents = {
 Use keys from the matching class section only. Do not copy a zealot key into a veteran profile, and do not invent a
 key from an in-game display name.
 
+## Player Adaptation
+
+Three settings under "Player Adaptation" and one weapon quality option let the templates scale with your own
+character. All of them are off by default.
+
+| Setting | What changes |
+| --- | --- |
+| Match player level (`enable_adapt_player_level`) | The bot takes your character level, and its main talent tree is trimmed to your talent points. Off-path picks go first, then ordinary talents before the combat ability, blitz and aura, starting with the picks farthest from the start of the tree. Every kept talent stays connected. The Stimm Lab tree keeps its picks. |
+| Bot weapon quality: Match player (`bot_weapon_quality = match_player`) | Each bot weapon takes the power of your weapon in the same slot (or the average of your weapons). Its blessings and perks are cut to the number you have on that slot and lowered to your best rank. Curios follow your curio in the same slot, or your best curio; if you have no curios, the bot's curios lose their traits and perks. |
+| Match player outfit tier (`enable_adapt_player_outfit`) | Below level 11 the bot wears the class's starter outfit, from 11 to 24 a low-rarity class outfit, and from 25 the template's own cosmetics. The tier outfits are listed in `scripts/mods/BetterBots/outfit_tiers.lua`. |
+| Adapt bot skill to player (`adapt_player_skill_mode`) | Changes reaction time and ability timing, not the profile. See `docs/dev/architecture.md` (skill adaptation). It only scales the human-likeness timing profile, so it does nothing while that profile is off. |
+
+Adaptation only applies to the BetterBots templates in `bot_profile_templates.lua`. A slot that keeps a Tertium or
+other real character profile is left as it is. Your character is read once per mission, when the first bot spawns, so
+a changed setting or a new loadout applies from the next mission. `make patch-check` validates the templates as
+written; the trimmed builds are derived from them at runtime.
+
 ## Practical Limits
 
 Human meta builds are not automatically good bot builds. Bots do not animation-cancel, aim, dodge, hold peril, or

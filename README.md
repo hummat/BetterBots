@@ -225,6 +225,8 @@ scripts/mods/BetterBots/          # Mod source
   settings.lua                    #   Presets, category/feature gates, slider readers
   bot_profile_templates.lua       #   Authored bot class loadout/talent templates
   bot_profiles.lua                #   Bot-optimized class profiles per slot
+  player_adaptation.lua           #   Player snapshot (level, gear) + talent trimming for profile adaptation
+  outfit_tiers.lua                #   Level-tiered starter/mid outfits for BetterBots profiles
   bot_compensation.lua            #   Vanilla bot survivability tier and incoming-damage controls
   bot_targeting.lua               #   Shared perception target resolver + helpers
   charge_nav_validation.lua       #   Shared navmesh launch validation for charge/dash abilities (#13)
@@ -247,11 +249,13 @@ scripts/mods/BetterBots/          # Mod source
   servo_skull_order.lua           #   Skitarii targeted skull order: inject a downed ally / flamer
   poxburster.lua                  #   Poxburster targeting + close-range suppression
   human_likeness.lua              #   Tier A teammate-feel tuning
+  skill_adaptation.lua            #   Player skill score -> reaction/jitter factor for human-likeness
   engagement_leash.lua            #   Coherency-anchored melee engagement range
   healing_deferral.lua            #   Defer health stations/med-crates to humans; optional ping-only station use
   ammo_policy.lua                 #   Bot ammo + grenade pickup policy
   com_wheel_response.lua          #   Communication-wheel aggression/resource overrides
   mule_pickup.lua                 #   Book mule pickup + grimoire opt-in guard
+  material_pickup.lua             #   Opt-in plasteel/diamantine pickup between fights
   pocketable_pickup.lua           #   Pocketable carry policy + stim/crate use/deploy
   smart_tag_orders.lua            #   Explicit smart-tag pickup orders + resource permission pings
   team_cooldown.lua               #   Team-level ability cooldown staggering
