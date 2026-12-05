@@ -21,10 +21,6 @@ local function setup_module(opts)
 				callback(bot_spawning)
 			elseif path == "scripts/utilities/minion_attack" then
 				callback(minion_attack)
-			elseif path == "scripts/managers/game_mode/game_modes/game_mode_coop_complete_objective" then
-				callback(coop_game_mode)
-			elseif path == "scripts/managers/game_mode/game_modes/game_mode_expedition" then
-				callback(expedition_game_mode)
 			else
 				error("unexpected hook_require path: " .. tostring(path))
 			end
@@ -66,6 +62,9 @@ local function setup_module(opts)
 		end,
 	})
 	BotCompensation.register_hooks()
+	-- BetterBots.lua's game-mode dispatcher owns these paths and calls the installer.
+	BotCompensation.install_game_mode_hooks(coop_game_mode)
+	BotCompensation.install_game_mode_hooks(expedition_game_mode)
 
 	return hooks,
 		logs,
@@ -302,21 +301,26 @@ describe("bot_compensation", function()
 		assert.equals(0.5, action_data.bot_power_level_modifier)
 	end)
 
-	it("does not double-install hooks when register_hooks runs twice against the same engine tables", function()
-		local _, _, BotCompensation, hook_counts, bot_spawning, minion_attack, _, coop_game_mode, expedition_game_mode =
-			setup_module({ damage_reduction_enabled = false })
+	it(
+		"does not double-install hooks when register and game-mode installs run twice on the same engine tables",
+		function()
+			local _, _, BotCompensation, hook_counts, bot_spawning, minion_attack, _, coop_game_mode, expedition_game_mode =
+				setup_module({ damage_reduction_enabled = false })
 
-		BotCompensation.register_hooks()
+			BotCompensation.register_hooks()
+			BotCompensation.install_game_mode_hooks(coop_game_mode)
+			BotCompensation.install_game_mode_hooks(expedition_game_mode)
 
-		assert.equals(1, hook_counts.get_bot_config_identifier)
-		assert.equals(1, hook_counts.shoot_hit_scan)
-		assert.equals(1, hook_counts.melee)
-		assert.equals(1, hook_counts.sweep)
-		assert.equals(1, hook_counts.update_lag_compensation_melee)
-		assert.equals(2, hook_counts.on_player_unit_spawn)
-		assert.equals(BotCompensation, bot_spawning.__bb_bot_compensation_installed)
-		assert.equals(BotCompensation, minion_attack.__bb_bot_compensation_installed)
-		assert.equals(BotCompensation, coop_game_mode.__bb_bot_compensation_installed)
-		assert.equals(BotCompensation, expedition_game_mode.__bb_bot_compensation_installed)
-	end)
+			assert.equals(1, hook_counts.get_bot_config_identifier)
+			assert.equals(1, hook_counts.shoot_hit_scan)
+			assert.equals(1, hook_counts.melee)
+			assert.equals(1, hook_counts.sweep)
+			assert.equals(1, hook_counts.update_lag_compensation_melee)
+			assert.equals(2, hook_counts.on_player_unit_spawn)
+			assert.equals(BotCompensation, bot_spawning.__bb_bot_compensation_installed)
+			assert.equals(BotCompensation, minion_attack.__bb_bot_compensation_installed)
+			assert.equals(BotCompensation, coop_game_mode.__bb_bot_compensation_installed)
+			assert.equals(BotCompensation, expedition_game_mode.__bb_bot_compensation_installed)
+		end
+	)
 end)

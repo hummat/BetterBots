@@ -790,6 +790,33 @@ mod:hook_require_now("scripts/extension_systems/group/bot_group", function(BotGr
 	Modules.HazardAvoidance.install_bot_group_hooks(BotGroup)
 end)
 
+-- DMF hook_require is keyed by (path, mod_name). Bot compensation (spawn-buff
+-- suppression on coop and expedition) and skill adaptation (mission completion on
+-- all three real mission modes) both hook game-mode classes, so BetterBots.lua owns
+-- these paths and fans out to each module's installer.
+local GAME_MODE_COOP_PATH = "scripts/managers/game_mode/game_modes/game_mode_coop_complete_objective"
+local GAME_MODE_EXPEDITION_PATH = "scripts/managers/game_mode/game_modes/game_mode_expedition"
+local GAME_MODE_SURVIVAL_PATH = "scripts/managers/game_mode/game_modes/game_mode_survival"
+local GAME_MODE_DISPATCHER_SENTINEL = "__bb_game_mode_dispatcher_installed"
+
+local function _game_mode_dispatcher(install_bot_compensation)
+	return function(GameMode)
+		if not GameMode or rawget(GameMode, GAME_MODE_DISPATCHER_SENTINEL) == LOAD_TOKEN then
+			return
+		end
+
+		GameMode[GAME_MODE_DISPATCHER_SENTINEL] = LOAD_TOKEN
+		if install_bot_compensation then
+			BotCompensation.install_game_mode_hooks(GameMode)
+		end
+		SkillAdaptation.install_game_mode_hooks(GameMode)
+	end
+end
+
+mod:hook_require_now(GAME_MODE_COOP_PATH, _game_mode_dispatcher(true))
+mod:hook_require_now(GAME_MODE_EXPEDITION_PATH, _game_mode_dispatcher(true))
+mod:hook_require_now(GAME_MODE_SURVIVAL_PATH, _game_mode_dispatcher(false))
+
 mod:hook_require_now("scripts/extension_systems/hazard_prop/hazard_prop_extension", function(HazardPropExtension)
 	Modules.HazardAvoidance.install_hazard_prop_hooks(HazardPropExtension)
 end)

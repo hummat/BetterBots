@@ -679,7 +679,11 @@ local function make_bootstrap_harness(module_overrides)
 			}
 		end,
 	})
-	modules.BotCompensation = make_runtime_module("BotCompensation", install_calls)
+	modules.BotCompensation = make_runtime_module("BotCompensation", install_calls, {
+		install_game_mode_hooks = function(target)
+			record_install("BotCompensation", "install_game_mode_hooks", target)
+		end,
+	})
 	modules.HumanLikeness = make_runtime_module("HumanLikeness", install_calls, {
 		patch_bot_settings = function(target)
 			record_install("HumanLikeness", "patch_bot_settings", target)
@@ -698,6 +702,9 @@ local function make_bootstrap_harness(module_overrides)
 		end,
 		live_status = function()
 			return nil
+		end,
+		install_game_mode_hooks = function(target)
+			record_install("SkillAdaptation", "install_game_mode_hooks", target)
 		end,
 	})
 	modules.SkillReport = make_runtime_module("SkillReport", install_calls, {
@@ -988,6 +995,95 @@ local function make_bootstrap_harness(module_overrides)
 	}
 
 	return harness
+end
+
+local function make_engine_stub()
+	return setmetatable({}, {
+		__index = function(stub, key)
+			local child = make_engine_stub()
+			rawset(stub, key, child)
+			return child
+		end,
+	})
+end
+
+-- Boots BetterBots.lua with the real module files behind io_dofile, so every
+-- hook_require that BetterBots.lua and the modules' init/register_hooks issue at
+-- load passes through the real duplicate-path guard in BetterBots.lua. Only the
+-- engine side (require of game scripts, engine globals, DMF) is faked. A path
+-- built from a table element, loop variable, parameter or another file's
+-- constant reaches the guard as its runtime value, so the static source scan's
+-- blind spots do not apply here.
+local function boot_betterbots_with_real_modules()
+	local global_names = { "get_mod", "require", "ScriptUnit", "BLACKBOARDS", "Managers" }
+	local saved_globals = {}
+	for _, name in ipairs(global_names) do
+		saved_globals[name] = rawget(_G, name)
+	end
+	local saved_require = require
+	local registered_paths = {}
+	local settings = {}
+	local persistent_tables = {}
+	local engine_modules = {}
+
+	local fake_mod = {
+		get = function(_, setting_id)
+			return settings[setting_id]
+		end,
+		set = function(_, setting_id, value)
+			settings[setting_id] = value
+		end,
+		io_dofile = function(_, path)
+			local file = assert(
+				path:match("^BetterBots/(scripts/mods/BetterBots/[%w_]+)$"),
+				"unexpected io_dofile path: " .. tostring(path)
+			)
+			return dofile(file .. ".lua")
+		end,
+		hook_require = function(_, path, _callback)
+			registered_paths[#registered_paths + 1] = path
+		end,
+		persistent_table = function(_, id, default)
+			if persistent_tables[id] == nil then
+				persistent_tables[id] = default or {}
+			end
+			return persistent_tables[id]
+		end,
+	}
+	-- The rest of the DMF API (hooks, commands, views, keybinds, logging, ...) is a
+	-- no-op here. DMF has no `_`-prefixed members and no native hook_require_now, so
+	-- those stay nil and BetterBots.lua installs its own guard exactly as in game.
+	setmetatable(fake_mod, {
+		__index = function(_, key)
+			if type(key) ~= "string" or key:sub(1, 1) == "_" or key == "hook_require_now" then
+				return nil
+			end
+			return function() end
+		end,
+	})
+
+	rawset(_G, "get_mod", function(mod_name)
+		assert.equals("BetterBots", mod_name)
+		return fake_mod
+	end)
+	rawset(_G, "ScriptUnit", make_engine_stub())
+	rawset(_G, "BLACKBOARDS", {})
+	rawset(_G, "Managers", nil)
+	rawset(_G, "require", function(path)
+		if type(path) == "string" and path:match("^scripts/") then
+			engine_modules[path] = engine_modules[path] or make_engine_stub()
+			return engine_modules[path]
+		end
+		return saved_require(path)
+	end)
+
+	local ok, err = pcall(dofile, "scripts/mods/BetterBots/BetterBots.lua")
+
+	for _, name in ipairs(global_names) do
+		rawset(_G, name, saved_globals[name])
+	end
+
+	return ok, err, registered_paths
 end
 
 describe("startup regressions", function()
@@ -1488,6 +1584,9 @@ describe("startup regressions", function()
 			"scripts/extension_systems/weapon/actions/action_shoot_projectile",
 			"scripts/extension_systems/weapon/actions/action_zealot_channel",
 			"scripts/extension_systems/weapon/player_unit_weapon_extension",
+			"scripts/managers/game_mode/game_modes/game_mode_coop_complete_objective",
+			"scripts/managers/game_mode/game_modes/game_mode_expedition",
+			"scripts/managers/game_mode/game_modes/game_mode_survival",
 			"scripts/settings/ability/ability_templates/ability_templates",
 			"scripts/settings/bot/bot_settings",
 			"scripts/settings/equipment/weapon_templates/weapon_templates",
@@ -2161,6 +2260,37 @@ describe("startup regressions", function()
 		assert.equals(1, count_install_calls(harness2.install_calls, "HazardAvoidance", "install_bot_group_hooks"))
 	end)
 
+	it("routes each game-mode class through one dispatcher to its installers", function()
+		local coop = {}
+		local expedition = {}
+		local survival = {}
+		local harness = make_bootstrap_harness()
+		harness:load()
+		harness:invoke_hook_require("scripts/managers/game_mode/game_modes/game_mode_coop_complete_objective", coop)
+		harness:invoke_hook_require("scripts/managers/game_mode/game_modes/game_mode_expedition", expedition)
+		harness:invoke_hook_require("scripts/managers/game_mode/game_modes/game_mode_survival", survival)
+		-- A second replay on the same class (cached-module replay) must not reinstall.
+		harness:invoke_hook_require("scripts/managers/game_mode/game_modes/game_mode_coop_complete_objective", coop)
+
+		local installed = {}
+		for _, call in ipairs(harness.install_calls) do
+			if call.method == "install_game_mode_hooks" then
+				local target = call.args[1]
+				local name = target == coop and "coop" or target == expedition and "expedition" or "survival"
+				installed[#installed + 1] = call.module .. ":" .. name
+			end
+		end
+		table.sort(installed)
+
+		assert.same({
+			"BotCompensation:coop",
+			"BotCompensation:expedition",
+			"SkillAdaptation:coop",
+			"SkillAdaptation:expedition",
+			"SkillAdaptation:survival",
+		}, installed)
+	end)
+
 	it("wires the reload-safe field registries into every raw-replacement module (#116)", function()
 		-- These modules replace engine fields outright instead of using
 		-- mod:hook, so DMF never restores them. Without the shared registries
@@ -2404,9 +2534,38 @@ describe("startup regressions", function()
 		assert.same({}, offenders)
 	end)
 
-	it("rejects duplicate hook_require targets across BetterBots source files", function()
+	it("rejects duplicate or unresolvable hook_require targets across BetterBots source files", function()
 		local owners_by_target = {}
 		local duplicates = {}
+		local unresolved = {}
+		-- Names that register a path with DMF (directly or through the guard).
+		local registration_call_names = {
+			hook_require = true,
+			hook_require_now = true,
+			_hook_require_now = true,
+			_original_hook_require = true,
+		}
+		-- Functions that only forward their caller's `path` parameter: the guard
+		-- in BetterBots.lua and the leaf _hook_require_now shims. Their callers'
+		-- paths are what get checked.
+		local forwarding_functions = {
+			["mod:hook_require"] = true,
+			["mod:hook_require_now"] = true,
+			_hook_require_now = true,
+		}
+		-- Sites whose path argument the scanner cannot resolve, keyed by
+		-- `file:argument`, with every path they register. These still count
+		-- toward duplicate detection, and each path must stay a literal in that
+		-- file so the list cannot silently go stale.
+		local allowed_unresolved_sites = {
+			-- register_hooks loops over RESCUE_INTERACTION_HOOK_PATHS records.
+			["scripts/mods/BetterBots/revive_ability.lua:path"] = {
+				"scripts/extension_systems/interaction/interactions/revive_interaction",
+				"scripts/extension_systems/interaction/interactions/remove_net_interaction",
+				"scripts/extension_systems/interaction/interactions/pull_up_interaction",
+				"scripts/extension_systems/interaction/interactions/rescue_interaction",
+			},
+		}
 
 		local function record_owner(target, path)
 			local owners = owners_by_target[target]
@@ -2437,15 +2596,83 @@ describe("startup regressions", function()
 				local_string_consts[ident] = literal
 			end
 
-			for target in source:gmatch('hook_require[_%w]*%(%s*"([^"]+)"') do
-				record_owner(target, path)
+			-- `local IDENT = { "a", CONST_B }` path lists, so that
+			-- `hook_require(IDENT[i], cb)` resolves to every element. A table
+			-- with any non-path entry is not a path list and stays unresolved.
+			local local_path_lists = {}
+			for ident, body in source:gmatch("local%s+([%w_]+)%s*=%s*(%b{})") do
+				local entries = {}
+				local is_path_list = true
+				for raw_entry in body:sub(2, -2):gsub("%-%-[^\n]*", ""):gmatch("[^,]+") do
+					local entry = trim(raw_entry)
+					if entry ~= "" then
+						local resolved = entry:match('^"([^"]+)"$') or local_string_consts[entry]
+						if not resolved then
+							is_path_list = false
+							break
+						end
+						entries[#entries + 1] = resolved
+					end
+				end
+				if is_path_list and #entries > 0 then
+					local_path_lists[ident] = entries
+				end
 			end
 
-			for ident in source:gmatch("hook_require[_%w]*%(%s*([%w_]+)[,%)]") do
-				local resolved = local_string_consts[ident]
-				if resolved then
-					record_owner(resolved, path)
+			-- Every hook_require registration's path must resolve here. A path
+			-- passed as a table element, loop variable, parameter or another
+			-- file's constant used to be skipped silently, which hid the
+			-- duplicate game_mode hook_require behind the cold-boot crash.
+			local position = 1
+			while true do
+				local call_start, open_paren, name = source:find("%f[%w_]([%w_]*hook_require[%w_]*)%s*%(", position)
+				if not call_start then
+					break
 				end
+
+				local is_declaration = source
+					:sub(math.max(1, call_start - 40), call_start - 1)
+					:find("function%s+[%w_.:]*$") ~= nil
+				if registration_call_names[name] and not is_declaration then
+					local arg, next_position = read_call_argument(source, open_paren + 1)
+					-- Skip the receiver of explicit-self calls: f(_mod, path, ...).
+					if arg == "self" or arg == "_mod" then
+						arg = read_call_argument(source, next_position)
+					end
+					local literal = arg and (arg:match('^"([^"]+)"$') or local_string_consts[arg])
+					local list = arg and local_path_lists[arg:match("^([%w_]+)%[[%w_]+%]$") or ""]
+					local enclosing
+					for fn_name in source:sub(1, call_start):gmatch("function%s+([%w_.:]+)%s*%(") do
+						enclosing = fn_name
+					end
+
+					if literal then
+						record_owner(literal, path)
+					elseif list then
+						for i = 1, #list do
+							record_owner(list[i], path)
+						end
+					elseif not (arg == "path" and forwarding_functions[enclosing]) then
+						local allowed = allowed_unresolved_sites[path .. ":" .. tostring(arg)]
+						if allowed then
+							for _, allowed_target in ipairs(allowed) do
+								assert.is_truthy(
+									source:find('"' .. allowed_target .. '"', 1, true),
+									path .. " no longer declares allowlisted hook_require path " .. allowed_target
+								)
+								record_owner(allowed_target, path)
+							end
+						else
+							unresolved[#unresolved + 1] = path
+								.. ":"
+								.. line_for_position(source, call_start)
+								.. ": "
+								.. tostring(arg)
+						end
+					end
+				end
+
+				position = open_paren + 1
 			end
 		end)
 
@@ -2458,6 +2685,25 @@ describe("startup regressions", function()
 
 		table.sort(duplicates)
 		assert.same({}, duplicates)
+		table.sort(unresolved)
+		assert.same({}, unresolved)
+	end)
+
+	it("boots BetterBots.lua with the real module files through the runtime hook_require guard", function()
+		local ok, err, registered_paths = boot_betterbots_with_real_modules()
+
+		assert.is_true(ok, tostring(err))
+
+		local registered = {}
+		for i = 1, #registered_paths do
+			registered[registered_paths[i]] = (registered[registered_paths[i]] or 0) + 1
+		end
+		-- Real module register_hooks ran (not stubs), so their paths reached the guard.
+		assert.equals(1, registered["scripts/managers/bot/bot_spawning"])
+		assert.equals(1, registered["scripts/managers/stats/stats_manager"])
+		assert.equals(1, registered["scripts/managers/game_mode/game_modes/game_mode_coop_complete_objective"])
+		assert.equals(1, registered["scripts/managers/game_mode/game_modes/game_mode_expedition"])
+		assert.equals(1, registered["scripts/managers/game_mode/game_modes/game_mode_survival"])
 	end)
 
 	it("requires production hook_require call sites to use eager cached-module replay", function()

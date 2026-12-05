@@ -25,8 +25,6 @@ local _unpack = rawget(table or {}, "unpack") or unpack
 
 local BOT_SPAWNING_PATH = "scripts/managers/bot/bot_spawning"
 local MINION_ATTACK_PATH = "scripts/utilities/minion_attack"
-local GAME_MODE_COOP_PATH = "scripts/managers/game_mode/game_modes/game_mode_coop_complete_objective"
-local GAME_MODE_EXPEDITION_PATH = "scripts/managers/game_mode/game_modes/game_mode_expedition"
 local BOT_SPAWNING_SENTINEL = "__bb_bot_compensation_installed"
 local MINION_ATTACK_SENTINEL = "__bb_bot_compensation_installed"
 local GAME_MODE_SENTINEL = "__bb_bot_compensation_installed"
@@ -64,11 +62,6 @@ local MINION_ATTACK_DAMAGE_HOOKS = {
 }
 
 M.MINION_ATTACK_DAMAGE_HOOKS = MINION_ATTACK_DAMAGE_HOOKS
-
-local GAME_MODE_BUFF_HOOK_PATHS = {
-	GAME_MODE_COOP_PATH,
-	GAME_MODE_EXPEDITION_PATH,
-}
 
 local function _damage_reduction_enabled()
 	if not _bot_incoming_damage_reduction_enabled then
@@ -180,7 +173,7 @@ local function _install_minion_attack_damage_hook(MinionAttack, spec)
 	end)
 end
 
-local function _install_game_mode_buff_hook(GameMode)
+function M.install_game_mode_hooks(GameMode)
 	if not GameMode or GameMode[GAME_MODE_SENTINEL] == M then
 		return
 	end
@@ -247,10 +240,6 @@ function M.register_hooks()
 
 		MinionAttack[MINION_ATTACK_SENTINEL] = M
 	end)
-
-	for i = 1, #GAME_MODE_BUFF_HOOK_PATHS do
-		_hook_require_now(GAME_MODE_BUFF_HOOK_PATHS[i], _install_game_mode_buff_hook)
-	end
 end
 
 return M
