@@ -14,8 +14,8 @@ For FullSolo's offline progression. Work runs on `dev/121-122-player-adaptation`
 
 | # | Issue | Next step |
 |---|-------|-----------|
-| 122 | Bots adapt to the player's level, gear, talents, skill and outfit | In progress: level and talent trimming, `match_player` weapon quality, a skill score with `match`/`compensate`, level-tier outfits. All opt-in. |
-| 121 | Bots pick up plasteel and diamantine | In progress behind an opt-in toggle. Pays off only with FullSolo's mission reward; in plain SoloPlay the pickups only raise the tactical overlay tally. |
+| 122 | Bots adapt to the player's level, gear, talents, skill and outfit | Implemented, all opt-in: level and talent trimming, `match_player` weapon quality, a skill score with `match`/`compensate`, level-tier outfits. Needs an in-game run with a low-level FullSolo character, then a cold boot with BetterBots first and last (new hooks). |
+| 121 | Bots pick up plasteel and diamantine | Implemented behind an opt-in toggle. Needs an in-game run showing `material pickup collected` and the FullSolo mission reward. In plain SoloPlay the pickups only raise the tactical overlay tally. |
 
 ### v1.6.0: team positioning and support
 
