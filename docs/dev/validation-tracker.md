@@ -219,6 +219,60 @@ Conclusion:
 
 ## Recorded Runs
 
+### Run 2026-12-05-tower-autopilot-player-adaptation
+
+```text
+Run IDs: 2026-12-05-tower-autopilot-player-adaptation-1 to -5
+Date (local): 2026-12-05 (UTC+1)
+Git commit: 48d64f2 (run 1), d6f6f1b (run 2), 83daccb (run 3), 83daccb plus the
+damage-type debug line committed right after it (runs 4-5)
+Branch: dev/121-122-player-adaptation
+Log files: console-2026-12-05-09.32.10-e4818adc-463a-444c-b5f7-9d629426e556.log (1),
+console-2026-12-05-09.46.53-2219aad1-e761-4369-8997-14335771dbc7.log (2),
+console-2026-12-05-10.00.49-55053061-ed93-4ba6-a2a2-188b9df00c3e.log (3),
+console-2026-12-05-10.04.38-0c5e6f3b-fd67-497e-a58f-eb6bbe8e24f7.log (4, BetterBots first),
+console-2026-12-05-10.09.26-45ca910c-f256-4540-9970-fc0549476cf1.log (5, BetterBots last)
+Machine: tower, cold boot per run, Archivum Sycorax challenge 5, operative 6 (broker, level 1)
+Autopilot: testing preset, adapt_player_skill_mode=match (runs 1-4); run 3 mixed_horde_pressure
+then more scenarios every 60 s, run 4 mixed_horde_pressure once; dashboard at 120 s (2),
+150 s (3), 30 s (4); run 5 invulnerable, 120 s, no scenarios
+
+Cold boot: FAIL in run 1, fixed in f7accb5; PASS in runs 2-5 (installed order, first, last)
+- Run 1: BetterBots failed at mod init with `BetterBots duplicate hook_require for
+  ...game_mode_coop_complete_objective` (skill tracking and bot compensation both
+  registered it).
+- Runs 2-5: 0 `rehook active | [ERROR] | lua error | CRASH` lines, `[Log end]` present,
+  `bb-log warnings` none. `_gamemode_complete` hooked once each on coop, expedition and
+  survival.
+
+Level adaptation (#122): PASS
+- All three bots logged `adapted <class> to player level 1: talents kept 1/30 (points 1),
+  weapon power 100/100, traits/perks kept 12/20, outfit tier starter`.
+
+Skill tracking and history (#122): PASS
+- `skill tracking start` on mission entry, `match` reaction x1.48 at score 0.03.
+- Records written on the autopilot quit (result `unknown`, runs 2 and 4) and on the lost
+  mission (result `lost`, run 3: player died at 79 s). History grew 1 -> 2 -> 3 records;
+  the report was rewritten each time.
+- Team kills counted (16 in run 3, 18 in run 4). The player never fires, so shots,
+  swings, dodges, blocks and special clear time stayed 0 and their rates `-`.
+- Damage split: all player health damage landed in `other`. The run 4 log shows why:
+  `first nil hit (renegade_grenadier, 19)`, grenadier fire has no attack type. Melee hits
+  were absorbed by toughness (1 toughness break). Melee and ranged health damage still
+  need a played run.
+
+Skill dashboard: PASS (run 4 screenshots)
+- In-mission view at 30 s: live curve, six mission tiles, six combat tiles with `-`
+  for empty rates. Run 2's screenshots fired at quit because the console log is
+  buffered; fixed in 83daccb (marker file).
+
+Not exercised: material pickup (#121), the player's own aim, melee, dodge and special
+clear metrics, the HTML report opened in the browser.
+
+Conclusion: PARTIAL. Startup, adaptation, tracking, history and the dashboard work in
+game; the player-driven combat metrics need a played mission.
+```
+
 ### Run 2026-12-04-v1.4.0-tower-cold-boot-pair
 
 ```text
