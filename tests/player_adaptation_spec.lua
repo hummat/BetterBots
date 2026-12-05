@@ -1,7 +1,7 @@
 -- player_adaptation_spec.lua — player snapshot, weapon power mapping and talent pruning (#122)
 
 local PlayerAdaptation = dofile("scripts/mods/BetterBots/player_adaptation.lua")
-local ProfileTalentCheck = dofile("scripts/profile_talent_check.lua")
+local ProfileTemplateCheck = dofile("scripts/profile_template_check.lua")
 
 -- Item instance shapes: base_stats / baseItemLevel / item_type (utilities/items.lua:661-700),
 -- traits and perks as { id, rarity, value } (items.lua:1682-1724).
@@ -277,7 +277,7 @@ describe("player_adaptation", function()
 		it("leaves a valid build for every budget", function()
 			for budget = 0, 8 do
 				local kept, info = PlayerAdaptation.prune_talents(LAYOUT, BUILD, budget)
-				local errors = ProfileTalentCheck.check_template("budget_" .. budget, kept, LAYOUT)
+				local errors = ProfileTemplateCheck.check_template("budget_" .. budget, kept, LAYOUT)
 				assert.same({}, errors, "budget " .. budget)
 				assert.is_true(cost_of(kept) <= budget, "budget " .. budget)
 				assert.equals(cost_of(kept), info.cost)

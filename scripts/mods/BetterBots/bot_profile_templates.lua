@@ -80,11 +80,14 @@ end
 -- Games Lantern builds cited in each entry. Trait and perk paths are item ids from the
 -- game's item catalog, which can differ from the trait template name (High Voltage
 -- is `damage_bonus_vs_electrocuded`); MasterItems drops unknown ids, and
--- bot_profiles warns about each one.
+-- bot_profiles warns about each one. `make profile-item-check` checks every item id
+-- here against the catalog the game caches.
 -- All talent keys verified against the decompiled tree layouts at 1.13.4; the
 -- engine applies any defined talent by name, on the tree or not
 -- (character_sheet.lua:322-330), so `make patch-check` checks keys, budget and
--- reachability against the layouts (scripts/profile_talent_check.lua).
+-- reachability against the layouts, the resulting combat ability and blitz against
+-- BetterBots' heuristics, and the weapons against the weapon template registry
+-- (scripts/profile_template_check.lua).
 -- Mapping: see docs/knowledge/talent-system.md for entity ID → engine key rules.
 M.DEFAULT_PROFILE_TEMPLATES = {
 	veteran = {

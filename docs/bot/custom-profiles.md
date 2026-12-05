@@ -70,12 +70,16 @@ you pick a profile again.
 4. Copy exact paths and keys from `docs/bot/profile-authoring-reference.md`.
 5. If you are editing from a source checkout, run the local checks before launching. `make patch-check` fails when a
    talent is not in the class's current talent tree, is not connected to the start node, shares an exclusive group with
-   another pick, or pushes the build past the tree's talent points:
+   another pick, or pushes the build past the tree's talent points. It also fails when the build's combat ability or
+   blitz has no BetterBots rules, or when a loadout weapon is no longer one of the game's weapon templates. With the
+   game installed, `make profile-item-check` checks every weapon, blessing, perk, curio and cosmetic path against the
+   item catalog the game caches:
 
 ```bash
 make test
 make patch-check
 make doc-check
+make profile-item-check
 ```
 
 Manual edits are local source edits. Updating the mod from Nexus or replacing the checkout can overwrite them.

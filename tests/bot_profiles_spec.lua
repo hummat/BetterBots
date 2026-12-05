@@ -194,7 +194,7 @@ end
 -- Keys of TalentSettings.broker_stimm, transcribed from the _generate_stimm_talent calls in
 -- ../Darktide-Source-Code scripts/settings/talent/talent_settings_broker.lua:499-769 (1.13.4).
 -- broker_archetype.lua:72-90 grants the Cartel Special syringe only when the profile selects
--- one of these; scripts/profile_talent_check.lua checks template picks against the live tree.
+-- one of these; scripts/profile_template_check.lua checks template picks against the live tree.
 local BROKER_STIMM_TALENTS = {
 	broker_stimm_celerity_1 = true,
 	broker_stimm_celerity_2 = true,

@@ -2,7 +2,7 @@ LUA_FILES := $(shell find scripts tests -name '*.lua')
 BUSTED_BIN := $(shell command -v busted 2>/dev/null || command -v lua-busted 2>/dev/null || echo "")
 ARCH_BUSTED_BIN := $(shell ls /usr/lib/luarocks/rocks-*/busted/*/bin/busted 2>/dev/null | head -n 1)
 
-.PHONY: deps lint format format-check lsp-check check check-ci test doc-check patch-check patch-check-refresh patch-audit profile-authoring-reference release package tool-info
+.PHONY: deps lint format format-check lsp-check check check-ci test doc-check patch-check patch-check-refresh patch-audit profile-authoring-reference profile-item-check release package tool-info
 
 deps:
 	git config core.hooksPath scripts/hooks
@@ -38,6 +38,12 @@ profile-authoring-reference:
 	@set -eu; catalog=$$(mktemp); trap 'rm -f "$$catalog"' EXIT HUP INT TERM; \
 		python3 ../darktide-devkit/tools/item_catalog.py export --out "$$catalog"; \
 		python3 scripts/profile-authoring-reference.py generate --item-catalog "$$catalog"
+
+# Checks every item id in the bot templates and outfit tiers against the same cached catalog.
+profile-item-check:
+	@set -eu; catalog=$$(mktemp); trap 'rm -f "$$catalog"' EXIT HUP INT TERM; \
+		python3 ../darktide-devkit/tools/item_catalog.py export --out "$$catalog"; \
+		lua scripts/profile_template_check.lua "$(CURDIR)" ../Darktide-Source-Code "$$catalog"
 
 check: format lint lsp-check test patch-check doc-check
 

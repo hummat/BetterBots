@@ -169,7 +169,7 @@ end
 
 -- Breadth-first layers from the start node through `members` (widget -> true): a member
 -- joins once one parent is reached (every parent when requirements.all_parents_chosen),
--- the rule scripts/profile_talent_check.lua enforces. Returns widget -> depth.
+-- the rule scripts/profile_template_check.lua enforces. Returns widget -> depth.
 local function _reach(by_widget, start_widget, members)
 	local depth = { [start_widget] = 0 }
 	local round = 0
