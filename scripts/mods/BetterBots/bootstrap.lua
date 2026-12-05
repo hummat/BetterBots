@@ -120,6 +120,7 @@ function M.load_and_init(ctx)
 	modules.BotProfiles = load_module(mod, "bot_profiles")
 	modules.BotCompensation = load_module(mod, "bot_compensation")
 	modules.HumanLikeness = load_module(mod, "human_likeness")
+	modules.SkillAdaptation = load_module(mod, "skill_adaptation")
 	modules.TargetTypeHysteresis = load_module(mod, "target_type_hysteresis")
 	modules.WeakspotAim = load_module(mod, "weakspot_aim")
 	modules.ChargeNavValidation = load_module(mod, "charge_nav_validation")
@@ -189,6 +190,7 @@ function M.load_and_init(ctx)
 	local BotProfiles = modules.BotProfiles
 	local BotCompensation = modules.BotCompensation
 	local HumanLikeness = modules.HumanLikeness
+	local SkillAdaptation = modules.SkillAdaptation
 	local TargetTypeHysteresis = modules.TargetTypeHysteresis
 	local WeakspotAim = modules.WeakspotAim
 	local ChargeNavValidation = modules.ChargeNavValidation
@@ -227,6 +229,16 @@ function M.load_and_init(ctx)
 		bot_incoming_damage_reduction_enabled = Settings.bot_incoming_damage_reduction_enabled,
 	})
 
+	SkillAdaptation.init({
+		mod = mod,
+		debug_log = ctx.debug_log,
+		debug_enabled = ctx.debug_enabled,
+		fixed_time = ctx.fixed_time,
+		skill_mode = function()
+			return Settings.adapt_player_skill_mode()
+		end,
+	})
+
 	HumanLikeness.init({
 		mod = mod,
 		debug_log = ctx.debug_log,
@@ -234,6 +246,7 @@ function M.load_and_init(ctx)
 		pristine_engine_value = ctx.pristine_engine_value,
 		get_timing_config = Settings.resolve_human_timing_config,
 		get_pressure_leash_config = Settings.resolve_pressure_leash_config,
+		skill_reaction_factor = SkillAdaptation.reaction_factor,
 	})
 
 	TargetTypeHysteresis.init({

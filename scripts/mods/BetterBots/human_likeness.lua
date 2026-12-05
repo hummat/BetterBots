@@ -33,6 +33,14 @@ local _debug_log
 local _debug_enabled
 local _get_timing_config
 local _get_pressure_leash_config
+local _skill_reaction_factor
+
+-- Sane bounds for the skill adaptation multiplier (#122) and for the scaled
+-- reaction times, which the engine feeds to math.random(min, max) as whole
+-- seconds (bot_target_selection.lua:217-229).
+local SKILL_FACTOR_MIN = 0.5
+local SKILL_FACTOR_MAX = 2
+local REACTION_TIME_MAX_S = 20
 
 local DEFAULT_TIMING_CONFIG = {
 	enabled = true,
@@ -60,6 +68,33 @@ local function _lerp(a, b, t)
 	return a + (b - a) * t
 end
 
+local function _skill_factor()
+	local factor = _skill_reaction_factor and _skill_reaction_factor()
+	if type(factor) ~= "number" or factor == 1 then
+		return 1
+	end
+	if factor < SKILL_FACTOR_MIN then
+		return SKILL_FACTOR_MIN
+	end
+	if factor > SKILL_FACTOR_MAX then
+		return SKILL_FACTOR_MAX
+	end
+
+	return factor
+end
+
+local function _scaled_reaction_time(seconds, factor)
+	local scaled = math.floor(seconds * factor + 0.5)
+	if scaled < 0 then
+		return 0
+	end
+	if scaled > REACTION_TIME_MAX_S then
+		return REACTION_TIME_MAX_S
+	end
+
+	return scaled
+end
+
 function M.init(deps)
 	_mod = deps.mod
 	_pristine_engine_value = deps.pristine_engine_value
@@ -67,6 +102,7 @@ function M.init(deps)
 	_debug_enabled = deps.debug_enabled
 	_get_timing_config = deps.get_timing_config
 	_get_pressure_leash_config = deps.get_pressure_leash_config
+	_skill_reaction_factor = deps.skill_reaction_factor
 	_warned_missing_reaction_times_shape = false
 end
 
@@ -142,17 +178,31 @@ function M.patch_bot_settings(bot_settings)
 		return
 	end
 
-	normal.min = config.reaction_min
-	normal.max = config.reaction_max
+	-- Skill adaptation scales the selected profile; factor 1 (mode off) keeps the
+	-- profile values untouched.
+	local factor = _skill_factor()
+	local reaction_min = config.reaction_min
+	local reaction_max = config.reaction_max
+	if factor ~= 1 then
+		reaction_min = _scaled_reaction_time(reaction_min, factor)
+		reaction_max = _scaled_reaction_time(reaction_max, factor)
+		if reaction_max < reaction_min then
+			reaction_max = reaction_min
+		end
+	end
+
+	normal.min = reaction_min
+	normal.max = reaction_max
 
 	if _debug_enabled and _debug_enabled() then
 		_debug_log(
 			"human_likeness_patch",
 			0,
 			"patched opportunity reaction times (min="
-				.. tostring(config.reaction_min)
+				.. tostring(reaction_min)
 				.. ", max="
-				.. tostring(config.reaction_max)
+				.. tostring(reaction_max)
+				.. (factor ~= 1 and (", skill x" .. string.format("%.2f", factor)) or "")
 				.. ")",
 			0
 		)
@@ -217,7 +267,13 @@ function M.random_ability_jitter_delay(rule)
 		max_s = config.opportunistic_jitter_max_s
 	end
 
-	return _lerp(min_s, max_s, math.random())
+	local delay = _lerp(min_s, max_s, math.random())
+	local factor = _skill_factor()
+	if factor == 1 then
+		return delay
+	end
+
+	return delay * factor
 end
 
 function M.scale_engage_leash(effective_leash, challenge_rating_sum)

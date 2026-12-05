@@ -322,4 +322,135 @@ describe("human_likeness", function()
 		assert.is_true(HumanLikeness.scale_engage_leash(20, 20) < 20)
 		assert.equals(13, HumanLikeness.scale_engage_leash(20, 30))
 	end)
+
+	describe("skill adaptation factor (#122)", function()
+		local MEDIUM = {
+			enabled = true,
+			reaction_min = 2,
+			reaction_max = 4,
+			defensive_jitter_min_s = 0.10,
+			defensive_jitter_max_s = 0.25,
+			opportunistic_jitter_min_s = 0.25,
+			opportunistic_jitter_max_s = 0.70,
+		}
+		local factor
+		local SEED = 7
+
+		-- Base delay the timing profile alone gives for the seeded draw.
+		local function seeded_base_delay(min_s, max_s)
+			math.randomseed(SEED)
+			return min_s + (max_s - min_s) * math.random()
+		end
+
+		local function seeded_delay(rule)
+			math.randomseed(SEED)
+			return HumanLikeness.random_ability_jitter_delay(rule)
+		end
+
+		local function make_bot_settings()
+			return {
+				opportunity_target_reaction_times = {
+					normal = { min = 10, max = 20 },
+				},
+			}
+		end
+
+		local function init_with_factor()
+			HumanLikeness.init({
+				get_timing_config = function()
+					return MEDIUM
+				end,
+				get_pressure_leash_config = function()
+					return { enabled = false }
+				end,
+				skill_reaction_factor = function()
+					return factor
+				end,
+			})
+		end
+
+		before_each(function()
+			factor = 1
+		end)
+
+		it("factor 1 leaves the timing profile values and jitter untouched", function()
+			init_with_factor()
+			local BotSettings = make_bot_settings()
+			HumanLikeness.patch_bot_settings(BotSettings)
+
+			assert.equals(2, BotSettings.opportunity_target_reaction_times.normal.min)
+			assert.equals(4, BotSettings.opportunity_target_reaction_times.normal.max)
+			assert.is_near(seeded_base_delay(0.25, 0.70), seeded_delay("ogryn_charge_priority_target"), 1e-9)
+			assert.is_near(seeded_base_delay(0.10, 0.25), seeded_delay("drone_overwhelmed"), 1e-9)
+		end)
+
+		it("scales reaction times to whole seconds and jitter by the factor", function()
+			factor = 1.5
+			init_with_factor()
+			local BotSettings = make_bot_settings()
+			HumanLikeness.patch_bot_settings(BotSettings)
+
+			assert.equals(3, BotSettings.opportunity_target_reaction_times.normal.min)
+			assert.equals(6, BotSettings.opportunity_target_reaction_times.normal.max)
+			assert.is_near(seeded_base_delay(0.25, 0.70) * 1.5, seeded_delay("ogryn_charge_priority_target"), 1e-9)
+
+			factor = 0.75
+			HumanLikeness.patch_bot_settings(BotSettings)
+
+			assert.equals(2, BotSettings.opportunity_target_reaction_times.normal.min)
+			assert.equals(3, BotSettings.opportunity_target_reaction_times.normal.max)
+			assert.is_near(seeded_base_delay(0.25, 0.70) * 0.75, seeded_delay("ogryn_charge_priority_target"), 1e-9)
+		end)
+
+		it("clamps an out-of-range factor", function()
+			factor = 10
+			init_with_factor()
+			local BotSettings = make_bot_settings()
+			HumanLikeness.patch_bot_settings(BotSettings)
+
+			assert.equals(4, BotSettings.opportunity_target_reaction_times.normal.min)
+			assert.equals(8, BotSettings.opportunity_target_reaction_times.normal.max)
+			assert.is_near(seeded_base_delay(0.25, 0.70) * 2, seeded_delay("ogryn_charge_priority_target"), 1e-9)
+		end)
+
+		it("restores the profile values when the factor returns to 1", function()
+			factor = 1.5
+			init_with_factor()
+			local BotSettings = make_bot_settings()
+			HumanLikeness.patch_bot_settings(BotSettings)
+
+			factor = 1
+			HumanLikeness.patch_bot_settings(BotSettings)
+
+			assert.equals(2, BotSettings.opportunity_target_reaction_times.normal.min)
+			assert.equals(4, BotSettings.opportunity_target_reaction_times.normal.max)
+		end)
+
+		it("restores vanilla reaction times when the timing profile is off, whatever the factor", function()
+			factor = 1.5
+			local enabled = true
+			HumanLikeness.init({
+				get_timing_config = function()
+					if enabled then
+						return MEDIUM
+					end
+					return { enabled = false }
+				end,
+				get_pressure_leash_config = function()
+					return { enabled = false }
+				end,
+				skill_reaction_factor = function()
+					return factor
+				end,
+			})
+			local BotSettings = make_bot_settings()
+			HumanLikeness.patch_bot_settings(BotSettings)
+
+			enabled = false
+			HumanLikeness.patch_bot_settings(BotSettings)
+
+			assert.equals(10, BotSettings.opportunity_target_reaction_times.normal.min)
+			assert.equals(20, BotSettings.opportunity_target_reaction_times.normal.max)
+		end)
+	end)
 end)

@@ -680,6 +680,16 @@ local function make_bootstrap_harness(module_overrides)
 			record_install("HumanLikeness", "patch_bot_settings", target)
 		end,
 	})
+	modules.SkillAdaptation = make_runtime_module("SkillAdaptation", install_calls, {
+		reaction_factor = function()
+			return 1
+		end,
+		update = function()
+			return false
+		end,
+		start_mission = function() end,
+		end_mission = function() end,
+	})
 	modules.TargetTypeHysteresis = make_runtime_module("TargetTypeHysteresis", install_calls, {
 		post_update_target_enemy = function() end,
 	})
@@ -795,6 +805,7 @@ local function make_bootstrap_harness(module_overrides)
 		["BetterBots/scripts/mods/BetterBots/bot_profiles"] = modules.BotProfiles,
 		["BetterBots/scripts/mods/BetterBots/bot_compensation"] = modules.BotCompensation,
 		["BetterBots/scripts/mods/BetterBots/human_likeness"] = modules.HumanLikeness,
+		["BetterBots/scripts/mods/BetterBots/skill_adaptation"] = modules.SkillAdaptation,
 		["BetterBots/scripts/mods/BetterBots/target_type_hysteresis"] = modules.TargetTypeHysteresis,
 		["BetterBots/scripts/mods/BetterBots/weakspot_aim"] = modules.WeakspotAim,
 		["BetterBots/scripts/mods/BetterBots/charge_nav_validation"] = modules.ChargeNavValidation,

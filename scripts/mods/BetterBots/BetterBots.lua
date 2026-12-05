@@ -44,6 +44,7 @@ local TIMING_SETTING_IDS = {
 	human_timing_defensive_jitter_max_ms = true,
 	human_timing_opportunistic_jitter_min_ms = true,
 	human_timing_opportunistic_jitter_max_ms = true,
+	adapt_player_skill_mode = true,
 }
 
 -- ADS fix (#35): T5/T6 bot profiles lack bot_gestalts, causing fallback to
@@ -397,7 +398,7 @@ local AmmoPolicy, ComWheelResponse, MulePickup = Modules.AmmoPolicy, Modules.Com
 local PocketablePickup, SmartTagOrders, BotProfiles =
 	Modules.PocketablePickup, Modules.SmartTagOrders, Modules.BotProfiles
 local BotCompensation, HumanLikeness = Modules.BotCompensation, Modules.HumanLikeness
-local TargetTypeHysteresis = Modules.TargetTypeHysteresis
+local TargetTypeHysteresis, SkillAdaptation = Modules.TargetTypeHysteresis, Modules.SkillAdaptation
 local WeakspotAim = Modules.WeakspotAim
 local EngagementLeash, ReviveAbility = Modules.EngagementLeash, Modules.ReviveAbility
 
@@ -416,6 +417,7 @@ end)
 
 do
 	BotCompensation.register_hooks()
+	SkillAdaptation.register_hooks()
 end
 
 ReviveAbility.wire({
@@ -1051,6 +1053,9 @@ end)
 
 function mod.update()
 	Autopilot.update()
+	if SkillAdaptation.update() then
+		HumanLikeness.patch_bot_settings(_bot_settings)
+	end
 end
 
 function mod.on_game_state_changed(status, state)
@@ -1062,6 +1067,7 @@ function mod.on_game_state_changed(status, state)
 		TeamCooldown.reset()
 		-- The auto timing profile follows mission difficulty, which only exists once
 		-- the mission's managers are up, so the load-time patch can be stale.
+		SkillAdaptation.start_mission()
 		HumanLikeness.patch_bot_settings(_bot_settings)
 		for key in pairs(_fallback_queue_dumped_by_key) do
 			_fallback_queue_dumped_by_key[key] = nil
@@ -1093,6 +1099,7 @@ function mod.on_game_state_changed(status, state)
 	if status == "exit" and state == "GameplayStateRun" then
 		_auto_dump_perf_report()
 		EventLog.end_session()
+		SkillAdaptation.end_mission()
 	end
 end
 
