@@ -576,30 +576,29 @@ check_anchor_multiline \
 	"scripts/settings/equipment/weapon_templates/combat_abilities/zealot_relic.lua" \
 	'action_zealot_channel = \{[\s\S]*?conditional_state_to_action_input = \{\s+action_end = \{\s+input_name = "wield_previous",[\s\S]*?weapon_template\.conditional_state_to_action_input = \{\s+\{\s+conditional_state = "combat_ability_charges_left",\s+input_name = "channel",' \
 	"relic channel engine-owned exit and re-channel on wield"
-# bot_profiles converts template talents to { tier, target_slot, node_name } and
-# tests/bot_profiles_spec.lua transcribes this engine code (Darktide 1.13 talent shape).
+# bot_profiles builds selected talents and applies the same base talent merge as ProfileUtils.
 check_anchor_multiline \
 	"scripts/utilities/player_talents/player_talents.lua" \
-	'PlayerTalents\.add_archetype_base_talents = function \(archetype, talents\)\s+table\.clear\(_has_target_slot_scratch\)\s+for talent_name, talent_data in pairs\(talents\) do\s+local target_slot = talent_data\.target_slot[\s\S]*?talent_data\.tier = talent_data\.tier \+ base_talent_data\.tier\s+talent_data\.target_slot = base_talent_data\.target_slot' \
+	'PlayerTalents\.add_archetype_base_talents = function \(profile, talents\)\s+table\.clear\(_has_target_slot_scratch\)\s+for talent_name, talent_data in pairs\(talents\) do\s+local target_slot = talent_data\.target_slot[\s\S]*?local base_talents = PlayerTalents\.base_talents\(profile, talents\)[\s\S]*?talent_data\.tier = talent_data\.tier \+ base_talent_data\.tier\s+talent_data\.target_slot = base_talent_data\.target_slot' \
 	"base talents merge into table-shaped profile talents"
 check_anchor \
-	"scripts/utilities/local_profile_backend_parser.lua" \
-	"PlayerTalents.add_archetype_base_talents(archetype, talents)" \
-	"local profile parser applies archetype base talents"
+	"scripts/utilities/profile_utils.lua" \
+	"PlayerTalents.add_archetype_base_talents(profile, talents)" \
+	"backend profiles apply archetype base talents outside the local parser"
 check_anchor_multiline \
 	"scripts/ui/views/talent_builder_view/utilities/talent_layout_parser.lua" \
-	'TalentLayoutParser\.selected_talents_from_selected_nodes = function[\s\S]*?local node_slot = node\.target_slot[\s\S]*?talent_data\.node_name = node\.widget_name' \
-	"real characters take target_slot and node_name from layout nodes"
+	'TalentLayoutParser\.selected_talents_from_selected_nodes = function[\s\S]*?local tier = selection_data and selection_data\.tier or 0[\s\S]*?local node_slot = node\.target_slot[\s\S]*?talent_data\.node_name = node\.widget_name' \
+	"real characters read tier from the node selection and take slot and name from the layout"
 # bot_profiles sets selected_nodes and the tree point budgets before parse_profile, which
 # keeps preset values; the Cartel Special recharge lerps on them, and
 # tests/bot_profiles_spec.lua transcribes the lerp.
 check_anchor_multiline \
 	"scripts/utilities/local_profile_backend_parser.lua" \
-	'if not profile\.selected_nodes then\s+profile\.selected_nodes = \{\}\s+end\s+profile\.talent_points = profile\.talent_points or 0\s+profile\.expertise_points = profile\.expertise_points or 0' \
-	"local profile parser keeps preset selected_nodes and point budgets"
+	'if not profile\.selected_nodes then\s+profile\.selected_nodes = \{\}\s+end\s+profile\.talent_points = profile\.talent_points or 0\s+profile\.expertise_points = profile\.expertise_points or 0[\s\S]*?if not profile\.runtime_talents then\s+profile\.runtime_talents = \{\}' \
+	"local profile parser keeps preset selected_nodes and point budgets and initializes runtime talents"
 check_anchor_multiline \
 	"scripts/ui/views/talent_builder_view/utilities/talent_layout_parser.lua" \
-	'TalentLayoutParser\.profile_specialization_node_points_spent = function \(profile, optional_node_tiers\)[\s\S]*?local node_tiers = optional_node_tiers or profile\.selected_nodes[\s\S]*?total_points = total_points \+ selection_data \* node\.cost[\s\S]*?max_points = profile\.expertise_points' \
+	'TalentLayoutParser\.profile_specialization_node_points_spent = function \(profile, optional_node_tiers\)[\s\S]*?local node_tiers = optional_node_tiers or profile\.selected_nodes[\s\S]*?total_points = total_points \+ selection_data\.tier \* node\.cost[\s\S]*?max_points = profile\.expertise_points' \
 	"specialization points come from selected_nodes and expertise_points"
 check_anchor_multiline \
 	"scripts/settings/ability/player_abilities/abilities/broker_abilities.lua" \
@@ -795,10 +794,10 @@ check_anchor \
 	"scripts/utilities/companion/companion_servo_skull_ability.lua" \
 	"ability_extension:consume_ability_usage_cost(ability_type, ability_charges, usage_cost_multiplier, telemetry_ability_name)" \
 	"skull order spends its charge through consume_ability_usage_cost (charge_tracker confirms)"
-check_anchor \
+check_anchor_multiline \
 	"scripts/settings/ability/special_rules_settings.lua" \
-	'"cryptic_servo_skull_flamethrower", "cryptic_servo_skull_inject_ally"' \
-	"skull variant special rules are table.enum names (literal rule strings)"
+	'"cryptic_servo_skull_flamethrower",\s+"cryptic_servo_skull_inject_ally",' \
+	"skull variant names are members of the special rule enum"
 check_anchor \
 	"scripts/extension_systems/input/bot_unit_input.lua" \
 	"wanted_rotation = self._aim_rotation:unbox()" \
@@ -838,7 +837,7 @@ check_anchor \
 	"skull order aim decal starts through the effect template handler on the server"
 check_anchor \
 	"scripts/extension_systems/fx/utilities/effect_templates_handler.lua" \
-	"template.start(template_data, template_context, owner_unit_or_nil)" \
+	"template.start(template_data, template_context, owner_unit_or_nil, shared_running_template_effect_data_by_template_name[template_effect_name])" \
 	"effect templates start through template.start (hook_safe wrap point)"
 check_anchor \
 	"scripts/extension_systems/companion_spawner/companion_spawner_extension.lua" \
@@ -919,8 +918,18 @@ check_anchor_multiline \
 	"Ogryn Bull Rush (ogryn_charge) cooldown = 25s"
 check_anchor_multiline \
 	"scripts/settings/ability/player_abilities/abilities/ogryn_abilities.lua" \
-	'ogryn_taunt_shout = \{\s+ability_group = "ogryn_taunt_shout",\s+ability_template = "ogryn_taunt_shout",\s+cooldown = 50,' \
+	'ogryn_taunt_shout = \{\s+ability_group = "ogryn_taunt_shout",\s+ability_template = "ogryn_taunt_shout",[\s\S]*?max_charges = 1,\s+resource_cost_per_charge = 50,\s+resource_regen_per_second = 1,\s+usage_cost_type = "charges",' \
 	"Ogryn Loyal Protector (ogryn_taunt_shout) cooldown = 50s"
+
+# Ping and pickup orders compare the last ID before a call with IDs appended by the server.
+check_anchor_multiline \
+	"scripts/extension_systems/smart_tag/smart_tag_system.lua" \
+	'SmartTagSystem\._generate_tag_id = function \(self\)\s+local id = self\._tag_id \+ 1\s+self\._tag_id = id\s+return id' \
+	"smart tag IDs increase"
+check_anchor_multiline \
+	"scripts/extension_systems/smart_tag/smart_tag_extension.lua" \
+	'SmartTagExtension\.register_tag = function \(self, tag_id\)[\s\S]*?tag_ids\[#tag_ids \+ 1\] = tag_id\s+end\s+SmartTagExtension\.unregister_tag = function \(self, tag_id\)[\s\S]*?table\.remove\(tag_ids, remove_index\)\s+end\s+SmartTagExtension\.tag_ids = function \(self\)\s+return self\._tag_ids' \
+	"smart tag IDs are appended and removed in place"
 
 check_minion_attack_damage_hooks
 

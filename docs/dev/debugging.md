@@ -470,6 +470,14 @@ are table fields (`state.ext:call()`) and `_betterbots_*` / `__bb*` markers are 
 checked. A new system whose directory differs from its name goes in `SYSTEM_DIRS`; a
 new audited builder goes in `BUILDER_CLASSES`.
 
+**Target scoring crashes on the first enemy after a patch:** Darktide 1.14 replaced
+`SmartTagSystem:unit_tag()` with `unit_tag_ids()` and `tag_by_id()`. The old audit
+missed the crash because the target-scoring hook gets its system from the extension
+manager, not `ScriptUnit`. The API audit now checks manager-system receivers too.
+To distinguish this crash from a ping warning, look for `target_selection.lua`
+and `unit_tag` in the crashing session's Lua stack. Disabling enemy pinging does
+not bypass target scoring.
+
 **Ability or blitz never fires, no error, log says "queued":** 1.13.0 removed the per-template
 `combat_ability` / `grenade_ability` action inputs that BetterBots queued to switch into the
 item slot. The engine drops an unknown queued input with only a `Could not find matching

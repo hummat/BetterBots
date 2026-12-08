@@ -213,17 +213,10 @@ local LAYOUT_POINT_FIELDS = {
 -- Specialization (Stimm Lab) points each resolved template spends, keyed by template name.
 local _specialization_points = {}
 
--- Darktide 1.13 stores profile talents as { tier, target_slot, node_name }
--- (PlayerTalents.add_archetype_base_talents indexes talent_data.target_slot). Templates
--- list `name = tier`; slot and node come from the archetype's talent tree, the same way
--- TalentLayoutParser.selected_talents_from_selected_nodes builds them for real characters.
--- target_slot matters: it keeps the archetype's base ability out of a slot the template fills.
---
--- Real profiles also carry selected_nodes (widget_name -> tier for both trees,
--- profile_utils.lua:36-58) and the trees' point budgets. LocalProfileBackendParser leaves
--- them at {} and 0 (local_profile_backend_parser.lua:24-29), and the Cartel Special recharge
--- lerps on exactly these (broker_abilities.lua:177-194 via talent_layout_parser.lua:761-783),
--- so a bot without them always recharged in the full 75 s.
+-- The layout supplies target_slot and node_name for the profile's talents.
+-- A talent that claims a slot prevents the base talent for that slot from being added.
+-- The Cartel Special also reads the Stimm Lab's selected nodes and point budget
+-- to calculate its recharge time.
 local function _talents_from_template(class_name, archetype, template_talents)
 	local node_by_talent = {}
 	local field_by_talent = {}
@@ -275,7 +268,7 @@ local function _talents_from_template(class_name, archetype, template_talents)
 			node_name = node and node.widget_name,
 		}
 		if node then
-			selected_nodes[node.widget_name] = tier
+			selected_nodes[node.widget_name] = { tier = tier, choice = 0 }
 			if field_by_talent[talent_name] == "expertise_points" then
 				-- Same sum as TalentLayoutParser.profile_specialization_node_points_spent.
 				specialization_spent = specialization_spent + tier * (node.cost or 0)
@@ -360,8 +353,20 @@ local function _resolve_profile_template(class_name)
 	local ok_mi, MasterItems = pcall(require, "scripts/backend/master_items")
 	local ok_lp, LocalProfileBackendParser = pcall(require, "scripts/utilities/local_profile_backend_parser")
 	local ok_ar, Archetypes = pcall(require, "scripts/settings/archetype/archetypes")
+	local ok_pt, PlayerTalents = pcall(require, "scripts/utilities/player_talents/player_talents")
 
-	if not (ok_mi and MasterItems and ok_lp and LocalProfileBackendParser and ok_ar and Archetypes) then
+	if
+		not (
+			ok_mi
+			and MasterItems
+			and ok_lp
+			and LocalProfileBackendParser
+			and ok_ar
+			and Archetypes
+			and ok_pt
+			and PlayerTalents
+		)
+	then
 		if _mod and _mod.warning then
 			_mod:warning("BetterBots: profile resolution unavailable (missing engine module)")
 		end
@@ -721,18 +726,15 @@ local function _resolve_profile_template(class_name)
 
 	local talents, selected_nodes, points = _talents_from_template(class_name, archetype_table, template_talents)
 	profile.talents = talents
-	-- parse_profile keeps these when already set (local_profile_backend_parser.lua:24-29).
 	profile.selected_nodes = selected_nodes
 	profile.talent_points = talent_budget or points.talent_points or 0
 	profile.expertise_points = points.expertise_points or 0
 
-	-- Run parse_profile to inject base talents and build loadout metadata.
-	-- Note: parse_profile reads profile.archetype as a string for the archetype name,
-	-- but we've already resolved it to a table. Save and restore.
-	local saved_archetype = profile.archetype
-	profile.archetype = template.archetype -- string for parse_profile
-	local parse_ok, parse_err = pcall(LocalProfileBackendParser.parse_profile, profile, "betterbots_" .. class_name)
-	profile.archetype = saved_archetype -- restore table for spawning pipeline
+	-- Since 1.14 the local parser only fills profile metadata; the caller adds base talents.
+	local parse_ok, parse_err = pcall(function()
+		PlayerTalents.add_archetype_base_talents(profile, talents)
+		LocalProfileBackendParser.parse_profile(profile, "betterbots_" .. class_name)
+	end)
 	if not parse_ok then
 		if _mod and _mod.warning then
 			_mod:warning("BetterBots: profile parse failed for " .. class_name .. ": " .. tostring(parse_err))
@@ -848,6 +850,7 @@ local function resolve_profile(profile)
 	profile.selected_voice = resolved.selected_voice
 	-- Deep-copy: same-class bots must not share mutable talent entries
 	profile.talents = _deep_copy_profile(resolved.talents or {})
+	profile.runtime_talents = {}
 	profile.selected_nodes = _deep_copy_profile(resolved.selected_nodes or {})
 	profile.talent_points = resolved.talent_points
 	profile.expertise_points = resolved.expertise_points

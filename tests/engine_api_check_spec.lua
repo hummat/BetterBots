@@ -40,6 +40,19 @@ local function engine_tree()
 			"PlayerUnitAbilityExtension.remaining_ability_charges = function (self, ability_type)",
 			"end",
 		}, "\n"),
+		["scripts/extension_systems/extension_system_configuration.lua"] = [[
+local systems = {
+	{
+		"ability_system",
+		"AbilitySystem",
+		{ "PlayerUnitAbilityExtension" },
+	},
+}
+]],
+		["scripts/extension_systems/ability/ability_system.lua"] = [[
+local AbilitySystem = class("AbilitySystem")
+AbilitySystem.update = function (self) end
+]],
 		[BASE_TEMPLATE_FILE] = table.concat({
 			"local base_template_settings = {}",
 			"base_template_settings.action_inputs = {",
@@ -136,6 +149,47 @@ describe("engine API usage check", function()
 
 		assert.same({
 			"scripts/mods/BetterBots/user.lua:4: ability_extension.gone not found on any ability_system engine class",
+		}, errors)
+	end)
+
+	it("resolves direct and protected system bindings against the registered manager class", function()
+		local errors = run({
+			["direct.lua"] = [[
+local ability_system = Managers.state.extension:system("ability_system")
+local system = ability_system
+system:update()
+return system:remaining_ability_charges("combat_ability")
+]],
+			["extension.lua"] = [[
+local ability_system = ScriptUnit.extension(unit, "ability_system")
+return ability_system:remaining_ability_charges("combat_ability")
+]],
+			["protected.lua"] = [[
+local ext_manager = Managers and Managers.state and Managers.state.extension
+local ok, sys = pcall(ext_manager.system, ext_manager, "ability_system")
+if ok and sys then
+	pcall(sys.update, sys)
+	pcall(sys.removed_method, sys)
+end
+]],
+		})
+
+		assert.same({
+			"scripts/mods/BetterBots/direct.lua:4: system.remaining_ability_charges not found on AbilitySystem (ability_system)",
+			"scripts/mods/BetterBots/protected.lua:5: sys.removed_method not found on AbilitySystem (ability_system)",
+		}, errors)
+	end)
+
+	it("fails a manager system with no registered class instead of using an extension class", function()
+		local errors = run({
+			["user.lua"] = [[
+local system = Managers.state.extension:system("renamed_system")
+return system:member()
+]],
+		})
+
+		assert.same({
+			"scripts/mods/BetterBots/user.lua:2: renamed_system has no registered engine system class",
 		}, errors)
 	end)
 

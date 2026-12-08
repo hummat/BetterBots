@@ -167,7 +167,14 @@ local function _should_hold_last_tag(unit, perception, candidate_unit, candidate
 	end
 
 	local target_extension = ScriptUnit.has_extension(last_tag.target, "smart_tag_system")
-	local still_tagged = target_extension and target_extension:tag_id() or nil
+	local ids = target_extension and target_extension:tag_ids()
+	local still_tagged = false
+	for i = 1, ids and #ids or 0 do
+		if ids[i] == last_tag.id then
+			still_tagged = true
+			break
+		end
+	end
 	local still_perceived = _is_in_any_ping_slot(perception, last_tag.target)
 
 	if not still_tagged then
@@ -214,7 +221,6 @@ function M.update(unit, blackboard)
 	local reason
 	local target_distance_sq
 	local target_tag_extension
-	local target_prev_tag_id
 
 	for i = 1, #PING_SLOTS do
 		local slot_name = PING_SLOTS[i]
@@ -237,7 +243,7 @@ function M.update(unit, blackboard)
 
 			-- Candidate found, check if valid for pinging
 			local target_extension = ScriptUnit.has_extension(candidate, "smart_tag_system")
-			local already_tagged = target_extension and target_extension:tag_id()
+			local already_tagged = target_extension and #target_extension:tag_ids() > 0
 			local focus_target_override = already_tagged and _has_focus_target_talent(unit)
 
 			if target_extension and already_tagged and not focus_target_override then
@@ -264,7 +270,6 @@ function M.update(unit, blackboard)
 					reason = focus_target_override and (slot_name .. "_focus_target_override") or slot_name
 					target_distance_sq = _distance_sq_between_units(unit, candidate)
 					target_tag_extension = target_extension
-					target_prev_tag_id = already_tagged
 					break
 				else
 					_log_skip_once(unit, fixed_t, "no_los", candidate)
@@ -301,16 +306,32 @@ function M.update(unit, blackboard)
 
 	-- Use the contextual tag logic (which naturally resolves to "enemy_over_here")
 	-- Wrap in pcall to prevent crash loops if the engine call fails.
+	local ids = target_tag_extension:tag_ids()
+	-- The server appends increasing IDs and removes old tags in place.
+	local previous_id = ids[#ids] or 0
 	local success, err = pcall(smart_tag_system.set_contextual_unit_tag, smart_tag_system, unit, target_unit)
-	-- A clean return is not acceptance: the server-side set_tag drops breed tags with only a
-	-- Log.warning when the tagger is not looking at the target (_tagger_is_looking_at_target,
-	-- extension_systems/smart_tag/smart_tag_system.lua:62-104,270-272). An accepted tag is
-	-- registered on the target extension (_create_tag_locally, :545-548) under a fresh id.
-	local new_tag_id = success and target_tag_extension:tag_id() or nil
-	local rejected = success and not (new_tag_id and new_tag_id ~= target_prev_tag_id)
+	-- set_tag can return normally without creating anything. The engine mutates
+	-- the target's ID list in place, including same-count replacements.
+	local new_tag_id
+	if success then
+		ids = target_tag_extension:tag_ids()
+		for i = #ids, 1, -1 do
+			local id = ids[i]
+			if id <= previous_id then
+				break
+			end
+			local tag = smart_tag_system:tag_by_id(id)
+			if tag and tag:tagger_unit() == unit then
+				new_tag_id = id
+				break
+			end
+		end
+	end
+	local rejected = success and not new_tag_id
 
 	if success and not rejected then
 		_last_tagged_by_bot[unit] = {
+			id = new_tag_id,
 			target = target_unit,
 			distance_sq = target_distance_sq,
 		}

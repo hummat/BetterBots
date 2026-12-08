@@ -70,14 +70,15 @@ local function _has_human_player_tag(target_unit)
 		return false
 	end
 
-	local tag = smart_tag_system:unit_tag(target_unit)
-	if not tag then
-		return false
+	local ids = smart_tag_system:unit_tag_ids(target_unit)
+	for i = 1, ids and #ids or 0 do
+		local tag = smart_tag_system:tag_by_id(ids[i])
+		local player = tag and tag:tagger_player()
+		if player and player:is_human_controlled() then
+			return true
+		end
 	end
-
-	local tagger_player = tag:tagger_player()
-
-	return tagger_player ~= nil and tagger_player:is_human_controlled()
+	return false
 end
 
 -- Friendly cyber-mastiff pins mark the enemy disable component as:

@@ -4,7 +4,7 @@ Darktide's Solo Play bots never use their combat abilities, grenades or blitzes;
 
 [size=3][b]Abilities, grenades and blitzes[/b][/size]
 
-Bots use the combat abilities, grenades and blitzes of every class. Each ability has its own rules for when to use it, based on the bot's health, toughness and peril, the enemies around it and the state of its teammates. After one bot uses a shout, taunt or charge, the others wait a few seconds before using the same kind, except in emergencies.
+Bots use combat abilities, grenades and blitzes. BetterBots decides when to use them based on the bot's health, toughness and peril, the enemies around it and the state of its teammates. After one bot uses a shout, taunt or charge, the others wait a few seconds before using the same kind, except in emergencies.
 
 [size=3][b]In combat[/b][/size]
 
@@ -27,7 +27,7 @@ Bots also pick up plasteel and diamantine between fights. Solo Play doesn't pay 
 
 [size=3][b]Bot profiles[/b][/size]
 
-BetterBots replaces the base game's bots with its own builds for every class, based on Games Lantern builds. You pick the build for each bot slot in the mod settings.
+BetterBots replaces the base game's bots with its own builds based on Games Lantern builds. You pick the build for each bot slot in the mod settings.
 
 By default these bots match your character: they get your level and only as many talents as you have points for, weapons with the power, blessings and perks of yours, and an outfit that fits your level. Turn off the matching options under Player Adaptation for full-strength bots.
 
@@ -71,11 +71,12 @@ Darktide disables mods after every game update. If the mod stops loading after a
 No, BetterBots only changes how the bots play. [url=https://github.com/hummat/FullSolo]FullSolo[/url] is a separate mod that adds rewards and progression offline.
 
 [b]Do I need several leveled characters?[/b]
-No. BetterBots brings its own builds for every class. They match your level by default, so turn off the matching options under Player Adaptation if you want full builds on a new character. Tertium 5 can also use your own characters as bots.
+No. BetterBots brings its own builds. They match your level by default, so turn off the matching options under Player Adaptation if you want full builds on a new character. Tertium 5 can also use your own characters as bots.
 
 [size=3][b]Known limits[/b][/size]
 
 [list]
+[*]BetterBots has no built-in Sisters Novitiate profiles or ability rules for that class.
 [*]Bots have code for the Skitarius inject order, Arc Grenades and the Force Field, but I haven't seen them used in a game yet. Skitarius bots don't use their servo-skull to hack objectives.
 [*]Bots don't rescue teammates who died and respawned tied up. Darktide drops those teammates before its rescue logic runs, and BetterBots doesn't patch that yet. Revives, net removal and ledge rescues work.
 [*][font=Courier New]/bb_skill_report[/font] has only been tested under Proton on Linux.
@@ -83,7 +84,7 @@ No. BetterBots brings its own builds for every class. They match your level by d
 
 [size=3][b]Bug reports and source[/b][/size]
 
-If something breaks, tell me what happened, which bots you had and whether you were in Solo Play. The console log helps most; you'll find it in [font=Courier New]%APPDATA%\Fatshark\Darktide\console_logs[/font].
+If something breaks, tell me what happened, your game and BetterBots versions, which bots you had and whether you were in Solo Play. For a crash, include the console log from that session. You'll find it in [font=Courier New]%APPDATA%\Fatshark\Darktide\console_logs[/font].
 
 [url=https://github.com/hummat/BetterBots]Source on GitHub[/url] (MIT license)
 [url=https://github.com/hummat/BetterBots/issues]Issue tracker[/url] for bugs and feature requests

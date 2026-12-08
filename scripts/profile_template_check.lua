@@ -10,7 +10,7 @@
 -- * item ids (catalog only): every item id in the templates and in outfit_tiers.lua must
 --   be in the backend item catalog, which the decompiled source lacks. MasterItems drops
 --   unknown ids.
--- Run by scripts/patch-check.sh, and daily against the newest source by the Engine drift
+-- Run by scripts/patch-check.sh, and against the newest source by the Engine drift
 -- workflow; `make profile-item-check` adds the catalog Darktide caches locally:
 --   lua scripts/profile_template_check.lua <repo_root> <decompile_root> [<item_catalog.json>]
 -- Prints one "ERROR: ..." line per problem and exits 1 when there are any.

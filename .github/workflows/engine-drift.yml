@@ -5,7 +5,7 @@ name: Engine drift
 # Results are tracked in a single `engine-drift` issue (see scripts/engine-drift-report.sh).
 on:
   schedule:
-    - cron: "17 6 * * *"
+    - cron: "17 * * * *"
   workflow_dispatch:
 
 permissions:
@@ -58,7 +58,7 @@ jobs:
         run: scripts/engine-drift-report.sh
 
       # Fail only when this run reported new drift, so GitHub's failed-workflow
-      # email fires once per broken source version, not every day.
+      # email fires once per broken source version, not every hour.
       - name: Fail on new drift
         if: steps.report.outputs.reported == 'true'
         env:

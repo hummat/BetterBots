@@ -14,6 +14,8 @@
 --      the binding's unit expression names an enemy (ENEMY_UNIT_TOKENS), the member
 --      must also exist on a class that is not player-specific: many systems return
 --      PlayerUnit*/Bot* classes for players and Minion* classes for enemies.
+--      Manager lookups (`:system(...)` or `pcall(manager.system, manager, ...)`)
+--      use only the system class registered in ExtensionSystemConfiguration.
 --   2. Mock builder allowlists in tests/test_helper.lua must name members that
 --      exist on the specific engine class each builder stands in for.
 --   3. Queued inputs: every literal action input BetterBots queues or stores in a
@@ -252,14 +254,30 @@ function M.logical_lines(source)
 	return result
 end
 
--- Returns { { name, system, unit, line }, ... } for every
--- `name = ...extension(<unit>, "<system>")` statement, in source order. Statements
--- naming more than one system are ambiguous and skipped.
+-- Returns { { name, system, unit, manager, line }, ... } for literal system
+-- bindings and local aliases, in source order. The manager flag distinguishes a
+-- registered system from the per-unit extensions bearing the same system name.
 function M.collect_binding_sites(source)
 	local sites = {}
+	local manager_bindings = {}
 	for _, statement in ipairs(M.logical_lines(source)) do
 		local text = statement.text
-		if text:find("[Ee]xtension%s*%(") then
+		local name = text:match("([%a_][%w_]*)%s*=[^=]")
+		local manager_system = text:match(':%s*system%s*%(%s*"([%w_]+_system)"%s*%)')
+			or text:match(":%s*system%s*%(%s*'([%w_]+_system)'%s*%)")
+		local receiver, argument, quote, protected_system =
+			text:match("pcall%s*%(%s*([%w_.]+)%.system%s*,%s*([%w_.]+)%s*,%s*([\"'])([%w_]+_system)%3%s*%)")
+		if receiver and receiver == argument and quote then
+			manager_system = protected_system
+		end
+		local alias = text:match("=%s*([%a_][%w_]*)%s*$")
+		manager_system = manager_system or (alias and manager_bindings[alias])
+		if name then
+			manager_bindings[name] = manager_system
+		end
+		if name and manager_system then
+			sites[#sites + 1] = { name = name, system = manager_system, manager = true, line = statement.line }
+		elseif text:find("[Ee]xtension%s*%(") then
 			local systems = {}
 			local count = 0
 			local only_system, unit
@@ -271,8 +289,7 @@ function M.collect_binding_sites(source)
 				only_system = system
 				unit = unit_text:match("^%s*(.-)%s*$")
 			end
-			local name = count == 1 and text:match("([%a_][%w_]*)%s*=[^=]")
-			if name then
+			if name and count == 1 then
 				sites[#sites + 1] = { name = name, system = only_system, unit = unit, line = statement.line }
 			end
 		end
@@ -350,7 +367,15 @@ end
 -- `Class.name = function` plus every `self.name =` assignment in the class file,
 -- inherited through `class("Name", "Base")`.
 function M.new_engine_index(decompile_root)
-	local index = { root = decompile_root, classes = {}, members_cache = {} }
+	local index = { root = decompile_root, classes = {}, members_cache = {}, manager_classes = {} }
+	local registry = io.open(decompile_root .. "/scripts/extension_systems/extension_system_configuration.lua", "r")
+	if registry then
+		local source = registry:read("*a")
+		registry:close()
+		for system, class_name in source:gmatch('{%s*"([%w_]+_system)"%s*,%s*"([%w_]+)"%s*,') do
+			index.manager_classes[system] = class_name
+		end
+	end
 
 	local declarations = command_lines(
 		"rg -n --no-heading -o "
@@ -962,7 +987,7 @@ function M.run(repo_root, decompile_root)
 		local sites = M.collect_binding_sites(source)
 		local bindings = {}
 		for _, site in ipairs(sites) do
-			bindings[site.name] = site.system
+			bindings[site.name] = site
 		end
 		local relative = path:sub(#repo_root + 2)
 		local name = relative:match("[^/]+$")
@@ -975,11 +1000,12 @@ function M.run(repo_root, decompile_root)
 			sites = sites,
 			bindings = bindings,
 		}
-		for binding_name, system in pairs(bindings) do
-			if global_bindings[binding_name] and global_bindings[binding_name] ~= system then
+		for binding_name, site in pairs(bindings) do
+			local global_site = global_bindings[binding_name]
+			if global_site and (global_site.system ~= site.system or global_site.manager ~= site.manager) then
 				ambiguous[binding_name] = true
 			end
-			global_bindings[binding_name] = system
+			global_bindings[binding_name] = site
 		end
 	end
 	for name in pairs(ambiguous) do
@@ -991,8 +1017,33 @@ function M.run(repo_root, decompile_root)
 	local seen_systems = {}
 	for _, file in ipairs(sources) do
 		for _, access in ipairs(M.collect_accesses(file.source)) do
-			local system = file.bindings[access.name] or global_bindings[access.name]
-			if system then
+			local local_site = preceding_site(file.sites, access.name, access.line)
+			local binding = local_site or file.bindings[access.name] or global_bindings[access.name]
+			if binding and binding.manager then
+				local system = binding.system
+				local class_name = index.manager_classes[system]
+				seen_systems[system] = true
+				summary.accesses = summary.accesses + 1
+				if not class_name or not index.classes[class_name] then
+					errors[#errors + 1] = string.format(
+						"%s:%d: %s has no registered engine system class",
+						file.relative,
+						access.line,
+						system
+					)
+				elseif not M.class_members(index, class_name)[access.member] then
+					errors[#errors + 1] = string.format(
+						"%s:%d: %s.%s not found on %s (%s)",
+						file.relative,
+						access.line,
+						access.name,
+						access.member,
+						class_name,
+						system
+					)
+				end
+			elseif binding then
+				local system = binding.system
 				if system_cache[system] == nil then
 					local members, dir = M.system_members(index, system)
 					system_cache[system] = members or false
@@ -1017,32 +1068,29 @@ function M.run(repo_root, decompile_root)
 						access.member,
 						system
 					)
-				elseif members and file.bindings[access.name] then
-					local site = preceding_site(file.sites, access.name, access.line)
-					if site and site.system == system and M.is_enemy_unit_expression(site.unit) then
-						summary.enemy_accesses = summary.enemy_accesses + 1
-						if enemy_cache[system] == nil then
-							enemy_cache[system] = M.system_members(index, system, true)
-						end
-						local key = access.name .. "." .. access.member
-						local on_enemy_class = enemy_cache[system][access.member]
-						local allowlisted = not on_enemy_class and lookup(M.ENEMY_MEMBER_ALLOWLIST, file.name, key)
-						if allowlisted then
-							used["ENEMY_MEMBER_ALLOWLIST:" .. file.name .. ":" .. key] = true
-						elseif not on_enemy_class then
-							errors[#errors + 1] = string.format(
-								"%s:%d: %s.%s exists only on player %s classes, but %s holds the extension of"
-									.. " enemy unit %s (guarded? add it to ENEMY_MEMBER_ALLOWLIST in"
-									.. " scripts/engine_api_check.lua)",
-								file.relative,
-								access.line,
-								access.name,
-								access.member,
-								system,
-								access.name,
-								site.unit
-							)
-						end
+				elseif members and local_site and M.is_enemy_unit_expression(local_site.unit) then
+					summary.enemy_accesses = summary.enemy_accesses + 1
+					if enemy_cache[system] == nil then
+						enemy_cache[system] = M.system_members(index, system, true)
+					end
+					local key = access.name .. "." .. access.member
+					local on_enemy_class = enemy_cache[system][access.member]
+					local allowlisted = not on_enemy_class and lookup(M.ENEMY_MEMBER_ALLOWLIST, file.name, key)
+					if allowlisted then
+						used["ENEMY_MEMBER_ALLOWLIST:" .. file.name .. ":" .. key] = true
+					elseif not on_enemy_class then
+						errors[#errors + 1] = string.format(
+							"%s:%d: %s.%s exists only on player %s classes, but %s holds the extension of"
+								.. " enemy unit %s (guarded? add it to ENEMY_MEMBER_ALLOWLIST in"
+								.. " scripts/engine_api_check.lua)",
+							file.relative,
+							access.line,
+							access.name,
+							access.member,
+							system,
+							access.name,
+							local_site.unit
+						)
 					end
 				end
 			end

@@ -317,6 +317,9 @@ Expected evidence:
 - Weakspot aim logs appear for weapons that should exploit weakspots.
 - Special-case threats such as poxbursters, mutants, trappers, dogs, bosses,
   and armor packs receive appropriate target priority or suppression.
+- Bots acquire and attack an untagged enemy. With two tags on the same enemy, a
+  human tag still gives it the player-tag score bonus, even when a bot tagged
+  it first.
 
 Red flags:
 

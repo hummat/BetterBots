@@ -203,25 +203,24 @@ end
 -- Check if target already has a companion-command tag from any Arbites bot.
 -- Engine API: tag:template() returns a table with .name field.
 local function _has_companion_tag(smart_tag_system, target_unit)
-	if not smart_tag_system.unit_tag then
-		return false
+	local ids = smart_tag_system:unit_tag_ids(target_unit)
+	for i = 1, ids and #ids or 0 do
+		local tag = smart_tag_system:tag_by_id(ids[i])
+		if tag and tag:template().name == TAG_TEMPLATE then
+			return true
+		end
 	end
-
-	local tag = smart_tag_system:unit_tag(target_unit)
-	if not tag then
-		return false
-	end
-
-	local template = tag.template and tag:template() or nil
-	return template and template.name == TAG_TEMPLATE or false
+	return false
 end
 
-local function _unit_tag_id(smart_tag_system, target_unit)
-	if not (smart_tag_system and smart_tag_system.unit_tag_id) then
-		return nil
+local function _command_companion(system, unit, target)
+	local ids = system:unit_tag_ids(target)
+	for i = 1, ids and #ids or 0 do
+		if system:trigger_tag_interaction(ids[i], unit, target, true) then
+			return
+		end
 	end
-
-	return smart_tag_system:unit_tag_id(target_unit)
+	system:set_contextual_unit_tag(unit, target, true)
 end
 
 -- Mirrors the flat facing test of _tagger_is_looking_at_target
@@ -431,24 +430,9 @@ function M.update(unit, blackboard)
 		return
 	end
 
-	-- Use the engine's override interaction when a normal smart tag already exists.
-	-- Raw set_tag() bypasses the cancel/replace path and can leave the old owner/tag
-	-- lifecycle in a stale state, which shows up as repeated retagging and extra
-	-- generic ping churn around Arbites companion orders.
-	local existing_tag_id = _unit_tag_id(smart_tag_system, target_unit)
-	local success, err
-	if existing_tag_id and smart_tag_system.trigger_tag_interaction then
-		success, err = pcall(
-			smart_tag_system.trigger_tag_interaction,
-			smart_tag_system,
-			existing_tag_id,
-			unit,
-			target_unit,
-			"companion_order"
-		)
-	else
-		success, err = pcall(smart_tag_system.set_tag, smart_tag_system, TAG_TEMPLATE, unit, target_unit, nil)
-	end
+	-- Match the HUD's double tap: try every ID until handled, then fall back
+	-- to the target's contextual template if no interaction consumed it.
+	local success, err = pcall(_command_companion, smart_tag_system, unit, target_unit)
 
 	-- A clean return is not acceptance: set_tag can still drop the tag after the facing test
 	-- (aim sweep, smart_tag_system.lua:37-60), and trigger_tag_interaction replies to or

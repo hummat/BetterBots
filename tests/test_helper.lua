@@ -452,15 +452,16 @@ function M.make_script_unit_mock(extension_map)
 	}
 end
 
-function M.make_smart_tag_extension(tag_id, overrides)
+function M.make_smart_tag_extension(tag_ids, overrides)
+	tag_ids = tag_ids or {}
 	local ext = {
-		tag_id = type(tag_id) == "function" and tag_id or function()
-			return tag_id
+		tag_ids = type(tag_ids) == "function" and tag_ids or function()
+			return tag_ids
 		end,
 	}
 
 	_apply_audited_overrides("make_smart_tag_extension", ext, overrides, {
-		tag_id = true,
+		tag_ids = true,
 	})
 
 	return ext

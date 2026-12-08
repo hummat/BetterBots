@@ -1034,25 +1034,7 @@ describe("smart_tag_orders", function()
 		assert.is_nil(message:find("bot_dead", 1, true))
 	end)
 
-	it("ignores companion-order interactions", function()
-		target_unit.pickup_type = "tome"
-		pickup_defs.tome = {
-			slot_name = "slot_pocketable",
-		}
-		players_by_unit[human_unit] = {
-			is_human_controlled = function()
-				return true
-			end,
-		}
-
-		local handled, reason = SmartTagOrders.try_dispatch(human_unit, target_unit, "companion_order")
-
-		assert.is_false(handled)
-		assert.equals("companion_order", reason)
-		assert.equals(0, #pickup_orders)
-	end)
-
-	it("routes first-time pickup tags through the set_contextual_unit_tag hook", function()
+	it("routes a double tap when the contextual fallback tags a pickup", function()
 		target_unit.pickup_type = "tome"
 		pickup_defs.tome = {
 			slot_name = "slot_pocketable",
@@ -1088,18 +1070,18 @@ describe("smart_tag_orders", function()
 		callback(smart_tag_class)
 
 		local handler = assert(hook_handler("set_contextual_unit_tag"))
-		local result = handler(smart_tag_class.set_contextual_unit_tag, smart_tag_class, human_unit, target_unit, nil)
+		local result = handler(smart_tag_class.set_contextual_unit_tag, smart_tag_class, human_unit, target_unit, true)
 
 		assert.same({
 			tagger_unit = human_unit,
 			tagged_unit = target_unit,
-			alternate = nil,
+			alternate = true,
 		}, result)
 		assert.equals(1, #pickup_orders)
 		assert.equals(bot_one, pickup_orders[1].bot_unit)
 	end)
 
-	it("routes already-tagged pickup interactions through trigger_tag_interaction", function()
+	it("routes a replacement pickup tag when the interacted ID is gone", function()
 		target_unit.pickup_type = "syringe_corruption_pocketable"
 		pickup_defs.syringe_corruption_pocketable = {
 			slot_name = "slot_pocketable_small",
@@ -1123,11 +1105,17 @@ describe("smart_tag_orders", function()
 		SmartTagOrders.register_hooks()
 
 		local callback = hook_require_callbacks["scripts/extension_systems/smart_tag/smart_tag_system"]
+		local ids = { 76, 77 }
 		local smart_tag_class = {
 			set_tag = function() end,
 			set_contextual_unit_tag = function() end,
-			unit_tag = function(_, tagged_unit)
-				assert.equals(target_unit, tagged_unit)
+			unit_tag_ids = function()
+				return ids
+			end,
+			tag_by_id = function(_, id)
+				if id ~= ids[2] then
+					return nil
+				end
 				return {
 					tagger_unit = function()
 						return human_unit
@@ -1135,6 +1123,7 @@ describe("smart_tag_orders", function()
 				}
 			end,
 			trigger_tag_interaction = function(_self, tag_id, interactor_unit, tagged_unit, alternate)
+				ids[2] = 78
 				return {
 					tag_id = tag_id,
 					interactor_unit = interactor_unit,
@@ -1188,14 +1177,17 @@ describe("smart_tag_orders", function()
 		local smart_tag_class = {
 			set_tag = function() end,
 			set_contextual_unit_tag = function() end,
-			unit_tag = function()
-				if not tag_owner then
+			unit_tag_ids = function()
+				return tag_owner and { 77, 78 } or { 78 }
+			end,
+			tag_by_id = function(_, id)
+				if id == 77 and not tag_owner then
 					return nil
 				end
 
 				return {
 					tagger_unit = function()
-						return tag_owner
+						return human_unit
 					end,
 				}
 			end,
@@ -1337,17 +1329,15 @@ describe("smart_tag_orders", function()
 		local smart_tag_class = {
 			set_tag = function() end,
 			set_contextual_unit_tag = function() end,
+			unit_tag_ids = function()
+				return { 77 }
+			end,
 			tag_by_id = function(_, tag_id)
 				assert.equals(77, tag_id)
 				return {
 					target_unit = function()
 						return target_unit
 					end,
-				}
-			end,
-			unit_tag = function(_, tagged_unit)
-				assert.equals(target_unit, tagged_unit)
-				return {
 					tagger_unit = function()
 						return human_unit
 					end,

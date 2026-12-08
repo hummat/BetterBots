@@ -122,8 +122,7 @@ describe("companion_tag", function()
 		opts = opts or {}
 		local companion_unit = opts.companion_unit or { name = "cyber_mastiff" }
 		local existing_companion_tags = opts.existing_companion_tags or {}
-		-- Accepting fake: the server-side set_tag registers the new tag on the target
-		-- (smart_tag_system.lua:545-548), so unit_tag() reports it afterwards.
+		-- Accepted contextual commands register the companion template on the target.
 		local set_tag_mock = spy.new(function(_, _template_name, _tagger_unit, target_unit)
 			existing_companion_tags[target_unit] = 1000
 		end)
@@ -146,7 +145,7 @@ describe("companion_tag", function()
 				return nil
 			end
 			if ext == "smart_tag_system" then
-				return test_helper.make_smart_tag_extension(existing_companion_tags[unit] or nil)
+				return test_helper.make_smart_tag_extension({ existing_companion_tags[unit] })
 			end
 			if ext == "perception_system" then
 				local has_los = opts.has_los
@@ -163,16 +162,19 @@ describe("companion_tag", function()
 		_G.Managers.state.extension.system = function(_, system_name)
 			if system_name == "smart_tag_system" then
 				return {
-					set_tag = set_tag_mock,
-					unit_tag = function(_, target_unit)
-						if existing_companion_tags[target_unit] then
-							return {
-								template = function()
-									return { name = "enemy_companion_target" }
-								end,
-							}
-						end
-						return nil
+					set_contextual_unit_tag = function(self, tagger, target, double)
+						assert.is_true(double)
+						set_tag_mock(self, "enemy_companion_target", tagger, target, nil)
+					end,
+					unit_tag_ids = function(_, target)
+						return { existing_companion_tags[target] }
+					end,
+					tag_by_id = function()
+						return {
+							template = function()
+								return { name = "enemy_companion_target" }
+							end,
+						}
 					end,
 				}
 			end
@@ -342,7 +344,7 @@ describe("companion_tag", function()
 			if system_name == "smart_tag_system" then
 				return {
 					set_tag = set_tag_mock,
-					unit_tag = function()
+					unit_tag_ids = function()
 						return nil
 					end,
 				}
@@ -426,7 +428,7 @@ describe("companion_tag", function()
 			if system_name == "smart_tag_system" then
 				return {
 					set_tag = spy.new(function() end),
-					unit_tag = function()
+					unit_tag_ids = function()
 						return nil
 					end,
 				}
@@ -718,27 +720,6 @@ describe("companion_tag", function()
 		CompanionTag.update(bot_unit, blackboard)
 		assert.spy(set_tag_mock).was_called(1)
 
-		-- Mark the target as now having a companion tag (our tag took effect)
-		local existing_tags = { [elite] = 123 }
-		_G.Managers.state.extension.system = function(_, system_name)
-			if system_name == "smart_tag_system" then
-				return {
-					set_tag = set_tag_mock,
-					unit_tag = function(_, target_unit)
-						if existing_tags[target_unit] then
-							return {
-								template = function()
-									return { name = "enemy_companion_target" }
-								end,
-							}
-						end
-						return nil
-					end,
-				}
-			end
-			return nil
-		end
-
 		current_time = 0.1
 		CompanionTag.update(bot_unit, blackboard)
 		-- Should not re-tag — already companion-tagged
@@ -748,7 +729,9 @@ describe("companion_tag", function()
 	it("uses the engine override interaction when upgrading an existing normal tag to companion order", function()
 		local elite = { name = "elite_unit" }
 		local set_tag_mock = spy.new(function() end)
-		local trigger_tag_interaction_mock = spy.new(function() end)
+		local trigger_tag_interaction_mock = spy.new(function(_, id)
+			return id == 123
+		end)
 
 		_G.ScriptUnit.has_extension = function(unit, ext)
 			if unit == bot_unit and ext == "unit_data_system" then
@@ -767,7 +750,7 @@ describe("companion_tag", function()
 				})
 			end
 			if unit == elite and ext == "smart_tag_system" then
-				return test_helper.make_smart_tag_extension(123)
+				return test_helper.make_smart_tag_extension({ 101, 123 })
 			end
 			if unit == elite and ext == "perception_system" then
 				return test_helper.make_minion_perception_extension({
@@ -782,18 +765,15 @@ describe("companion_tag", function()
 				return {
 					set_tag = set_tag_mock,
 					trigger_tag_interaction = trigger_tag_interaction_mock,
-					unit_tag_id = function(_, target_unit)
-						return target_unit == elite and 123 or nil
+					unit_tag_ids = function(_, target)
+						return target == elite and { 101, 123 } or {}
 					end,
-					unit_tag = function(_, target_unit)
-						if target_unit == elite then
-							return {
-								template = function()
-									return { name = "enemy_over_here" }
-								end,
-							}
-						end
-						return nil
+					tag_by_id = function()
+						return {
+							template = function()
+								return { name = "enemy_over_here" }
+							end,
+						}
 					end,
 				}
 			end
@@ -806,10 +786,10 @@ describe("companion_tag", function()
 			},
 		})
 
-		assert.spy(trigger_tag_interaction_mock).was_called(1)
+		assert.spy(trigger_tag_interaction_mock).was_called(2)
 		assert
 			.spy(trigger_tag_interaction_mock)
-			.was_called_with(match.is_table(), 123, match.is_ref(bot_unit), match.is_ref(elite), "companion_order")
+			.was_called_with(match.is_table(), 123, match.is_ref(bot_unit), match.is_ref(elite), true)
 		assert.spy(set_tag_mock).was_not_called()
 	end)
 
@@ -943,11 +923,11 @@ describe("companion_tag", function()
 		_G.Managers.state.extension.system = function(_, system_name)
 			if system_name == "smart_tag_system" then
 				return {
-					set_tag = function()
+					set_contextual_unit_tag = function()
 						call_count = call_count + 1
 						error("boom")
 					end,
-					unit_tag = function()
+					unit_tag_ids = function()
 						return nil
 					end,
 				}
@@ -988,8 +968,8 @@ describe("companion_tag", function()
 		_G.Managers.state.extension.system = function(_, system_name)
 			if system_name == "smart_tag_system" then
 				return {
-					set_tag = set_tag_mock,
-					unit_tag = function()
+					set_contextual_unit_tag = set_tag_mock,
+					unit_tag_ids = function()
 						return nil
 					end,
 				}
@@ -1087,7 +1067,7 @@ describe("companion_tag", function()
 				end
 				if unit == elite and ext == "smart_tag_system" then
 					return test_helper.make_smart_tag_extension(function()
-						return tags[elite] and 123 or nil
+						return tags[elite] and { 123 } or {}
 					end)
 				end
 				if unit == elite and ext == "perception_system" then
@@ -1109,6 +1089,7 @@ describe("companion_tag", function()
 				if dot >= 0.75 then
 					tags[target_unit] = { tagger = interactor_unit, template_name = "enemy_companion_target" }
 				end
+				return true
 			end)
 
 			_G.Managers.state.extension.system = function(_, system_name)
@@ -1116,11 +1097,11 @@ describe("companion_tag", function()
 					return {
 						set_tag = set_tag_mock,
 						trigger_tag_interaction = trigger_tag_interaction_mock,
-						unit_tag_id = function(_, target_unit)
-							return tags[target_unit] and 123 or nil
+						unit_tag_ids = function(_, target_unit)
+							return tags[target_unit] and { 123 } or {}
 						end,
-						unit_tag = function(_, target_unit)
-							local tag = tags[target_unit]
+						tag_by_id = function()
+							local tag = tags[elite]
 							if not tag then
 								return nil
 							end
@@ -1189,7 +1170,7 @@ describe("companion_tag", function()
 			assert.spy(trigger_tag_interaction_mock).was_called(1)
 			assert
 				.spy(trigger_tag_interaction_mock)
-				.was_called_with(match.is_table(), 123, match.is_ref(bot_unit), match.is_ref(elite), "companion_order")
+				.was_called_with(match.is_table(), 123, match.is_ref(bot_unit), match.is_ref(elite), true)
 			assert.equals("enemy_companion_target", tags[elite].template_name)
 			assert.is_true(CompanionTag.is_recent_command_target(elite, current_time))
 

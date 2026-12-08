@@ -3,17 +3,13 @@
 Source: decompiled `player_talents.lua`, `local_profile_backend_parser.lua`, `base_talents.lua`,
 `ability_templates/`, and class-specific `*_talents.lua` files. Verified 2026-03-16.
 
-## profile.talents format
+## Profile talent format (1.14)
 
-```lua
-profile.talents = { [talent_name_string] = tier_integer }
-```
-
-Flat table keyed by talent name strings, values are tier integers (typically 1).
-This is the **runtime** representation consumed by `CharacterSheet.class_loadout` and talent buff resolution.
-
-`profile.selected_nodes` (UUID-keyed) is the **UI-side** representation and is NOT needed for bots.
-The conversion path is `selected_nodes` → `CharacterSheet.convert_selected_nodes_to_selected_talents` → `talents`.
+`profile.talents` maps talent names to `{ tier, target_slot, node_name }` records.
+`profile.selected_nodes` maps layout widget names to `{ tier, choice }` records.
+`TalentLayoutParser.selected_talents_from_selected_nodes` converts node selections
+into talents. The Cartel Special also reads Stimm Lab node tiers directly for
+recharge, so BetterBots fills both tables for its built-in profiles.
 
 ## Talent name types
 
@@ -55,39 +51,17 @@ All slots of the same type+tier give **identical effects** — the N suffix is j
 
 ## add_archetype_base_talents behavior
 
-Called by `LocalProfileBackendParser.parse_profile()` → `PlayerTalents.add_archetype_base_talents()`.
+In 1.14, `ProfileUtils` applies base talents to backend profiles after parsing the
+tree selections. `LocalProfileBackendParser` no longer adds them, so BetterBots
+calls `PlayerTalents.add_archetype_base_talents(profile, talents)` itself.
 
-Source: `player_talents.lua` lines 38-87.
+The merge records the `target_slot` of each selected talent, then skips base
+talents for claimed slots. Otherwise it adds the base talent's tier to the
+existing tier, or starts at zero. Conditional base talents are resolved from the
+profile and selected talents. See `player_talents.lua:20-110`.
 
-### Two-pass detection
-
-**Pass 1** (lines 43-62): Iterate the already-populated `talents` table. For each talent,
-look up its definition in `archetype.talents`. If the definition has
-`player_ability.ability_type == "combat_ability"`, set `has_combat_ability = true`.
-Same check for `"grenade_ability"`.
-
-**Pass 2** (lines 66-86): Iterate base talents. For each one, if it has a
-`player_ability.ability_type` that matches an already-present type, **skip it**.
-Otherwise, add it: `talents[talent_name] = (talents[talent_name] or 0) + tier`.
-
-### Effect
-
-Pre-populating talents with a non-default combat ability (e.g.
-`veteran_combat_ability_elite_and_special_outlines`) automatically suppresses the
-default (e.g. `veteran_combat_ability_stance`). Same for grenades/blitz.
-
-### Crash risk (none in 1.11.6)
-
-The 1.11 source guards both lookups with `if talent then` (`player_talents.lua:45,70`),
-so a stray talent name no longer crashes the indexing path — it is silently skipped.
-
-That makes mistakes easier to miss, not safer to ship: the bad talent doesn't crash, but
-it also doesn't apply, so the resolved profile silently loses the ability the author
-intended. **Inject only valid talent names for the correct class** and verify resolved
-ability via `bb-log` or the in-game `/bb_brain` command.
-
-Base stat node talents (e.g. `base_toughness_node_buff_medium_1`) ARE in every class's
-talent definitions — they're shared. So they are safe to inject.
+Use valid talent names for the selected archetype. `make patch-check` verifies
+BetterBots' built-in profiles against the game's trees.
 
 ## Ability template dispatch
 

@@ -151,7 +151,7 @@ describe("ping_system", function()
 			return true
 		end
 		local tag_id_mock = function()
-			return nil
+			return {}
 		end
 		local set_contextual_unit_tag_mock = spy.new(function() end)
 
@@ -201,7 +201,7 @@ describe("ping_system", function()
 		_G.ScriptUnit.has_extension = function(unit, extension_name)
 			if extension_name == "smart_tag_system" then
 				return test_helper.make_smart_tag_extension(function()
-					return unit == priority_target and 123 or nil
+					return unit == priority_target and { 123 } or {}
 				end)
 			elseif extension_name == "perception_system" then
 				return test_helper.make_minion_perception_extension({
@@ -235,7 +235,12 @@ describe("ping_system", function()
 			},
 		}
 
-		local set_contextual_unit_tag_mock = spy.new(function() end)
+		reinit_with_debug(true)
+		local ids = { 123, 124 }
+		local owner
+		local set_contextual_unit_tag_mock = spy.new(function()
+			ids[2] = ids[2] + 1
+		end)
 
 		_G.ScriptUnit.has_extension = function(unit, extension_name)
 			if unit == bot_unit and extension_name == "talent_system" then
@@ -245,7 +250,7 @@ describe("ping_system", function()
 					},
 				})
 			elseif extension_name == "smart_tag_system" then
-				return test_helper.make_smart_tag_extension(123)
+				return test_helper.make_smart_tag_extension(ids)
 			elseif extension_name == "perception_system" then
 				return test_helper.make_minion_perception_extension({
 					has_line_of_sight = true,
@@ -261,7 +266,16 @@ describe("ping_system", function()
 
 		_G.Managers.state.extension.system = function(_, system_name)
 			if system_name == "smart_tag_system" then
-				return { set_contextual_unit_tag = set_contextual_unit_tag_mock }
+				return {
+					set_contextual_unit_tag = set_contextual_unit_tag_mock,
+					tag_by_id = function()
+						return {
+							tagger_unit = function()
+								return owner
+							end,
+						}
+					end,
+				}
 			end
 			return nil
 		end
@@ -271,6 +285,17 @@ describe("ping_system", function()
 		assert
 			.spy(set_contextual_unit_tag_mock)
 			.was_called_with(match.is_table(), match.is_ref(bot_unit), match.is_ref(priority_target))
+		current_time = 0.1
+		PingSystem.update(bot_unit, blackboard)
+		assert.spy(set_contextual_unit_tag_mock).was_called(1)
+		owner = bot_unit
+		current_time = 3
+		PingSystem.update(bot_unit, blackboard)
+		assert.spy(debug_log_mock).was_called_with(
+			"ping_system:" .. tostring(bot_unit),
+			3,
+			"bot 1 pinged renegade_grenadier (reason: priority_target_enemy_focus_target_override)"
+		)
 	end)
 
 	it("does not normal-ping when an Arbites bot with a live companion sees a valid companion target", function()
@@ -473,7 +498,7 @@ describe("ping_system", function()
 		_G.ScriptUnit.has_extension = function(unit, extension_name)
 			if extension_name == "smart_tag_system" then
 				return test_helper.make_smart_tag_extension(function()
-					return tag_state[unit]
+					return { tag_state[unit] }
 				end)
 			elseif extension_name == "perception_system" then
 				return test_helper.make_minion_perception_extension({
@@ -488,6 +513,13 @@ describe("ping_system", function()
 		_G.Managers.state.extension.system = function(_, system_name)
 			if system_name == "smart_tag_system" then
 				return {
+					tag_by_id = function()
+						return {
+							tagger_unit = function()
+								return bot_unit
+							end,
+						}
+					end,
 					set_contextual_unit_tag = function(_, user_unit, target_unit)
 						tag_state[target_unit] = 123
 						set_contextual_unit_tag_mock(_, user_unit, target_unit)
@@ -525,7 +557,7 @@ describe("ping_system", function()
 		_G.ScriptUnit.has_extension = function(unit, extension_name)
 			if extension_name == "smart_tag_system" then
 				return test_helper.make_smart_tag_extension(function()
-					return tag_state[unit]
+					return { tag_state[unit] }
 				end)
 			elseif extension_name == "perception_system" then
 				return test_helper.make_minion_perception_extension({
@@ -540,6 +572,13 @@ describe("ping_system", function()
 		_G.Managers.state.extension.system = function(_, system_name)
 			if system_name == "smart_tag_system" then
 				return {
+					tag_by_id = function()
+						return {
+							tagger_unit = function()
+								return bot_unit
+							end,
+						}
+					end,
 					set_contextual_unit_tag = function(_, user_unit, target_unit)
 						tag_state[target_unit] = 123
 						set_contextual_unit_tag_mock(_, user_unit, target_unit)
@@ -581,7 +620,7 @@ describe("ping_system", function()
 		_G.ScriptUnit.has_extension = function(unit, extension_name)
 			if extension_name == "smart_tag_system" then
 				return test_helper.make_smart_tag_extension(function()
-					return tag_state[unit]
+					return { tag_state[unit] }
 				end)
 			elseif extension_name == "perception_system" then
 				return test_helper.make_minion_perception_extension({
@@ -596,6 +635,13 @@ describe("ping_system", function()
 		_G.Managers.state.extension.system = function(_, system_name)
 			if system_name == "smart_tag_system" then
 				return {
+					tag_by_id = function()
+						return {
+							tagger_unit = function()
+								return bot_unit
+							end,
+						}
+					end,
 					set_contextual_unit_tag = function(_, user_unit, target_unit)
 						tag_state[target_unit] = 123
 						set_contextual_unit_tag_mock(_, user_unit, target_unit)
@@ -940,7 +986,7 @@ describe("ping_system", function()
 
 		_G.ScriptUnit.has_extension = function(_unit, extension_name)
 			if extension_name == "smart_tag_system" then
-				return test_helper.make_smart_tag_extension(123)
+				return test_helper.make_smart_tag_extension({ 123 })
 			elseif extension_name == "unit_data_system" then
 				return test_helper.make_minion_unit_data_extension({
 					name = "renegade_grenadier",
@@ -1017,7 +1063,7 @@ describe("ping_system", function()
 		_G.ScriptUnit.has_extension = function(unit, extension_name)
 			if extension_name == "smart_tag_system" then
 				return test_helper.make_smart_tag_extension(function()
-					return tag_state[unit]
+					return { tag_state[unit] }
 				end)
 			elseif extension_name == "perception_system" then
 				return test_helper.make_minion_perception_extension({
@@ -1035,6 +1081,13 @@ describe("ping_system", function()
 		_G.Managers.state.extension.system = function(_, system_name)
 			if system_name == "smart_tag_system" then
 				return {
+					tag_by_id = function()
+						return {
+							tagger_unit = function()
+								return bot_unit
+							end,
+						}
+					end,
 					set_contextual_unit_tag = function(_, user_unit, target_unit)
 						tag_state[target_unit] = 123
 						set_contextual_unit_tag_mock(_, user_unit, target_unit)
@@ -1124,7 +1177,7 @@ describe("ping_system", function()
 		_G.ScriptUnit.has_extension = function(unit, extension_name)
 			if extension_name == "smart_tag_system" then
 				return test_helper.make_smart_tag_extension(function()
-					return tag_state[unit]
+					return { tag_state[unit] }
 				end)
 			elseif extension_name == "perception_system" then
 				return test_helper.make_minion_perception_extension({
@@ -1141,7 +1194,16 @@ describe("ping_system", function()
 
 		_G.Managers.state.extension.system = function(_, system_name)
 			if system_name == "smart_tag_system" then
-				return { set_contextual_unit_tag = set_contextual_unit_tag_mock }
+				return {
+					set_contextual_unit_tag = set_contextual_unit_tag_mock,
+					tag_by_id = function()
+						return {
+							tagger_unit = function()
+								return bot_unit
+							end,
+						}
+					end,
+				}
 			end
 			return nil
 		end

@@ -3,23 +3,9 @@
 -- Stub `require` for game modules that aren't available in the test environment.
 -- Returns nil for game-only modules so resolve_profile gracefully fails without crashing.
 local _original_require = require
-rawset(_G, "require", function(modname)
-	if
-		modname == "scripts/backend/master_items"
-		or modname == "scripts/utilities/local_profile_backend_parser"
-		or modname == "scripts/settings/archetype/archetypes"
-	then
-		return nil
-	end
-	return _original_require(modname)
-end)
 
--- LocalProfileBackendParser.parse_profile talent handling, transcribed from
--- ../Darktide-Source-Code scripts/utilities/local_profile_backend_parser.lua and
--- scripts/utilities/player_talents/player_talents.lua (1.13). A no-op parse_profile
--- hid the 1.13 talent-shape break: the engine indexes talent_data.target_slot, so a
--- template that still stores `name = tier` numbers fails here exactly as in game.
--- scripts/patch-check.sh pins the engine lines this mirrors.
+-- Mirrors the 1.14 engine's slot-aware base talent merge for archetypes. The
+-- local parser no longer runs this merge; ProfileUtils does for backend profiles.
 local function engine_base_talents(archetype, selected_talents)
 	local out_talents = {}
 	local conditional_talents = {}
@@ -44,40 +30,50 @@ local function engine_base_talents(archetype, selected_talents)
 	return out_talents
 end
 
-local function engine_profile_parser(archetypes)
-	return {
-		parse_profile = function(profile, character_id)
-			profile.character_id = character_id
-			if not profile.selected_nodes then
-				profile.selected_nodes = {}
-			end
-			profile.talent_points = profile.talent_points or 0
-			profile.expertise_points = profile.expertise_points or 0
-			profile.talents = profile.talents or {}
+local function add_archetype_base_talents(profile, talents)
+	local has_target_slot = {}
+	for _, talent_data in pairs(talents) do
+		local target_slot = talent_data.target_slot
+		if target_slot then
+			has_target_slot[target_slot] = true
+		end
+	end
 
-			local talents = profile.talents
-			local archetype = archetypes[profile.archetype]
-			local has_target_slot = {}
-
-			for _, talent_data in pairs(talents) do
-				local target_slot = talent_data.target_slot
-				if target_slot then
-					has_target_slot[target_slot] = true
-				end
-			end
-
-			for talent_name, base_talent_data in pairs(engine_base_talents(archetype, talents)) do
-				local target_slot = base_talent_data.target_slot
-				if not (target_slot and has_target_slot[target_slot]) then
-					local talent_data = talents[talent_name] or { tier = 0 }
-					talent_data.tier = talent_data.tier + base_talent_data.tier
-					talent_data.target_slot = base_talent_data.target_slot
-					talents[talent_name] = talent_data
-				end
-			end
-		end,
-	}
+	for talent_name, base_talent_data in pairs(engine_base_talents(profile.archetype, talents)) do
+		local target_slot = base_talent_data.target_slot
+		if not (target_slot and has_target_slot[target_slot]) then
+			local talent_data = talents[talent_name] or { tier = 0 }
+			talent_data.tier = talent_data.tier + base_talent_data.tier
+			talent_data.target_slot = base_talent_data.target_slot
+			talents[talent_name] = talent_data
+		end
+	end
 end
+
+local engine_profile_parser = {
+	parse_profile = function(profile, character_id)
+		profile.character_id = character_id
+		profile.selected_nodes = profile.selected_nodes or {}
+		profile.talent_points = profile.talent_points or 0
+		profile.expertise_points = profile.expertise_points or 0
+		profile.talents = profile.talents or {}
+		profile.runtime_talents = profile.runtime_talents or {}
+	end,
+}
+
+rawset(_G, "require", function(modname)
+	if modname == "scripts/utilities/player_talents/player_talents" then
+		return { add_archetype_base_talents = add_archetype_base_talents }
+	end
+	if
+		modname == "scripts/backend/master_items"
+		or modname == "scripts/utilities/local_profile_backend_parser"
+		or modname == "scripts/settings/archetype/archetypes"
+	then
+		return nil
+	end
+	return _original_require(modname)
+end)
 
 -- Real archetypes always carry base_talents (scripts/settings/archetype/archetypes/*.lua).
 local function fake_archetype(name, breed)
@@ -1036,7 +1032,7 @@ describe("bot_profiles", function()
 						return fake_master_items
 					end
 					if modname == "scripts/utilities/local_profile_backend_parser" then
-						return engine_profile_parser(fake_archetypes)
+						return engine_profile_parser
 					end
 					if modname == "scripts/settings/archetype/archetypes" then
 						return fake_archetypes
@@ -1163,7 +1159,7 @@ describe("bot_profiles", function()
 						return fake_master_items
 					end
 					if modname == "scripts/utilities/local_profile_backend_parser" then
-						return engine_profile_parser({ zealot = fake_archetype("zealot", "human") })
+						return engine_profile_parser
 					end
 					if modname == "scripts/settings/archetype/archetypes" then
 						return { zealot = fake_archetype("zealot", "human") }
@@ -1289,7 +1285,7 @@ describe("bot_profiles", function()
 						return fake_master_items
 					end
 					if modname == "scripts/utilities/local_profile_backend_parser" then
-						return engine_profile_parser(fake_archetypes)
+						return engine_profile_parser
 					end
 					if modname == "scripts/settings/archetype/archetypes" then
 						return fake_archetypes
@@ -1539,7 +1535,7 @@ describe("bot_profiles", function()
 							return fake_master_items
 						end
 						if modname == "scripts/utilities/local_profile_backend_parser" then
-							return engine_profile_parser(fake_archetypes)
+							return engine_profile_parser
 						end
 						if modname == "scripts/settings/archetype/archetypes" then
 							return fake_archetypes
@@ -1656,7 +1652,7 @@ describe("bot_profiles", function()
 			end
 		end)
 
-		it("builds 1.13 talent entries from the archetype talent tree", function()
+		it("keeps base talent slot semantics and isolates runtime talents for preset bots", function()
 			local saved_require = require
 			local layout_path = "scripts/ui/views/talent_builder_view/layouts/zealot_tree"
 
@@ -1696,7 +1692,7 @@ describe("bot_profiles", function()
 						}
 					end
 					if modname == "scripts/utilities/local_profile_backend_parser" then
-						return engine_profile_parser(fake_archetypes)
+						return engine_profile_parser
 					end
 					if modname == "scripts/settings/archetype/archetypes" then
 						return fake_archetypes
@@ -1726,7 +1722,12 @@ describe("bot_profiles", function()
 				_mock_settings.bot_slot_1_profile = "zealot"
 				_mock_settings.bot_slot_2_profile = "zealot"
 
-				local first = Profiles.resolve_profile({ archetype = "veteran", loadout = {}, talents = {} })
+				local first = Profiles.resolve_profile({
+					archetype = "veteran",
+					loadout = {},
+					talents = {},
+					runtime_talents = { veteran_stance = { tier = 1 } },
+				})
 				local second = Profiles.resolve_profile({ archetype = "veteran", loadout = {}, talents = {} })
 				local talents = first.talents
 
@@ -1745,6 +1746,9 @@ describe("bot_profiles", function()
 					first.talents.zealot_martyrdom == second.talents.zealot_martyrdom,
 					"same-class bots must not share talent entries"
 				)
+				assert.same({}, first.runtime_talents)
+				assert.same({}, second.runtime_talents)
+				assert.is_false(first.runtime_talents == second.runtime_talents)
 			end)
 
 			rawset(_G, "require", saved_require)
@@ -1758,14 +1762,13 @@ describe("bot_profiles", function()
 
 			-- TalentLayoutParser.profile_specialization_node_points_spent and the
 			-- broker_ability_syringe resource_cost_per_charge_lerp_func, transcribed from
-			-- ../Darktide-Source-Code talent_layout_parser.lua:761-783 and
-			-- settings/ability/player_abilities/abilities/broker_abilities.lua:173-194.
+			-- the Darktide 1.14 engine (scripts/patch-check.sh pins both contracts).
 			local function syringe_recharge(profile, stimm_layout)
 				local used_points, max_points = 0, profile.expertise_points
 				for _, node in ipairs(stimm_layout.nodes) do
 					local selection_data = profile.selected_nodes[node.widget_name]
 					if selection_data then
-						used_points = used_points + selection_data * node.cost
+						used_points = used_points + selection_data.tier * node.cost
 					end
 				end
 				local min, max = 15, 75
@@ -1817,7 +1820,7 @@ describe("bot_profiles", function()
 						}
 					end
 					if modname == "scripts/utilities/local_profile_backend_parser" then
-						return engine_profile_parser(fake_archetypes)
+						return engine_profile_parser
 					end
 					if modname == "scripts/settings/archetype/archetypes" then
 						return fake_archetypes
@@ -1855,7 +1858,7 @@ describe("bot_profiles", function()
 
 				assert.equals(30, resolved.expertise_points)
 				assert.equals(30, resolved.talent_points)
-				assert.equals(1, resolved.selected_nodes["node_broker_stimm_combat_1"])
+				assert.same({ tier = 1, choice = 0 }, resolved.selected_nodes["node_broker_stimm_combat_1"])
 				assert.equals(2 * (#stimm_layout.nodes - 1), used_points)
 				assert.is_true(recharge < 75, "Stimm Lab points must shorten the Cartel Special recharge")
 				-- The same picks a human would make give the same recharge as the engine lerp.
@@ -1896,7 +1899,7 @@ describe("bot_profiles", function()
 						return fake_master_items
 					end
 					if modname == "scripts/utilities/local_profile_backend_parser" then
-						return engine_profile_parser(fake_archetypes)
+						return engine_profile_parser
 					end
 					if modname == "scripts/settings/archetype/archetypes" then
 						return fake_archetypes
@@ -2017,7 +2020,7 @@ describe("bot_profiles", function()
 						return fake_master_items
 					end
 					if modname == "scripts/utilities/local_profile_backend_parser" then
-						return engine_profile_parser(fake_archetypes)
+						return engine_profile_parser
 					end
 					if modname == "scripts/settings/archetype/archetypes" then
 						return fake_archetypes
@@ -2113,7 +2116,7 @@ describe("bot_profiles", function()
 						return fake_master_items
 					end
 					if modname == "scripts/utilities/local_profile_backend_parser" then
-						return engine_profile_parser(fake_archetypes)
+						return engine_profile_parser
 					end
 					if modname == "scripts/settings/archetype/archetypes" then
 						return fake_archetypes
@@ -2213,7 +2216,7 @@ describe("bot_profiles", function()
 						return fake_master_items
 					end
 					if modname == "scripts/utilities/local_profile_backend_parser" then
-						return engine_profile_parser(fake_archetypes)
+						return engine_profile_parser
 					end
 					if modname == "scripts/settings/archetype/archetypes" then
 						return fake_archetypes
@@ -2814,7 +2817,7 @@ describe("bot_profiles", function()
 						}
 					end
 					if modname == "scripts/utilities/local_profile_backend_parser" then
-						return engine_profile_parser(fake_archetypes)
+						return engine_profile_parser
 					end
 					if modname == "scripts/settings/archetype/archetypes" then
 						return fake_archetypes

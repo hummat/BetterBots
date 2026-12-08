@@ -460,8 +460,11 @@ local function _select_nearest_eligible_bot(interactor_unit, target_unit, descri
 end
 
 function M.try_dispatch(interactor_unit, target_unit, optional_alternate)
-	if optional_alternate == "companion_order" then
-		return false, "companion_order"
+	if optional_alternate then
+		local target_type = _unit_data(target_unit, "smart_tag_target_type")
+		if target_type == "breed" or target_type == "hack" then
+			return false, "companion_order"
+		end
 	end
 
 	local recorded, record_reason = _record_tag_permission(interactor_unit, target_unit)
@@ -617,22 +620,9 @@ local function _target_unit_by_tag_id(smart_tag_system, tag_id)
 	return target_ok and target_unit or nil
 end
 
--- After trigger_tag_interaction the target keeps a tag owned by the interactor
--- only when they placed or replaced it; their own cancelable tag is removed
--- (smart_tag_system.lua:366-369) and someone else's tag only gets a reply.
-local function _target_tagged_by(smart_tag_system, target_unit, tagger_unit)
-	if not (smart_tag_system and target_unit and smart_tag_system.unit_tag) then
-		return false
-	end
-
-	local ok, tag = pcall(smart_tag_system.unit_tag, smart_tag_system, target_unit)
-	if not ok or not tag or not tag.tagger_unit then
-		return false
-	end
-
-	local tagger_ok, current_tagger_unit = pcall(tag.tagger_unit, tag)
-
-	return tagger_ok and current_tagger_unit ~= nil and current_tagger_unit == tagger_unit
+local function _owned_tag(system, id, interactor)
+	local tag = system:tag_by_id(id)
+	return tag and tag:tagger_unit() == interactor
 end
 
 function M.init(deps)
@@ -803,11 +793,29 @@ function M.register_hooks()
 				"trigger_tag_interaction",
 				function(func, self, tag_id, interactor_unit, target_unit, optional_alternate)
 					local dispatch_target_unit = target_unit or _target_unit_by_tag_id(self, tag_id)
+
+					-- A replacement gets a fresh ID. Ignore unrelated tags the
+					-- interactor already owned, even if the interacted tag vanishes.
+					local ids = dispatch_target_unit and self:unit_tag_ids(dispatch_target_unit)
+					local previous_id = ids and ids[#ids] or 0
 					local result = _call_with_set_tag_dispatch_suppressed(function()
 						return func(self, tag_id, interactor_unit, target_unit, optional_alternate)
 					end)
-
-					if not _target_tagged_by(self, dispatch_target_unit, interactor_unit) then
+					local owned = _owned_tag(self, tag_id, interactor_unit)
+					if not owned and dispatch_target_unit then
+						ids = self:unit_tag_ids(dispatch_target_unit)
+						for i = ids and #ids or 0, 1, -1 do
+							local id = ids[i]
+							if id <= previous_id then
+								break
+							end
+							if _owned_tag(self, id, interactor_unit) then
+								owned = true
+								break
+							end
+						end
+					end
+					if not owned then
 						_log_hook_skip(
 							"trigger_tag_interaction",
 							interactor_unit,

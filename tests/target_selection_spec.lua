@@ -12,19 +12,19 @@ describe("TargetSelection", function()
 
 	local function make_smart_tag_system(target_unit, is_human)
 		return {
-			unit_tag = function(_self, unit)
-				if unit == target_unit then
-					return {
-						tagger_player = function()
-							return {
-								is_human_controlled = function()
-									return is_human
-								end,
-							}
-						end,
-					}
-				end
-				return nil
+			unit_tag_ids = function(_, unit)
+				return unit == target_unit and { 10, 20 } or {}
+			end,
+			tag_by_id = function(_, id)
+				return {
+					tagger_player = function()
+						return {
+							is_human_controlled = function()
+								return id == 20 and is_human
+							end,
+						}
+					end,
+				}
 			end,
 		}
 	end
@@ -55,7 +55,7 @@ describe("TargetSelection", function()
 					system = function(_self, name)
 						if name == "smart_tag_system" then
 							return {
-								unit_tag = function()
+								unit_tag_ids = function()
 									return nil
 								end,
 							}
@@ -258,20 +258,23 @@ describe("TargetSelection", function()
 		_G.Managers.state.extension.system = function(_self, name)
 			if name == "smart_tag_system" then
 				return {
-					unit_tag = function(_, unit)
+					unit_tag_ids = function(_, unit)
 						if unit == target_unit then
 							smart_tag_calls = smart_tag_calls + 1
-							return {
-								tagger_player = function()
-									return {
-										is_human_controlled = function()
-											return true
-										end,
-									}
-								end,
-							}
+							return { 1 }
 						end
 						return nil
+					end,
+					tag_by_id = function()
+						return {
+							tagger_player = function()
+								return {
+									is_human_controlled = function()
+										return true
+									end,
+								}
+							end,
+						}
 					end,
 				}
 			end
