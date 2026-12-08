@@ -219,6 +219,32 @@ Conclusion:
 
 ## Recorded Runs
 
+### Run 2026-12-08-tower-114-compat
+
+Commit `8a42af4`, tower, `dm_rise` (challenge 3). The bots used
+`broker_stimm`, `adamant_charge`, and `cryptic_discharge` with the testing preset.
+
+- Isolated cold boots, BetterBots first and last: both reached the 105 s
+  stop, spawned 20 mixed enemies and three Crushers, and recorded 10
+  ability consumes each in `bb-log events summary`. Both logs had zero
+  BetterBots warnings. SoloPlay 2.6.11 logged one startup error per run
+  because it tried to import the removed `expedition_logic_server` module.
+  Logs: `console-2026-12-08-12.29.18-b56b2139-5d6f-40df-8015-1b8167a3c39e.log`
+  and `console-2026-12-08-12.32.18-e14eeae8-63cf-4112-be0d-2ea1cb0b33bc.log`.
+- The original mod list crashed before the scenarios. `bb-log errors`
+  traced the crash to `markers_aio`'s heretical idol marker calling the
+  removed `unit_tag_id` method. After installing Markers Improved All-in-One
+  2.18.0, SoloPlay 2.7.0, and the other downloaded updates, the installed
+  order reached the 90 s stop. All three scenarios spawned, and `bb-log
+  summary` recorded 10 ability and blitz consumes, zero errors and zero
+  BetterBots warnings. Bots pinged a Mauler, a grenadier and a Crusher.
+  The Hive Scum profile reported 24/30 Stimm Lab points and 63 s Cartel
+  Special recharge. Log: `console-2026-12-08-12.35.48-4908454a-9b48-4c95-8631-de63c66cc85d.log`.
+
+The runs did not exercise a Poxwalker Spewer, a player and bot tagging the
+same enemy, or Expedition gameplay.
+
+
 ### Run 2026-12-05-tower-pre-release
 
 ```text
