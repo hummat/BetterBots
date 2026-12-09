@@ -4,9 +4,9 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Nexus Mods](https://img.shields.io/badge/Nexus-BetterBots-orange)](https://www.nexusmods.com/warhammer40kdarktide/mods/745)
 
-A [DMF](https://github.com/Darktide-Mod-Framework/Darktide-Mod-Framework) mod that makes Darktide's Solo Play bots use their combat abilities, grenades, blitzes, weapon specials and pickups. Players should read the [Nexus page](https://www.nexusmods.com/warhammer40kdarktide/mods/745); this README is for developers and contributors.
+A [DMF](https://github.com/Darktide-Mod-Framework/Darktide-Mod-Framework) mod that makes [Darktide](https://store.steampowered.com/app/1361210/)'s [Solo Play](https://www.nexusmods.com/warhammer40kdarktide/mods/176) bots use their combat abilities, grenades, blitzes, weapon specials and pickups. Players should read the [Nexus page](https://www.nexusmods.com/warhammer40kdarktide/mods/745); this README is for developers and contributors.
 
-> **Solo Play only.** Darktide uses dedicated servers. Gameplay mods only affect missions hosted locally through the [Solo Play](https://www.nexusmods.com/warhammer40kdarktide/mods/176) mod. Public matchmaking is unaffected. Solo Play pays out no rewards; [FullSolo](https://github.com/hummat/FullSolo) (alpha) is a separate offline mod that adds rewards and progression, including the plasteel and diamantine bots pick up.
+> **Solo Play only.** Darktide uses dedicated servers. Gameplay mods only affect missions hosted locally through the [Solo Play](https://www.nexusmods.com/warhammer40kdarktide/mods/176) mod. Public matchmaking is unaffected. Solo Play pays out no rewards; [FullSolo](https://github.com/hummat/FullSolo) is a separate offline mod that adds rewards and progression, including the plasteel and diamantine bots pick up.
 
 ## Project status
 
@@ -48,12 +48,12 @@ make check         # auto-formats, then runs lint + lsp + tests + patch checks +
 make test          # tests only, faster
 ```
 
-The repo does not modify your shell `PATH`. `make tool-info` prints exactly which binaries will be used (luacheck, stylua, lua-language-server, busted).
+The repo does not modify your shell `PATH`. `make tool-info` prints exactly which binaries will be used ([luacheck](https://github.com/lunarmodules/luacheck), [stylua](https://github.com/JohnnyMorganz/StyLua), [lua-language-server](https://github.com/LuaLS/lua-language-server), [busted](https://lunarmodules.github.io/busted/)).
 
 ### Required tools
 
-- Sibling decompiled Darktide source checkout at `../Darktide-Source-Code` for patch checks
-- Lua 5.1 / LuaJIT (or anything `busted` supports)
+- Sibling [decompiled Darktide source](https://github.com/Aussiemon/Darktide-Source-Code) checkout at `../Darktide-Source-Code` for patch checks
+- Lua 5.1 / [LuaJIT](https://luajit.org/) (or anything `busted` supports)
 - `luacheck` — lint (via the repo-local `bin/luacheck` wrapper for the Lua 5.5 mismatch)
 - `stylua` — format
 - `lua-language-server` — static diagnostics
@@ -75,7 +75,7 @@ Verify in-game: start a Solo Play mission and look for `BetterBots loaded` in ch
 
 | Target | Description |
 |--------|-------------|
-| `make deps` | Install git hooks (Conventional Commits) |
+| `make deps` | Install git hooks ([Conventional Commits](https://www.conventionalcommits.org/)) |
 | `make check` | Auto-format, then run lint + lsp + tests + patch checks + doc checks |
 | `make check-ci` | Non-mutating CI gate: format-check + lint + lsp + tests + patch checks + doc checks |
 | `make test` | Run busted tests |
