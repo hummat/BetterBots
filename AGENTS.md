@@ -29,7 +29,7 @@ Mods are disabled after every game update. Re-patch from the game root with `tog
 - `make patch-check` — verify BetterBots' engine anchor contracts, plus (`scripts/engine_api_check.lua`) every engine function it hooks or wraps (`mod:hook*`, `_wrap`; alias receivers via `HOOK_ALIASES`), methods and fields on variables bound through `ScriptUnit.(has_)extension(...)` or the extension manager (table-field receivers are not checked; enemy bindings must use members minion classes have), every audited mock-builder member, and every literal action/raw input it queues (inputs listed in one profile must share a template), plus (`scripts/profile_template_check.lua`) every bot profile template's talents against its archetype's tree layout (node exists, reachable from the start node, one per exclusive group, within the talent points), its resulting combat ability and blitz against BetterBots' heuristics tables, and its loadout weapons against the weapon template registry, against the current `../Darktide-Source-Code` checkout
 - `make patch-check-refresh` — `git pull --ff-only` the decompiled source, then rerun the engine anchor checks
 - `make patch-audit` — refresh the decompiled source, then run the full non-mutating local gate
-- `Engine drift` GitHub workflow — hourly `patch-check` against the newest decompiled source; failures open or update one `engine-drift` issue (`scripts/engine-drift-report.sh`). Check that issue first after a Darktide patch.
+- `Engine drift` GitHub workflow — hourly `make patch-check` against the newest decompiled source via darktide-devkit's shared engine-drift workflow; failures open or update one `engine-drift` issue. Check that issue first after a Darktide patch.
 - `make profile-item-check` — every item id in the bot profile templates and `outfit_tiers.lua` (weapons, blessings, perks, curios, cosmetics) against the item catalog Darktide caches locally; CI has no catalog. Needs the game started once since the last patch and `../darktide-devkit`. Run it after a Darktide patch and before a release.
 - `make check` — local quality gate: auto-format, then lint + lsp + test + patch-check + doc-check
 - `make check-ci` — CI quality gate: format-check + lint + lsp + test + patch-check + doc-check
@@ -236,6 +236,8 @@ The BT already has nodes for `activate_combat_ability` and `activate_grenade_abi
 2. **Tier 2 (meta_data injection):** Templates that exist but lack `ability_meta_data`. We inject it at load time (same pattern Tertium4Or5 uses for `attack_meta_data`).
 3. **Activation path:** `ability_queue.lua` runs every bot frame and gates each attempt on interaction, suppression, category settings, input validity, 22 per-template heuristics split across `heuristics_context.lua`, career-specific `heuristics_*.lua` modules, and `heuristics_grenade.lua` (with `heuristics.lua` as the thin public dispatcher), and team cooldown. Each ability has specific activate/block conditions based on health, toughness, peril, enemy composition, distance, and ally state. Unknown templates fall back to `enemies_in_proximity() > 0`. `condition_patch.lua` only wraps the BT conditions the engine still looks up by name (`bot_in_melee_range`, `has_target_and_ammo_greater_than`, `wrong_slot_for_target_type`, `should_vent_overheat`).
 
+**DLC classes in bot templates:** bot profile templates may use DLC classes (`adamant`, `broker`, `cryptic`, `dauntless`) the player does not own. The game checks DLC ownership only for the player's own operative: class selection (`scripts/utilities/dlc_utils.lua:50-75`) and the license check on joining (`scripts/multiplayer/connection/local_states/local_dlc_verification_state.lua:20-34`). No Fatshark rule found covers local bots. Do not add an ownership check to the mod. Rationale and sources: [darktide-devkit docs/dlc-classes.md](https://github.com/hummat/darktide-devkit/blob/main/docs/dlc-classes.md).
+
 ### Ability tiers
 
 | Tier | Status | Examples | What's needed |
@@ -269,6 +271,8 @@ gh repo clone Aussiemon/Darktide-Source-Code ../Darktide-Source-Code
 3. Inspect the local repo's latest commit/version
 4. Run `make patch-check` (or `make patch-check-refresh` if you want the pull + contract gate in one step)
 5. Only then decide whether external browsing is still necessary
+
+CI checks against the revision pinned in `darktide-source.json`; the hourly `Engine drift` workflow checks the newest one. Once `make patch-check-refresh` passes on a new source, set both fields of `darktide-source.json` (`git_revision`, `game_version`) to it. Cross-repo procedure: [darktide-devkit docs/game-updates.md](https://github.com/hummat/darktide-devkit/blob/main/docs/game-updates.md).
 
 Do not jump to web search first for Darktide mechanics or patch-impact questions.
 

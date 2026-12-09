@@ -2,7 +2,7 @@ name: Engine drift
 
 # Runs patch-check against the newest decompiled Darktide source so a game patch
 # that breaks BetterBots' engine contracts is reported without a push to main.
-# Results are tracked in a single `engine-drift` issue (see scripts/engine-drift-report.sh).
+# darktide-devkit's shared engine-drift workflow tracks results in one `engine-drift` issue.
 on:
   schedule:
     - cron: "17 * * * *"
@@ -17,52 +17,9 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  patch-check:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-
-      - name: Checkout latest decompiled Darktide source
-        run: git clone --depth 1 https://github.com/Aussiemon/Darktide-Source-Code.git ../Darktide-Source-Code
-
-      - name: Install tools
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq lua5.4 ripgrep
-
-      - name: Run patch-check
-        id: check
-        run: |
-          {
-            echo "sha=$(git -C ../Darktide-Source-Code rev-parse HEAD)"
-            echo "subject=$(git -C ../Darktide-Source-Code log -1 --format=%s)"
-          } >> "$GITHUB_OUTPUT"
-          status=0
-          scripts/patch-check.sh > patch-check.log 2>&1 || status=$?
-          cat patch-check.log
-          echo "status=$status" >> "$GITHUB_OUTPUT"
-
-      - name: Report drift
-        id: report
-        env:
-          GH_TOKEN: ${{ github.token }}
-          CHECK_STATUS: ${{ steps.check.outputs.status }}
-          UPSTREAM_SHA: ${{ steps.check.outputs.sha }}
-          UPSTREAM_SUBJECT: ${{ steps.check.outputs.subject }}
-          LOG_FILE: patch-check.log
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          NOTIFY_USER: ${{ github.repository_owner }}
-        run: scripts/engine-drift-report.sh
-
-      # Fail only when this run reported new drift, so GitHub's failed-workflow
-      # email fires once per broken source version, not every hour.
-      - name: Fail on new drift
-        if: steps.report.outputs.reported == 'true'
-        env:
-          UPSTREAM_SUBJECT: ${{ steps.check.outputs.subject }}
-        run: |
-          printf '::error::patch-check fails on %s; see the engine-drift issue\n' "$UPSTREAM_SUBJECT"
-          exit 1
+  engine-drift:
+    uses: hummat/darktide-devkit/.github/workflows/darktide-engine-drift.yml@main
+    with:
+      check: make patch-check
+      reproduce: make patch-check-refresh
+      setup: sudo apt-get update -qq && sudo apt-get install -y -qq lua5.4 ripgrep

@@ -92,7 +92,7 @@ Verify in-game: start a Solo Play mission and look for `BetterBots loaded` in ch
 | `make release VERSION=X.Y.Z` | patch-check-refresh + check + package + tag + push + upload ZIP |
 | `make tool-info` | Print which tool binaries and fallbacks will run |
 
-CI runs `make check-ci` on every push to `main` and every PR after cloning `../Darktide-Source-Code`. Use `make patch-audit` after a Darktide patch: it refreshes the decompiled checkout, then runs the same non-mutating local gate.
+CI runs `make check-ci` on every push to `main` and every PR against the decompiled source revision pinned in `darktide-source.json`. Use `make patch-audit` after a Darktide patch: it refreshes the decompiled checkout, then runs the same non-mutating local gate.
 
 ## Development workflow
 
@@ -113,13 +113,14 @@ All new features and fixes should ship with busted coverage under `tests/`. The 
 
 `make patch-check` compares BetterBots with a local decompiled-source checkout (`../Darktide-Source-Code`). It checks hook targets, engine API calls on objects obtained from `ScriptUnit.(has_)extension(...)` or the extension manager, and the members allowed by audited test mocks. It doesn't trace receivers stored in table fields such as `state.action_input_extension`. It also checks queued action inputs against weapon and ability templates and raw slot inputs against `player_character_constants.lua`.
 
-The `Engine drift` workflow runs `patch-check` at minute 17 of each hour against the newest [Aussiemon/Darktide-Source-Code](https://github.com/Aussiemon/Darktide-Source-Code) commit. It can only check a game patch after the decompiled scripts are available, and GitHub can delay scheduled runs. You can also start it from the Actions tab. It opens or updates an `engine-drift` issue and mentions the repo owner when it finds a new broken source revision, then closes the issue once the check passes. The workflow fails on new reports so GitHub can send a failure notification without repeating it on every run. GitHub disables scheduled workflows in public repos after 60 days without activity; re-enable the workflow from the Actions tab if that happens.
+The `Engine drift` workflow uses darktide-devkit's shared engine-drift workflow to run `make patch-check` at minute 17 of each hour against the newest [Aussiemon/Darktide-Source-Code](https://github.com/Aussiemon/Darktide-Source-Code) commit. It can only check a game patch after the decompiled scripts are available, and GitHub can delay scheduled runs. You can also start it from the Actions tab. It opens or updates one `engine-drift` issue and mentions the repo owner when it finds a new broken source revision, then closes the issue once the check passes. The workflow fails on new reports so GitHub can send a failure notification without repeating it on every run. GitHub disables scheduled workflows in public repos after 60 days without activity; re-enable the workflow from the Actions tab if that happens.
 
 When a patch lands:
 
 1. `make patch-audit` — pulls the decompiled source, then runs format-check, lint, LSP, tests, patch-check, and doc-check.
 2. If it fails, the failing anchor will tell you which hook or engine contract needs updating and where.
 3. Update the hook, re-run `make patch-audit`, then validate in-game before releasing.
+4. Once `make patch-check-refresh` passes on the new source, set both fields in `darktide-source.json` to that source (`git_revision` and `game_version`) so CI checks it. The steps shared with the other Darktide repos are in [darktide-devkit's game-updates doc](https://github.com/hummat/darktide-devkit/blob/main/docs/game-updates.md).
 
 ### Live validation
 
@@ -190,6 +191,7 @@ Same flow from a `dev/vX.Y.Z` patch branch. Tag bumps follow semver: feature add
 ```text
 BetterBots.mod                    # DMF entry point
 bb-log                            # Log analysis CLI (use first, not raw grep)
+darktide-source.json              # Decompiled source revision CI checks against
 scripts/mods/BetterBots/          # Mod source
   BetterBots.lua                  #   Orchestrator: init, module wiring, BT hooks
   bootstrap.lua                   #   Module loading, initialization, and cross-module wiring

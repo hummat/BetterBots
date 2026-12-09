@@ -56,6 +56,7 @@ tool paths and fallbacks the Make targets will use locally.
 - `make patch-check`, `make patch-audit`, `make check`, and `make check-ci`
   expect a sibling decompiled source checkout at `../Darktide-Source-Code`. Create it with:
   `git clone --depth 1 https://github.com/Aussiemon/Darktide-Source-Code.git ../Darktide-Source-Code`.
+  CI checks out the revision pinned in `darktide-source.json` instead.
 - `make tool-info` prints the exact paths and fallbacks used by the Makefile.
 
 ## Code Style

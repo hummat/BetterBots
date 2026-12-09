@@ -47,7 +47,7 @@ jobs:
         uses: actions/checkout@v7
 
       - name: Checkout decompiled Darktide source
-        run: git clone --depth 1 https://github.com/Aussiemon/Darktide-Source-Code.git ../Darktide-Source-Code
+        uses: hummat/darktide-devkit/.github/actions/darktide-source@main
 
       - name: Install Lua tooling
         run: |
