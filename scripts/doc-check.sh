@@ -47,7 +47,7 @@ if command -v gh >/dev/null 2>&1 && gh auth status -h github.com >/dev/null 2>&1
         matches=$(grep -nP "^\|\s*${num}\s*\|" "$doc" 2>/dev/null || true)
         while IFS= read -r line; do
           [[ -z "$line" ]] && continue
-          if echo "$line" | grep -qiP '~~|shipped|closed|\bDone\b'; then
+          if grep -qiP '~~|shipped|closed|\bDone\b' <<< "$line"; then
             continue
           fi
           warn "$doc lists closed issue #$num as active task: $line"
@@ -60,18 +60,18 @@ if command -v gh >/dev/null 2>&1 && gh auth status -h github.com >/dev/null 2>&1
     if [ -f "$doc" ]; then
       in_next_steps=false
       while IFS= read -r line; do
-        if echo "$line" | grep -qiP '^##\s*Next\s*Steps|^##\s*Known\s*Blockers'; then
+        if grep -qiP '^##\s*Next\s*Steps|^##\s*Known\s*Blockers' <<< "$line"; then
           in_next_steps=true
           continue
         fi
-        if echo "$line" | grep -qP '^##'; then
+        if grep -qP '^##' <<< "$line"; then
           in_next_steps=false
           continue
         fi
         if $in_next_steps; then
           while IFS= read -r num; do
-            if echo "$line" | grep -qP "\(#${num}\)|#${num}\b"; then
-              if ! echo "$line" | grep -qiP '~~|closed|\bDone\b'; then
+            if grep -qP "\(#${num}\)|#${num}\b" <<< "$line"; then
+              if ! grep -qiP '~~|closed|\bDone\b' <<< "$line"; then
                 warn "$doc lists closed issue #$num in active section: $line"
               fi
             fi

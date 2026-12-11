@@ -175,9 +175,9 @@ check_engine_module_paths() {
 check_engine_api_usage() {
 	local lua_bin output status line reported=0
 
-	lua_bin="$(command -v lua5.4 || command -v lua || command -v luajit || true)"
+	lua_bin="$(command -v luajit || command -v lua || true)"
 	if [[ -z "$lua_bin" ]]; then
-		err "engine API usage check needs a Lua interpreter (lua5.4, lua, or luajit) in PATH"
+		err "engine API usage check needs LuaJIT (or another Lua) in PATH"
 		return
 	fi
 

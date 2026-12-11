@@ -210,6 +210,7 @@ mods="$(awk -v where="$load_order" '
 	}
 ' "$LOAD_ORDER_FILE")"
 
+# shellcheck disable=SC2329 # invoked by the EXIT trap
 cleanup() {
 	rm -f "$output"
 	if [[ -n "$settings_backup" ]]; then
@@ -306,6 +307,7 @@ fi
 # (AUTOPILOT_GAME_PID is set there). Waits for the dashboard marker file to be written after the
 # launch marker, then takes two full-screen captures 5 s apart. Gives up when the game exits or
 # after limit_s seconds.
+# shellcheck disable=SC2329 # invoked by the runner's --on-start hook
 dashboard_watcher() {
 	local marker="$1" shot_dir="$2" limit_s="$3" dashboard_marker="$4"
 	local shot n start=$SECONDS

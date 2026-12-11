@@ -33,13 +33,14 @@ tool paths and fallbacks the Make targets will use locally.
 | Target | Description |
 |--------|-------------|
 | `make deps` | Install git hooks |
-| `make lint` | Run luacheck |
-| `make format` | Format with StyLua |
+| `make lint` | LuaJIT parse, luacheck, ruff and shellcheck |
+| `make format` | Format with StyLua and ruff |
 | `make format-check` | Check formatting (dry run) |
 | `make lsp-check` | Run lua-language-server diagnostics |
-| `make check` | Auto-format, then run lint + lsp + tests + patch checks + doc checks |
-| `make check-ci` | Non-mutating CI gate: format-check + lint + lsp + tests + patch checks + doc checks |
-| `make test` | Run busted tests |
+| `make type` | Run pyright on the Python scripts |
+| `make check` | Auto-format, then run lint + lsp + types + tests + patch checks + doc checks |
+| `make check-ci` | Non-mutating CI gate: format-check + lint + lsp + types + tests + patch checks + doc checks |
+| `make test` | Run busted tests on LuaJIT |
 | `make doc-check` | Validate doc invariants |
 | `make patch-check` | Verify decompiled engine anchors against local checkout |
 | `make patch-check-refresh` | Pull decompiled source, then re-run patch-check |
@@ -50,9 +51,10 @@ tool paths and fallbacks the Make targets will use locally.
 
 ### Tool Resolution
 
-- `make lint` always uses `./bin/luacheck`, which keeps luacheck on a working Lua runtime.
-- `make test` tries `busted`, then `lua-busted`, then Arch's packaged
-  `/usr/lib/luarocks/.../busted` runner.
+- `make lint` uses `luacheck` from PATH; override with `LUACHECK=...`.
+- `make test` runs busted on LuaJIT, the game's Lua: Arch's `lua51-busted`
+  package when installed, else `busted` on PATH; override with `BUSTED=...`.
+- ruff and pyright come from `uv sync --group dev`.
 - `make patch-check`, `make patch-audit`, `make check`, and `make check-ci`
   expect a sibling decompiled source checkout at `../Darktide-Source-Code`. Create it with:
   `git clone --depth 1 https://github.com/Aussiemon/Darktide-Source-Code.git ../Darktide-Source-Code`.
