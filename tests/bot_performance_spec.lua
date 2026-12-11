@@ -69,8 +69,8 @@ describe("bot_performance", function()
 				combat_ability = { name = combat_name },
 				grenade_ability = { name = grenade_name },
 			},
-			can_use_ability = function(_, ability_type)
-				return ready[ability_type] == true
+			can_use_ability = function(self, ability_type)
+				return self._equipped_abilities[ability_type] ~= nil and ready[ability_type] == true
 			end,
 		}
 	end
@@ -281,8 +281,13 @@ describe("bot_performance", function()
 	end)
 
 	it("records each bot's build, counters and ability use apart from the player's", function()
+		-- The engine equips abilities a few frames after the unit spawns (2026-12-11
+		-- Solo Play log: every bot was named with combat nil, blitz nil).
+		local equipped = extensions[BOT_A_UNIT]._equipped_abilities
+		extensions[BOT_A_UNIT]._equipped_abilities = {}
 		SkillAdaptation.start_mission()
 		run_ticks(1)
+		extensions[BOT_A_UNIT]._equipped_abilities = equipped
 
 		stat(bot_a, "hook_kill", { target_breed_name = "renegade_executor" })
 		stat(human, "hook_kill", { target_breed_name = "chaos_poxwalker" })
@@ -363,7 +368,14 @@ describe("bot_performance", function()
 				identity = logs[i]
 			end
 		end
-		assert.is_truthy(identity.message:find("bot2: zealot (zealot level 30, 3 talents", 1, true))
+		assert.is_truthy(
+			identity.message:find(
+				"bot2: zealot (zealot level 30, 3 talents, combat zealot_targeted_dash, blitz zealot_throwing_knives",
+				1,
+				true
+			),
+			identity.message
+		)
 	end)
 
 	-- In a Fatshark-hosted mission the server runs vanilla bots and this client

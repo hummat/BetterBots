@@ -104,12 +104,6 @@ local function _item_name(item)
 	return type(name) == "string" and name:match("[^/]+$") or nil
 end
 
-local function _ability_name(ability_extension, ability_type)
-	local equipped = ability_extension and ability_extension._equipped_abilities
-	local ability = equipped and equipped[ability_type]
-	return ability and ability.name or nil
-end
-
 -- Talent names only for builds without a template: a template names its build.
 local function _record_talents(entry, talents)
 	local count = 0
@@ -148,16 +142,21 @@ local function _log_identity(entry, unit)
 	)
 end
 
--- Needs the player unit for the equipped abilities; tick retries until it exists.
+-- The engine equips a bot's abilities a few frames after its unit spawns
+-- (2026-12-11 log: 25-35 ms later), so identity waits for the combat ability;
+-- tick retries every second.
 local function _identify(entry, player)
 	local unit = player.player_unit
-	if not unit then
+	local ability_extension = unit and ScriptUnit.has_extension(unit, "ability_system")
+	local equipped = ability_extension and ability_extension._equipped_abilities
+	local combat = equipped and equipped[ABILITY_TYPES.combat]
+	if not combat then
 		return
 	end
 
+	local grenade = equipped[ABILITY_TYPES.grenade]
 	local profile = player:profile() or {}
 	local loadout = profile.loadout or {}
-	local ability_extension = ScriptUnit.has_extension(unit, "ability_system")
 	entry.identified = true
 	entry.slot = player:slot()
 	entry.template = profile._bb_template
@@ -168,8 +167,8 @@ local function _identify(entry, player)
 	_record_talents(entry, profile.talents)
 	entry.weapon_primary = _item_name(loadout.slot_primary)
 	entry.weapon_secondary = _item_name(loadout.slot_secondary)
-	entry.combat.name = _ability_name(ability_extension, ABILITY_TYPES.combat)
-	entry.grenade.name = _ability_name(ability_extension, ABILITY_TYPES.grenade)
+	entry.combat.name = combat.name
+	entry.grenade.name = grenade and grenade.name
 
 	if _log_enabled() then
 		_log_identity(entry, unit)
