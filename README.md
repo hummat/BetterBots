@@ -12,7 +12,7 @@ A [DMF](https://github.com/Darktide-Mod-Framework/Darktide-Mod-Framework) mod th
 
 - The [releases page](https://github.com/hummat/BetterBots/releases) has the latest version and what changed in each one. [`docs/dev/status.md`](docs/dev/status.md) describes the current state and [`docs/dev/roadmap.md`](docs/dev/roadmap.md) the milestones.
 - The primary maintainer is stepping back. The mod is stable and covers its original scope; issues, PRs and forks are welcome, and reviews happen when time allows.
-- Every open issue sits in a GitHub milestone: v1.6.0 and v1.7.0 for planned features, Validation for shipped code that still needs in-game evidence (some Hive Scum and Skitarii abilities among it), and Architecture backlog for larger redesigns such as utility-based ability scoring or user-authored profiles. The backlog suits a contributor who wants to take on something big.
+- Every open issue sits in a GitHub milestone: v1.7.0 for planned features, Validation for shipped code that still needs in-game evidence (some Hive Scum and Skitarii abilities among it), and Architecture backlog for larger redesigns such as utility-based ability scoring or user-authored profiles. The backlog suits a contributor who wants to take on something big.
 
 ## Project orientation
 

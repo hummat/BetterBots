@@ -2,6 +2,29 @@
 
 ## Current work
 
+### December 2026: Sisters Novitiate bots (v1.6.0)
+
+- Released v1.6.0 on 2026-12-11 (fc55c0e): Sister bots (#123, open for the rest), Sister weapon
+  blesses, Arbites bots favoring their own Execution Order marks, smoke grenades kept for ranged
+  pressure and ally aid, the latrine shovel attack waiting for the fold, and the meltagun host
+  crash fix. The cold boot was run 3 of `2026-12-11-tower-autopilot-sisters` (installed order,
+  zero warnings); the user waived the BetterBots-first and -last boots.
+- Sisters Novitiate (`dauntless`, new in 1.14, #123): shipped in v1.6.0, first run in game on
+  2026-12-11 (`2026-12-11-tower-autopilot-sisters`). Templates `dauntless_banner` (Wolfnacht's
+  "SISTER FLAMEBEARER": banner + holy grenade) and `dauntless_prayer` (epiccole's "Pray on the
+  Weak": prayer alone) are published Games Lantern builds from hadrons-blessing; `talent_slots`
+  sets each ability node's slot. Prayer, banner and buff drone work from either slot (item
+  fallback in the combat slot, grenade fallback in the blitz slot) with rules in
+  `heuristics_sisters.lua`; the holy grenade works from the blitz slot with a rule in
+  `heuristics_grenade.lua`. Bots place the banner and drone through the remote-player path of
+  `ActionPlacePredictedUnit._place_unit`, since they have no camera. In the runs the banner,
+  prayer, holy grenade, buff drone (on a temporary template), meltagun and the Stakethrower and
+  blade blesses all fired. The first run crashed the host when a bot fired the meltagun;
+  `9fbda44` fixes it. Open: the prayer never fired on the balanced preset, and on the testing
+  preset one bot aimed 35 holy grenades at a distant grenadier without a throw. No template
+  carries the drone, and the syringe and whip have no support yet. Checklist:
+  `docs/dev/validation-tracker.md`, Active Scope 9.
+
 ### December 2026: Darktide 1.14 compatibility (v1.5.1)
 
 - Released v1.5.1 on 2026-12-08 (8a42af4) after a Nexus report of a crash when bots met an
@@ -19,21 +42,6 @@
   with BetterBots first and last, then the installed order with updated mods, all with zero
   BetterBots warnings. The runs did not reach a Poxwalker Spewer, a human and a bot tagging the
   same enemy, or Expedition.
-- Sisters Novitiate (`dauntless`, new in 1.14, #123): on `main`, first run in game on
-  2026-12-11 (`2026-12-11-tower-autopilot-sisters`). Templates `dauntless_banner` (Wolfnacht's
-  "SISTER FLAMEBEARER": banner + holy grenade) and `dauntless_prayer` (epiccole's "Pray on the
-  Weak": prayer alone) are published Games Lantern builds from hadrons-blessing; `talent_slots`
-  sets each ability node's slot. Prayer, banner and buff drone work from either slot (item
-  fallback in the combat slot, grenade fallback in the blitz slot) with rules in
-  `heuristics_sisters.lua`; the holy grenade works from the blitz slot with a rule in
-  `heuristics_grenade.lua`. Bots place the banner and drone through the remote-player path of
-  `ActionPlacePredictedUnit._place_unit`, since they have no camera. In the runs the banner,
-  prayer, holy grenade, buff drone (on a temporary template), meltagun and the Stakethrower and
-  blade blesses all fired. The first run crashed the host when a bot fired the meltagun;
-  `9fbda44` fixes it. Open: the prayer never fired on the balanced preset, and on the testing
-  preset one bot aimed 35 holy grenades at a distant grenadier without a throw. No template
-  carries the drone, and the syringe and whip have no support yet. Checklist:
-  `docs/dev/validation-tracker.md`, Active Scope 9.
 
 ### December 2026: player adaptation and material pickup (v1.5.0)
 
@@ -348,4 +356,4 @@ All post-v1.0 validation items are closed with live evidence:
 - **`#97` partial evidence**: May 2-3 logs validate tiny ammo top-off, world grenade pickups, and practical medicae use; keep open for med-crate / health-deployable use completion and clearer ammo-driven grenade refill evidence.
 - **Closed from focused non-game evidence**: #98 sparse metadata hardening, because the acceptance criteria are boundary guards plus sparse-shape regressions rather than a naturally reproducible gameplay trigger.
 
-See `docs/dev/roadmap.md` for the milestone plan (v1.6.0 to v1.7.0, Validation, Architecture backlog) and batch details.
+See `docs/dev/roadmap.md` for the milestone plan (v1.7.0, Validation, Architecture backlog) and batch details.

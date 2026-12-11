@@ -8,22 +8,19 @@ Make Darktide bots as capable as VT2's modded bots (Grimalackt's Bot Improvement
 
 Every open issue sits in one GitHub milestone. Version milestones ship in order; `Validation` and `Architecture backlog` carry no version.
 
-### v1.6.0: Sisters Novitiate, team positioning and support
+### v1.7.0: Sisters remainder, team positioning and support, class and weapon depth
+
+v1.6.0 shipped on 2026-12-11 with the Sisters Novitiate bots; its other issues moved here.
 
 | # | Issue | Next step |
 |---|-------|-----------|
-| 123 | Sisters Novitiate bot support | Banner, prayer and buff drone in either slot, the holy grenade in the blitz slot, and templates for two published builds (banner + holy grenade, prayer alone) are on `main`, unvalidated. Next: the in-game run (`validation-tracker.md`, Active Scope 9), then the syringe, whip and faith reservation across slots. Testing a player-made Sister through Tertium 5 needs the DLC. |
-| 119 | Place area abilities where they cover the team | Not started. Add the Sisters' banner and buff drone (both place a unit) once #123 lands. |
+| 123 | Sisters Novitiate bot support | Banner, prayer, buff drone, holy grenade, weapon blesses and two published templates shipped in v1.6.0 and ran in game on 2026-12-11. Next: the syringe, whip and faith reservation across slots, and the holy grenade stall seen on the testing preset (`validation-tracker.md`, Active Scope 9). Testing a player-made Sister through Tertium 5 needs the DLC. |
+| 119 | Place area abilities where they cover the team | Not started. Include the Sisters' banner and buff drone (both place a unit). |
 | 120 | Bots move into friendly area effects | Not started; uses the same area data as #119. |
 | 117 | Formation spacing | Investigate before adding a spread setting. |
 | 115 | Short ranged engagements | Find the blocking selection, follow or firing decision before adding a distance setting. |
 | 112 | Rescue hogtied bots | Darktide drops respawned and hogtied allies from `valid_player_units` before the BetterBots rescue selector runs, so this needs its own path. |
 | 24 | Healing item management | Remaining scope: handing carried medicae and stims to allies (deferred from v1.0.0). |
-
-### v1.7.0: class and weapon depth
-
-| # | Issue | Next step |
-|---|-------|-----------|
 | 41 | Weapon- and enemy-aware ADS vs hip-fire | Family-scoped slices, no general fire-control rewrite. |
 | 33 | Weapon special actions | High-value families only: Ogryn specials, mauls, rippergun bayonet and bash. |
 | 38 | Talent-aware behavior | Keystones beyond the shipped batch: Chemical Dependency, Adrenaline Junkie, Carapace Armor, wider Veteran coverage. |
