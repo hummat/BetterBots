@@ -8,9 +8,9 @@ local _debug_enabled
 local _missing_talents_context_logged = false
 
 -- Discharge spends every available charge up to 3 in one press
--- (player_unit_ability_extension.lua:1496-1521), so outside emergencies it waits for
+-- (player_unit_ability_extension.lua:1574-1598), so outside emergencies it waits for
 -- `full_charges`. `elite_distance` is the 1-charge radius (6 m,
--- player_explosion_templates.lua:252-266); `malfunction_*` gates the upgraded
+-- player_explosion_templates.lua:255-269); `malfunction_*` gates the upgraded
 -- version's 30 m weapon malfunction at >= 2 charges (action_cryptic_discharge.lua:121-123).
 local DISCHARGE_THRESHOLDS = {
 	testing = {
@@ -52,7 +52,7 @@ local DISCHARGE_THRESHOLDS = {
 }
 
 -- `melee_pressure` blocks: the bot would switch to melee and end the stance
--- (cryptic_buff_templates.lua:521-529), wasting the activation cost.
+-- (cryptic_buff_templates.lua:515-523), wasting the activation cost.
 local PRECISION_STANCE_THRESHOLDS = {
 	testing = { melee_pressure = 4, priority_ranged = 1, density_ranged = 2 },
 	aggressive = { melee_pressure = 4, priority_ranged = 1, density_ranged = 3 },
@@ -61,7 +61,7 @@ local PRECISION_STANCE_THRESHOLDS = {
 }
 
 -- `reach` is the claw's assumed strike distance: allow_dash is never granted, so the claw
--- does not lunge (weapon_action_handler_data.lua:673-682). [INFERENCE: reach unmeasured]
+-- does not lunge (weapon_action_handler_data.lua:713-722). [INFERENCE: reach unmeasured]
 local CHORDCLAW_THRESHOLDS = {
 	testing = { reach = 3, emergency_toughness = 0.60, emergency_melee = 2, chain_melee = 1 },
 	aggressive = { reach = 3, emergency_toughness = 0.45, emergency_melee = 2, chain_melee = 1 },
@@ -138,7 +138,7 @@ local function _can_activate_cryptic_discharge(context, thresholds)
 end
 
 local function _can_activate_cryptic_precision_stance(context, thresholds)
-	-- A press while active toggles the stance off (action_cryptic_precision_stance_toggle.lua:45-55).
+	-- A press while active toggles the stance off (action_cryptic_precision_stance_toggle.lua:34-44).
 	if context.combat_ability_active then
 		return false, "cryptic_precision_stance_block_active"
 	end

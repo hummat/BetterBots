@@ -8,7 +8,7 @@ local WHISTLE_COMPANION_MONSTER_COUNT = 1
 local DEFAULT_ASSAIL_PERIL_THRESHOLD = 0.85
 -- Force field lifetime: duration 8 s, 12 s with the duration talent
 -- (talent_settings_cryptic.lua:164-168; cryptic_force_field.lua:26-55;
--- cryptic_talents.lua:832-855). The charge is spent at activation, so time since the
+-- cryptic_talents.lua:828-851). The charge is spent at activation, so time since the
 -- last charge tells whether the shield is still up.
 local FORCE_FIELD_DURATION_S = 8
 local FORCE_FIELD_INCREASED_DURATION_S = 12
@@ -215,7 +215,7 @@ local function _grenade_priority_target(context, rule_prefix, opts, preset)
 		or context.urgent_target_enemy ~= nil
 
 	-- elite/special/monster counts are aggroed enemies within 5 m of the bot
-	-- (extension_systems/perception/bot_perception_extension.lua:8-10,166-185),
+	-- (extension_systems/perception/bot_perception_extension.lua:8-10,175-194),
 	-- so the pack fallback is subject to the same crowd and distance gates.
 	local has_priority_pack = not opts.require_priority_target
 		and ((context.elite_count or 0) + (context.special_count or 0) + (context.monster_count or 0)) >= 1
@@ -766,8 +766,8 @@ local function _grenade_arc(context, preset)
 	end
 
 	-- elite_count covers aggroed elites within 5 m of the bot
-	-- (extension_systems/perception/bot_perception_extension.lua:8-10,166-185);
-	-- the 10 m arc explosion (player_grenade_explosion_templates.lua:482-510) covers them.
+	-- (extension_systems/perception/bot_perception_extension.lua:8-10,175-194);
+	-- the 10 m arc explosion (player_grenade_explosion_templates.lua:484-491) covers them.
 	if (context.elite_count or 0) >= 2 then
 		return true, "arc_grenade_elites"
 	end
@@ -831,9 +831,9 @@ local function _grenade_cryptic_servo_skull_order_dedicated_path()
 	return false, "cryptic_servo_skull_order_dedicated_path"
 end
 
--- Talent-granted inactive order: max_charges 0 and no template (cryptic_abilities.lua:211-214);
+-- Talent-granted inactive order: max_charges 0 and no template (cryptic_abilities.lua:196-199);
 -- the skull carries the order buff permanently (spawn_companions_from_talent.lua:29-40).
--- can_use_ability is true at 0 max charges (player_unit_ability_extension.lua:636-639),
+-- can_use_ability is true at 0 max charges (player_unit_ability_extension.lua:647-652),
 -- so without this hold the fallback would reach profile resolution every evaluation.
 local function _grenade_cryptic_servo_skull_order_inactive()
 	return false, "cryptic_servo_skull_order_inactive_passive"
