@@ -12,8 +12,9 @@
   themselves, since the local parser no longer does.
 - `engine_api_check.lua` now also checks calls on systems fetched from the extension manager; it
   missed the crash because target scoring gets the smart-tag system there. CI checks against the
-  decompiled source pinned in `darktide-source.json` (1.14.1), and the Engine drift workflow runs
-  `patch-check` against the newest source every hour.
+  decompiled source pinned in `darktide-source.json` (1.14.2 since 2026-12-11; `patch-check`
+  needed no change for it), and the Engine drift workflow runs `patch-check` against the newest
+  source every hour.
 - Validated in run `2026-12-08-tower-114-compat` (`docs/dev/validation-tracker.md`): cold boots
   with BetterBots first and last, then the installed order with updated mods, all with zero
   BetterBots warnings. The runs did not reach a Poxwalker Spewer, a human and a bot tagging the
