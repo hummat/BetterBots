@@ -621,7 +621,7 @@ describe("ranged_special_action", function()
 				RangedSpecialAction.rewrite_weapon_action_input(bot_unit, "shoot_pressed", nil)
 			)
 
-			-- Empty clip or aimed (action_zoom has no special_action chain): the input is invalid.
+			-- Empty clip, or a bless chain that is not open yet: the engine rejects the input.
 			mount_sister_crossbow(bot_unit, { faith = 100, combat_cost = 65, special_valid = false })
 			assert.equals("zoom_shoot", RangedSpecialAction.rewrite_weapon_action_input(bot_unit, "zoom_shoot", nil))
 		end)

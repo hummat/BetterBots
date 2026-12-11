@@ -391,9 +391,11 @@ function M.rewrite_weapon_action_input(unit, action_input, raw_input)
 			return action_input, raw_input
 		end
 
-		-- The engine condition covers the clip, the armed bolt and the bare cost; it also
-		-- rejects the input while aimed, since action_zoom has no special_action chain
-		-- (crossbow_p1_m1.lua:496-505), so the shot goes out unblessed instead of being lost.
+		-- The engine condition covers the clip, the armed bolt and the bare cost. Aimed shots can
+		-- bless too: action_zoom has no special_action chain (crossbow_p1_m1.lua:496-505), but the
+		-- bot queues an aimed shot only once its hip input is valid (bt_bot_shoot_action.lua:605-610),
+		-- which is after action_zoom or action_shoot_zoomed ends, and with no running action the bless
+		-- starts through the start-action path (action_handler.lua:1135-1140).
 		local weapon_extension = ScriptUnit.has_extension(unit, "weapon_system")
 		if
 			not weapon_extension:action_input_is_currently_valid("weapon_action", "special_action", nil, _fixed_time())
