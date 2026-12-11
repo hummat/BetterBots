@@ -252,6 +252,7 @@ function M.load_and_init(ctx)
 		is_enabled = function()
 			return Settings.is_feature_enabled("bot_performance_tracking")
 		end,
+		is_host_singleplay = local_solo_session,
 		counter_names = SkillAdaptation.PLAYER_COUNTERS,
 		defaults = Settings.DEFAULTS,
 		resolve_preset = Settings.resolve_preset,

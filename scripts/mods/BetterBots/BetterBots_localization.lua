@@ -725,6 +725,6 @@ return {
 	enable_bot_performance_tracking_description = {
 		en = "Adds each bot's build, kills, damage, downs and ability use to the mission history "
 			.. "(betterbots_skill_history.json, newest 500 missions) for comparing builds and ability rules. "
-			.. "Turns on mission tracking even with Track player skill off.",
+			.. "Records bots only in missions you host (Solo Play). Turns on mission tracking even with Track player skill off.",
 	},
 }

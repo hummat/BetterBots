@@ -8,7 +8,9 @@ local SkillReport = dofile("scripts/mods/BetterBots/skill_report.lua")
 -- bot_player.lua:25); PlayerManager.local_player / players (player_manager.lua:
 -- 420,490); PlayerUnitSpawnManager.owner (player_unit_spawn_manager.lua:304);
 -- PlayerUnitAbilityExtension._equipped_abilities / can_use_ability
--- (player_unit_ability_extension.lua:628); profile.current_level / talents /
+-- (player_unit_ability_extension.lua:628); PlayerHuskAbilityExtension, which a
+-- client gets for every player unit it does not own, raises on can_use_ability
+-- (player_husk_ability_extension.lua:256); profile.current_level / talents /
 -- loadout / character_id / name (profile_utils.lua); MasterItems item.name; the
 -- mission, difficulty and game mode managers as in skill_adaptation_spec.lua.
 local HUMAN_UNIT = { name = "human_unit" }
@@ -32,6 +34,8 @@ describe("bot_performance", function()
 	local saved_blackboards
 	local now
 	local perf_enabled
+	local host_singleplay
+	local extensions
 	local settings
 	local human
 	local bot_a
@@ -71,6 +75,18 @@ describe("bot_performance", function()
 		}
 	end
 
+	local function husk_ability_extension(combat_name, grenade_name)
+		return {
+			_equipped_abilities = {
+				combat_ability = { name = combat_name },
+				grenade_ability = { name = grenade_name },
+			},
+			can_use_ability = function()
+				error("not allowed to call on husk")
+			end,
+		}
+	end
+
 	local function run_ticks(n)
 		for _ = 1, n do
 			now = now + SkillAdaptation.TICK_S
@@ -100,6 +116,7 @@ describe("bot_performance", function()
 		rawset(_G, "BLACKBOARDS", {})
 		now = 0
 		perf_enabled = true
+		host_singleplay = true
 		logs = {}
 		settings = {
 			behavior_profile = "balanced",
@@ -126,7 +143,7 @@ describe("bot_performance", function()
 			loadout = {},
 		}, false)
 		local owners = { [HUMAN_UNIT] = human, [BOT_A_UNIT] = bot_a, [BOT_B_UNIT] = bot_b }
-		local extensions = {
+		extensions = {
 			[BOT_A_UNIT] = ability_extension(
 				"zealot_targeted_dash",
 				"zealot_throwing_knives",
@@ -221,6 +238,9 @@ describe("bot_performance", function()
 			fixed_time = fixed_time,
 			is_enabled = function()
 				return perf_enabled
+			end,
+			is_host_singleplay = function()
+				return host_singleplay
 			end,
 			counter_names = SkillAdaptation.PLAYER_COUNTERS,
 			defaults = DEFAULTS,
@@ -346,20 +366,32 @@ describe("bot_performance", function()
 		assert.is_truthy(identity.message:find("bot2: zealot (zealot level 30, 3 talents", 1, true))
 	end)
 
-	it("adds nothing and counts nothing with the setting off", function()
-		perf_enabled = false
-		SkillAdaptation.start_mission()
-		run_ticks(1)
-		stat(bot_a, "hook_kill", { target_breed_name = "renegade_executor" })
-		BotPerformance.record_queued(BOT_A_UNIT, "combat", "zealot_dash_ally_aid")
-		BotPerformance.record_consumed(bot_a, "combat")
-		run_ticks(34)
+	-- In a Fatshark-hosted mission the server runs vanilla bots and this client
+	-- holds husk extensions for them (2026-12-11 public match: DMF update error
+	-- every second from can_use_ability).
+	for _, case in ipairs({
+		{ name = "with the setting off", enabled = false, host_singleplay = true },
+		{ name = "in a mission the client does not host", enabled = true, host_singleplay = false },
+	}) do
+		it("adds nothing and reads no bot ability " .. case.name, function()
+			perf_enabled = case.enabled
+			host_singleplay = case.host_singleplay
+			extensions[BOT_A_UNIT] = husk_ability_extension("zealot_targeted_dash", "zealot_throwing_knives")
+			extensions[BOT_B_UNIT] = husk_ability_extension("veteran_combat_ability_stance", "veteran_frag_grenade")
 
-		assert.is_nil(BotPerformance.counters_for(bot_a))
-		local record = SkillAdaptation.end_mission()
-		assert.is_not_nil(record)
-		assert.is_nil(record.bot_performance)
-	end)
+			SkillAdaptation.start_mission()
+			run_ticks(1)
+			stat(bot_a, "hook_kill", { target_breed_name = "renegade_executor" })
+			BotPerformance.record_queued(BOT_A_UNIT, "combat", "zealot_dash_ally_aid")
+			BotPerformance.record_consumed(bot_a, "combat")
+			run_ticks(34)
+
+			assert.is_nil(BotPerformance.counters_for(bot_a))
+			local record = SkillAdaptation.end_mission()
+			assert.is_not_nil(record, "the player's record still saves")
+			assert.is_nil(record.bot_performance)
+		end)
+	end
 
 	it("keeps the record size independent of mission length", function()
 		local rules = { "rule_a", "rule_b", "rule_c", "rule_d" }
