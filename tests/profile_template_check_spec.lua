@@ -85,6 +85,22 @@ local function ability_archetype(stance_template)
 	}
 end
 
+-- Sisters Novitiate shape: every ability node offers both slots
+-- (dauntless_tree.lua:41-262), and the template names the one each pick takes.
+local function choice_archetype()
+	local archetype = ability_archetype("test_stance_template")
+	local choices = { { target_slot = "slot_combat_ability" }, { target_slot = "slot_grenade_ability" } }
+	archetype.main.nodes = {
+		{ widget_name = "s", type = "start", parents = {} },
+		{ widget_name = "a", talent = "test_stance_talent", type = "ability_choice", choices = choices },
+		{ widget_name = "g", talent = "test_base_grenade", type = "ability_choice", choices = choices },
+	}
+	return archetype
+end
+
+local CHOICE_PICKS = { test_stance_talent = 1, test_base_grenade = 1 }
+local CHOICE_RULES = { template = { test_stance_template = true }, item = {}, grenade = { test_grenade = true } }
+
 local PICKS = { test_stance_talent = 1, test_grenade_buff = 1 }
 
 describe("profile_template_check", function()
@@ -111,8 +127,14 @@ describe("profile_template_check", function()
 	end)
 
 	it("flags builds over the tree's talent points", function()
-		local errors = ProfileTemplateCheck.check_template("t", { test_c = 1, test_d = 1 }, layout())
-		assert.same({ "t: talents cost 4 points, test_tree has 3" }, errors)
+		-- dauntless_tree.lua (1.14.1) carries only node_points.
+		local node_points_only = layout()
+		node_points_only.talent_points = nil
+		node_points_only.node_points = 3
+		for _, tree in ipairs({ layout(), node_points_only }) do
+			local errors = ProfileTemplateCheck.check_template("t", { test_c = 1, test_d = 1 }, tree)
+			assert.same({ "t: talents cost 4 points, test_tree has 3" }, errors)
+		end
 	end)
 
 	-- Stimm-lab shape: start -> s_1 -> s_2, budget 3.
@@ -161,6 +183,42 @@ describe("profile_template_check", function()
 		assert.same({
 			"t: combat ability test_stance (talent test_stance_talent, template test_stance_v2) has no BetterBots rules",
 			"t: blitz test_grenade (talent test_base_grenade, template nil) has no BetterBots rules",
+		}, errors)
+	end)
+
+	it("checks each ability choice against the rules of the slot it takes", function()
+		local slots = { test_stance_talent = "slot_combat_ability", test_base_grenade = "slot_grenade_ability" }
+		assert.same(
+			{},
+			ProfileTemplateCheck.check_abilities("t", CHOICE_PICKS, choice_archetype(), CHOICE_RULES, slots)
+		)
+
+		slots = { test_stance_talent = "slot_grenade_ability", test_base_grenade = "slot_combat_ability" }
+		assert.same({
+			"t: combat ability test_grenade (talent test_base_grenade, template nil) has no BetterBots rules",
+			"t: blitz test_stance (talent test_stance_talent, template test_stance_template) has no BetterBots rules",
+		}, ProfileTemplateCheck.check_abilities("t", CHOICE_PICKS, choice_archetype(), CHOICE_RULES, slots))
+	end)
+
+	it("flags ability choices without one slot each and stray talent_slots entries", function()
+		local errors = ProfileTemplateCheck.check_abilities("t", CHOICE_PICKS, choice_archetype(), CHOICE_RULES, {
+			test_stance_talent = "slot_primary",
+			test_grenade_buff = "slot_grenade_ability",
+		})
+		assert.same({
+			"t: ability choice test_base_grenade needs a talent_slots entry naming one of its slots (has nil)",
+			"t: ability choice test_stance_talent needs a talent_slots entry naming one of its slots (has slot_primary)",
+			"t: talent_slots names test_grenade_buff, which is no picked ability choice",
+			"t: no pick or base talent grants a combat ability",
+		}, errors)
+
+		errors = ProfileTemplateCheck.check_abilities("t", CHOICE_PICKS, choice_archetype(), CHOICE_RULES, {
+			test_stance_talent = "slot_combat_ability",
+			test_base_grenade = "slot_combat_ability",
+		})
+		assert.same({
+			"t: combat ability test_grenade (talent test_base_grenade, template nil) has no BetterBots rules",
+			"t: ability choices test_base_grenade and test_stance_talent both take slot_combat_ability",
 		}, errors)
 	end)
 

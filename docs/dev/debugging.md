@@ -177,6 +177,8 @@ tail -f "<path>/console_logs/console-*.log" | grep --line-buffered "BetterBots\|
 | `fallback held cryptic_precision_stance (already active; re-press would end it)` | The Precision Stance is running; pressing it again would toggle it off, so the template path skips it. Key: `stance_active:<template>:<unit>` (#113) |
 | `precision stance active, kept ranged target type over melee` / `precision stance yields to melee under immediate pressure` | Target-type retention while the stance runs: the stance ends on any slot but `slot_secondary`, so BetterBots holds the ranged target type unless an enemy is inside the immediate-pressure distance. Keys: `stance_keep_ranged:<unit>`, `stance_melee_pressure:<unit>` (#113) |
 | `fallback item queued cryptic_chordclaw input=instant_ability_use` / `… input=lunge_aim_end` | The Chordclaw takes the item path (`chordclaw_instant`, then `chordclaw_charge` after a confirm timeout). The charge event on `cryptic_chordclaw` confirms the strike; the claw unwields itself afterwards (#113) |
+| `fallback item queued dauntless_banner input=place_aim_end` / `… dauntless_buff_drone input=place_aim_end` / `… dauntless_prayer input=channel` | Sister abilities in the combat slot (#123). Banner and drone queue `place_aim_end` 1.3 s / 0.5 s after the wield, once the aim dummy runs; the prayer's wield chains its own cast. `charge consumed for dauntless_<ability>` confirms the faith spend. In the blitz slot the same abilities go through the grenade fallback. Rules: `dauntless_banner_{horde,team_toughness,monster}`, `dauntless_buff_drone_{horde,protect_interactor,peel}`, `dauntless_prayer_{self_emergency,low_health,protect_interactor,team_emergency,monster}` |
+| `bot placed unit without camera projection (placed=<bool>)` | A Sister bot's banner or drone ran `ActionPlacePredictedUnit._place_unit` on the remote-player path (crash guard, #123). `placed=false` repeats each fixed frame until the unit finds static ground or the 5 s action ends. Key: `place_predicted_unit:<unit>` |
 | `ranged suppressed (daemonhost nearby)` | Close-range daemonhost safety gate fired; bot was inside the tight daemonhost combat radius and refused ranged fire (`#17`). Mixed-target melee is still allowed; direct dormant daemonhost targets still log `melee suppressed (target is dormant daemonhost...)`. |
 | `melee suppressed (target is dormant daemonhost, target=<breed> stage=<N> aggro_state=<state> dormant=<bool>)` / `ranged suppressed (...)` | Non-aggroed daemonhost target suppression fired outside the proximity gate; stage-aware when daemonhost `stage` is available, otherwise falls back to `aggro_state` (`#17`) |
 | `ranged suppressed (target near dormant daemonhost)` | Bot refused ranged fire at a non-daemonhost target whose position was inside the dormant daemonhost keepout zone (`#17/#107`) |
@@ -424,7 +426,7 @@ When debug logging is enabled, BetterBots emits a **one-shot context dump** the 
 
 ### What's testable outside the game
 
-The sub-module split (`heuristics.lua` dispatcher, `heuristics_context.lua`, the career-specific `heuristics_*.lua` files, `meta_data.lua`, `event_log.lua`, etc.) created clean test seams. The 22 `_can_activate_*` heuristic functions (17 combat + 5 item) are **pure functions** — they take a context table and return `(bool, string)` with zero engine dependencies. The `evaluate_heuristic(template_name, context, opts)` public API exposes them for testing without the ugly internal 10-param dispatch signature. The `event_log` module is independently testable (buffer, flush, lifecycle, false-decision compression).
+The sub-module split (`heuristics.lua` dispatcher, `heuristics_context.lua`, the career-specific `heuristics_*.lua` files, `meta_data.lua`, `event_log.lua`, etc.) created clean test seams. The 25 `_can_activate_*` heuristic functions (17 combat + 8 item, 3 of them Sisters rules that also serve the blitz slot) are **pure functions** — they take a context table and return `(bool, string)` with zero engine dependencies. The `evaluate_heuristic(template_name, context, opts)` public API exposes them for testing without the ugly internal 10-param dispatch signature. The `event_log` module is independently testable (buffer, flush, lifecycle, false-decision compression).
 
 ### Test structure
 
@@ -432,6 +434,7 @@ The sub-module split (`heuristics.lua` dispatcher, `heuristics_context.lua`, the
 tests/
   test_helper.lua           # make_context(), mock factories, engine stubs
   heuristics_spec.lua       # heuristic functions (17 combat + 5 item), dispatch and context
+  heuristics_sisters_spec.lua # Sisters banner, buff drone and prayer rules in both slots
   heuristics_skitarii_spec.lua # Skitarii Discharge, Precision Stance, Chordclaw rules
   meta_data_spec.lua        # injection, overrides, idempotency
   resolve_decision_spec.lua # centralized nil→fallback paths

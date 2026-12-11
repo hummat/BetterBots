@@ -21,6 +21,12 @@ local LOCK_WEAPON_SWITCH_DURING_ITEM_SEQUENCE = {
 	-- stays set until the claw leaves slot_combat_ability (cryptic_buff_templates.lua:930-944),
 	-- so an active lock would redirect the claw's own unwield_to_previous back into it.
 	cryptic_chordclaw = true,
+	-- Sisters banner and buff drone: a weapon switch during the wield or the aim dummy ends
+	-- the placement unspent (dauntless_banner.lua:96-173). Prayer spends its faith when the
+	-- pray action starts (dauntless_prayer.lua:68-99), which releases the lock.
+	dauntless_banner = true,
+	dauntless_buff_drone = true,
+	dauntless_prayer = true,
 }
 
 local ITEM_SEQUENCE_PROFILES = {
@@ -103,6 +109,28 @@ local ITEM_SEQUENCE_PROFILES = {
 		unwield_delay = 2.0,
 		charge_confirm_timeout = 1.5,
 	},
+	-- Sisters banner and buff drone (dauntless_banner.lua:96-173,
+	-- dauntless_area_buff_drone.lua:96-178): the wield action chains place_aim_start into
+	-- an endless aim dummy when it ends (banner after 1.1 s, drone after 0.3 s), and
+	-- place_aim_end then places the unit and spends the faith. place_aim_end only chains
+	-- from the aim dummy, so it waits out the wield; the weapon exits on its own through
+	-- unwield_to_previous.
+	place_banner = {
+		required_inputs = { "place_aim_start", "place_aim_end", "no_running_action_unwield_to_previous" },
+		start_input = "place_aim_end",
+		start_delay_after_wield = 1.3,
+		unwield_input = nil,
+		unwield_delay = 0.6,
+		charge_confirm_timeout = 2.0,
+	},
+	place_drone = {
+		required_inputs = { "place_aim_start", "place_aim_end", "no_running_action_unwield_to_previous" },
+		start_input = "place_aim_end",
+		start_delay_after_wield = 0.5,
+		unwield_input = nil,
+		unwield_delay = 0.6,
+		charge_confirm_timeout = 2.0,
+	},
 }
 
 local ITEM_DEFAULT_PROFILE_ORDER = {
@@ -122,6 +150,11 @@ local ITEM_PROFILE_ORDER_BY_ABILITY = {
 	adamant_area_buff_drone = { "drone_regular", "drone_instant" },
 	broker_ability_stimm_field = { "press_release" },
 	cryptic_chordclaw = { "chordclaw_instant", "chordclaw_charge" },
+	-- Prayer: the wield action chains channel into the pray action itself
+	-- (dauntless_prayer.lua:54-69), like the relic.
+	dauntless_prayer = { "channel" },
+	dauntless_banner = { "place_banner" },
+	dauntless_buff_drone = { "place_drone" },
 }
 
 local function ordered_profile_ids(ability_name)

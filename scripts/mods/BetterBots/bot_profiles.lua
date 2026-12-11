@@ -213,11 +213,24 @@ local LAYOUT_POINT_FIELDS = {
 -- Specialization (Stimm Lab) points each resolved template spends, keyed by template name.
 local _specialization_points = {}
 
--- The layout supplies target_slot and node_name for the profile's talents.
+-- Selects the node.choices entry that puts an ability_choice node's ability (Sisters
+-- Novitiate) in `wanted_slot`, the way TalentLayoutParser stores a real character's pick
+-- (talent_layout_parser.lua:286-298): a 1-based index, or 0 for the node's own target_slot.
+local function _node_choice(node, wanted_slot)
+	for index, choice in ipairs(node.choices or {}) do
+		if choice.target_slot == wanted_slot then
+			return index, wanted_slot
+		end
+	end
+	return 0, node.target_slot
+end
+
+-- The layout supplies target_slot and node_name for the profile's talents;
+-- `talent_slots` names the slot of each ability_choice pick.
 -- A talent that claims a slot prevents the base talent for that slot from being added.
 -- The Cartel Special also reads the Stimm Lab's selected nodes and point budget
 -- to calculate its recharge time.
-local function _talents_from_template(class_name, archetype, template_talents)
+local function _talents_from_template(class_name, archetype, template_talents, talent_slots)
 	local node_by_talent = {}
 	local field_by_talent = {}
 	local points = {}
@@ -262,13 +275,17 @@ local function _talents_from_template(class_name, archetype, template_talents)
 				"talent " .. talent_name .. " is not in the " .. class_name .. " talent tree (no target_slot)"
 			)
 		end
+		local choice, target_slot = 0, nil
+		if node then
+			choice, target_slot = _node_choice(node, talent_slots and talent_slots[talent_name])
+		end
 		talents[talent_name] = {
 			tier = tier,
-			target_slot = node and node.target_slot,
+			target_slot = target_slot,
 			node_name = node and node.widget_name,
 		}
 		if node then
-			selected_nodes[node.widget_name] = { tier = tier, choice = 0 }
+			selected_nodes[node.widget_name] = { tier = tier, choice = choice }
 			if field_by_talent[talent_name] == "expertise_points" then
 				-- Same sum as TalentLayoutParser.profile_specialization_node_points_spent.
 				specialization_spent = specialization_spent + tier * (node.cost or 0)
@@ -724,7 +741,8 @@ local function _resolve_profile_template(class_name)
 		end
 	end
 
-	local talents, selected_nodes, points = _talents_from_template(class_name, archetype_table, template_talents)
+	local talents, selected_nodes, points =
+		_talents_from_template(class_name, archetype_table, template_talents, template.talent_slots)
 	profile.talents = talents
 	profile.selected_nodes = selected_nodes
 	profile.talent_points = talent_budget or points.talent_points or 0

@@ -183,6 +183,8 @@ for _, class_name in ipairs({
 	"cryptic_discharge",
 	"cryptic_chordclaw",
 	"ogryn_gunlugger",
+	"dauntless_banner_prayer",
+	"dauntless_banner_drone",
 }) do
 	EXPECTED_CURIOS_BY_CLASS[class_name] = EXPECTED_CURIOS_BY_CLASS.adamant_charge
 end
@@ -468,16 +470,18 @@ describe("bot_profiles", function()
 				adamant = { "adamant_", "base_" },
 				broker = { "broker_", "base_" },
 				cryptic = { "cryptic_", "base_" },
+				dauntless = { "dauntless_", "base_" },
 			}
 			-- Other classes whose prefixes should NEVER appear in a profile
 			local WRONG_PREFIXES = {
-				veteran = { "zealot_", "psyker_", "ogryn_", "adamant_", "broker_", "cryptic_" },
-				zealot = { "veteran_", "psyker_", "ogryn_", "adamant_", "broker_", "cryptic_" },
-				psyker = { "veteran_", "zealot_", "ogryn_", "adamant_", "broker_", "cryptic_" },
-				ogryn = { "veteran_", "zealot_", "psyker_", "adamant_", "broker_", "cryptic_" },
-				adamant = { "veteran_", "zealot_", "psyker_", "ogryn_", "broker_", "cryptic_" },
-				broker = { "veteran_", "zealot_", "psyker_", "ogryn_", "adamant_", "cryptic_" },
-				cryptic = { "veteran_", "zealot_", "psyker_", "ogryn_", "adamant_", "broker_" },
+				veteran = { "zealot_", "psyker_", "ogryn_", "adamant_", "broker_", "cryptic_", "dauntless_" },
+				zealot = { "veteran_", "psyker_", "ogryn_", "adamant_", "broker_", "cryptic_", "dauntless_" },
+				psyker = { "veteran_", "zealot_", "ogryn_", "adamant_", "broker_", "cryptic_", "dauntless_" },
+				ogryn = { "veteran_", "zealot_", "psyker_", "adamant_", "broker_", "cryptic_", "dauntless_" },
+				adamant = { "veteran_", "zealot_", "psyker_", "ogryn_", "broker_", "cryptic_", "dauntless_" },
+				broker = { "veteran_", "zealot_", "psyker_", "ogryn_", "adamant_", "cryptic_", "dauntless_" },
+				cryptic = { "veteran_", "zealot_", "psyker_", "ogryn_", "adamant_", "broker_", "dauntless_" },
+				dauntless = { "veteran_", "zealot_", "psyker_", "ogryn_", "adamant_", "broker_", "cryptic_" },
 			}
 			for class_name, profile in pairs(profiles) do
 				local valid_prefixes = CLASS_PREFIXES[profile.archetype]
@@ -599,13 +603,13 @@ describe("bot_profiles", function()
 			assert.is_true(broker_count > 0, "expected at least one Hive Scum template")
 		end)
 
-		it("dresses every Hive Scum and Skitarius template in its own class gear", function()
+		it("dresses every Hive Scum, Skitarius and Sister template in its own class gear", function()
 			local profiles = BotProfiles._get_profiles()
 			local outfit_owner = {}
 
 			for class_name, profile in pairs(profiles) do
 				local archetype = profile.archetype
-				if archetype == "broker" or archetype == "cryptic" then
+				if archetype == "broker" or archetype == "cryptic" or archetype == "dauntless" then
 					local gear = {}
 					for _, slot_name in ipairs({ "slot_gear_head", "slot_gear_upperbody", "slot_gear_lowerbody" }) do
 						local item_id = profile.cosmetic_overrides[slot_name]
@@ -735,6 +739,23 @@ describe("bot_profiles", function()
 				[P .. "human/gear_lowerbody/cryptic_lowerbody_d_var_01"] = {
 					slots = { "slot_gear_lowerbody" },
 					hide_slots = {},
+				},
+				-- Sister gear from catalog version 143456 (1.14).
+				[P .. "human/gear_upperbody/dauntless_upperbody_a"] = {
+					slots = { "slot_gear_upperbody" },
+					hide_slots = { "slot_body_arms", "slot_body_torso" },
+				},
+				[P .. "human/gear_lowerbody/dauntless_lowerbody_a"] = {
+					slots = { "slot_gear_lowerbody" },
+					hide_slots = { "slot_body_legs" },
+				},
+				[P .. "human/gear_upperbody/dauntless_upperbody_b"] = {
+					slots = { "slot_gear_upperbody" },
+					hide_slots = { "slot_body_arms", "slot_body_torso" },
+				},
+				[P .. "human/gear_lowerbody/dauntless_lowerbody_a_var_02"] = {
+					slots = { "slot_gear_lowerbody" },
+					hide_slots = { "slot_body_legs" },
 				},
 			}
 			local BODY_UNDER_GEAR = { slot_body_torso = "slot_gear_upperbody", slot_body_legs = "slot_gear_lowerbody" }
@@ -1481,6 +1502,18 @@ describe("bot_profiles", function()
 					primary_template = "transonic_sword_transonic_knife_p1_m1",
 					secondary_template = "phosphor_pistol_p1_m1",
 				},
+				dauntless_banner_prayer = {
+					primary = "content/items/weapons/player/melee/powermaul_2h_p1_m1",
+					secondary = "content/items/weapons/player/ranged/flamer_p1_m1",
+					primary_template = "powermaul_2h_p1_m1",
+					secondary_template = "flamer_p1_m1",
+				},
+				dauntless_banner_drone = {
+					primary = "content/items/weapons/player/melee/chainsword_2h_p1_m2",
+					secondary = "content/items/weapons/player/ranged/shotgun_p1_m1",
+					primary_template = "chainsword_2h_p1_m2",
+					secondary_template = "shotgun_p1_m1",
+				},
 			}
 
 			for class_name, expected in pairs(class_expectations) do
@@ -1523,6 +1556,7 @@ describe("bot_profiles", function()
 							archetype.companion_breed = "companion_servo_skull"
 							return archetype
 						end)(),
+						dauntless = fake_archetype("dauntless", "human"),
 					}
 
 					local fake_weapon_templates = {
@@ -1749,6 +1783,111 @@ describe("bot_profiles", function()
 				assert.same({}, first.runtime_talents)
 				assert.same({}, second.runtime_talents)
 				assert.is_false(first.runtime_talents == second.runtime_talents)
+			end)
+
+			rawset(_G, "require", saved_require)
+			assert.is_true(ok, err)
+		end)
+
+		it("puts each Sister ability pick in the slot its template names", function()
+			local saved_require = require
+			local layout_path = "scripts/ui/views/talent_builder_view/layouts/dauntless_tree"
+
+			local ok, err = pcall(function()
+				local dauntless = fake_archetype("dauntless", "human")
+				dauntless.talent_layout_file_path = layout_path
+				-- Shape of dauntless_archetype.lua:65-83 base_talents.
+				dauntless.base_talents = {
+					dauntless_aura_base_02 = { tier = 1 },
+					dauntless_dummy_combat_ability_pool = { target_slot = "slot_combat_ability", tier = 1 },
+					dauntless_dummy_grenade_ability_pool = { target_slot = "slot_grenade_ability", tier = 1 },
+				}
+				-- ability_choice nodes as in dauntless_tree.lua (banner :159, prayer :122): the
+				-- node default is the combat slot, choice 2 is the blitz slot.
+				local function ability_choice_node(widget_name, talent)
+					return {
+						widget_name = widget_name,
+						talent = talent,
+						type = "ability_choice",
+						target_slot = "slot_combat_ability",
+						choices = {
+							{ target_slot = "slot_combat_ability" },
+							{ target_slot = "slot_grenade_ability" },
+						},
+					}
+				end
+				local fake_layout = {
+					node_points = 30,
+					nodes = {
+						ability_choice_node("node_prayer", "dauntless_ability_prayer"),
+						ability_choice_node("node_banner", "dauntless_ability_banner"),
+					},
+				}
+
+				rawset(_G, "require", function(modname)
+					if modname == "scripts/backend/master_items" then
+						return {
+							get_cached = function()
+								return all_expected_curio_defs()
+							end,
+							get_item_or_fallback = function(item_id)
+								return { name = item_id }
+							end,
+							get_item_instance = function(gear)
+								return { name = gear.masterDataInstance.id }
+							end,
+						}
+					end
+					if modname == "scripts/utilities/local_profile_backend_parser" then
+						return engine_profile_parser
+					end
+					if modname == "scripts/settings/archetype/archetypes" then
+						return { dauntless = dauntless }
+					end
+					if modname == "scripts/settings/equipment/weapon_templates/weapon_templates" then
+						return {
+							powermaul_2h_p1_m1 = { base_stats = { damage_stat = {} } },
+							flamer_p1_m1 = { base_stats = { damage_stat = {} } },
+						}
+					end
+					if modname == layout_path then
+						return fake_layout
+					end
+					return saved_require(modname)
+				end)
+
+				local Profiles = dofile("scripts/mods/BetterBots/bot_profiles.lua")
+				Profiles.init({
+					mod = mock_mod,
+					debug_log = function() end,
+					debug_enabled = function()
+						return false
+					end,
+					profile_templates = BotProfileTemplates,
+				})
+				Profiles.reset()
+				_mock_settings.bot_slot_1_profile = "dauntless_banner_prayer"
+
+				local resolved = Profiles.resolve_profile({ archetype = "veteran", loadout = {}, talents = {} })
+
+				assert.same({
+					tier = 1,
+					target_slot = "slot_combat_ability",
+					node_name = "node_banner",
+				}, resolved.talents.dauntless_ability_banner, "banner is the combat ability")
+				assert.same({
+					tier = 1,
+					target_slot = "slot_grenade_ability",
+					node_name = "node_prayer",
+				}, resolved.talents.dauntless_ability_prayer, "prayer is the blitz")
+				-- TalentLayoutParser reads the pick back from selected_nodes[widget].choice
+				-- (talent_layout_parser.lua:286-298).
+				assert.same({ tier = 1, choice = 1 }, resolved.selected_nodes.node_banner)
+				assert.same({ tier = 1, choice = 2 }, resolved.selected_nodes.node_prayer)
+				-- Both slots are claimed, so neither empty faith pool replaces a pick.
+				assert.is_nil(resolved.talents.dauntless_dummy_combat_ability_pool)
+				assert.is_nil(resolved.talents.dauntless_dummy_grenade_ability_pool)
+				assert.same({ tier = 1 }, resolved.talents.dauntless_aura_base_02)
 			end)
 
 			rawset(_G, "require", saved_require)

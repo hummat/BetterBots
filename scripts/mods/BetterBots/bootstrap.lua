@@ -69,6 +69,7 @@ function M.load_and_init(ctx)
 	modules.HeuristicsArbites = load_module(mod, "heuristics_arbites")
 	modules.HeuristicsHiveScum = load_module(mod, "heuristics_hive_scum")
 	modules.HeuristicsSkitarii = load_module(mod, "heuristics_skitarii")
+	modules.HeuristicsSisters = load_module(mod, "heuristics_sisters")
 	modules.HeuristicsGrenade = load_module(mod, "heuristics_grenade")
 	modules.Heuristics = load_module(mod, "heuristics")
 	modules.ItemProfiles = load_module(mod, "item_profiles")
@@ -147,6 +148,7 @@ function M.load_and_init(ctx)
 	local HeuristicsArbites = modules.HeuristicsArbites
 	local HeuristicsHiveScum = modules.HeuristicsHiveScum
 	local HeuristicsSkitarii = modules.HeuristicsSkitarii
+	local HeuristicsSisters = modules.HeuristicsSisters
 	local HeuristicsGrenade = modules.HeuristicsGrenade
 	local ItemProfiles = modules.ItemProfiles
 	local ItemFallback = modules.ItemFallback
@@ -399,6 +401,7 @@ function M.load_and_init(ctx)
 		arbites_module = HeuristicsArbites,
 		hive_scum_module = HeuristicsHiveScum,
 		skitarii_module = HeuristicsSkitarii,
+		sisters_module = HeuristicsSisters,
 		grenade_module = HeuristicsGrenade,
 	})
 

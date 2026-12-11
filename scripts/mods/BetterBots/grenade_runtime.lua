@@ -119,6 +119,7 @@ function M.reset_state(unit, state, next_try_t)
 	state.release_t = nil
 	state.unwield_requested_t = nil
 	state.aim_input = nil
+	state.aim_delay = nil
 	state.followup_input = nil
 	state.followup_delay = nil
 	state.followup_delay_index = nil

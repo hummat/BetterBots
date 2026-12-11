@@ -18,12 +18,13 @@
   with BetterBots first and last, then the installed order with updated mods, all with zero
   BetterBots warnings. The runs did not reach a Poxwalker Spewer, a human and a bot tagging the
   same enemy, or Expedition.
-- Sisters Novitiate (`dauntless`, new in 1.14) has no BetterBots template or ability rules (#123).
-  Its six abilities are all items, and the build decides which of them fill the combat and the
-  blitz slot (`ability_choice` nodes in `dauntless_tree.lua`). `item_profiles.lua` has none of
-  them, and no run has spawned a Sister bot yet. The game checks DLC ownership only for the
-  player's own operative, so a BetterBots Sister template should spawn without owning the class
-  (unverified until that run).
+- Sisters Novitiate (`dauntless`, new in 1.14, #123): implemented on `main`, not yet run in
+  game. Templates `dauntless_banner_prayer` and `dauntless_banner_drone` set each ability
+  node's slot through `talent_slots`. Prayer, banner and buff drone work from either slot
+  (item fallback in the combat slot, grenade fallback in the blitz slot) with rules in
+  `heuristics_sisters.lua`. Bots place the banner and drone through the remote-player path of
+  `ActionPlacePredictedUnit._place_unit`, since they have no camera. The holy grenade, syringe
+  and whip have no support yet. Checklist: `docs/dev/validation-tracker.md`, Active Scope 9.
 
 ### December 2026: player adaptation and material pickup (v1.5.0)
 

@@ -647,6 +647,93 @@ describe("item_fallback", function()
 		end)
 	end)
 
+	describe("Sisters banner and buff drone", function()
+		-- Mirrors the dauntless_banner.lua:96-173 / dauntless_area_buff_drone.lua:96-178
+		-- action_inputs the place profiles use.
+		local function install_place_template(name)
+			_weapon_templates[name] = {
+				action_inputs = {
+					place_aim_start = {},
+					place_aim_end = {},
+					no_running_action_unwield_to_previous = {},
+					unwield_to_previous = {},
+				},
+			}
+		end
+
+		for _, case in ipairs({
+			{ name = "dauntless_banner", wield_s = 1.1 },
+			{ name = "dauntless_buff_drone", wield_s = 0.3 },
+		}) do
+			it("places the " .. case.name .. " only after the wield chains into the aim dummy", function()
+				local state = {}
+				_fallback_state_by_unit[unit] = state
+				install_place_template(case.name)
+				local combat_ability = make_item_ability(case.name)
+				local function tick(dt)
+					_mock_time = _mock_time + dt
+					ItemFallback.try_queue_item(
+						unit,
+						mock_unit_data_extension,
+						mock_ability_extension,
+						state,
+						_mock_time,
+						combat_ability,
+						{}
+					)
+				end
+
+				tick(0)
+				_inventory_component.wielded_slot = "slot_combat_ability"
+				_weapon_action_component.template_name = case.name
+				tick(0.05)
+				tick(case.wield_s)
+				assert.equals(1, #_queued_inputs, "place_aim_end before the aim dummy is dropped")
+
+				tick(0.25)
+				assert.equals("place_aim_end", _queued_inputs[2].input)
+				assert.is_true(ItemFallback.should_lock_weapon_switch(unit), "a switch would cancel the placement")
+
+				_last_charge_event_by_unit[unit] = { ability_name = case.name, fixed_t = _mock_time + 0.1 }
+				tick(0.3)
+				_inventory_component.wielded_slot = "slot_primary"
+				_weapon_action_component.template_name = "dummy_primary"
+				tick(0.6)
+				tick(0.01)
+				assert.equals(2, #_queued_inputs, "the weapon unwields itself")
+				assert.is_nil(state.item_stage)
+			end)
+		end
+
+		it("sends bots down the remote-player placement path and leaves humans alone", function()
+			-- action_place_predicted_unit.lua:63-77 projects through the player's camera unless
+			-- the player is remote; bots have no viewport for it.
+			local function place_unit(action)
+				local player = action._player
+				return player.remote and ("remote:" .. player:peer_id()) or "camera"
+			end
+			-- HumanPlayer/BotPlayer carry no remote field (human_player.lua:6-35).
+			local function make_player(human)
+				return {
+					is_human_controlled = function()
+						return human
+					end,
+					peer_id = function()
+						return "peer_1"
+					end,
+				}
+			end
+
+			local bot_player = make_player(false)
+			local bot_action = { _player = bot_player, _player_unit = unit }
+			assert.equals("remote:peer_1", ItemFallback.on_place_predicted_unit(place_unit, bot_action, 1, 1))
+			assert.equals(bot_player, bot_action._player, "the action keeps its real player afterwards")
+
+			local human_action = { _player = make_player(true), _player_unit = "human_unit" }
+			assert.equals("camera", ItemFallback.on_place_predicted_unit(place_unit, human_action, 1, 1))
+		end)
+	end)
+
 	it("does not queue its own unwield after the engine exits a confirmed force-field cast", function()
 		-- action_place_force_field has unwield_slot = true and total_time = 0.6
 		-- (force_field_weapon_template_generator.lua:207-217); the engine wields the previous

@@ -259,12 +259,21 @@ describe("player_adaptation", function()
 			assert.equals(8, info.cost)
 		end)
 
-		it("drops the farthest unprotected picks first and keeps ability and aura paths", function()
-			local kept, info = PlayerAdaptation.prune_talents(LAYOUT, BUILD, 5)
-			assert.same({ "t_a", "t_b", "t_c", "t_e", "t_f" }, sorted_names(kept))
-			assert.same({ "t_h", "t_d", "t_i" }, info.removed)
-			assert.equals(5, info.cost)
-		end)
+		-- Sisters Novitiate ability nodes are ability_choice nodes (dauntless_tree.lua:41-262).
+		for _, ability_type in ipairs({ "ability", "ability_choice" }) do
+			it("drops the farthest unprotected picks first and keeps " .. ability_type .. " and aura paths", function()
+				local layout = { name = LAYOUT.name, talent_points = 30, node_points = 30, nodes = {} }
+				for i, n in ipairs(LAYOUT.nodes) do
+					layout.nodes[i] = n.widget_name == "node_c"
+							and node("node_c", "t_c", ability_type, { "node_a" }, 200)
+						or n
+				end
+				local kept, info = PlayerAdaptation.prune_talents(layout, BUILD, 5)
+				assert.same({ "t_a", "t_b", "t_c", "t_e", "t_f" }, sorted_names(kept))
+				assert.same({ "t_h", "t_d", "t_i" }, info.removed)
+				assert.equals(5, info.cost)
+			end)
+		end
 
 		it("gives up the deepest protected node once both paths no longer fit", function()
 			local kept = PlayerAdaptation.prune_talents(LAYOUT, BUILD, 3)

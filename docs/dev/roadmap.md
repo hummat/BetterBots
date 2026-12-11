@@ -12,7 +12,7 @@ Every open issue sits in one GitHub milestone. Version milestones ship in order;
 
 | # | Issue | Next step |
 |---|-------|-----------|
-| 123 | Sisters Novitiate bot support | Baseline run with a temporary Sister template first. Templates must set each ability node's slot `choice`; `bot_profiles.lua` writes 0, which keeps every ability in the combat slot. Testing a player-made Sister through Tertium 5 needs the DLC. |
+| 123 | Sisters Novitiate bot support | Banner, prayer and buff drone in either slot plus two templates are on `main`, unvalidated. Next: the in-game run (`validation-tracker.md`, Active Scope 9), then the holy grenade, syringe, whip and faith reservation across slots. Testing a player-made Sister through Tertium 5 needs the DLC. |
 | 119 | Place area abilities where they cover the team | Not started. Add the Sisters' banner and buff drone (both place a unit) once #123 lands. |
 | 120 | Bots move into friendly area effects | Not started; uses the same area data as #119. |
 | 117 | Formation spacing | Investigate before adding a spread setting. |

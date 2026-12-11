@@ -11,8 +11,9 @@ M.ATTACHMENT_SLOTS = { "slot_attachment_1", "slot_attachment_2", "slot_attachmen
 M.MAX_WEAPON_POWER = 500
 
 -- Node types kept while their path from the start node still fits the budget:
--- combat ability, blitz (`tactical`) and aura (talent_builder_view/layouts/*_tree.lua).
-M.PROTECTED_NODE_TYPES = { ability = true, tactical = true, aura = true }
+-- combat ability, blitz (`tactical`), aura, and the Sisters' `ability_choice` nodes,
+-- which fill either slot (talent_builder_view/layouts/*_tree.lua).
+M.PROTECTED_NODE_TYPES = { ability = true, tactical = true, aura = true, ability_choice = true }
 
 -- Items.expertise_level (utilities/items.lua:700, expertise_multiplier = 10 at :14):
 --   power = max(0, floor((stats_rating - 80) / 6) * 10)

@@ -59,7 +59,7 @@ return {
 		en = "Shout abilities",
 	},
 	enable_shouts_description = {
-		en = "Bots use shout-style abilities that stagger enemies or buff the team.",
+		en = "Bots use shout-style abilities that stagger enemies or buff the team, including the Sisters' prayer.",
 	},
 	enable_stealth = {
 		en = "Stealth abilities",
@@ -71,7 +71,7 @@ return {
 		en = "Deployable abilities",
 	},
 	enable_deployables_description = {
-		en = "Bots place support tools such as relics, shields, and drones.",
+		en = "Bots place support tools such as relics, shields, drones, and the Sisters' banner.",
 	},
 	enable_chordclaw = {
 		en = "Skitarii Chordclaw",
@@ -92,7 +92,8 @@ return {
 		en = "Grenades & blitz",
 	},
 	enable_grenades_description = {
-		en = "Bots throw grenades and use blitz attacks such as Assail, Smite, and Chain Lightning.",
+		en = "Bots throw grenades and use blitz attacks such as Assail, Smite, and Chain Lightning. "
+			.. "A Sisters bot's blitz-slot ability counts as a blitz.",
 	},
 	enable_servo_skull_order = {
 		en = "Skitarii servo-skull order",
@@ -581,6 +582,12 @@ return {
 	},
 	bot_profile_cryptic_chordclaw = {
 		en = "Skitarius (Chordclaw Strike) - Phosphor Blast Pistol + Paired Transonic Blades",
+	},
+	bot_profile_dauntless_banner_prayer = {
+		en = "Sister (Icon of Purity + Shield of Aversion) - Purgation Flamer + Crusher",
+	},
+	bot_profile_dauntless_banner_drone = {
+		en = "Sister (Icon of Purity + Auto-Broadcaster) - Combat Shotgun + Heavy Eviscerator",
 	},
 	bot_weapon_quality = {
 		en = "Bot weapon quality",

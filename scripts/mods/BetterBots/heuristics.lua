@@ -403,6 +403,7 @@ return {
 		assert(deps.arbites_module, "heuristics: arbites_module dep required")
 		assert(deps.hive_scum_module, "heuristics: hive_scum_module dep required")
 		assert(deps.skitarii_module, "heuristics: skitarii_module dep required")
+		assert(deps.sisters_module, "heuristics: sisters_module dep required")
 		assert(deps.grenade_module, "heuristics: grenade_module dep required")
 
 		_is_testing_profile = deps.is_testing_profile
@@ -466,6 +467,10 @@ return {
 			is_monster_signal_allowed = _context_module.is_monster_signal_allowed,
 		})
 
+		deps.sisters_module.init({
+			is_monster_signal_allowed = _context_module.is_monster_signal_allowed,
+		})
+
 		deps.grenade_module.init({
 			is_monster_signal_allowed = _context_module.is_monster_signal_allowed,
 			is_daemonhost_avoidance_enabled = deps.is_daemonhost_avoidance_enabled,
@@ -499,14 +504,17 @@ return {
 		_merge_into(_item_heuristics, deps.arbites_module.item_heuristics)
 		_merge_into(_item_heuristics, deps.hive_scum_module.item_heuristics)
 		_merge_into(_item_heuristics, deps.skitarii_module.item_heuristics)
+		_merge_into(_item_heuristics, deps.sisters_module.item_heuristics)
 
 		_merge_into(_item_thresholds, deps.zealot_module.item_thresholds)
 		_merge_into(_item_thresholds, deps.psyker_module.item_thresholds)
 		_merge_into(_item_thresholds, deps.arbites_module.item_thresholds)
 		_merge_into(_item_thresholds, deps.hive_scum_module.item_thresholds)
 		_merge_into(_item_thresholds, deps.skitarii_module.item_thresholds)
+		_merge_into(_item_thresholds, deps.sisters_module.item_thresholds)
 
 		_merge_into(_grenade_heuristics, deps.grenade_module.grenade_heuristics)
+		_merge_into(_grenade_heuristics, deps.sisters_module.grenade_heuristics)
 
 		_is_monster_signal_allowed = _context_module.is_monster_signal_allowed
 	end,

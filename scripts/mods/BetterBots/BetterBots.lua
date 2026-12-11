@@ -919,6 +919,26 @@ mod:hook_require_now(
 	end
 )
 
+-- Bots have no camera viewport; placed-unit actions (Sisters banner and buff drone) must
+-- skip the camera projection like remote players do.
+local PLACE_PREDICTED_UNIT_SENTINEL = "__bb_action_place_predicted_unit_installed"
+mod:hook_require_now(
+	"scripts/extension_systems/weapon/actions/action_place_predicted_unit",
+	function(ActionPlacePredictedUnit)
+		if
+			not ActionPlacePredictedUnit
+			or rawget(ActionPlacePredictedUnit, PLACE_PREDICTED_UNIT_SENTINEL) == LOAD_TOKEN
+		then
+			return
+		end
+
+		ActionPlacePredictedUnit[PLACE_PREDICTED_UNIT_SENTINEL] = LOAD_TOKEN
+		mod:hook(ActionPlacePredictedUnit, "_place_unit", function(func, self, t, frame)
+			return ItemFallback.on_place_predicted_unit(func, self, t, frame)
+		end)
+	end
+)
+
 -- BotBehaviorExtension: ADS gestalt injection (#35) + healing deferral (#39)
 -- + revive-candidate diagnostics (#7) + main update tick.
 -- Consolidated: multiple modules hook this path (#67).

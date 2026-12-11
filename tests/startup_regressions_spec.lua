@@ -425,6 +425,7 @@ local function make_bootstrap_harness(module_overrides)
 	modules.HeuristicsArbites = make_runtime_module("HeuristicsArbites", install_calls)
 	modules.HeuristicsHiveScum = make_runtime_module("HeuristicsHiveScum", install_calls)
 	modules.HeuristicsSkitarii = make_runtime_module("HeuristicsSkitarii", install_calls)
+	modules.HeuristicsSisters = make_runtime_module("HeuristicsSisters", install_calls)
 	modules.HeuristicsGrenade = make_runtime_module("HeuristicsGrenade", install_calls)
 	modules.ItemProfiles = make_runtime_module("ItemProfiles", install_calls, {})
 	modules.ItemFallback = make_runtime_module("ItemFallback", install_calls, {
@@ -808,6 +809,7 @@ local function make_bootstrap_harness(module_overrides)
 		["BetterBots/scripts/mods/BetterBots/heuristics_arbites"] = modules.HeuristicsArbites,
 		["BetterBots/scripts/mods/BetterBots/heuristics_hive_scum"] = modules.HeuristicsHiveScum,
 		["BetterBots/scripts/mods/BetterBots/heuristics_skitarii"] = modules.HeuristicsSkitarii,
+		["BetterBots/scripts/mods/BetterBots/heuristics_sisters"] = modules.HeuristicsSisters,
 		["BetterBots/scripts/mods/BetterBots/heuristics_grenade"] = modules.HeuristicsGrenade,
 		["BetterBots/scripts/mods/BetterBots/heuristics"] = modules.Heuristics,
 		["BetterBots/scripts/mods/BetterBots/item_profiles"] = modules.ItemProfiles,
@@ -1237,6 +1239,7 @@ describe("startup regressions", function()
 		assert_module_loaded(source, "heuristics_arbites")
 		assert_module_loaded(source, "heuristics_hive_scum")
 		assert_module_loaded(source, "heuristics_skitarii")
+		assert_module_loaded(source, "heuristics_sisters")
 		assert_module_loaded(source, "heuristics_grenade")
 	end)
 
@@ -1581,6 +1584,7 @@ describe("startup regressions", function()
 			"scripts/extension_systems/hazard_prop/hazard_prop_extension",
 			"scripts/extension_systems/input/bot_unit_input",
 			"scripts/extension_systems/perception/bot_perception_extension",
+			"scripts/extension_systems/weapon/actions/action_place_predicted_unit",
 			"scripts/extension_systems/weapon/actions/action_shoot_projectile",
 			"scripts/extension_systems/weapon/actions/action_zealot_channel",
 			"scripts/extension_systems/weapon/player_unit_weapon_extension",
@@ -3298,6 +3302,7 @@ describe("startup regressions", function()
 		assert.equals(harness.modules.HeuristicsArbites, heuristics_init.deps.arbites_module)
 		assert.equals(harness.modules.HeuristicsHiveScum, heuristics_init.deps.hive_scum_module)
 		assert.equals(harness.modules.HeuristicsSkitarii, heuristics_init.deps.skitarii_module)
+		assert.equals(harness.modules.HeuristicsSisters, heuristics_init.deps.sisters_module)
 		assert.equals(harness.modules.HeuristicsGrenade, heuristics_init.deps.grenade_module)
 	end)
 end)

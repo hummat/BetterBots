@@ -56,6 +56,14 @@ local DEPLOYABLE_ITEMS = {
 	psyker_force_field_dome = true,
 	adamant_area_buff_drone = true,
 	broker_ability_stimm_field = true,
+	dauntless_banner = true,
+	dauntless_buff_drone = true,
+}
+
+-- Item abilities that work as shouts (map to enable_shouts): the Sisters prayer pulses a
+-- team buff from the bot (dauntless_prayer.lua:68-99).
+local SHOUT_ITEMS = {
+	dauntless_prayer = true,
 }
 
 -- Item abilities with their own toggle instead of enable_deployables: ability_name → feature_name
@@ -719,6 +727,10 @@ end
 function M.is_item_ability_enabled(ability_name)
 	if DEPLOYABLE_ITEMS[ability_name] then
 		return _setting_enabled("enable_deployables")
+	end
+
+	if SHOUT_ITEMS[ability_name] then
+		return _setting_enabled("enable_shouts")
 	end
 
 	local feature_name = ITEM_ABILITY_FEATURES[ability_name]

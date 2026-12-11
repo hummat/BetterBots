@@ -153,6 +153,7 @@ function M.make_split_heuristics_deps(overrides)
 		arbites_module = dofile("scripts/mods/BetterBots/heuristics_arbites.lua"),
 		hive_scum_module = dofile("scripts/mods/BetterBots/heuristics_hive_scum.lua"),
 		skitarii_module = dofile("scripts/mods/BetterBots/heuristics_skitarii.lua"),
+		sisters_module = dofile("scripts/mods/BetterBots/heuristics_sisters.lua"),
 		grenade_module = dofile("scripts/mods/BetterBots/heuristics_grenade.lua"),
 		is_daemonhost_avoidance_enabled = function()
 			return true

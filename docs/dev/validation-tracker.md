@@ -32,7 +32,15 @@ Expected v1.2.3 coordination markers when the collision paths occur:
 - team cooldown still staggers same-category abilities (`suppressed <template> (<reason>)` or rule `team_cooldown_suppressed` after another bot's `charge consumed`)
 - after `Ctrl+Shift+R`, the `consume_ability_usage_cost` hook still fires (`charge consumed` lines resume, zero rehook warnings in `bb-log warnings`)
 
-9. Sisters Novitiate (#123, new in 1.14): no run has spawned a Sister bot. A temporary BetterBots template with `archetype = "dauntless"` gives a baseline run without owning the class; a player-made Sister through Tertium 5 needs the DLC.
+9. Sisters Novitiate (#123, new in 1.14): no run has spawned a Sister bot. The templates `dauntless_banner_prayer` (banner + prayer) and `dauntless_banner_drone` (banner + buff drone) need no DLC for bots; a player-made Sister through Tertium 5 does. Put both in bot slots and run `scripts/autopilot.sh --scenarios --invulnerable`, then one mission on the balanced preset. Expected:
+
+- both bots spawn in Sister gear with their template weapons; the banner sits in the combat slot, prayer or drone in the blitz slot
+- `fallback item queued dauntless_banner input=place_aim_end`, `bot placed unit without camera projection (placed=true)`, then `charge consumed for dauntless_banner`; the banner stands at the bot's feet and allies in its sight gain toughness
+- `grenade queued wield for dauntless_prayer` / `… dauntless_buff_drone`, then `grenade charge consumed for …`; the drone flies along the bot's facing and pulses
+- the bot is back on its weapon after each cast, with no stuck `slot_combat_ability` or `slot_grenade_ability`
+- the rules fire on the balanced preset (`dauntless_banner_*`, `dauntless_prayer_*`, `dauntless_buff_drone_*`), and the prayer does not starve the banner of faith
+- zero `Could not find matching input_sequence`, Lua errors and crashes
+- watch for a faith UI sound on the human's side when a bot spends faith and can still cast: `ActionBase._consume_ability_usage_cost` plays it on any non-dedicated host for a `dauntless` caster (`action_base.lua:166-175`)
 
 **v1.2.4 #118 candidate (2026-10-11)**: branch `fix/118-slot-wield-input`, commit
 `78a6fda4a864a4f588699f7bcdbb8ed9d2c5060e`; `BetterBots.zip` SHA-256

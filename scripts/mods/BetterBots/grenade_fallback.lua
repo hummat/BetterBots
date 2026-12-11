@@ -216,7 +216,7 @@ local function try_queue(unit, blackboard)
 				end
 			else
 				state.stage = "wait_aim"
-				state.wait_t = fixed_t + AIM_DELAY_S
+				state.wait_t = fixed_t + (state.aim_delay or AIM_DELAY_S)
 				_grenade_runtime.emit_event("grenade_stage", unit, state.grenade_name, state, fixed_t)
 				if _debug_enabled() then
 					_debug_log(
@@ -773,6 +773,8 @@ local function try_queue(unit, blackboard)
 	state.release_t = nil
 	state.auto_unwield = auto_unwield
 	state.component = component
+	-- Wield actions that chain into their aim state later than AIM_DELAY_S (Sisters banner).
+	state.aim_delay = type(template_entry) == "table" and template_entry.aim_delay or nil
 	state.allow_external_wield_cleanup = type(template_entry) == "table"
 		and template_entry.allow_external_wield_cleanup == true
 	state.continue_followup_until_depleted = continue_followup_until_depleted

@@ -80,6 +80,22 @@ local SUPPORTED_THROW_TEMPLATES = {
 		component = "grenade_ability_action",
 		aim_input = "aim_pressed",
 	},
+	-- Sisters Novitiate abilities in the blitz slot (the item is the same in either slot).
+	-- Prayer's wield chains the pray action and the weapon leaves on its own
+	-- (dauntless_prayer.lua:54-110). Banner and buff drone chain an aim dummy once the wield
+	-- ends (1.1 s and 0.3 s); place_aim_end only chains from that dummy and places the unit
+	-- (dauntless_banner.lua:96-173, dauntless_area_buff_drone.lua:96-178).
+	dauntless_prayer = {
+		auto_unwield = true,
+	},
+	dauntless_banner = {
+		aim_input = "place_aim_end",
+		aim_delay = 1.3,
+	},
+	dauntless_buff_drone = {
+		aim_input = "place_aim_end",
+		aim_delay = 0.5,
+	},
 }
 
 local ASSAIL_FAST_PROFILE = {

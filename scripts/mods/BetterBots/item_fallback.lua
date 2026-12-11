@@ -333,6 +333,34 @@ local function on_weapon_stop_action(func, self, reason, data, t, allow_reason_c
 	return func(self, reason, data, t, allow_reason_chain_action)
 end
 
+-- ActionPlacePredictedUnit._place_unit projects the placed unit through the player's
+-- camera unless the player is remote (action_place_predicted_unit.lua:63-77). A bot is
+-- neither: it gets viewport name "player<local id>" (bot_synchronizer_host.lua:47-49), a
+-- viewport only local humans have, so the lookup reads a nil viewport. Sisters banner and
+-- buff drone placements run this (dauntless_banner.lua:186, dauntless_area_buff_drone.lua:196).
+-- Bots take the remote path, which places the unit at the item's world position.
+local function on_place_predicted_unit(func, self, t, frame)
+	local player = self._player
+	if not player or player.remote or player:is_human_controlled() then
+		return func(self, t, frame)
+	end
+
+	self._player = setmetatable({ remote = true }, { __index = player })
+	local placed = func(self, t, frame)
+	self._player = player
+
+	if _debug_enabled() then
+		local unit = self._player_unit
+		_debug_log(
+			"place_predicted_unit:" .. _unit_label(unit),
+			_fixed_time(),
+			"bot placed unit without camera projection (placed=" .. tostring(placed) .. ")"
+		)
+	end
+
+	return placed
+end
+
 local function _queue_weapon_action_input(state, input_name, raw_input)
 	local action_input_extension = state.action_input_extension
 	if not action_input_extension then
@@ -952,5 +980,6 @@ M.schedule_retry = schedule_retry
 M.on_state_change_finish = on_state_change_finish
 M.on_zealot_channel_finish = on_zealot_channel_finish
 M.on_weapon_stop_action = on_weapon_stop_action
+M.on_place_predicted_unit = on_place_predicted_unit
 
 return M

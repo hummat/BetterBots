@@ -5,7 +5,8 @@
 --   tree or not (character_sheet.lua:322-330); picks must be on the tree, reachable,
 --   one per exclusive group and within the talent points.
 -- * abilities: the combat ability and blitz a template ends up with must be ones
---   BetterBots has rules for (heuristics_*.lua).
+--   BetterBots has rules for (heuristics_*.lua). A Sisters Novitiate ability_choice pick
+--   must name one of its node's slots in the template's `talent_slots`, one pick per slot.
 -- * weapons: each loadout weapon must still be a registered weapon template.
 -- * item ids (catalog only): every item id in the templates and in outfit_tiers.lua must
 --   be in the backend item catalog, which the decompiled source lacks. MasterItems drops
@@ -26,7 +27,8 @@ local ABILITIES_FILE = "scripts/settings/ability/player_abilities/abilities/%s_a
 local WEAPON_REGISTRY_FILE = "scripts/settings/equipment/weapon_templates/weapon_templates.lua"
 
 -- The modules heuristics.lua merges its rule tables from.
-M.HEURISTICS_MODULES = { "veteran", "zealot", "psyker", "ogryn", "arbites", "hive_scum", "skitarii", "grenade" }
+M.HEURISTICS_MODULES =
+	{ "veteran", "zealot", "psyker", "ogryn", "arbites", "hive_scum", "skitarii", "sisters", "grenade" }
 
 -- heuristics.lua sends this template to the Veteran module, which picks stance or shout
 -- rules from the ability's class_tag.
@@ -34,6 +36,7 @@ local DISPATCHED_TEMPLATES = { veteran_combat_ability = true }
 
 local ABILITY_KINDS = { "combat ability", "blitz" }
 local SLOT_BY_ABILITY_KIND = { ["combat ability"] = "slot_combat_ability", blitz = "slot_grenade_ability" }
+local ABILITY_KIND_BY_SLOT = { slot_combat_ability = "combat ability", slot_grenade_ability = "blitz" }
 local ABILITY_KIND_BY_NODE_TYPE = {
 	ability = "combat ability",
 	ability_modifier = "combat ability",
@@ -213,7 +216,13 @@ end
 
 -- Checks the picks that fall in one layout: the nodes must connect to the start node
 -- through chosen parents, at most one node per exclusive group, and the costs must fit
--- the layout's talent_points.
+-- the layout's budget.
+-- dauntless_tree.lua (1.14.1) sets node_points only; bot_profiles.lua and
+-- player_adaptation.lua fall back to it the same way.
+local function layout_budget(layout)
+	return layout.talent_points or layout.node_points
+end
+
 local function check_layout(name, chosen, layout, errors)
 	local start_widget
 	for _, node in ipairs(layout.nodes) do
@@ -262,7 +271,7 @@ local function check_layout(name, chosen, layout, errors)
 		end
 	end
 
-	local budget = layout.talent_points
+	local budget = layout_budget(layout)
 	if budget and cost > budget then
 		errors[#errors + 1] = name .. ": talents cost " .. cost .. " points, " .. layout.name .. " has " .. budget
 	end
@@ -309,13 +318,46 @@ function M.check_template(name, talents, layout, specialization_layout)
 	return errors, cost, special_cost
 end
 
+-- The slot an ability_choice pick (Sisters Novitiate) fills: the template names one of
+-- the node's choices in `talent_slots`, and the talent builder lets one ability take each
+-- slot (talent_builder_view.lua:392-427). Returns the ability kind, or nil after an error.
+local function choice_kind(name, talent_name, node, talent_slots, slot_owner, errors)
+	local slot = talent_slots[talent_name]
+	local offered = false
+	for _, choice in ipairs(node.choices) do
+		offered = offered or choice.target_slot == slot
+	end
+	if not offered then
+		errors[#errors + 1] = name
+			.. ": ability choice "
+			.. talent_name
+			.. " needs a talent_slots entry naming one of its slots (has "
+			.. tostring(slot)
+			.. ")"
+		return nil
+	end
+	if slot_owner[slot] then
+		errors[#errors + 1] = name
+			.. ": ability choices "
+			.. slot_owner[slot]
+			.. " and "
+			.. talent_name
+			.. " both take "
+			.. slot
+		return nil
+	end
+	slot_owner[slot] = talent_name
+	return ABILITY_KIND_BY_SLOT[slot]
+end
+
 -- Checks the combat ability and blitz a template ends up with. Ability and blitz picks
 -- that grant a PlayerAbilities entry (including improved variants on modifier nodes)
 -- replace the slot's base talent; picks that only buff the ability, such as Shredder Frag
 -- Grenade or Brain Rupture, leave the archetype's base ability in place. `archetype`
 -- holds main, talents_source, abilities and base_talents as load_archetype builds them.
-function M.check_abilities(name, talents, archetype, rules)
-	local errors, granted_by_pick = {}, {}
+function M.check_abilities(name, talents, archetype, rules, talent_slots)
+	local errors, granted_by_pick, slot_owner = {}, {}, {}
+	talent_slots = talent_slots or {}
 
 	local function check(kind, talent_name, ability_name)
 		local ability = archetype.abilities[ability_name]
@@ -344,10 +386,22 @@ function M.check_abilities(name, talents, archetype, rules)
 	for _, talent_name in ipairs(sorted_keys(talents)) do
 		local node = nodes[talent_name]
 		local kind = node and ABILITY_KIND_BY_NODE_TYPE[node.type]
+		if node and node.choices then
+			kind = choice_kind(name, talent_name, node, talent_slots, slot_owner, errors)
+		end
 		local ability_name = kind and granted_ability(archetype.talents_source, talent_name)
-		if ability_name then
+		if kind and ability_name then
 			granted_by_pick[kind] = true
 			check(kind, talent_name, ability_name)
+		end
+	end
+	for _, talent_name in ipairs(sorted_keys(talent_slots)) do
+		local node = talents[talent_name] and nodes[talent_name]
+		if not (node and node.choices) then
+			errors[#errors + 1] = name
+				.. ": talent_slots names "
+				.. talent_name
+				.. ", which is no picked ability choice"
 		end
 	end
 
@@ -463,12 +517,12 @@ function M.run(repo_root, decompile_root, catalog_path)
 			local template_errors, cost, special_cost =
 				M.check_template(name, talents, archetype.main, archetype.special)
 			append(errors, template_errors)
-			append(errors, M.check_abilities(name, talents, archetype, rules))
+			append(errors, M.check_abilities(name, talents, archetype, rules, template.talent_slots))
 			append(errors, M.check_weapons(name, template.loadout, registry))
 
-			local summary = name .. " " .. cost .. "/" .. tostring(archetype.main.talent_points)
+			local summary = name .. " " .. cost .. "/" .. tostring(layout_budget(archetype.main))
 			if special_cost then
-				summary = summary .. " + " .. special_cost .. "/" .. tostring(archetype.special.talent_points)
+				summary = summary .. " + " .. special_cost .. "/" .. tostring(layout_budget(archetype.special))
 			end
 			summaries[#summaries + 1] = summary
 		end

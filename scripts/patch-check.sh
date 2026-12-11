@@ -589,6 +589,41 @@ check_anchor_multiline \
 	"scripts/ui/views/talent_builder_view/utilities/talent_layout_parser.lua" \
 	'TalentLayoutParser\.selected_talents_from_selected_nodes = function[\s\S]*?local tier = selection_data and selection_data\.tier or 0[\s\S]*?local node_slot = node\.target_slot[\s\S]*?talent_data\.node_name = node\.widget_name' \
 	"real characters read tier from the node selection and take slot and name from the layout"
+# bot_profiles stores an ability_choice pick (Sisters Novitiate) the way the parser does:
+# the 1-based index of the node choice whose target_slot the talent takes, 0 for the node's own.
+check_anchor_multiline \
+	"scripts/ui/views/talent_builder_view/utilities/talent_layout_parser.lua" \
+	'local choice = 0\s+if node\.choices then\s+local target_slot = talent_data\.target_slot\s+for choice_index, choice_data in ipairs\(node\.choices\) do\s+if choice_data\.target_slot == target_slot then\s+choice = choice_index' \
+	"ability choice picks store the index of the choice whose slot they take"
+check_anchor_multiline \
+	"scripts/utilities/character_sheet.lua" \
+	'local player_ability = talent\.player_ability\s+if player_ability then\s+local is_main_ability = talent\.is_main_ability\s+if selected_talent_data\.target_slot == "slot_combat_ability" then[\s\S]*?elseif selected_talent_data\.target_slot == "slot_grenade_ability" then' \
+	"a picked ability fills the slot its talent entry names"
+# item_fallback.on_place_predicted_unit gives bots the remote-player path: the camera
+# projection reads the player's viewport, and host bots get "player<id>", which no world
+# viewport carries.
+check_anchor_multiline \
+	"scripts/extension_systems/weapon/actions/action_place_predicted_unit.lua" \
+	'if not self\._player\.remote then\s+local viewport_name = self\._player\.viewport_name\s+local camera = Managers\.state\.camera:camera\(viewport_name\)' \
+	"placed-unit camera projection runs for every non-remote player"
+check_anchor \
+	"scripts/bot/bot_synchronizer_host.lua" \
+	'local viewport_name = "player" .. local_player_id' \
+	"host bots get a per-player viewport name"
+# item_profiles place_banner/place_drone and the matching grenade profiles wait for the
+# wield action to chain place_aim_start into the aim dummy before queueing place_aim_end.
+check_anchor_multiline \
+	"scripts/settings/equipment/weapon_templates/combat_abilities/dauntless_banner.lua" \
+	'action_wield = \{[\s\S]*?total_time = 1\.1,[\s\S]*?conditional_state_to_action_input = \{\s+action_end = \{\s+input_name = "place_aim_start",[\s\S]*?action_place_aim = \{[\s\S]*?place_aim_end = \{\s+action_name = "action_place",' \
+	"banner wield chains into the aim dummy after 1.1 s; place_aim_end places"
+check_anchor_multiline \
+	"scripts/settings/equipment/weapon_templates/combat_abilities/dauntless_area_buff_drone.lua" \
+	'action_wield = \{[\s\S]*?total_time = 0\.3,[\s\S]*?conditional_state_to_action_input = \{\s+action_end = \{\s+input_name = "place_aim_start",[\s\S]*?action_place_aim = \{[\s\S]*?place_aim_end = \{\s+action_name = "action_place",' \
+	"buff drone wield chains into the aim dummy after 0.3 s; place_aim_end places"
+check_anchor_multiline \
+	"scripts/settings/equipment/weapon_templates/combat_abilities/dauntless_prayer.lua" \
+	'action_wield = \{[\s\S]*?allowed_chain_actions = \{\s+channel = \{\s+action_name = "action_pray",[\s\S]*?conditional_state_to_action_input = \{\s+action_end = \{\s+input_name = "channel",' \
+	"prayer wield chains channel into the pray action on its own"
 # bot_profiles sets selected_nodes and the tree point budgets before parse_profile, which
 # keeps preset values; the Cartel Special recharge lerps on them, and
 # tests/bot_profiles_spec.lua transcribes the lerp.

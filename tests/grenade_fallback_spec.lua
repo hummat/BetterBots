@@ -3608,6 +3608,39 @@ describe("grenade_fallback", function()
 				end)
 			end
 		end)
+
+		it("waits out the Sisters banner wield before queueing place_aim_end from the blitz slot", function()
+			-- dauntless_banner.lua:96-173: the 1.1 s wield chains place_aim_start into the aim
+			-- dummy, and place_aim_end only chains from that dummy.
+			GrenadeFallback.wire({
+				build_context = function()
+					return { target_enemy = "enemy_1", num_nearby = 3 }
+				end,
+				evaluate_grenade_heuristic = function()
+					return true, "test_rule"
+				end,
+				equipped_grenade_ability = function()
+					return mock_ability_extension, { name = "dauntless_banner" }
+				end,
+			})
+
+			GrenadeFallback.try_queue(unit, blackboard)
+			_wielded_slot = "slot_grenade_ability"
+			_mock_time = _mock_time + 0.05
+			GrenadeFallback.try_queue(unit, blackboard)
+			assert.equals("wait_aim", _grenade_state_by_unit[unit].stage)
+
+			_recorded_inputs = {}
+			_mock_time = _mock_time + 1.1
+			GrenadeFallback.try_queue(unit, blackboard)
+			assert.equals(0, #_recorded_inputs, "place_aim_end while the wield still runs")
+
+			_mock_time = _mock_time + 0.25
+			GrenadeFallback.try_queue(unit, blackboard)
+			assert.equals(1, #_recorded_inputs)
+			assert.equals("place_aim_end", _recorded_inputs[1].input)
+			assert.equals("wait_unwield", _grenade_state_by_unit[unit].stage)
+		end)
 	end)
 
 	describe("event log emissions (#59)", function()

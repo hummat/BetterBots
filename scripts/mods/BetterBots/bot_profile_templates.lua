@@ -74,6 +74,8 @@ end
 --   broker_stimm:   Stimm Supply + Boom Bringer + Anarchist + Chemical Dependency + bone saw + needle pistol
 --   cryptic_discharge: Voltaic Emitter + Artificer skull + Foe-Render + Power Overload + arc maul + arc rifle
 --   cryptic_chordclaw: Chordclaw Strike + Artificer skull + Foe-Render + Redline + transonic blades + phosphor pistol
+--   dauntless_banner_prayer: Icon of Purity + Shield of Aversion (blitz slot) + God-Emperor's Beacon + Crusher + flamer
+--   dauntless_banner_drone: Icon of Purity + Auto-Broadcaster (blitz slot) + Sainted Reliquae + eviscerator + shotgun
 -- Template keys are slot dropdown values; `archetype` names the class. A saved
 -- `adamant_drone` slot (the retired Nuncio-Aquila build) resolves to `adamant_stance`
 -- (bot_profiles.lua). The Arbites, Hive Scum and Skitarius builds follow the
@@ -82,7 +84,7 @@ end
 -- is `damage_bonus_vs_electrocuded`); MasterItems drops unknown ids, and
 -- bot_profiles warns about each one. `make profile-item-check` checks every item id
 -- here against the catalog the game caches.
--- All talent keys verified against the decompiled tree layouts at 1.13.4; the
+-- All talent keys verified against the decompiled tree layouts at 1.13.4 (Sisters at 1.14.1); the
 -- engine applies any defined talent by name, on the tree or not
 -- (character_sheet.lua:322-330), so `make patch-check` checks keys, budget and
 -- reachability against the layouts, the resulting combat ability and blitz against
@@ -1876,6 +1878,251 @@ M.DEFAULT_PROFILE_TEMPLATES = {
 			cryptic_servo_skull_inject_ally = 1,
 			cryptic_chordclaw_consecutive_bonus = 1,
 			cryptic_redline_toughness = 1,
+		},
+	},
+	-- Sisters Novitiate (archetype `dauntless`). Each ability is an ability_choice node with a
+	-- combat and a blitz choice (dauntless_tree.lua); `talent_slots` names the slot of each pick
+	-- (bot_profiles.lua _node_choice). Both slots spend one faith pool (docs/classes/sisters.md).
+	-- Neither build is a published one: abilities follow the pairing table in
+	-- docs/classes/sisters-tactics.md, keystone and passives come from dauntless_tree.lua at
+	-- 1.14.1, skipping dodge and weakspot talents. Body slots are the base-game bot_dauntless_a
+	-- ones (ingame_bot_profiles.lua:1400-1411); face and hair from
+	-- character_creator_presets_dauntless.lua; gear is the default Sister set.
+	dauntless_banner_prayer = {
+		archetype = "dauntless",
+		current_level = 30,
+		gender = "female",
+		selected_voice = "dauntless_a",
+		loadout = {
+			slot_primary = "content/items/weapons/player/melee/powermaul_2h_p1_m1",
+			slot_secondary = "content/items/weapons/player/ranged/flamer_p1_m1",
+		},
+		cosmetic_overrides = {
+			slot_body_arms = _human_item("attachment_base", "female_arms"),
+			slot_body_eye_color = _player_item("eye_colors", "eye_color_blue_01"),
+			slot_body_face = _human_item("faces", "female_dauntless_face_01"),
+			slot_body_face_hair = _human_item("face_hair", "empty_face_hair"),
+			slot_body_face_scar = _human_item("face_scars", "empty_face_scar"),
+			slot_body_face_tattoo = _human_item("face_tattoo", "face_tattoo_dauntless_01"),
+			slot_body_hair = _human_item("hair", "hair_dauntless_01"),
+			slot_body_hair_color = _player_item("hair_colors", "hair_color_black_01"),
+			slot_body_hair_color_secondary = _player_item("hair_secondary_colors", "hair_secondary_color_blonde_02"),
+			slot_body_legs = _human_item("gear_legs", "empty_legs"),
+			slot_body_skin_color = _player_item("skin_colors", "skin_color_african_01"),
+			slot_body_tattoo = _human_item("body_tattoo", "empty_body_tattoo"),
+			slot_body_torso = _human_item("gear_torso", "empty_torso"),
+			slot_gear_head = _human_item("gear_head", "dauntless_headgear_01"),
+			slot_gear_lowerbody = _human_item("gear_lowerbody", "dauntless_lowerbody_a"),
+			slot_gear_upperbody = _human_item("gear_upperbody", "dauntless_upperbody_a"),
+		},
+		bot_gestalts = {
+			melee = "linesman",
+			ranged = "killshot",
+		},
+		weapon_overrides = {
+			slot_primary = {
+				traits = {
+					_trait_override(_trait_id("powermaul_2h_p1", "staggered_targets_receive_increased_damage_debuff")),
+					_trait_override(_trait_id("powermaul_2h_p1", "targets_receive_rending_debuff")),
+				},
+				perks = {
+					_perk_override(_perk_id("melee_common", "wield_increase_super_armor_damage")),
+					_perk_override(_perk_id("melee_common", "wield_increase_elite_enemy_damage")),
+				},
+			},
+			slot_secondary = {
+				traits = {
+					_trait_override(_trait_id("flamer_p1", "power_bonus_on_continuous_fire")),
+					_trait_override(_trait_id("flamer_p1", "armor_rending_from_dot_burning")),
+				},
+				perks = {
+					_perk_override(_perk_id("ranged_common", "wield_increase_super_armor_damage")),
+					_perk_override(_perk_id("ranged_common", "wield_increase_armored_damage")),
+				},
+			},
+		},
+		-- The cooldown perk raises combat_ability_resource_regen_modifier
+		-- (gadget_buff_templates.lua:137-141), which is faith regen for both slots.
+		curios = {
+			_curio_entry(BLESSED_BULLET_DISPLAY_NAME, BLESSED_BULLET_GADGET_ID, {
+				_trait_override("content/items/traits/gadget_inate_trait/trait_inate_gadget_toughness"),
+			}, {
+				_perk_override(_perk_id("gadget_common", "trait_gadget_toughness_increase")),
+				_perk_override(_perk_id("gadget_common", "trait_gadget_cooldown")),
+				_perk_override(_perk_id("gadget_common", "trait_gadget_dr_vs_gunners")),
+			}),
+			_curio_entry(BLESSED_BULLET_DISPLAY_NAME, BLESSED_BULLET_GADGET_ID, {
+				_trait_override("content/items/traits/gadget_inate_trait/trait_inate_gadget_toughness"),
+			}, {
+				_perk_override(_perk_id("gadget_common", "trait_gadget_toughness_increase")),
+				_perk_override(_perk_id("gadget_common", "trait_gadget_cooldown")),
+				_perk_override(_perk_id("gadget_common", "trait_gadget_stamina_regeneration")),
+			}),
+			_curio_entry(BLESSED_BULLET_DISPLAY_NAME, BLESSED_BULLET_GADGET_ID, {
+				_trait_override("content/items/traits/gadget_inate_trait/trait_inate_gadget_health"),
+			}, {
+				_perk_override(_perk_id("gadget_common", "trait_gadget_health_increase")),
+				_perk_override(_perk_id("gadget_common", "trait_gadget_cooldown")),
+				_perk_override(_perk_id("gadget_common", "trait_gadget_revive_speed")),
+			}),
+		},
+		talent_slots = {
+			dauntless_ability_banner = "slot_combat_ability",
+			dauntless_ability_prayer = "slot_grenade_ability",
+		},
+		talents = {
+			-- Combat ability (banner), blitz (prayer), keystone
+			dauntless_ability_banner = 1,
+			dauntless_ability_prayer = 1,
+			dauntless_keystone_radiance = 1,
+			-- Class talents
+			dauntless_passive_toughness_share = 1,
+			dauntless_passive_allies_get_toughness_replenishment_and_corruption_resistance = 1,
+			dauntless_passive_coherency_radius_increase = 1,
+			dauntless_passive_toughness_boost = 1,
+			dauntless_passive_toughness_on_hit = 1,
+			dauntless_passive_spent_stamina_replenish_toughness = 1,
+			dauntless_passive_windup_is_uninterruptible = 1,
+			dauntless_passive_sanctification_melee_hits = 1,
+			dauntless_passive_melee_hits_dmg = 1,
+			dauntless_passive_damage_on_melee_multi_hit = 1,
+			dauntless_passive_damage_vs_close_targets = 1,
+			dauntless_passive_toughness_sharing = 1,
+			dauntless_passive_sanctification_toughness = 1,
+			dauntless_passive_strength_on_ability_used = 1,
+			dauntless_passive_stacking_block_cost_reduction = 1,
+			dauntless_passive_wound_bonus = 1,
+			dauntless_passive_sanctification_toughness_damage_taken = 1,
+			dauntless_passive_unkillable_revive = 1,
+			dauntless_passive_ranged_kills_restore_toughness_over_time = 1,
+			-- Ability and keystone modifiers
+			dauntless_ability_banner_shout = 1,
+			dauntless_ability_banner_faith_return = 1,
+			dauntless_ability_banner_vs_monsters = 1,
+			dauntless_ability_empowering_prayer = 1,
+			dauntless_ability_prayer_bubble = 1,
+			dauntless_keystone_radiance_holy = 1,
+			dauntless_keystone_radiance_stamina_toughness_on_kill = 1,
+			dauntless_keystone_radiance_linger = 1,
+		},
+	},
+	-- Sainted Reliquae reads the slot: the banner (combat slot) enters attack mode, the drone
+	-- (blitz slot) defense mode (dauntless_buff_templates.lua:1455-1551). Its
+	-- extra_ability_resource modifier lifts the pool to 150, enough for banner plus drone.
+	dauntless_banner_drone = {
+		archetype = "dauntless",
+		current_level = 30,
+		gender = "female",
+		selected_voice = "dauntless_b",
+		loadout = {
+			slot_primary = "content/items/weapons/player/melee/chainsword_2h_p1_m2",
+			slot_secondary = "content/items/weapons/player/ranged/shotgun_p1_m1",
+		},
+		cosmetic_overrides = {
+			slot_body_arms = _human_item("attachment_base", "female_arms"),
+			slot_body_eye_color = _player_item("eye_colors", "eye_color_brown_01"),
+			slot_body_face = _human_item("faces", "female_dauntless_face_02"),
+			slot_body_face_hair = _human_item("face_hair", "empty_face_hair"),
+			slot_body_face_scar = _human_item("face_scars", "empty_face_scar"),
+			slot_body_face_tattoo = _human_item("face_tattoo", "face_tattoo_dauntless_02"),
+			slot_body_hair = _human_item("hair", "hair_dauntless_02"),
+			slot_body_hair_color = _player_item("hair_colors", "hair_color_blonde_01"),
+			slot_body_hair_color_secondary = _player_item("hair_secondary_colors", "hair_secondary_color_brown_02"),
+			slot_body_legs = _human_item("gear_legs", "empty_legs"),
+			slot_body_skin_color = _player_item("skin_colors", "skin_color_asian_01"),
+			slot_body_tattoo = _human_item("body_tattoo", "empty_body_tattoo"),
+			slot_body_torso = _human_item("gear_torso", "empty_torso"),
+			slot_gear_head = _human_item("gear_head", "dauntless_headgear_06"),
+			slot_gear_lowerbody = _human_item("gear_lowerbody", "dauntless_lowerbody_a_var_02"),
+			slot_gear_upperbody = _human_item("gear_upperbody", "dauntless_upperbody_b"),
+		},
+		bot_gestalts = {
+			melee = "linesman",
+			ranged = "killshot",
+		},
+		weapon_overrides = {
+			slot_primary = {
+				traits = {
+					_trait_override(_trait_id("chainsword_2h_p1", "increased_attack_cleave_on_multiple_hits")),
+					_trait_override(_trait_id("chainsword_2h_p1", "increased_melee_damage_on_multiple_hits")),
+				},
+				perks = {
+					_perk_override(_perk_id("melee_common", "wield_increase_resistant_damage")),
+					_perk_override(_perk_id("melee_common", "wield_increase_super_armor_damage")),
+				},
+			},
+			slot_secondary = {
+				traits = {
+					_trait_override(_trait_id("shotgun_p1", "increase_power_on_close_kill")),
+					_trait_override(_trait_id("shotgun_p1", "increase_close_damage_on_close_kill")),
+				},
+				perks = {
+					_perk_override(_perk_id("ranged_common", "wield_increase_armored_damage")),
+					_perk_override(_perk_id("ranged_common", "wield_increase_berserker_damage")),
+				},
+			},
+		},
+		curios = {
+			_curio_entry(BLESSED_BULLET_DISPLAY_NAME, BLESSED_BULLET_GADGET_ID, {
+				_trait_override("content/items/traits/gadget_inate_trait/trait_inate_gadget_toughness"),
+			}, {
+				_perk_override(_perk_id("gadget_common", "trait_gadget_toughness_increase")),
+				_perk_override(_perk_id("gadget_common", "trait_gadget_cooldown")),
+				_perk_override(_perk_id("gadget_common", "trait_gadget_dr_vs_gunners")),
+			}),
+			_curio_entry(BLESSED_BULLET_DISPLAY_NAME, BLESSED_BULLET_GADGET_ID, {
+				_trait_override("content/items/traits/gadget_inate_trait/trait_inate_gadget_toughness"),
+			}, {
+				_perk_override(_perk_id("gadget_common", "trait_gadget_toughness_increase")),
+				_perk_override(_perk_id("gadget_common", "trait_gadget_cooldown")),
+				_perk_override(_perk_id("gadget_common", "trait_gadget_stamina_regeneration")),
+			}),
+			_curio_entry(BLESSED_BULLET_DISPLAY_NAME, BLESSED_BULLET_GADGET_ID, {
+				_trait_override("content/items/traits/gadget_inate_trait/trait_inate_gadget_health"),
+			}, {
+				_perk_override(_perk_id("gadget_common", "trait_gadget_health_increase")),
+				_perk_override(_perk_id("gadget_common", "trait_gadget_cooldown")),
+				_perk_override(_perk_id("gadget_common", "trait_gadget_revive_speed")),
+			}),
+		},
+		talent_slots = {
+			dauntless_ability_banner = "slot_combat_ability",
+			dauntless_ability_buff_drone = "slot_grenade_ability",
+		},
+		talents = {
+			-- Combat ability (banner), blitz (buff drone), keystone
+			dauntless_ability_banner = 1,
+			dauntless_ability_buff_drone = 1,
+			dauntless_keystone_spell_slinger = 1,
+			-- Class talents
+			dauntless_passive_toughness_share = 1,
+			dauntless_passive_allies_get_toughness_replenishment_and_corruption_resistance = 1,
+			dauntless_passive_coherency_radius_increase = 1,
+			dauntless_passive_toughness_boost = 1,
+			dauntless_passive_toughness_on_hit = 1,
+			dauntless_passive_spent_stamina_replenish_toughness = 1,
+			dauntless_passive_windup_is_uninterruptible = 1,
+			dauntless_passive_sanctification_melee_hits = 1,
+			dauntless_passive_melee_hits_dmg = 1,
+			dauntless_passive_damage_on_melee_multi_hit = 1,
+			dauntless_passive_damage_vs_close_targets = 1,
+			dauntless_passive_toughness_sharing = 1,
+			dauntless_passive_sanctification_toughness = 1,
+			dauntless_passive_strength_on_ability_used = 1,
+			dauntless_passive_stacking_block_cost_reduction = 1,
+			dauntless_passive_wound_bonus = 1,
+			dauntless_passive_sanctification_toughness_damage_taken = 1,
+			dauntless_passive_unkillable_revive = 1,
+			dauntless_passive_ranged_kills_restore_toughness_over_time = 1,
+			-- Ability and keystone modifiers
+			dauntless_ability_banner_shout = 1,
+			dauntless_ability_banner_faith_return = 1,
+			dauntless_ability_banner_vs_monsters = 1,
+			dauntless_ability_buff_drone_suppression = 1,
+			dauntless_ability_buff_drone_holy = 1,
+			dauntless_keystone_spell_slinger_lingering_modes = 1,
+			dauntless_keystone_spell_slinger_extra_ability_resource = 1,
+			dauntless_keystone_spell_slinger_tranquility_mode = 1,
 		},
 	},
 }
