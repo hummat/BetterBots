@@ -488,6 +488,101 @@ describe("TargetSelection", function()
 		assert.are.equal(0, score)
 	end)
 
+	describe("Execution Order marks", function()
+		local function make_buff_instance(template_name, template_data)
+			return {
+				template = function()
+					return { name = template_name }
+				end,
+				template_data = function()
+					return template_data
+				end,
+			}
+		end
+
+		local function stub_buff_extensions(buff_extension_by_unit)
+			local has_extension = _G.ScriptUnit.has_extension
+			_G.ScriptUnit.has_extension = function(unit, name)
+				if name == "buff_system" then
+					return buff_extension_by_unit[unit]
+				end
+				return has_extension(unit, name)
+			end
+		end
+
+		local function best_target(bot_unit, candidates)
+			local best, best_score
+			for i = 1, #candidates do
+				local candidate = candidates[i]
+				local score = _mod.handlers.opportunity_weight(function()
+					return candidate.base, candidate.base > 0
+				end, bot_unit, candidate.unit, candidate.breed, 0)
+				if not best_score or score > best_score then
+					best, best_score = candidate.unit, score
+				end
+			end
+			return best
+		end
+
+		local marked_enemy, unmarked_enemy, arbites_bot, veteran_bot, plain_arbites_bot, candidates
+
+		before_each(function()
+			marked_enemy = {}
+			unmarked_enemy = {}
+			arbites_bot = {}
+			veteran_bot = {}
+			plain_arbites_bot = {}
+			local execution_order = make_buff_instance("adamant_execution_order", {
+				targets = { [marked_enemy] = 12.5 },
+			})
+			stub_buff_extensions({
+				[arbites_bot] = test_helper.make_player_buff_extension({
+					overrides = { _buffs = { make_buff_instance("adamant_stance_damage", {}), execution_order } },
+				}),
+				[veteran_bot] = test_helper.make_player_buff_extension({ overrides = { _buffs = {} } }),
+				[plain_arbites_bot] = test_helper.make_player_buff_extension({
+					overrides = { _buffs = { make_buff_instance("adamant_whistle_explosion", {}) } },
+				}),
+			})
+			-- The unmarked special scores slightly better on its own (vanilla
+			-- opportunity weight 1 vs 0 for the marked elite).
+			candidates = {
+				{ unit = unmarked_enemy, base = 1, breed = { tags = { special = true }, name = "renegade_sniper" } },
+				{ unit = marked_enemy, base = 0, breed = { tags = { elite = true }, name = "renegade_gunner" } },
+			}
+		end)
+
+		it("makes the keystone bot prefer its own marked enemy over a slightly better unmarked one", function()
+			assert.are.equal(marked_enemy, best_target(arbites_bot, candidates))
+		end)
+
+		it("leaves selection unchanged for bots without the keystone", function()
+			assert.are.equal(unmarked_enemy, best_target(veteran_bot, candidates))
+			assert.are.equal(unmarked_enemy, best_target(plain_arbites_bot, candidates))
+		end)
+
+		it("does not bias toward marks while smart targeting is disabled", function()
+			TargetSelection.init({
+				mod = _mod,
+				unit_label = tostring,
+				debug_log = function() end,
+				debug_enabled = function()
+					return false
+				end,
+				fixed_time = function()
+					return 0
+				end,
+				shared_rules = SharedRules,
+				is_smart_targeting_enabled = function()
+					return false
+				end,
+			})
+			TargetSelection.register_hooks()
+
+			assert.are.equal(unmarked_enemy, best_target(arbites_bot, candidates))
+		end)
+	end)
+
 	it("does not boost a human-tagged enemy pinned by a friendly companion", function()
 		local target_unit = {}
 		local attacker_unit = {

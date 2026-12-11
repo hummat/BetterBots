@@ -1,5 +1,5 @@
 -- Target selection hooks: #19 distant special penalty, #48 player tag boost,
--- #69 companion-pin de-prioritization
+-- #69 companion-pin de-prioritization, Execution Order own-mark preference
 
 local M = {}
 
@@ -29,6 +29,14 @@ local _logged_companion_pin_melee = {}
 local _logged_companion_pin_ranged = {}
 local DEFAULT_MONSTER_WEIGHT = 2
 local FRIENDLY_COMPANION_PIN_PENALTY = 100
+-- Common-score bonus for an enemy the bot marked itself with the Arbites
+-- Execution Order keystone. Below the default player-tag bonus (3) so a human
+-- tag still wins, above the vanilla opportunity weight (1) and current-target
+-- weight (0.2) (bot_target_selection.lua:59-91, :169-179).
+local EXECUTION_ORDER_MARK_BONUS = 2
+local EXECUTION_ORDER_BUFF = "adamant_execution_order"
+-- Seconds between rescans of a bot's buff list for the keystone buff.
+local EXECUTION_ORDER_RESCAN_S = 5
 
 -- Per-frame cache for chase_range_sq to avoid repeated settings reads in the hot
 -- slot_weight path (runs per-target per-bot per-frame).
@@ -41,6 +49,11 @@ local _cached_slot_ammo_pct
 local _is_daemonhost_avoidance_enabled
 local _daemonhost_breed_names
 local _is_non_aggroed_daemonhost
+local _is_smart_targeting_enabled
+-- Per-bot keystone buff template_data (false when the bot has no keystone) and
+-- the fixed_t of the last buff-list scan. Weak keys drop despawned bot units.
+local _execution_order_data_by_bot = setmetatable({}, { __mode = "k" })
+local _execution_order_scan_t_by_bot = setmetatable({}, { __mode = "k" })
 local BOT_TARGET_SELECTION_SENTINEL = "__bb_target_selection_installed"
 local DAEMONHOST_BREED_NAMES = {
 	chaos_daemonhost = true,
@@ -214,6 +227,43 @@ local function _is_dormant_daemonhost_target(target_unit, target_breed)
 	return not (target_perception and target_perception.aggro_state == "aggroed")
 end
 
+-- The keystone buff keeps its marks in template_data.targets[enemy_unit] = t
+-- (adamant_buff_templates.lua:823-953 marks, :1003 init); only the marking
+-- player's own kills of those units proc the keystone (:1053-1057, :1083-1094).
+-- No public accessor exists, so read the buff list (BuffExtensionBase._buffs,
+-- buff_extension_base.lua:74, :538) and Buff:template()/template_data()
+-- (buff.lua:670, :919). The template_data table lives as long as the buff and
+-- is cleared on removal (buff.lua:912), so a cached reference stays safe.
+local function _execution_order_targets(unit, fixed_t)
+	local data = _execution_order_data_by_bot[unit]
+	local targets = data and data.targets
+	if targets then
+		return targets
+	end
+
+	local scan_t = _execution_order_scan_t_by_bot[unit]
+	if scan_t and fixed_t - scan_t < EXECUTION_ORDER_RESCAN_S and fixed_t >= scan_t then
+		return nil
+	end
+	_execution_order_scan_t_by_bot[unit] = fixed_t
+
+	local buff_extension = ScriptUnit.has_extension(unit, "buff_system")
+	local buffs = buff_extension and buff_extension._buffs
+	data = false
+	if buffs then
+		for i = 1, #buffs do
+			local buff_instance = buffs[i]
+			if buff_instance:template().name == EXECUTION_ORDER_BUFF then
+				data = buff_instance:template_data()
+				break
+			end
+		end
+	end
+	_execution_order_data_by_bot[unit] = data
+
+	return data and data.targets or nil
+end
+
 function M.init(deps)
 	_mod = deps.mod
 	_debug_log = deps.debug_log
@@ -224,6 +274,7 @@ function M.init(deps)
 	_player_tag_bonus = deps.player_tag_bonus
 	_special_chase_penalty_range = deps.special_chase_penalty_range
 	_is_daemonhost_avoidance_enabled = deps.is_daemonhost_avoidance_enabled
+	_is_smart_targeting_enabled = deps.is_smart_targeting_enabled
 	local shared_rules = deps.shared_rules
 	_daemonhost_breed_names = shared_rules and shared_rules.DAEMONHOST_BREED_NAMES or DAEMONHOST_BREED_NAMES
 	_is_non_aggroed_daemonhost = shared_rules and shared_rules.is_non_aggroed_daemonhost or nil
@@ -235,6 +286,8 @@ function M.init(deps)
 	_cached_slot_ammo_pct = {}
 	_logged_companion_pin_melee = {}
 	_logged_companion_pin_ranged = {}
+	_execution_order_data_by_bot = setmetatable({}, { __mode = "k" })
+	_execution_order_scan_t_by_bot = setmetatable({}, { __mode = "k" })
 end
 
 function M.register_hooks()
@@ -367,6 +420,30 @@ function M.register_hooks()
 									.. tag_bonus
 							)
 						end
+					end
+				end
+			end
+
+			-- Execution Order: prefer enemies this bot marked itself; only its
+			-- own kills of its own marks proc the keystone, so other bots get
+			-- no bias (adamant_buff_templates.lua:1053-1057).
+			if target_unit and (not _is_smart_targeting_enabled or _is_smart_targeting_enabled()) then
+				local mark_targets = _execution_order_targets(unit, fixed_t)
+				if
+					mark_targets
+					and mark_targets[target_unit]
+					and not _is_dormant_daemonhost_target(target_unit, target_breed)
+				then
+					weight = weight + EXECUTION_ORDER_MARK_BONUS
+					if _debug_enabled() then
+						_debug_log(
+							"target_sel_exec_order:" .. _unit_label(target_unit) .. ":" .. _unit_label(unit),
+							fixed_t,
+							"boosting score for own Execution Order mark "
+								.. tostring(target_breed and target_breed.name)
+								.. " +"
+								.. EXECUTION_ORDER_MARK_BONUS
+						)
 					end
 				end
 			end

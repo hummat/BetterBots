@@ -585,6 +585,9 @@ function M.load_and_init(ctx)
 		is_daemonhost_avoidance_enabled = function()
 			return Settings.is_feature_enabled("daemonhost_avoidance")
 		end,
+		is_smart_targeting_enabled = function()
+			return Settings.is_feature_enabled("smart_targeting")
+		end,
 	})
 
 	Poxburster.init({

@@ -163,10 +163,11 @@ return {
 		en = "Bots are less likely to drop a close fight just to run back to the group.",
 	},
 	enable_smart_targeting = {
-		en = "Better blitz targeting",
+		en = "Smarter targeting",
 	},
 	enable_smart_targeting_description = {
-		en = "Bots aim blitz attacks at the enemy they are already tracking. Turn this off for base-game blitz targeting.",
+		en = "Bots aim blitz attacks at the enemy they are already tracking, and Arbites bots with "
+			.. "Execution Order prefer the enemies they marked. Turn this off for base-game targeting.",
 	},
 	enable_daemonhost_avoidance = {
 		en = "Avoid sleeping daemonhosts",

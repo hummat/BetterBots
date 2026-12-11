@@ -249,6 +249,7 @@ This mod targets bot ability activation in three paths:
     - hook `BotTargetSelection.slot_weight` during melee scoring
     - penalizes melee score for distant special enemies (>18m) when bot has sufficient ranged ammo (>50%) so ranged engagement wins instead of a long chase (#19)
     - hook `BotTargetSelection.monster_weight` to restore vanilla monster weight when the boss/miniboss blackboard says it is explicitly aggroed on this bot, even if nearby trash would normally zero the weight (#18)
+    - in the same `BotTargetSelection.opportunity_weight` hook as the #48 player-tag boost, adds +2 to the common score of enemies an Arbites bot marked itself with the Execution Order keystone (the bot's own `adamant_execution_order` buff `template_data.targets`, read through `BuffExtensionBase._buffs` and `Buff:template_data()`); other bots get no bias because only the marker's kills proc the keystone. The buff reference is cached per bot (weak keys) and rescanned every 5s only while absent. Gated on `enable_smart_targeting`
 31. Target-type hysteresis (#90, via `target_type_hysteresis.lua`):
     - hooks `BotPerceptionExtension._update_target_enemy` after vanilla target selection writes `perception_component`, leaving BT and weapon actions untouched
     - recomputes melee vs ranged scores with the same `BotTargetSelection` primitives, then applies a small current-type momentum bonus plus a score margin before allowing a type flip

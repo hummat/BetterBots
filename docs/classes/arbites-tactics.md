@@ -204,7 +204,13 @@ Source: `talent_settings_adamant.lua`, `adamant_talents.lua`, `adamant_buff_temp
 
 **Playstyle:** elite-density burst, ability spam via the Malocator loop.
 
-**Bot implication:** the marked elite is the highest-value target; killing it feeds the recharge loop. With Malocator uptime Break the Line recharges in about 13s instead of 20s. BetterBots does not read Execution Order marks; no code outside `bot_profile_templates.lua` references the keystone.
+**Bot implication:** the marked elite is the highest-value target; killing it feeds the recharge loop. With Malocator uptime Break the Line recharges in about 13s instead of 20s. Only the marking player's own kills of its own marks proc the keystone (`adamant_buff_templates.lua:1053-1057`, `:1083-1094`), so marks are worthless to the other bots.
+
+#### CURRENT BETTERBOTS RULES (`target_selection.lua:230-265`, `:427-449`)
+- A bot whose buff list holds `adamant_execution_order` adds +2 to the common target score of every candidate it marked itself (`template_data.targets[unit]`, `adamant_buff_templates.lua:951`), inside the existing `BotTargetSelection.opportunity_weight` hook. The bonus sits below the default player-tag bonus (3), so a human tag still wins, and above vanilla opportunity (1) and current-target (0.2) weights, so the mark beats an equal or slightly better unmarked enemy. It only reorders enemies vanilla already scores (aggroed minions).
+- Other bots, and Arbites bots without the keystone, get no bias. Dormant daemonhosts are skipped.
+- Gated on `enable_smart_targeting`. The keystone buff is looked up once per bot and rescanned every 5s only while absent or removed; per-candidate cost is one table lookup.
+- Debug log: `target_sel_exec_order:<enemy>:<bot>` "boosting score for own Execution Order mark <breed> +2".
 
 ### Shared
 
