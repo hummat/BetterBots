@@ -1,6 +1,6 @@
 # Sisters Novitiate (internal archetype `dauntless`)
 
-> Last updated: 2026-12-11 | Source: Darktide decompiled v1.14.1 (`Darktide-Source-Code` `53cc427fa`). Paths below are relative to `scripts/` in that repo unless they start with `scripts/mods/BetterBots/`.
+> Last updated: 2026-12-11 | Source: Darktide decompiled v1.14.2 (`Darktide-Source-Code` `7c1725139`). Paths below are relative to `scripts/` in that repo unless they start with `scripts/mods/BetterBots/`. Among the files cited here, 1.14.2 changed only `dauntless_buff_templates.lua`: the `dauntless_passive_stacking_block_cost_reduction` start_func now sets its stack fields before the server check (`:5010-5012`). No cited line moved.
 
 Class DLC added in Darktide 1.14. The engine name is `dauntless` everywhere: archetype, talents, abilities, buffs and bot profiles. Tactical guidance per ability: `docs/classes/sisters-tactics.md`. Tracking issue: #123.
 
@@ -92,12 +92,12 @@ Bot requests skip input sequences: `bot_queue_action_input(action_input, raw_inp
 
 Modifiers in the tree:
 - `dauntless_ability_empowering_prayer` (`:2338`): +20% move speed, stun and suppression immunity for 10 s, explosion on cast and refresh (`dauntless_buff_templates.lua:355-378`; `talent_settings_dauntless.lua:58-61`).
-- `dauntless_ability_prayer_bubble` (`:2362`): restores 1% faith per absorbed hit, up to 30% per prayer (`talent_settings_dauntless.lua:45-48`; `dauntless_buff_templates.lua:281`, `:294`) (per-hit trigger unverified).
+- `dauntless_ability_prayer_bubble` (`:2362`): restores 1% faith per absorbed hit, up to 30% per prayer (`talent_settings_dauntless.lua:45-48`; `dauntless_buff_templates.lua:281`, `:294`) (per-hit trigger unverified; kuli's guide counts each hit a protected player takes or blocks).
 - `dauntless_ability_prayer_holy` (`:2479`): melee and ranged hits apply holy stacks for 10 s (`dauntless_buff_templates.lua:379-400`; `talent_settings_dauntless.lua:49-52`).
 
 Talents `dauntless_ability_prayer_automatic` and `dauntless_ability_prayer_healing` exist (`dauntless_talents.lua:124-143`, `:204-239`) but have no tree node.
 
-Community claims (unverified): the prayer frees allies pinned by a pox hound or mutant, but not a trapper net. Source shows only the `undisableable` keyword on the buff.
+The `undisableable` keyword frees an ally already pounced by a pox hound, grabbed by a mutant or swallowed by a Beast of Nurgle. Each of those behaviors checks `PlayerUnitStatus.is_disableable` while it holds the player and lets go once the check fails (`utilities/attack/player_unit_status.lua:300-308`; `extension_systems/behavior/nodes/actions/bt_chaos_hound_target_pounced_action.lua:123-128`, `:169`; `bt_mutant_charger_charge_action.lua:144-152`; `generated/bt_chaos_beast_of_nurgle_selector_node.lua:194`). The trapper checks it only when the net hits (`bt_shoot_net_action.lua:323`), so the prayer stops new nets and leaves an existing net in place. This confirms the community claim.
 
 ### 2. Banner, "Icon of Purity" (`dauntless_banner`)
 
@@ -126,7 +126,7 @@ Modifiers in the tree:
 
 `dauntless_ability_banner_network` (`dauntless_talents.lua:409-428`) has no tree node; with its rule a new banner extends existing ones (`action_place_predicted_unit.lua:212-216`, `:239-265`).
 
-Community claims: allies need line of sight, distance does not matter; overflow toughness reaches +100. Both match source.
+Community claims: allies need line of sight, distance does not matter; overflow toughness reaches +100. Both match source. kuli's guide adds that the bonus toughness from two Sisters' banners does not stack (unverified).
 
 ### 3. Buff drone, "Auto-Broadcaster" (`dauntless_buff_drone`)
 
@@ -150,7 +150,9 @@ Modifiers in the tree:
 
 `dauntless_ability_buff_drone_improved_life_time` (25 s; `dauntless_talents.lua:274-297`) has no tree node.
 
-Community claims (unverified): pulses do not move bulwarks, crushers, ragers, mutants, monsters or captains; players report the placement distance as unreliable.
+Several drones can stand at once: the drone template has no `destroy_other_units_on_place_identifier`, which the banner sets (`dauntless_banner.lua:185`). Fatshark's designer notes say the same and suggest covering a corridor or doorway before a horde arrives.
+
+Community claims (kuli's guide, unverified): pulses do not stagger bulwarks, crushers, ragers, mutants, monsters or captains. Players report the placement distance as unreliable.
 
 ### 4. Holy grenade, "Sanctification Grenade" (`dauntless_holy_grenade`)
 
@@ -169,10 +171,10 @@ The catalog item `grenade_holy` lists only `slot_grenade_ability`, while the tre
 
 Modifiers in the tree:
 - `dauntless_ability_holy_grenade_cleanse` (`:2072`): heals 25 corruption over 20 s (`talent_settings_dauntless.lua:93-104`).
-- `dauntless_ability_holy_grenade_smoke` (`:2120`): the cloud blocks line of sight and gives players inside `concealed` (`weapon_buff_templates.lua:3216-3229`, `:3252-3265`).
+- `dauntless_ability_holy_grenade_smoke` (`:2120`): the cloud blocks line of sight and gives players inside `concealed` (`weapon_buff_templates.lua:3216-3229`, `:3252-3265`). kuli's guide reports the concealment without this modifier (community, unverified; the cloud buff gates it on the special rule, `:3220-3229`).
 - `dauntless_ability_holy_grenade_condemning` (`:2096`): damage +1, stagger +0.75 (`talent_settings_dauntless.lua:93-104`).
 
-Community claims (unverified): holy stacks deal 2.5% of current health per second, capped at 200 per tick.
+Holy stacks attack at power level 2.5% of the target's current health, capped at 200; stacks extend the duration (`weapon_buff_templates.lua:3125-3205`, `:3197-3199`). This confirms the community claim. Damage per tick falls as the target loses health, so the cloud does most against fresh, high-health enemies (Fatshark designer notes). Community claim (kuli's guide, unverified): the explosion does not stagger crushers, mutants, pack masters, monsters or captains.
 
 ### 5. Syringe, "Chirurgeon's Tools" (`dauntless_syringe`)
 
@@ -187,6 +189,8 @@ Community claims (unverified): holy stacks deal 2.5% of current health per secon
 | Use | `action_use_syringe`: consumed, 0.4 s, revives a downed ally, then `attack_chain_end` → unwield (`:790-866`). Push on `attack_push` (`action_two_pressed`) (`:540-601`) |
 | Targeting | Smart targeting `dauntless_syringe_target_ally_close` (0.5-3 m) / `_lunge` (1-21 m), precision target `filter_player_unit`, `max_angle` 0.1° (`settings/equipment/smart_targeting_templates.lua:540-561`). Validation `weapon_action_handler_data.lua:554-570`, `:723-760` |
 | Effect | 100 golden health to the ally, 0.25 self heal (`talent_settings_dauntless.lua:154-169`) |
+
+On a knocked-down, netted, ledge-hanging or hogtied ally the use forces the assist and grants half the golden health (`dauntless_syringe.lua:43-56`; `utilities/attack/player_unit_status.lua:34-39`; `talent_settings_dauntless.lua:159`). It is the only Sister ability that frees a netted ally. kuli's guide gives the forced assist a fixed 1.5 s (community, unverified).
 
 Modifiers in the tree:
 - `dauntless_ability_syringe_dash` (`:2000`): grants `allow_dash`, lunge range 21 m (`dauntless_talents.lua:660-679`; `settings/lunge/dauntless_lunge_templates.lua:31-55`).
@@ -209,7 +213,7 @@ Modifiers in the tree:
 
 Modifiers in the tree: `whip_replenish_toughness` (`:2144`, 5% toughness per hit, max 25%), `whip_allies` (`:2168`), and the exclusive pair `whip_focused_attacks` (`:2563`) / `whip_holy_debuff` (`:2588`) in group `whip_1`. `whip_upgraded`, `whip_brittleness` and `whip_climbing_return` exist without tree nodes (`dauntless_talents.lua:755-781`, `:846-865`, `:890-914`).
 
-Community claims (unverified): damage falls to a quarter at 6.25 m.
+Power falls from full at 0.15 of the range to a quarter at 6.25 m (`action_dauntless_whip.lua:197-202`; `total_distance = RANGE.CLOSE / 2`, `talent_settings_dauntless.lua:109`), which confirms the community claim. Community claims (kuli's guide, unverified): the lash staggers everything except mutants, monsters and captains; `whip_focused_attacks` and `whip_holy_debuff` replace the electrocution with bleed or holy stacks.
 
 ---
 
@@ -219,7 +223,7 @@ Exclusive group `keystones`: Sainted Reliquae `dauntless_keystone_spell_slinger`
 
 - Sainted Reliquae switches mode on `on_ability_used`: a combat-slot ability enters attack mode (+10% power), a grenade-slot ability enters defense mode (toughness damage ×0.85, stamina and toughness regen up). With the tranquility modifier a repeat from the same slot enters tranquility (+15% faith regen) (`dauntless_buff_templates.lua:1455-1551`; `talent_settings_dauntless.lua:215-242`). The `extra_ability_resource` modifier adds 50 max faith (`:231-233`). This keystone reads the slot, so the slot choice changes its effect.
 - God-Emperor's Beacon gains stacks on hit and on block, up to 25. Spending at least 15 faith with 25 stacks triggers an 8 m explosion and consumes them (`dauntless_buff_templates.lua:1881-1990`; `talent_settings_dauntless.lua:243-296`).
-- Auto-Chastise: 12 stacks (20 with `no_abilities`), +1% power and +0.5% move speed per stack, 25% damage absorption into faith (`talent_settings_dauntless.lua:357-384`; `dauntless_talents.lua:1945-2172`) (stack trigger unverified; community guides tie it to melee kills).
+- Auto-Chastise: 12 stacks (20 with `no_abilities`), +1% power and +0.5% move speed per stack, 25% damage absorption into faith (`talent_settings_dauntless.lua:357-384`; `dauntless_talents.lua:1945-2172`) (stack trigger unverified; community guides tie it to melee kills). Faith regen drops to ×0 while the ranged slot is wielded (`dauntless_buff_templates.lua:2219-2244`).
 
 ## Weapons
 
@@ -229,7 +233,7 @@ Sister-equippable player weapons in the local item catalog (`../darktide-devkit/
 |---|---|
 | `melee/chainsword_2h_p2_m1` | Penitent Eviscerator |
 | `melee/combatsword_shield_p1_m1`, `_m2` | Blade and Shield |
-| `melee/combatsword_p4_m1`, `_m2` | (unknown) |
+| `melee/combatsword_p4_m1`, `_m2` | Novitiate Blade (kuli's guide) |
 | `melee/maul_2h_p1_m1` | Mace of the Righteous (Games Lantern) |
 | `melee/blessed_shield_p1_m1`, `_m2` | (no weapon template in the catalog) |
 | `ranged/crossbow_p1_m1` | Stakethrower |
@@ -239,6 +243,8 @@ Sister-equippable player weapons in the local item catalog (`../darktide-devkit/
 Shared families the Sister can also equip: `chainaxe_p1`, `chainsword_p1`, `chainsword_2h_p1`, `combataxe_p1`/`_p2`, `combatsword_p2`, `powermaul_p1`, `powermaul_2h_p1`, `autogun_p1`-`_p3`, `autopistol_p1`, `flamer_p1_m1`, `shotgun_p1`/`_p2`/`_p3`, `stubrevolver_p1`.
 
 `flamer_pistol_p1_m1` carries the keywords `ranged`, `flamer_pistol`, `p1` and no `flamer` keyword (`settings/equipment/weapon_templates/flamer_pistols/flamer_pistol_p1_m1.lua:828-832`). BetterBots' flamer close-range policy keys on `flamer` (`scripts/mods/BetterBots/ranged_meta_data.lua:388-389`) and does not cover it. `flamer_p1_m1` is already supported.
+
+Three Sister weapon specials spend faith from the ability pool: Stakethrower 15, Novitiate Blade and Blade and Shield 20 (`settings/equipment/weapon_templates/crossbows/crossbow_p1_m1.lua:33`, `:594`, `:653-654`; `combat_swords/combatsword_p4_m1.lua:33`; `combat_sword_shields/combatsword_shield_p1_m1.lua:33`). BetterBots' special-action tables list none of these families (`scripts/mods/BetterBots/ranged_special_action.lua`; `melee_attack_choice.lua:205-365`), so bots never spend faith on them.
 
 The bot templates carry `maul_2h_p1_m1` and `meltagun_p1_m1` (`dauntless_banner`), `combataxe_p2_m3` and `crossbow_p1_m1` (`dauntless_prayer`). No run has shown how bots fire the meltagun: `shoot_pressed` starts a short charge (`hold_combo`) that chains into the beam once charged (`settings/equipment/weapon_templates/melta_guns/meltagun_p1_m1.lua:220-302`).
 
@@ -271,14 +277,14 @@ The bot templates carry `maul_2h_p1_m1` and `meltagun_p1_m1` (`dauntless_banner`
 | `dauntless_whip` | unsupported | Wield profile with optional extra `ability_pressed` per lash; frontal crowd heuristic |
 | Faith pool | partial | No pool-fraction context and no cross-slot reservation. In `dauntless_banner` every 35-faith holy grenade delays the 100-faith banner |
 
-## Dormant content at 1.14.1
+## Dormant content at 1.14.2
 
 - Talents without tree nodes: `dauntless_ability_prayer_automatic`, `_prayer_healing`, `_buff_drone_improved_life_time`, `_banner_network`, `_whip_upgraded`, `_whip_brittleness`, `_whip_climbing_return` (`dauntless_talents.lua` ranges above).
 - Keystones without tree nodes: `inferno`, `magic_shield` (`dauntless_talents.lua:1649-1839`).
 - `BASE_COMBAT_ABILITY` / `BASE_GRENADE_ABILITY` locals (`dauntless_archetype.lua:11-12`).
 - The prayer template's conditional states read `combat_ability_charges_left` / `no_combat_ability_charges_left`, which use charges and the hardcoded `combat_ability` type (`dauntless_prayer.lua:120-133`; `settings/equipment/weapon_action_handler_data.lua:581-594`). With 0 charges the first branch never fires.
 
-## Sources (decompiled, `53cc427fa`)
+## Sources (decompiled, `7c1725139`)
 
 - `settings/archetype/archetypes/dauntless_archetype.lua`
 - `settings/ability/player_abilities/abilities/dauntless_abilities.lua`
@@ -300,8 +306,11 @@ The bot templates carry `maul_2h_p1_m1` and `meltagun_p1_m1` (`dauntless_banner`
 - `ui/views/talent_builder_view/layouts/dauntless_tree.lua`
 - `ui/views/talent_builder_view/talent_builder_view.lua`
 - `ui/views/talent_builder_view/utilities/talent_layout_parser.lua`
+- `utilities/attack/player_unit_status.lua`; minion disable behaviors under `extension_systems/behavior/nodes/`
 
-Community sources (unverified claims only):
+Community sources:
+- kuli, "[1.14.x] Sister Novitiate Talents & Mechanics" (Steam guide, updated 2026-12-10): https://steamcommunity.com/sharedfiles/filedetails/?id=3822266664
+- Fatshark, "Feature Highlight: Sisters Novitiate Talents and Acts of Faith": https://www.playdarktide.com/news/feature-highlight-sisters-novitiate-talents-and-acts-of-faith
 - Fatshark launch notes: https://forums.fatsharkgames.com/t/fire-faith-and-fury-the-sisters-novitiate-are-out-now/128440
 - https://cixgaming.com/articles/darktide-sisters-novitiate-acts-of-faith/
 - https://gamersuniverse.eu/en/darktide-acts-of-faith-sisters-novitiate-guide

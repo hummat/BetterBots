@@ -1,6 +1,6 @@
 # Sisters Novitiate: bot tactical heuristics
 
-> Sources: decompiled source v1.14.1 (`Darktide-Source-Code` `53cc427fa`). Engine paths are relative to `scripts/` in that repo; BetterBots paths start with `scripts/mods/BetterBots/`. Mechanics, inputs and slot rules per ability: `docs/classes/sisters.md`. Tracking issue: #123.
+> Sources: decompiled source v1.14.2 (`Darktide-Source-Code` `7c1725139`). Engine paths are relative to `scripts/` in that repo; BetterBots paths start with `scripts/mods/BetterBots/`. Mechanics, inputs and slot rules per ability: `docs/classes/sisters.md`. Tracking issue: #123.
 
 ## Key class traits: one faith pool, two free slots
 
@@ -9,6 +9,8 @@ The Sister picks two of six abilities, one for `slot_combat_ability` and one for
 Costs: whip 20, holy grenade 35, buff drone 50, prayer 65, syringe 75, banner 100 (`talent_settings_dauntless.lua:32-212`). A full bar buys one banner, or prayer plus a grenade, or drone plus a grenade. Spending on one slot delays the other, so every rule below has to account for what the second ability will cost.
 
 Neither slot has charges; `remaining_ability_charges` is always 0 (`player_unit_ability_extension.lua:746-758`, `:782-786`). Readiness comes from `can_use_ability(<slot type>)` and the pool fraction.
+
+Faith also pays for three weapon specials: Stakethrower 15, Novitiate Blade and Blade and Shield 20 (`docs/classes/sisters.md`, Weapons). Players report these compete with two Acts of Faith for the pool (Fatshark forum, community). BetterBots bots never use those specials. With Auto-Chastise, faith regen stops while the ranged weapon is out (`settings/buff/archetype_buff_templates/dauntless_buff_templates.lua:2219-2244`). The `dauntless_prayer` template takes that keystone, so its bot refills no faith while it shoots the Stakethrower.
 
 Health 200 and toughness 125 (`settings/archetype/archetypes/dauntless_archetype.lua:36`; `settings/toughness/archetype_toughness_templates.lua:149-150`). Vanilla `bot_dauntless_*` ship `talents = {}` (`settings/bot_profiles/ingame_bot_profiles.lua:1422`) and so cast nothing.
 
@@ -22,11 +24,14 @@ Cost: 65 faith | Effect: 5 s of damage taken ×0.25, `unkillable` and `undisable
 
 The cast takes 1 s and cannot be interrupted (`settings/equipment/weapon_templates/combat_abilities/dauntless_prayer.lua:70-106`). The ally check uses the caster's flat look direction with dot ≥ -0.1, so allies behind the bot miss out.
 
+Fatshark's designer describes the intended use: stay behind the team and pray just before a big hit, such as a Crusher overhead, lands. Too early wastes the 5 s, too late misses the hit (Fatshark designer notes).
+
 ### USE WHEN
 - Bot toughness low under melee pressure, or bot health low with enemies close
 - An ally within 12.5 m and roughly in front is low on toughness or health with enemies on them
 - An ally is being revived or the bot is reviving, with enemies near: `unkillable` protects the interaction
-- A monster is engaging the bot or an ally within 12.5 m
+- A monster is engaging the bot or an ally within 12.5 m, or a Crusher or monster is about to land a heavy attack on them
+- An ally within 12.5 m in front is pounced by a hound, grabbed by a mutant or swallowed by a Beast of Nurgle: `undisableable` frees them (`docs/classes/sisters.md`, prayer). A netted ally stays netted
 - Pool is near full and the other slot holds a cheap ability: the spend costs little
 
 ### DON'T USE WHEN
@@ -44,6 +49,8 @@ IF health_pct < 0.35 AND num_nearby >= 1           THEN activate      (dauntless
 IF ally_in_front_within_12m AND ally_toughness_pct < 0.25
    AND ally_enemies_nearby >= 2                    THEN activate      (dauntless_prayer_ally_emergency)
 IF ally_interacting AND num_nearby >= 2            THEN activate      (dauntless_prayer_protect_interactor)
+IF ally_in_front_within_12m pounced, grabbed or consumed
+                                                   THEN activate      (dauntless_prayer_free_ally)
 IF monster_count >= 1 AND target_enemy_distance <= 12.5
    AND toughness_pct < 0.6                         THEN activate      (dauntless_prayer_monster)
 ELSE hold                                                             (dauntless_prayer_hold)
@@ -65,7 +72,7 @@ IF avg_ally_toughness_pct < 0.3 AND num_nearby >= 4
 IF monster signal AND toughness_pct < 0.6          THEN activate      (dauntless_prayer_monster)
 ELSE hold                                                             (dauntless_prayer_hold)
 ```
-Aggressive: 0.4 / 1 melee, health 0.5, rescue with 1 enemy, team 0.4 with 3, monster below 0.75. Conservative: 0.15 / 3 melee, health 0.25, rescue with 3, team 0.2 with 5, monster below 0.4. Left out of the proposal: the active-buff block, and the ally-facing test, which the average ally toughness stands in for. Category `enable_shouts` in the combat slot, `enable_grenades` in the blitz slot.
+Aggressive: 0.4 / 1 melee, health 0.5, rescue with 1 enemy, team 0.4 with 3, monster below 0.75. Conservative: 0.15 / 3 melee, health 0.25, rescue with 3, team 0.2 with 5, monster below 0.4. Left out of the proposal: the active-buff block, the free-ally rule, and the ally-facing test, which the average ally toughness stands in for. No rule targets an ally held by a hound, mutant or Beast of Nurgle. Category `enable_shouts` in the combat slot, `enable_grenades` in the blitz slot.
 
 Confidence: MEDIUM (strong defensive effect, clear triggers; ally facing test untested)
 
@@ -80,13 +87,14 @@ The banner needs static ground under the bot's first-person position; otherwise 
 ### USE WHEN
 - A fight is starting or ongoing, and the team will hold this area for 10 s or more: horde, holdout, defense event
 - Two or more players below 60% toughness and all of them within a few metres of the bot (line of sight likely)
-- With `banner_vs_monsters`: a monster or captain is engaged within 10 m
+- With `banner_vs_monsters`: a monster or captain is engaged within 10 m. The build behind the `dauntless_banner` template takes the banner for this boss damage (SISTER FLAMEBEARER build notes)
 
 ### DON'T USE WHEN
 - The team is moving through (the banner stays behind)
 - A banner from this bot is still standing (replacing it wastes the remaining time)
 - No enemies nearby
 - The bot is on a ledge, stairs or a lift: placement may fail (inference)
+- Another Sister's banner already covers the team: the bonus toughness does not stack (kuli's guide, community, unverified)
 
 ### PROPOSED BOT RULES
 ```
@@ -128,18 +136,19 @@ Pulses happen only while enemies stand in the lane (`extension_systems/proximity
 
 ### USE WHEN
 - A horde is coming down one direction toward the team
+- A horde is about to reach a corridor or doorway the team holds: the drone waits for enemies before it spends pulses (Fatshark designer notes)
 - Several enemies are in melee with an ally who is being revived or rescued
 - With `drone_suppression`: ranged groups in front
 - With `drone_brittleness`: elites grouped in front
 
 ### DON'T USE WHEN
 - Enemies come from all sides: the lane covers one direction
-- Only monsters, captains, or heavy elites in range (community: they do not move)
-- A drone from this bot is still pulsing
+- Only monsters, captains, or heavy elites in range: pulses do not stagger bulwarks, crushers, ragers, mutants, monsters or captains (kuli's guide, community, unverified)
+- A drone from this bot already covers the same lane. Drones do not replace each other (`docs/classes/sisters.md`, drone), so a second one only helps on another approach
 
 ### PROPOSED BOT RULES
 ```
-BLOCK IF own drone alive                                              (dauntless_drone_block_active)
+BLOCK IF own drone alive covering the same lane                       (dauntless_drone_block_same_lane)
 BLOCK IF num_nearby < 3                                               (dauntless_drone_block_few_enemies)
 IF num_nearby >= 5 AND enemies_in_front_lane >= 4  THEN activate      (dauntless_drone_horde_lane)
 IF ally_interacting AND num_nearby >= 3            THEN activate      (dauntless_drone_protect_interactor)
@@ -157,7 +166,7 @@ IF ally revives, rescues, pulls up or cuts a net   THEN activate      (dauntless
 IF toughness_pct < 0.35 AND melee_count >= 3       THEN activate      (dauntless_buff_drone_peel)
 ELSE hold                                                             (dauntless_buff_drone_hold)
 ```
-Aggressive: at least 2 enemies, horde 4, peel below 0.5 with 2 melee. Conservative: at least 4, horde 7, peel below 0.25 with 4 melee. Left out: the front-lane count and the own-drone block; the drone flies along the bot's facing. Category `enable_deployables` in the combat slot, `enable_grenades` in the blitz slot.
+Aggressive: at least 2 enemies, horde 4, peel below 0.5 with 2 melee. Conservative: at least 4, horde 7, peel below 0.25 with 4 melee. Left out: the front-lane count and the same-lane block; the drone flies along the bot's facing. Category `enable_deployables` in the combat slot, `enable_grenades` in the blitz slot.
 
 Confidence: LOW (lane geometry from source; thrown landing point and armored-enemy behavior unverified)
 
@@ -169,13 +178,17 @@ Cost: 35 faith | Effect: radius-6 explosion and a 15 s radius-6 cloud adding 1 h
 
 Standard generator throw (`settings/equipment/weapon_templates/grenades/holy_grenade.lua:5-17`). Cheapest area ability; three fit in a full pool.
 
+Holy damage per tick scales with the target's current health up to a cap (`settings/buff/weapon_buff_templates.lua:3197-3199`). The cloud therefore pays off on fresh, elite-heavy groups and does little to trash or wounded enemies (Fatshark designer notes; Fatshark forum Sanctification thread, community). The explosion clears ground fire (`player_grenade_explosion_templates.lua:616-655`).
+
 ### USE WHEN
 - A horde of 6 or more within 20 m, grouped
 - Enemies hold a chokepoint the team has to pass or defend
-- With `holy_grenade_smoke`: the team is under heavy ranged fire (the cloud blocks line of sight)
+- With `holy_grenade_smoke`: the team is under heavy ranged fire (the cloud blocks line of sight; the SISTER FLAMEBEARER build uses it against gunners)
+- Ground fire from a flamer, bomber or fire barrel burns an ally or blocks the team's path: the explosion puts it out (source above; SISTER FLAMEBEARER build notes)
 
 ### DON'T USE WHEN
 - Fewer than 4 enemies nearby
+- Only trash or already wounded enemies: the damage scales with current health
 - The target is inside 3 m (the bot stands in its own cloud; harmless, but the throw wastes the area)
 - Pool would fall below the other slot's emergency cost (prayer 65) and that slot has an emergency trigger pending
 
@@ -187,6 +200,8 @@ IF num_nearby >= 6 AND target_cluster_size >= 4    THEN activate      (dauntless
 IF elite_count >= 2 AND target_enemy_distance <= 15
                                                    THEN activate      (dauntless_holy_grenade_elites)
 IF has smoke AND ranged_count >= 3                 THEN activate      (dauntless_holy_grenade_smoke)
+IF ground fire within 6 m of an ally AND within 15 m of the bot
+                                                   THEN activate      (dauntless_holy_grenade_extinguish)
 ELSE hold                                                             (dauntless_holy_grenade_hold)
 ```
 Driving: wield, `aim_hold`, release with `aim_released` after the 0.3 s minimum hold (`grenade_weapon_template_generator.lua:298-364`). The 0.8 s wield-to-aim chain is shorter than the frag default (`holy_grenade.lua:10-17`).
@@ -199,7 +214,7 @@ IF num_nearby >= 5 AND challenge_rating_sum >= 2.5 THEN activate      (grenade_h
   BLOCK IF seconds_since_last_grenade_charge < 15                     (grenade_holy_block_cloud_active)
 ELSE hold                                                             (grenade_holy_hold)
 ```
-Aggressive: horde 4, challenge 2.0. Conservative: horde 6, challenge 3.0. One enemy fewer while an ally interacts. The 15 s block keeps a second grenade out of a cloud that is still burning. Left out: the faith reserve and the elite and smoke triggers. Category `enable_grenades`.
+Aggressive: horde 4, challenge 2.0. Conservative: horde 6, challenge 3.0. One enemy fewer while an ally interacts. The 15 s block keeps a second grenade out of a cloud that is still burning. Left out: the faith reserve and the elite, smoke and extinguish triggers. Category `enable_grenades`.
 
 Confidence: MEDIUM (throw path is the same as frag; cluster thresholds untested)
 
@@ -212,9 +227,9 @@ Cost: 75 faith | Effect: 100 golden health to an ally, revives a downed ally, 0.
 The target must be inside a 0.1° precision cone at 0.5-3 m, or 1-21 m with `syringe_dash` (`settings/equipment/smart_targeting_templates.lua:540-561`). A bot needs its aim seeded onto the ally, as BetterBots does for the Skitarii inject skull.
 
 ### USE WHEN
-- An ally is knocked down within reach and the area around them is clear enough to reach them
+- An ally is knocked down, netted, hanging from a ledge or hogtied within reach, and the area around them is clear enough to reach them: the use forces the assist with half the golden health (`dauntless_syringe.lua:43-56`). No other Sister ability frees a netted ally
 - An ally is below 25% health and within reach
-- With `syringe_dash`: a downed ally 3-21 m away
+- With `syringe_dash`: a downed ally 3-21 m away; the dash passes through enemies (Fatshark designer notes)
 
 ### DON'T USE WHEN
 - No ally qualifies
@@ -223,7 +238,8 @@ The target must be inside a 0.1° precision cone at 0.5-3 m, or 1-21 m with `syr
 ### PROPOSED BOT RULES
 ```
 BLOCK IF no ally within reach (3 m, or 21 m with dash)                (dauntless_syringe_block_no_target)
-IF ally knocked_down within reach                  THEN activate      (dauntless_syringe_revive)
+IF ally knocked_down, netted, ledge_hanging or hogtied within reach
+                                                   THEN activate      (dauntless_syringe_revive)
 IF ally_health_pct < 0.25 AND within reach         THEN activate      (dauntless_syringe_heal)
 ELSE hold                                                             (dauntless_syringe_hold)
 ```
@@ -242,9 +258,12 @@ Cost: 20 faith per lash | Effect: frontal lash, attack and impact power 75, igno
 
 One wield gives one lash; chained lashes need extra `ability_pressed` inputs (`settings/equipment/weapon_templates/combat_abilities/dauntless_whip.lua:156-459`). Allies are hit only with `whip_allies`, which buffs them (`action_dauntless_whip.lua:145`, `:363-400`).
 
+Damage falls to a quarter at 6.25 m (`action_dauntless_whip.lua:197-202`), so the lash is mostly stagger and stun. Players call it cheap on-demand stagger that also moves ogryns (Fatshark forum, community). `whip_focused_attacks` and `whip_holy_debuff` replace the electrocution with bleed or holy stacks (kuli's guide, community, unverified); a bot build that wants the interrupt keeps neither.
+
 ### USE WHEN
 - 3 or more enemies in front within about 6 m
 - A gunner or special close in front: electrocution interrupts it
+- Ogryn elites (crusher, bulwark, reaper) close in front: lash and electrocution stagger them (kuli's guide and Fatshark forum, community, unverified)
 - Bot toughness low with melee enemies in front (with `whip_replenish_toughness`)
 
 ### DON'T USE WHEN
@@ -290,7 +309,13 @@ BetterBots ships two published builds instead: `dauntless_banner` is Wolfnacht's
 ## Sources
 
 - `docs/classes/sisters.md`: mechanics, inputs and source citations
-- Decompiled source `53cc427fa`: `settings/talent/talent_settings_dauntless.lua`, `settings/buff/archetype_buff_templates/dauntless_buff_templates.lua`, `settings/ability/player_abilities/abilities/dauntless_abilities.lua`, `settings/equipment/weapon_templates/combat_abilities/dauntless_*.lua`, `extension_systems/weapon/actions/action_dauntless_*.lua`
+- Decompiled source `7c1725139`: `settings/talent/talent_settings_dauntless.lua`, `settings/buff/archetype_buff_templates/dauntless_buff_templates.lua`, `settings/ability/player_abilities/abilities/dauntless_abilities.lua`, `settings/equipment/weapon_templates/combat_abilities/dauntless_*.lua`, `extension_systems/weapon/actions/action_dauntless_*.lua`
+- Player practice:
+  - kuli, "[1.14.x] Sister Novitiate Talents & Mechanics" (Steam guide, updated 2026-12-10): https://steamcommunity.com/sharedfiles/filedetails/?id=3822266664
+  - Fatshark designer notes, "Feature Highlight: Sisters Novitiate Talents and Acts of Faith": https://www.playdarktide.com/news/feature-highlight-sisters-novitiate-talents-and-acts-of-faith
+  - Fatshark forum, "The Sister Novitiate – Faith Economy": https://forums.fatsharkgames.com/t/the-sister-novitiate-faith-economy/128787
+  - Fatshark forum, "Sanctified status/DoT kinda just sucks + Neural Whip complains": https://forums.fatsharkgames.com/t/sanctified-status-dot-kinda-just-sucks-neural-whip-complains/128599
+  - SISTER FLAMEBEARER build notes: linked below
 - Community builds used as reference (talent detection on the site is heuristic):
   - "SISTER FLAMEBEARER" by Wolfnacht, banner + holy grenade, God-Emperor's Beacon (template `dauntless_banner`): https://darktide.gameslantern.com/builds/a35a28c7-105f-474b-b006-6348fae3e053/sister-flamebearer
   - "Pray on the Weak" by epiccole, prayer, Auto-Chastise (template `dauntless_prayer`): https://darktide.gameslantern.com/builds/a3635318-ad88-4aa3-81f0-35b25c01c159/pray-on-the-weak
