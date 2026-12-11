@@ -2225,64 +2225,64 @@ describe("melee_attack_choice", function()
 		assert.equals(heavy_attack, chosen)
 	end)
 
-	it("resolves latrine shovel fold specials during enter", function()
-		local MeleeAttackChoice = load_module()
-		local enter_handler
-		local stub_mod = {
-			hook = function(_, _, method_name, handler)
-				if method_name == "enter" then
-					enter_handler = handler
-				end
-			end,
+	it("resolves array start_attack chains to their latest chain time during enter", function()
+		-- Transcribed from ../Darktide-Source-Code (1.14.2): ogryn_club_p1_m2.lua:1129-1157 and
+		-- powersword_2h_p1_m1.lua:1776-1802. The engine tries array entries in order
+		-- (action_handler.lua:851-866); before the fix the fold resolved to its 0.3 s activation_time.
+		local cases = {
+			{
+				weapon_name = "ogryn_club_p1_m2",
+				action_name = "action_special_activate",
+				activation_time = 0.3,
+				start_attack = {
+					{ action_name = "action_melee_start_left_special", chain_time = 0.62 },
+					{ action_name = "action_melee_start_left", chain_time = 0.62 },
+				},
+				chain_time = 0.62,
+				family = "ogryn_latrine_shovel",
+			},
+			{
+				weapon_name = "powersword_2h_p1_m1",
+				action_name = "action_weapon_special_sprint",
+				activation_time = 0.45,
+				start_attack = {
+					{ action_name = "action_melee_start_sprint", chain_time = 0.65 },
+					{ action_name = "action_melee_start_left", chain_time = 0.7 },
+				},
+				chain_time = 0.7,
+				family = "powersword_2h",
+			},
 		}
 
-		install_player_unit_data_mock({
-			inventory = { wielded_slot = "slot_primary" },
-			slot_primary = { special_active = false },
-		})
-
-		MeleeAttackChoice.init({
-			mod = stub_mod,
-			unit_label = tostring,
-			debug_log = function() end,
-			debug_enabled = function()
-				return false
-			end,
-			fixed_time = function()
-				return 13
-			end,
-			ARMOR_TYPE_ARMORED = ARMORED,
-			ARMOR_TYPE_SUPER_ARMOR = SUPER_ARMOR,
-		})
-
-		MeleeAttackChoice.install_melee_hooks({})
-
-		local scratchpad = {
-			weapon_template = {
-				name = "ogryn_club_p1_m2",
-				actions = {
-					action_special_activate = {
-						start_input = "special_action",
-						kind = "toggle_special",
-						activation_time = 0.3,
-						allowed_chain_actions = {
-							start_attack = {
-								chain_time = 0.62,
+		for i = 1, #cases do
+			local case = cases[i]
+			local MeleeAttackChoice = load_module()
+			local enter_handler = install_enter_handler(MeleeAttackChoice)
+			local scratchpad = {
+				weapon_template = {
+					name = case.weapon_name,
+					actions = {
+						[case.action_name] = {
+							start_input = "special_action",
+							kind = "toggle_special",
+							activation_time = case.activation_time,
+							allowed_chain_actions = {
+								start_attack = case.start_attack,
 							},
 						},
 					},
 				},
-			},
-		}
+			}
 
-		enter_handler(function() end, nil, "bot_unit", nil, nil, scratchpad, nil, 13)
+			enter_handler(function() end, nil, "bot_unit", nil, nil, scratchpad, nil, 13)
 
-		assert.same({
-			action_input = "special_action",
-			action_name = "action_special_activate",
-			chain_time = 0.62,
-			family = "ogryn_latrine_shovel",
-		}, scratchpad.special_action_meta)
+			assert.same({
+				action_input = "special_action",
+				action_name = case.action_name,
+				chain_time = case.chain_time,
+				family = case.family,
+			}, scratchpad.special_action_meta, case.weapon_name)
+		end
 	end)
 
 	it("prepends latrine shovel specials for high-health targets", function()

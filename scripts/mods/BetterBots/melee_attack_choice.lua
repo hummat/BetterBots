@@ -377,9 +377,6 @@ local SPECIAL_WEAPON_POLICIES = {
 		action_kinds = {
 			block = true,
 		},
-		-- The blade's bless lists two start_attack chains, both at 1.225 s
-		-- (combatsword_p4_m1.lua:1497-1506).
-		start_attack_list = true,
 	},
 }
 
@@ -405,6 +402,26 @@ local function _resolve_special_weapon_policy(weapon_template)
 	return _resolve_special_weapon_policy_by_name(weapon_template and weapon_template.name or nil)
 end
 
+-- An allowed_chain_actions entry is one chain or an array the engine tries in order
+-- (action_handler.lua:851-866): the latrine shovel fold, the Novitiate Blade bless and the
+-- 2h power sword's sprint special use arrays. Take the latest chain_time: an attack queued
+-- before its chain opens can be lost, one queued after it is still taken.
+local function _start_attack_chain_time(start_attack)
+	if start_attack == nil or start_attack[1] == nil then
+		return start_attack and start_attack.chain_time
+	end
+
+	local latest
+	for i = 1, #start_attack do
+		local chain_time = start_attack[i].chain_time
+		if chain_time and (latest == nil or chain_time > latest) then
+			latest = chain_time
+		end
+	end
+
+	return latest
+end
+
 local function _resolve_special_action_meta(weapon_template)
 	local policy = _resolve_special_weapon_policy(weapon_template)
 
@@ -415,14 +432,10 @@ local function _resolve_special_action_meta(weapon_template)
 	for action_name, action in pairs(weapon_template.actions or {}) do
 		if action.start_input == "special_action" and policy.action_kinds[action.kind] then
 			local start_attack = (action.allowed_chain_actions or {}).start_attack
-			local start_attack_chain_time = start_attack and start_attack.chain_time
-			if start_attack_chain_time == nil and start_attack and policy.start_attack_list then
-				start_attack_chain_time = start_attack[1] and start_attack[1].chain_time
-			end
 			local meta = {
 				action_input = "special_action",
 				action_name = action_name,
-				chain_time = start_attack_chain_time or action.activation_time or 0,
+				chain_time = _start_attack_chain_time(start_attack) or action.activation_time or 0,
 				family = policy.family,
 				ability_resource_cost = action.ability_resource_cost,
 			}
