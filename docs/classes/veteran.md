@@ -255,7 +255,7 @@ via the standard BT ability activation path. BetterBots throws them through its 
 - Use to cover revives of downed allies
 - Most complex to use correctly -- poorly placed smoke is useless or harmful
 - Bot AI should target ranged enemy clusters, not melee enemies
-- BetterBots throws it from `_grenade_defensive_nonexplosive` (`scripts/mods/BetterBots/heuristics_grenade.lua:684-697`): ally aid or ranged/melee pressure on low toughness, with a 6-10s reuse block
+- BetterBots throws it from `_grenade_smoke` (`scripts/mods/BetterBots/heuristics_grenade.lua:688-704`): ally aid or ranged pressure on low toughness, with a 6-10s reuse block. It holds against a pure melee crowd, since smoke only blocks the line of sight enemies need to detect a target
 
 ### Krak Grenade
 
@@ -559,7 +559,7 @@ Veteran grenades are item-based (`inventory_item_name` based, no `ability_templa
 The `template_name` remains `"none"`, making them unreachable via the standard BT
 `use_ability` node. BetterBots handles them in its own grenade state machine
 (`scripts/mods/BetterBots/grenade_fallback.lua`), which wields the grenade slot, aims and throws,
-with per-grenade heuristics in `scripts/mods/BetterBots/heuristics_grenade.lua:843-851`.
+with per-grenade heuristics in `scripts/mods/BetterBots/heuristics_grenade.lua:851-859`.
 
 ### Class Tag Detection
 The `ability_template_tweak_data.class_tag` field determines which variant is active:

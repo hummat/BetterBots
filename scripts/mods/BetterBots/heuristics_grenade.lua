@@ -315,7 +315,7 @@ local function _charged_staff_should_own_pack(context)
 	return (context.elite_count + context.special_count + context.monster_count) >= 2 and context.num_nearby >= 2
 end
 
-local function _grenade_defensive(context, rule_prefix, preset)
+local function _grenade_defensive(context, rule_prefix, preset, skip_melee_pressure)
 	local blocked, blocked_rule = _grenade_blocked_by_melee_engagement(context, rule_prefix)
 	if blocked then
 		return false, blocked_rule
@@ -330,6 +330,10 @@ local function _grenade_defensive(context, rule_prefix, preset)
 	local ranged_threshold = math.max(1, 2 + t.count_offset - interaction_offset)
 	if context.ranged_count >= ranged_threshold and context.toughness_pct < (0.50 + t.toughness_offset) then
 		return true, rule_prefix .. "_pressure"
+	end
+
+	if skip_melee_pressure then
+		return false, rule_prefix .. "_hold"
 	end
 
 	local melee_threshold = math.max(2, 4 + t.count_offset - interaction_offset)
@@ -681,8 +685,12 @@ local function _grenade_holy(context, preset)
 	return true, rule
 end
 
-local function _grenade_defensive_nonexplosive(context, rule_prefix, preset)
-	local should_throw, rule = _grenade_defensive(context, rule_prefix, preset)
+-- Smoke only blocks the line of sight enemies need to detect a target
+-- (minion_perception_extension.lua:529-546, 804-849; smoke_fog_system.lua:230), so a
+-- melee crowd already on the bot keeps swinging. Throw it for ally aid and ranged pressure.
+local function _grenade_smoke(context, preset)
+	local rule_prefix = "grenade_smoke"
+	local should_throw, rule = _grenade_defensive(context, rule_prefix, preset, true)
 	if not should_throw then
 		return false, rule
 	end
@@ -847,7 +855,7 @@ local GRENADE_HEURISTICS = {
 		return _grenade_krak(context, context.preset)
 	end,
 	veteran_smoke_grenade = function(context)
-		return _grenade_defensive_nonexplosive(context, "grenade_smoke", context.preset)
+		return _grenade_smoke(context, context.preset)
 	end,
 	zealot_fire_grenade = function(context)
 		return _grenade_fire(context, context.preset)

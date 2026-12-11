@@ -163,7 +163,7 @@ ELSE hold                                                               (cryptic
 Grenade component profile `aim_pressed` (no release). Setting `enable_servo_skull_order` (default `true`), nested under `enable_grenades`.
 
 ### CURRENT BETTERBOTS RULES
-Implemented as proposed in `_grenade_cryptic_servo_skull_order` (`scripts/mods/BetterBots/heuristics_grenade.lua:803-817`). The monster signal goes through `_is_monster_signal_allowed`, so a dormant daemonhost target does not count. Profile `grenade_profiles.lua:79-82`; the fallback queues one `aim_pressed` on `grenade_ability_action` and completes on the charge event. `context.companion_unit` is the live hacking skull: a base-order build spawns only that skull (`spawn_companions_from_talent.lua:14-19`). Known limit: the shared pre-flight still needs an aim target with line of sight before queuing.
+Implemented as proposed in `_grenade_cryptic_servo_skull_order` (`scripts/mods/BetterBots/heuristics_grenade.lua:811-825`). The monster signal goes through `_is_monster_signal_allowed`, so a dormant daemonhost target does not count. Profile `grenade_profiles.lua:79-82`; the fallback queues one `aim_pressed` on `grenade_ability_action` and completes on the charge event. `context.companion_unit` is the live hacking skull: a base-order build spawns only that skull (`spawn_companions_from_talent.lua:14-19`). Known limit: the shared pre-flight still needs an aim target with line of sight before queuing.
 
 **Confidence:** MEDIUM
 
@@ -189,7 +189,7 @@ ELSE FLAMER (cryptic_flamethrower only)
   HOLD IF target flat distance < 3 m or > 11 m, or no LOS                 (too_close / out_of_reach / no_los)
 ELSE hold                                                                 (low_value / no_disabled_ally)
 ```
-Driven by `servo_skull_order.lua`, not the grenade fallback, which holds this template with `cryptic_servo_skull_order_dedicated_path` (`heuristics_grenade.lua:819-824`). The module queues `aim_pressed` on `grenade_ability_action`. For an inject, the smart-targeting hook seeds the ally into `targeting_data.unit`; for the flamer, the module sets the bot's aim rotation to the pitch whose stepped cast lands on the enemy's feet. `aim_released` goes out only once the engine confirms the target (`action_module_ability_target_finder.target_unit_1` is the ally, or `action_module_position_finder.position` lands within 2.5 m of the enemy) and the hold has lasted 0.15 s (engine minimum 0.1 s); otherwise `block_cancel` after 1 s. Completion waits for the `consume_ability_usage_cost` charge event. Setting: `enable_servo_skull_order`, which also gates the base order.
+Driven by `servo_skull_order.lua`, not the grenade fallback, which holds this template with `cryptic_servo_skull_order_dedicated_path` (`heuristics_grenade.lua:827-832`). The module queues `aim_pressed` on `grenade_ability_action`. For an inject, the smart-targeting hook seeds the ally into `targeting_data.unit`; for the flamer, the module sets the bot's aim rotation to the pitch whose stepped cast lands on the enemy's feet. `aim_released` goes out only once the engine confirms the target (`action_module_ability_target_finder.target_unit_1` is the ally, or `action_module_position_finder.position` lands within 2.5 m of the enemy) and the hold has lasted 0.15 s (engine minimum 0.1 s); otherwise `block_cancel` after 1 s. Completion waits for the `consume_ability_usage_cost` charge event. Setting: `enable_servo_skull_order`, which also gates the base order.
 
 **Confidence:** MEDIUM. The flamer order ran in game on 2026-12-03 (1 and 4 orders consumed); the inject order has not been seen in game yet. The flamer triggers mirror the arc grenade's horde and elite triggers.
 
@@ -197,7 +197,7 @@ Driven by `servo_skull_order.lua`, not the grenade fallback, which holds this te
 
 ## Servo-skull order, inactive (`cryptic_servo_skull_order_base_inactive`)
 
-A passive: 0 charges, no template (`cryptic_abilities.lua:196-198`). `can_use_ability` still passes at 0 max charges (`player_unit_ability_extension.lua:650-652`), so BetterBots holds it explicitly: `HOLD always (cryptic_servo_skull_order_inactive_passive)` (`heuristics_grenade.lua:830-832`).
+A passive: 0 charges, no template (`cryptic_abilities.lua:196-198`). `can_use_ability` still passes at 0 max charges (`player_unit_ability_extension.lua:650-652`), so BetterBots holds it explicitly: `HOLD always (cryptic_servo_skull_order_inactive_passive)` (`heuristics_grenade.lua:838-840`).
 
 ---
 
@@ -226,7 +226,7 @@ ELSE hold                                                               (cryptic
 Grenade component profile `aim_pressed`; setting `enable_grenades`.
 
 ### CURRENT BETTERBOTS RULES
-Implemented as proposed in `_grenade_cryptic_force_field` (`heuristics_grenade.lua:770-795`). The charge is spent when the shield starts, so "shield already up" is the time since the last grenade charge against the 8 s duration (12 s with `cryptic_force_field_duration_increase`), not a buff read. Profile `grenade_profiles.lua:75-78`, one `aim_pressed` on `grenade_ability_action`. The shared pre-flight still needs an aim target with line of sight before queuing.
+Implemented as proposed in `_grenade_cryptic_force_field` (`heuristics_grenade.lua:778-803`). The charge is spent when the shield starts, so "shield already up" is the time since the last grenade charge against the 8 s duration (12 s with `cryptic_force_field_duration_increase`), not a buff read. Profile `grenade_profiles.lua:75-78`, one `aim_pressed` on `grenade_ability_action`. The shared pre-flight still needs an aim target with line of sight before queuing.
 
 **Confidence:** MEDIUM
 
@@ -254,7 +254,7 @@ ELSE hold                                                               (arc_gre
 `_grenade_horde` (`scripts/mods/BetterBots/heuristics_grenade.lua:111-126`) via `GRENADE_HEURISTICS`. Profile `DEFAULT_THROW_DELAY_S`; setting `enable_grenades`.
 
 ### CURRENT BETTERBOTS RULES
-Implemented in `_grenade_arc` (`heuristics_grenade.lua:747-768`). The horde rule follows the grenade preset offsets and is blocked when the target is under 4 m (`arc_grenade_block_melee_range`), and so is the elite rule. `elite_count` counts aggroed elites within 5 m of the bot, not near the target. Profile `grenade_profiles.lua:70`, standard `aim_hold` → `aim_released` throw.
+Implemented in `_grenade_arc` (`heuristics_grenade.lua:755-776`). The horde rule follows the grenade preset offsets and is blocked when the target is under 4 m (`arc_grenade_block_melee_range`), and so is the elite rule. `elite_count` counts aggroed elites within 5 m of the bot, not near the target. Profile `grenade_profiles.lua:70`, standard `aim_hold` → `aim_released` throw.
 
 **Confidence:** HIGH (standard generator grenade)
 

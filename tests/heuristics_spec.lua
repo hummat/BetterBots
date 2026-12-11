@@ -2649,19 +2649,18 @@ describe("heuristics", function()
 			assert.matches("hold", rule)
 		end)
 
-		it("keeps defensive smoke available under crowd pressure", function()
+		it("holds smoke against a pure melee crowd, which smoke does not slow", function()
 			local result, rule = Heuristics.evaluate_grenade_heuristic(
 				"veteran_smoke_grenade",
 				helper.make_context({
-					num_nearby = 4,
-					ranged_count = 2,
-					toughness_pct = 0.25,
-					target_enemy = "gunner",
-					target_enemy_distance = 8,
+					num_nearby = 5,
+					ranged_count = 0,
+					toughness_pct = 0.20,
+					target_enemy_distance = 5,
 				})
 			)
-			assert.is_true(result)
-			assert.matches("pressure", rule)
+			assert.is_false(result)
+			assert.equals("grenade_smoke_hold", rule)
 		end)
 
 		it("uses zealot shock grenades to interrupt clustered elite pressure", function()
@@ -3945,16 +3944,19 @@ describe("heuristics", function()
 				assert.is_false(ok)
 			end)
 
-			it("defensive grenade activates at lower count with ally interacting", function()
-				local ok, rule = evaluate_grenade(
-					"veteran_smoke_grenade",
-					ctx({
-						ally_interacting = true,
-						num_nearby = 3,
-						toughness_pct = 0.30,
-						target_enemy_distance = 8,
-					})
-				)
+			it("defensive grenade activates at lower ranged count with ally interacting", function()
+				local pressure = {
+					num_nearby = 3,
+					ranged_count = 1,
+					toughness_pct = 0.30,
+					target_enemy_distance = 8,
+				}
+				local ok = evaluate_grenade("veteran_smoke_grenade", ctx(pressure))
+				assert.is_false(ok, "one shooter is below the threshold without an interacting ally")
+
+				pressure.ally_interacting = true
+				local rule
+				ok, rule = evaluate_grenade("veteran_smoke_grenade", ctx(pressure))
 				assert.is_true(ok)
 				assert.matches("pressure", rule)
 			end)

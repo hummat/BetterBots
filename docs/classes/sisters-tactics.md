@@ -207,7 +207,7 @@ ELSE hold                                                             (dauntless
 Driving: wield, `aim_hold`, release with `aim_released` after the 0.3 s minimum hold (`grenade_weapon_template_generator.lua:298-364`). The 0.8 s wield-to-aim chain is shorter than the frag default (`holy_grenade.lua:10-17`).
 
 ### CURRENT BETTERBOTS RULES
-Blitz slot only (`scripts/mods/BetterBots/heuristics_grenade.lua:670-682`):
+Blitz slot only (`scripts/mods/BetterBots/heuristics_grenade.lua:674-686`):
 ```
 BLOCK IF target_enemy_distance < 4                                    (grenade_holy_block_melee_range)
 IF num_nearby >= 5 AND challenge_rating_sum >= 2.5 THEN activate      (grenade_holy_horde)

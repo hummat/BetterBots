@@ -219,7 +219,7 @@ Source-level: the archetype always has a companion (`companion_breed = "companio
 
 ## Blitz
 
-BetterBots implements all four Arbites blitzes (`heuristics_grenade.lua:877-886`).
+BetterBots implements all four Arbites blitzes (`heuristics_grenade.lua:885-894`).
 
 | Blitz | USE WHEN | Key note | Confidence |
 |-------|----------|----------|------------|
@@ -228,9 +228,9 @@ BetterBots implements all four Arbites blitzes (`heuristics_grenade.lua:877-886`
 | Shock Mine | Holding position AND `num_nearby >= 5` or 3+ elites | Arms 1s after landing and lasts 15s once triggered; does not stagger mutants, poxbursters, monsters or captains (community, unverified; [Steam 1.14.x mechanics guide](https://steamcommunity.com/sharedfiles/filedetails/?id=3472722314)). Lone Wolf players save mines for emergencies and drop them on Crusher, Mauler and Rager pushes at choke points ([Arby's OP Melee Meta](https://darktide.gameslantern.com/builds/9f6108ec-d547-448f-b847-38fc0e21ccce/arbys-op-melee-meta-havoc-40)). | LOW |
 
 ### CURRENT BETTERBOTS RULES
-- Arbites Grenade and improved variant: `_grenade_horde(context, 4, 2.0, "grenade_adamant", preset)` (`heuristics_grenade.lua:111-126, 877-882`): `num_nearby >= 4` and `challenge_rating_sum >= 2.0`, shifted by the preset, one fewer enemy while an ally interacts. Blocked when the target is closer than 4m (`heuristics_grenade.lua:96-109`).
-- Shock Mine: `_grenade_mine_nonexplosive` (`heuristics_grenade.lua:439-456, 712-724`): fires on 3+ elites (preset offset) or 5+ enemies (preset offset, one fewer while an ally interacts) with `challenge_rating_sum >= 3.0`. Blocked when the target is closer than 4m and shortly after the previous mine (reuse delay per preset).
-- Remote Detonation: `_grenade_whistle` (`heuristics_grenade.lua:458-490`): needs a companion unit, its position and a target enemy; fires on 1+ monster, 3+ elites/specials or 5+ enemies near the companion. A lone elite or special does not fire it. BetterBots also skips grenade pickups for it (`ammo_policy.lua:48-53`).
+- Arbites Grenade and improved variant: `_grenade_horde(context, 4, 2.0, "grenade_adamant", preset)` (`heuristics_grenade.lua:111-126, 885-890`): `num_nearby >= 4` and `challenge_rating_sum >= 2.0`, shifted by the preset, one fewer enemy while an ally interacts. Blocked when the target is closer than 4m (`heuristics_grenade.lua:96-109`).
+- Shock Mine: `_grenade_mine_nonexplosive` (`heuristics_grenade.lua:443-460, 720-732`): fires on 3+ elites (preset offset) or 5+ enemies (preset offset, one fewer while an ally interacts) with `challenge_rating_sum >= 3.0`. Blocked when the target is closer than 4m and shortly after the previous mine (reuse delay per preset).
+- Remote Detonation: `_grenade_whistle` (`heuristics_grenade.lua:462-494`): needs a companion unit, its position and a target enemy; fires on 1+ monster, 3+ elites/specials or 5+ enemies near the companion. A lone elite or special does not fire it. BetterBots also skips grenade pickups for it (`ammo_policy.lua:48-53`).
 
 ---
 
