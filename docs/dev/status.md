@@ -19,16 +19,21 @@
   with BetterBots first and last, then the installed order with updated mods, all with zero
   BetterBots warnings. The runs did not reach a Poxwalker Spewer, a human and a bot tagging the
   same enemy, or Expedition.
-- Sisters Novitiate (`dauntless`, new in 1.14, #123): implemented on `main`, not yet run in
-  game. Templates `dauntless_banner` (Wolfnacht's "SISTER FLAMEBEARER": banner + holy grenade)
-  and `dauntless_prayer` (epiccole's "Pray on the Weak": prayer alone) are published Games
-  Lantern builds from hadrons-blessing; `talent_slots` sets each ability node's slot. Prayer,
-  banner and buff drone work from either slot (item fallback in the combat slot, grenade
-  fallback in the blitz slot) with rules in `heuristics_sisters.lua`; the holy grenade works
-  from the blitz slot with a rule in `heuristics_grenade.lua`. Bots place the banner and drone
-  through the remote-player path of `ActionPlacePredictedUnit._place_unit`, since they have no
-  camera. No template carries the drone, and the syringe and whip have no support yet.
-  Checklist: `docs/dev/validation-tracker.md`, Active Scope 9.
+- Sisters Novitiate (`dauntless`, new in 1.14, #123): on `main`, first run in game on
+  2026-12-11 (`2026-12-11-tower-autopilot-sisters`). Templates `dauntless_banner` (Wolfnacht's
+  "SISTER FLAMEBEARER": banner + holy grenade) and `dauntless_prayer` (epiccole's "Pray on the
+  Weak": prayer alone) are published Games Lantern builds from hadrons-blessing; `talent_slots`
+  sets each ability node's slot. Prayer, banner and buff drone work from either slot (item
+  fallback in the combat slot, grenade fallback in the blitz slot) with rules in
+  `heuristics_sisters.lua`; the holy grenade works from the blitz slot with a rule in
+  `heuristics_grenade.lua`. Bots place the banner and drone through the remote-player path of
+  `ActionPlacePredictedUnit._place_unit`, since they have no camera. In the runs the banner,
+  prayer, holy grenade, buff drone (on a temporary template), meltagun and the Stakethrower and
+  blade blesses all fired. The first run crashed the host when a bot fired the meltagun;
+  `9fbda44` fixes it. Open: the prayer never fired on the balanced preset, and on the testing
+  preset one bot aimed 35 holy grenades at a distant grenadier without a throw. No template
+  carries the drone, and the syringe and whip have no support yet. Checklist:
+  `docs/dev/validation-tracker.md`, Active Scope 9.
 
 ### December 2026: player adaptation and material pickup (v1.5.0)
 

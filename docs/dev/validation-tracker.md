@@ -32,18 +32,11 @@ Expected v1.2.3 coordination markers when the collision paths occur:
 - team cooldown still staggers same-category abilities (`suppressed <template> (<reason>)` or rule `team_cooldown_suppressed` after another bot's `charge consumed`)
 - after `Ctrl+Shift+R`, the `consume_ability_usage_cost` hook still fires (`charge consumed` lines resume, zero rehook warnings in `bb-log warnings`)
 
-9. Sisters Novitiate (#123, new in 1.14): no run has spawned a Sister bot. The templates `dauntless_banner` (banner + holy grenade, meltagun, Mace of the Righteous) and `dauntless_prayer` (prayer alone, stakethrower, tactical axe) need no DLC for bots; a player-made Sister through Tertium 5 does. Put both in bot slots and run `scripts/autopilot.sh --scenarios --invulnerable`, then one mission on the balanced preset. Expected:
+9. Sisters Novitiate (#123, new in 1.14): the 2026-12-11 runs covered the banner, the prayer (testing preset only), the holy grenade, the buff drone (on a temporary template), the meltagun, Stakethrower blesses from the hip and aimed, and a blade bless. Still open:
 
-- both bots spawn in Sister gear with their template weapons; `dauntless_banner` has the banner in the combat slot and the holy grenade in the blitz slot, `dauntless_prayer` the prayer in the combat slot and an empty blitz slot
-- `fallback item queued dauntless_banner input=place_aim_end`, `bot placed unit without camera projection (placed=true)`, then `charge consumed for dauntless_banner`; the banner stands at the bot's feet and allies in its sight gain toughness
-- `fallback item queued dauntless_prayer input=wield`, then `charge consumed for dauntless_prayer`
-- `grenade queued wield for dauntless_holy_grenade`, then `grenade charge consumed for dauntless_holy_grenade` with rule `grenade_holy_horde`; the cloud lands in the horde and no second grenade follows within 15 s
-- the bot is back on its weapon after each cast, with no stuck `slot_combat_ability` or `slot_grenade_ability`
-- the rules fire on the balanced preset (`dauntless_banner_*`, `dauntless_prayer_*`, `grenade_holy_*`), and holy grenades (35 faith) do not keep the banner (100) from ever firing
-- bots fire the meltagun (short charge, then the beam) and the stakethrower, and melee with the mace and the axe
-- no template carries the buff drone; test it on a temporary template if the run has time
-- zero `Could not find matching input_sequence`, Lua errors and crashes
-- watch for a faith UI sound on the human's side when a bot spends faith and can still cast: `ActionBase._consume_ability_usage_cost` plays it on any non-dedicated host for a `dauntless` caster (`action_base.lua:166-175`)
+- `dauntless_prayer_*` rules on the balanced preset: the prayer bot never prayed in a balanced run with an invulnerable player
+- a holy grenade stall on the testing preset: a banner bot ran wield, `aim_hold` and `aim_released` 35 times at one grenadier 25 to 29 m away without a throw, and the stuck sequence blocked the banner for four minutes. The timeout line now names the weapon action (`grenade forced unwield_to_previous on timeout (component=weapon_action, template=holy_grenade, action=<action>)`), so the next stall shows whether the aim never started or the engine refused the release
+- a faith UI sound on the human's side when a bot spends faith and can still cast: `ActionBase._consume_ability_usage_cost` plays it on any non-dedicated host for a `dauntless` caster (`action_base.lua:166-175`)
 
 **v1.2.4 #118 candidate (2026-10-11)**: branch `fix/118-slot-wield-input`, commit
 `78a6fda4a864a4f588699f7bcdbb8ed9d2c5060e`; `BetterBots.zip` SHA-256
@@ -231,6 +224,51 @@ Conclusion:
 ```
 
 ## Recorded Runs
+
+### Run 2026-12-11-tower-autopilot-sisters
+
+Tower, `scripts/autopilot.sh --invulnerable --duration 480 --interval 60` with eight
+scenarios (mixed horde, Crushers, Maulers). The operative was level 10, so player
+adaptation cut every template to 10 talent points. Runs 1 and 2 used temporary
+templates on a throwaway branch: `dauntless_blade` (prayer, Novitiate Blade),
+`dauntless_shield_drone` (buff drone, Blade and Shield), `veteran_smoke` and
+`ogryn_shovel`.
+
+- Run 1, `dauntless_banner`, `dauntless_prayer`, `dauntless_blade`, testing preset,
+  `41b02a6` plus the templates: the game crashed about 20 s into the mission when the
+  banner bot fired its meltagun, `lag_compensation.lua:14: attempt to call method
+  'lag_compensation_rewind_ms' (a nil value)` from `meltagun_beam_effects.lua:264`.
+  Fixed in `9fbda44`. Before the crash the bot threw 3 holy grenades, all consumed. Log:
+  `console-2026-12-11-10.36.34-628dd1b0-d357-4211-82af-a95f365efeb4.log`.
+- Run 1 again on `9fbda44` plus the templates: no crash, and `skipped lag compensation
+  for bot marked non-local` once for the meltagun bot. Banner 4 casts (`bot placed unit
+  without camera projection (placed=true)`), prayer 12. The holy grenade bot queued 35
+  `aim_hold`/`aim_released` pairs at one renegade grenadier 25 to 29 m away, often
+  without line of sight, and none threw: each sequence ended in `grenade forced
+  unwield_to_previous on timeout`, and the banner logged 71 `grenade sequence active`
+  blocks. No bless: on the testing preset the prayer spends faith at 65, so faith never
+  reached the 85 a blade bless needs. Log:
+  `console-2026-12-11-10.46.57-3b7ca65a-9415-44c2-8f10-6c2f10866721.log`.
+- Run 2, `dauntless_shield_drone`, `veteran_smoke`, `ogryn_shovel`, testing preset,
+  same commit: buff drone 5 casts, smoke grenade 10 (`grenade_smoke_hold->testing_profile_priority`),
+  Veteran stance 14, Ogryn taunt 10. The Sister queued one blade bless (`queued
+  sister_bless action_bless for bot2 (faith=70, cost=20, reserve=50)`). The shovel bot
+  queued its fold 14 times (`melee special prelude queued before heavy_attack
+  (family=ogryn_latrine_shovel)`); in the first sequence the attack followed the special
+  0.63 s later, the 0.62 s chain from `94d5681`. The game hung on quit and autopilot
+  killed it after 90 s (FullSolo #10). Log:
+  `console-2026-12-11-10.56.56-64bde9b4-a8d8-43c7-9dc5-760224cde80f.log`.
+- Run 3, `dauntless_banner`, `dauntless_prayer`, `adamant_stance`, balanced preset,
+  `71741c0`: banner 2 casts (`dauntless_banner_horde`), holy grenade 2, both consumed
+  (`grenade_holy_horde`), Arbites whistle 7 and drone 4. The Stakethrower bot queued 5
+  blesses, 3 of them with `fire_input=zoom_shoot`, at faith 91 to 100 against a reserve
+  of 65. The prayer never fired. Log:
+  `console-2026-12-11-11.08.30-b1d61f02-f02d-4bc9-90e9-bd2c2a6441f6.log`.
+
+Runs after the fix logged zero Lua errors, zero BetterBots warnings and zero `Could not
+find matching input_sequence`. Not exercised: Execution Order mark targeting, the faith
+UI sound, the prayer on the balanced preset.
+
 
 ### Run 2026-12-08-tower-114-compat
 
