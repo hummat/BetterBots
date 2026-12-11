@@ -666,10 +666,13 @@ function M.handle_wait_unwield(unit, state, fixed_t, unit_data_extension, wielde
 			return
 		end
 		if _debug_enabled() then
+			-- The weapon action shows where the sequence stalled: no aim action means the
+			-- aim input never started one, action_aim means the engine refused the release.
 			_debug_log(
 				"grenade_unwield_forced:" .. _unit_label(unit),
 				fixed_t,
 				"grenade forced unwield_to_previous on timeout"
+					.. M.describe_action_component_state(unit, "weapon_action")
 			)
 		end
 		M.emit_event("blocked", unit, state.grenade_name, state, fixed_t, { reason = "unwield_timeout" })

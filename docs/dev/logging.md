@@ -97,7 +97,7 @@ tail -f "$LOG_DIR/$LATEST" | rg --line-buffered "BetterBots|\\[MOD\\]\\[BetterBo
 - `voidblast charged fire override (fire=shoot_pressed -> charged_fire=trigger_explosion)` (`forcestaff_p1_m1` charged-fire dispatch corrected a live non-ADS path before `_fire()` queued the actual release input)
 - `grenade queued unwield_to_previous after charge confirmation` (BetterBots started explicit post-throw cleanup for bots)
 - `grenade throw complete, slot returned to <slot>` (grenade fallback reached cleanup success: the bot left `slot_grenade_ability` and BetterBots reset the sequence with `reason = "slot_returned"`; this does **not** prove the projectile hit anything, and it is weaker than `grenade charge consumed` for confirming a spent throw)
-- `grenade forced unwield_to_previous on timeout` (cleanup fallback; indicates normal post-throw unwind did not complete)
+- `grenade forced unwield_to_previous on timeout (component=weapon_action, template=<weapon template>, action=<current action>)` (cleanup fallback; indicates normal post-throw unwind did not complete. `action=action_aim` means the engine refused the release, `action=none` that the aim input never started an aim)
 - `grenade released cleanup lock without explicit unwield (charge confirmed|timeout)` (templates such as Psyker blitz unwind via normal `wield`, not `unwield_to_previous`)
 - `grenade released cleanup lock without explicit unwield (action confirmed)` (external cleanup templates saw their target action, so BetterBots ends the protected sequence immediately)
 - `grenade released cleanup lock without explicit unwield (slot changed)` (external cleanup templates left grenade slot through the engine's normal unwind; BetterBots treats that as success)
