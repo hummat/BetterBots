@@ -161,7 +161,7 @@ local function _has_talent(context, talent_name)
 end
 
 local function _resolve_ogryn_gunlugger_tuning(context, thresholds)
-	local tuning = {
+	return {
 		block_melee_nearby = thresholds.block_melee_nearby,
 		block_low_threat_cr = thresholds.block_low_threat_cr,
 		high_threat_cr = thresholds.high_threat_cr,
@@ -170,17 +170,8 @@ local function _resolve_ogryn_gunlugger_tuning(context, thresholds)
 		commit_target_distance = 5,
 		fire_shots = _has_talent(context, "ogryn_special_ammo_fire_shots"),
 		armor_pen = _has_talent(context, "ogryn_special_ammo_armor_pen"),
-		movement = _has_talent(context, "ogryn_special_ammo_movement"),
 		toughness_regen = _has_talent(context, "ogryn_ranged_stance_toughness_regen"),
 	}
-
-	if tuning.movement then
-		tuning.block_melee_nearby = tuning.block_melee_nearby + 1
-		tuning.min_target_distance = 3
-		tuning.commit_target_distance = 3
-	end
-
-	return tuning
 end
 
 local function _current_target_is_priority(context)

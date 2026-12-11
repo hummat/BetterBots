@@ -8,6 +8,10 @@
 --   BetterBots has rules for (heuristics_*.lua). A Sisters Novitiate ability_choice pick
 --   must name one of its node's slots in the template's `talent_slots`, one pick per slot.
 -- * weapons: each loadout weapon must still be a registered weapon template.
+-- * talent references: every talent BetterBots keys behavior on (`_has_talent`, `talents.x
+--   ~= nil`) must be one a build can have, a node on an archetype's tree or a base talent.
+--   A talent the tree dropped stays defined in *_talents.lua, so its branch goes dead
+--   without an error.
 -- * item ids (catalog only): every item id in the templates and in outfit_tiers.lua must
 --   be in the backend item catalog, which the decompiled source lacks. MasterItems drops
 --   unknown ids.
@@ -20,6 +24,7 @@ local M = {}
 
 local TEMPLATES_FILE = "scripts/mods/BetterBots/bot_profile_templates.lua"
 local OUTFIT_TIERS_FILE = "scripts/mods/BetterBots/outfit_tiers.lua"
+local MODULES_DIR = "scripts/mods/BetterBots"
 local HEURISTICS_FILE = "scripts/mods/BetterBots/heuristics_%s.lua"
 local ARCHETYPE_FILE = "scripts/settings/archetype/archetypes/%s_archetype.lua"
 local TALENTS_FILE = "scripts/settings/ability/archetype_talents/talents/%s_talents.lua"
@@ -147,8 +152,8 @@ local function granted_ability(talents_source, talent_name)
 	return player_ability and player_ability:match("[^%w_]ability = PlayerAbilities%.([%w_]+)")
 end
 
--- Reads the archetype file once: layout paths and the base talents that fill the combat
--- ability and blitz slots when no pick grants one.
+-- Reads the archetype file once: layout paths, the base talents that fill the combat
+-- ability and blitz slots when no pick grants one, and every talent a build can have.
 local function load_archetype(decompile_root, archetype_name)
 	local entry = {}
 	local source = read_file(decompile_root .. "/" .. string.format(ARCHETYPE_FILE, archetype_name)) or ""
@@ -170,6 +175,20 @@ local function load_archetype(decompile_root, archetype_name)
 	entry.base_talents = {}
 	for kind, slot in pairs(SLOT_BY_ABILITY_KIND) do
 		entry.base_talents[kind] = source:match('([%w_]+) = {%s*target_slot = "' .. slot .. '"')
+	end
+
+	-- Keys nested in a base talent's table (tier, target_slot) land here too; they name
+	-- no talent, so they never hide a stale one.
+	entry.talent_names = {}
+	for _, layout in ipairs({ entry.main, entry.special }) do
+		for _, node in ipairs(layout.nodes or {}) do
+			if node.talent then
+				entry.talent_names[node.talent] = true
+			end
+		end
+	end
+	for key in (source:match("base_talents = (%b{})") or ""):gmatch("([%w_]+)%s*=") do
+		entry.talent_names[key] = true
 	end
 
 	local talents_path = string.format(TALENTS_FILE, archetype_name)
@@ -438,6 +457,72 @@ function M.check_weapons(name, loadout, registry_source)
 	return errors
 end
 
+-- The talent names a module keys behavior on: `_has_talent(ctx, "name")`, `_has_talent(ctx,
+-- NAME)` through a `local NAME = "name"` constant of the same file, and `talents.name ~= nil`
+-- or `talents["name"]` lookups. Returns { name, line } references and the `_has_talent`
+-- arguments it cannot resolve to a name.
+function M.talent_references(source)
+	local constants, references, unresolved = {}, {}, {}
+	local line_number = 0
+	for line in (source .. "\n"):gmatch("([^\n]*)\n") do
+		line_number = line_number + 1
+		local constant, value = line:match('^local ([%w_]+) = "([%w_]+)"')
+		if constant then
+			constants[constant] = value
+		end
+		if not line:match("function _has_talent%(") then
+			for argument in line:gmatch("_has_talent%([^,()]+,%s*([^()]-)%)") do
+				local name = argument:match("^[\"']([%w_]+)[\"']$") or constants[argument]
+				if name then
+					references[#references + 1] = { name = name, line = line_number }
+				else
+					unresolved[#unresolved + 1] = { argument = argument, line = line_number }
+				end
+			end
+		end
+		for name in line:gmatch("talents%.([%w_]+)%s*~=%s*nil") do
+			references[#references + 1] = { name = name, line = line_number }
+		end
+		for name in line:gmatch('talents%[%s*"([%w_]+)"%s*%]') do
+			references[#references + 1] = { name = name, line = line_number }
+		end
+	end
+	return references, unresolved
+end
+
+function M.check_talent_references(label, source, known_talents)
+	local errors = {}
+	local references, unresolved = M.talent_references(source)
+	for _, reference in ipairs(references) do
+		if not known_talents[reference.name] then
+			errors[#errors + 1] = string.format(
+				"%s:%d: talent %s is on no talent tree and is no archetype base talent",
+				label,
+				reference.line,
+				reference.name
+			)
+		end
+	end
+	for _, entry in ipairs(unresolved) do
+		errors[#errors + 1] =
+			string.format("%s:%d: cannot resolve the talent name %s", label, entry.line, entry.argument)
+	end
+	return errors
+end
+
+local function module_files(repo_root)
+	local files = {}
+	local listing = assert(io.popen('ls "' .. repo_root .. "/" .. MODULES_DIR .. '"'))
+	for file in listing:lines() do
+		if file:match("%.lua$") then
+			files[#files + 1] = file
+		end
+	end
+	listing:close()
+	table.sort(files)
+	return files
+end
+
 local function collect_item_ids(value, path, into)
 	if type(value) == "string" then
 		if value:find("^content/items/") then
@@ -526,6 +611,15 @@ function M.run(repo_root, decompile_root, catalog_path)
 			end
 			summaries[#summaries + 1] = summary
 		end
+	end
+
+	local known_talents = {}
+	for _, archetype in pairs(archetypes) do
+		merge_keys(known_talents, archetype.talent_names)
+	end
+	for _, file in ipairs(module_files(repo_root)) do
+		local source = read_file(repo_root .. "/" .. MODULES_DIR .. "/" .. file) or ""
+		append(errors, M.check_talent_references(file, source, known_talents))
 	end
 
 	if catalog then

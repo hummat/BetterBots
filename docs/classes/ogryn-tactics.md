@@ -138,10 +138,8 @@ IF urgent_target AND num_nearby <= 1 AND target_dist > 5 THEN activate
 IF target_enemy_type == "ranged" AND target_dist > 5 AND count_elites_or_specials >= 1 THEN activate
 IF challenge_rating_sum >= high_threat_cr (3.0/4.0/5.5) AND target_dist > 5
    AND num_nearby <= high_threat_max_enemies THEN activate
-IF has(ogryn_special_ammo_movement) THEN allow slightly closer commits
-   (block melee pressure threshold +1, minimum target distance 3m, commit distance 3m)
 ```
-The movement branch never fires on a real build: `ogryn_special_ammo_movement` is not in the 1.14.2 tree, and its effect comes with the base talent.
+Every Barrage build has the no-movement-penalty rule from the base talent (`ogryn_talents.lua:352-355`), so these thresholds already assume it; the removed `ogryn_special_ammo_movement` node needs no branch of its own.
 
 **Confidence:** MEDIUM — first build-aware batch shipped; longer-horizon weapon/loadout coupling is still open.
 

@@ -247,6 +247,28 @@ describe("profile_template_check", function()
 		assert.equals(2, count)
 	end)
 
+	it("flags talents BetterBots keys behavior on that no build can have", function()
+		local source = table.concat({
+			'local DURATION_TALENT = "test_base_dash"',
+			"local function _has_talent(context, talent_name)",
+			"\treturn context.talents[talent_name] ~= nil",
+			"end",
+			'local a = _has_talent(context, "test_a") or _has_talent(context, "gone_talent")',
+			"local b = _has_talent(context, DURATION_TALENT)",
+			"local c = talents and talents.removed_keystone ~= nil",
+			"local d = _has_talent(context, name)",
+		}, "\n")
+		local errors = ProfileTemplateCheck.check_talent_references("m.lua", source, {
+			test_a = true,
+			test_base_dash = true,
+		})
+		assert.same({
+			"m.lua:5: talent gone_talent is on no talent tree and is no archetype base talent",
+			"m.lua:7: talent removed_keystone is on no talent tree and is no archetype base talent",
+			"m.lua:8: cannot resolve the talent name name",
+		}, errors)
+	end)
+
 	it("reads templates, rules, source files and catalog from their checkouts", function()
 		local repo_root, decompile_root, catalog_root = make_root(), make_root(), make_root()
 		write_file(
@@ -259,6 +281,12 @@ describe("profile_template_check", function()
 		for _, suffix in ipairs(ProfileTemplateCheck.HEURISTICS_MODULES) do
 			write_file(repo_root, "scripts/mods/BetterBots/heuristics_" .. suffix .. ".lua", "return {}")
 		end
+		write_file(
+			repo_root,
+			"scripts/mods/BetterBots/heuristics_ogryn.lua",
+			"return { f = function(context) return _has_talent(context, 'test_a') "
+				.. 'or _has_talent(context, "test_base_grenade") or _has_talent(context, "stale_rule_talent") end }'
+		)
 		write_file(
 			repo_root,
 			"scripts/mods/BetterBots/heuristics_grenade.lua",
@@ -332,6 +360,7 @@ local talents = {
 			"test_build: talent stale_talent is not in test_tree",
 			"test_build: combat ability test_dash (talent test_base_dash, template test_dash_template) has no BetterBots rules",
 			"test_build: slot_primary weapon gone_p1_m1 is not a registered weapon template",
+			"heuristics_ogryn.lua:1: talent stale_rule_talent is on no talent tree and is no archetype base talent",
 			"outfit_tiers.TIERS.test.starter.default.slot_gear_head: "
 				.. "content/items/characters/player/human/gear_head/gone_head is not in the item catalog",
 		}, errors)

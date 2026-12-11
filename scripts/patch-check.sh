@@ -106,62 +106,34 @@ check_anchor_count() {
 	ok "$label -> $actual_count call sites"
 }
 
-check_talent_and_special_rule_strings() {
-	# BetterBots heuristics dispatch on talent / special_rule names by string
-	# literal — e.g. `_has_talent(context, "psyker_smite_on_hit")` and
-	# `talent_ext:has_special_rule(rule_name)` against an iterated table of
-	# strings. If Fatshark renames a rule, those checks silently return false
-	# and the bot loses the entire branch with no test signal. This check
-	# auto-extracts every such string and verifies it appears in
-	# decompiled `scripts/settings/`.
-	local tmp_file path missing_count=0
+check_special_rule_strings() {
+	# BetterBots checks special rules by name, e.g. engagement_leash.lua's
+	# `talent_ext:has_special_rule(rule_name)` over ALWAYS_COHERENCY_RULES. If
+	# Fatshark renames a rule, the check silently returns false and the bot loses
+	# the branch with no test signal, so every such name must still appear in
+	# decompiled `scripts/settings/`. Talent names get the stricter on-a-tree
+	# check in scripts/profile_template_check.lua.
+	local tmp_file missing_count=0 total
 
 	tmp_file="$(mktemp)"
-
-	# Path 1: extract from `_has_talent(context, "…")` calls in any
-	# BetterBots Lua file. This is the dominant pattern (heuristics_*.lua).
-	awk '
-		{
-			line = $0
-			while (match(line, /_has_talent\(context, "[^"]+"/)) {
-				chunk = substr(line, RSTART, RLENGTH)
-				if (match(chunk, /"[^"]+"/)) {
-					name = substr(chunk, RSTART + 1, RLENGTH - 2)
-					print name
-				}
-				line = substr(line, RSTART + RLENGTH)
-			}
-		}
-	' "$REPO_ROOT"/scripts/mods/BetterBots/*.lua >> "$tmp_file"
-
-	# Path 2: extract talent-name-shaped string literals from files that
-	# iterate special_rule tables (currently only engagement_leash.lua's
-	# ALWAYS_COHERENCY_RULES). The grep is scoped to archetype-prefixed
-	# names to avoid catching unrelated string constants.
-	grep -hoE '"(adamant|broker|ogryn|psyker|veteran|zealot)_[a-z0-9_]+"' \
+	# Scoped to archetype-prefixed names to avoid unrelated string constants.
+	grep -hoE '"(adamant|broker|cryptic|dauntless|ogryn|psyker|veteran|zealot)_[a-z0-9_]+"' \
 		"$REPO_ROOT"/scripts/mods/BetterBots/engagement_leash.lua 2>/dev/null \
-		| sed -E 's/"([^"]+)"/\1/' >> "$tmp_file"
-
-	# Dedup
-	local extracted_file
-	extracted_file="$(mktemp)"
-	sort -u "$tmp_file" > "$extracted_file"
-
-	local total
-	total=$(wc -l < "$extracted_file")
+		| sed -E 's/"([^"]+)"/\1/' | sort -u > "$tmp_file"
+	total=$(wc -l < "$tmp_file")
 
 	while IFS= read -r name; do
 		if ! rg -lF "$name" "$DECOMPILE_ROOT/scripts/settings/" >/dev/null 2>&1; then
-			err "talent/special_rule string not found in decompiled source: $name"
+			err "special_rule string not found in decompiled source: $name"
 			missing_count=$((missing_count + 1))
 		fi
-	done < "$extracted_file"
+	done < "$tmp_file"
 
 	if ((missing_count == 0)); then
-		ok "talent/special_rule string inventory -> $total strings verified"
+		ok "special_rule string inventory -> $total strings verified"
 	fi
 
-	rm -f "$tmp_file" "$extracted_file"
+	rm -f "$tmp_file"
 }
 
 check_engine_module_paths() {
@@ -363,7 +335,7 @@ echo "Using decompiled source: $(git -C "$DECOMPILE_ROOT" log -1 --format='%h %s
 
 check_engine_module_paths
 
-check_talent_and_special_rule_strings
+check_special_rule_strings
 
 check_engine_api_usage
 
@@ -970,8 +942,9 @@ check_minion_attack_damage_hooks
 
 # Bot profile templates against the decompiled source: unknown or off-tree talents,
 # unreachable nodes, exclusive-group clashes, the talent point budget, combat abilities
-# and blitzes without BetterBots rules, and unregistered loadout weapons. The engine
-# accepts all of these, so a game patch leaves stale templates silent.
+# and blitzes without BetterBots rules, and unregistered loadout weapons; plus talents the
+# modules key behavior on that no build can have. The engine accepts all of these, so a
+# game patch leaves them silent.
 check_profile_templates() {
 	local lua_bin output status=0 line reported=0
 

@@ -242,7 +242,7 @@ Not a Zealot-Martyrdom one-liner. BB ships three tuned builds in `bot_profiles.l
 | Psyker Venting Shriek cadence | `psyker_shout_vent_warp_charge` | Shout as vent-trigger; cooldown shape differs from burst-damage shout |
 | Veteran VoC + Focus Target | existing stance path | Verify tag ownership, then narrow ping override so Focus Target can still claim already-tagged priority targets |
 | Psyker Scrier's Gaze follow-up (`#104`) | `psyker_new_mark_passive`, `psyker_overcharge_weakspot_kill_bonuses`, `psyker_overcharge_reduced_warp_charge`, `psyker_overcharge_stance_infinite_casting` | Lower stance threat/density gates for aggressive mark/weakspot builds; widen upper peril ceilings for reduced-peril / Warp Unbound variants |
-| Ogryn Point-Blank Barrage follow-up (`#104`) | `ogryn_special_ammo_fire_shots`, `ogryn_special_ammo_armor_pen`, `ogryn_special_ammo_movement`, `ogryn_ranged_stance_toughness_regen` | Build-specific activation reasons for horde pressure, hard ranged targets, closer-range commitment, and low-toughness ranged sustain |
+| Ogryn Point-Blank Barrage follow-up (`#104`) | `ogryn_special_ammo_fire_shots`, `ogryn_special_ammo_armor_pen`, `ogryn_ranged_stance_toughness_regen` | Build-specific activation reasons for horde pressure, hard ranged targets, and low-toughness ranged sustain (the movement branch keyed on `ogryn_special_ammo_movement`, which no tree has had since 1.5.0, was removed) |
 
 Further keystone/build extensions beyond the current shipped batch (Broker Chemical Dependency / Adrenaline Junkie, Ogryn Carapace Armor, wider Veteran specialization coverage, deeper Scrier vent logic) remain post-1.0.
 

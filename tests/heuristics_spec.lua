@@ -985,23 +985,6 @@ describe("heuristics", function()
 			assert.matches("fire_shots_pressure", rule)
 		end)
 
-		it("relaxes the close-range block for no-movement-penalty builds", function()
-			local ok, rule = evaluate(
-				T,
-				ctx({
-					num_nearby = 1,
-					target_enemy_distance = 3.5,
-					challenge_rating_sum = 3.0,
-					urgent_target_enemy = "urgent",
-					talents = {
-						ogryn_special_ammo_movement = true,
-					},
-				})
-			)
-			assert.is_true(ok)
-			assert.matches("urgent_target", rule)
-		end)
-
 		it("uses toughness-regen builds as ranged sustain instead of only damage burst", function()
 			local ok, rule = evaluate(
 				T,

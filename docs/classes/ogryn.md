@@ -197,7 +197,7 @@ Has `ability_meta_data.activation.action_input = "stance_pressed"`.
 - Auto-switches to ranged weapon and reloads -- bot should be prepared to shoot immediately after.
 - 60s recharge is the longest of all three -- use strategically against dense groups or armored targets.
 - Requires ranged weapon equipped to use (`required_weapon_type = "ranged"`).
-- BetterBots now has a first build-aware pass here: Fire Shots variants spend stance on medium-range crowd pressure, Armor Pen variants spend it on hard ranged targets, movement variants allow closer-range commitment before blocking, and toughness-regen variants use it as a low-toughness ranged sustain button. The movement branch keys on `ogryn_special_ammo_movement` (`heuristics_ogryn.lua:174`), which no 1.14.2 tree build can pick, so it does not fire.
+- BetterBots now has a first build-aware pass here: Fire Shots variants spend stance on medium-range crowd pressure, Armor Pen variants spend it on hard ranged targets, and toughness-regen variants use it as a low-toughness ranged sustain button. Every build gets the no-movement-penalty rule from the base talent, so the base thresholds already cover it.
 
 ---
 
@@ -429,7 +429,7 @@ regeneration. Stacks are consumed when taking damage (`ogryn_buff_templates.lua:
 - The auto-reload on activation means timing doesn't need to account for reload state
 - Fire Shots variant is best for hordes, Armor Pierce for elites
 - The 60s recharge means this is roughly once-per-encounter
-- Movement variant can justify slightly closer activation windows because the stance reduces the usual braced movement penalty
+- The stance always lifts the braced movement penalty (base talent rule), so closer activation windows need no build-specific variant
 - Toughness Regen variant can be used as a ranged sustain tool instead of waiting only for a pure damage spike
 - On expiry, half the ammo spent during the stance comes back (`ogryn_buff_templates.lua:1894-1898`), so emptying the magazine inside the window is not wasteful
 
