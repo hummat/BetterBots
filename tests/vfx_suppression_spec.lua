@@ -5,6 +5,7 @@ local function load_module()
 end
 
 local AIM_ON_GROUND_EFFECT_PATH = "scripts/settings/fx/effect_templates/companion_servo_skull_aim_on_ground_effect"
+local LAG_COMPENSATION_PATH = "scripts/utilities/lag_compensation"
 
 describe("vfx_suppression", function()
 	it("restores the original is_local_unit value after visual loadout init succeeds", function()
@@ -18,7 +19,7 @@ describe("vfx_suppression", function()
 					path == "scripts/extension_systems/character_state_machine/character_state_machine_extension"
 				then
 					callback({})
-				elseif path ~= AIM_ON_GROUND_EFFECT_PATH then
+				elseif path ~= AIM_ON_GROUND_EFFECT_PATH and path ~= LAG_COMPENSATION_PATH then
 					error("unexpected hook_require path: " .. tostring(path))
 				end
 			end,
@@ -70,7 +71,7 @@ describe("vfx_suppression", function()
 					path == "scripts/extension_systems/character_state_machine/character_state_machine_extension"
 				then
 					callback({})
-				elseif path ~= AIM_ON_GROUND_EFFECT_PATH then
+				elseif path ~= AIM_ON_GROUND_EFFECT_PATH and path ~= LAG_COMPENSATION_PATH then
 					error("unexpected hook_require path: " .. tostring(path))
 				end
 			end,
@@ -227,5 +228,68 @@ describe("vfx_suppression", function()
 			assert.is_true(template_data.is_local_unit)
 			assert.same({}, debug_logs)
 		end)
+	end)
+
+	it("gives bots marked non-local no lag compensation rewind and keeps it for remote humans", function()
+		local VfxSuppression = load_module()
+		-- Mirrors lag_compensation.lua:5-14.
+		local LagCompensation = {
+			rewind_miliseconds = function(is_server, is_local_unit, player)
+				local rewind_ms = 0
+				if is_server and not is_local_unit then
+					rewind_ms = player:lag_compensation_rewind_ms()
+				end
+				return rewind_ms
+			end,
+		}
+		local debug_logs = {}
+		local stub_mod = {
+			hook_require = function(_, path, callback)
+				if path == LAG_COMPENSATION_PATH then
+					callback(LagCompensation)
+				end
+			end,
+			hook = function(_, obj, method_name, handler)
+				local original = obj[method_name]
+				obj[method_name] = function(...)
+					return handler(original, ...)
+				end
+			end,
+			hook_safe = function() end,
+		}
+		VfxSuppression.init({
+			mod = stub_mod,
+			unit_label = tostring,
+			debug_log = function(key)
+				debug_logs[#debug_logs + 1] = key
+			end,
+			debug_enabled = function()
+				return true
+			end,
+		})
+		VfxSuppression.register_hooks()
+
+		-- BotPlayer (bot_player.lua:25) has no lag_compensation_rewind_ms; MeltagunBeamEffects
+		-- passes the loadout context's is_local_unit, false for bots (meltagun_beam_effects.lua:244).
+		local bot = {
+			player_unit = "bot_unit",
+			is_human_controlled = function()
+				return false
+			end,
+		}
+		-- RemotePlayer.lag_compensation_rewind_ms (remote_player.lua:163).
+		local remote_human = {
+			player_unit = "remote_unit",
+			is_human_controlled = function()
+				return true
+			end,
+			lag_compensation_rewind_ms = function()
+				return 120
+			end,
+		}
+
+		assert.equals(0, LagCompensation.rewind_miliseconds(true, false, bot), "bot beam must not crash the host")
+		assert.equals(120, LagCompensation.rewind_miliseconds(true, false, remote_human), "remote humans still rewind")
+		assert.same({ "vfx_fix_lag_comp:bot_unit" }, debug_logs)
 	end)
 end)

@@ -6,7 +6,7 @@
 -- input is discarded by ActionInputParser. No static check notices on its own
 -- (1.13.0 removed `remaining_ability_cooldown` and the `combat_ability` inputs).
 --
--- Four surfaces are verified against the decompiled source:
+-- Five surfaces are verified against the decompiled source:
 --   1. Production accesses: every `name:member(` / `name.member` where `name` is
 --      bound to `ScriptUnit.(has_)extension(unit, "<system>")` must resolve to a
 --      method or `self.<field>` of a class under
@@ -28,6 +28,12 @@
 --      `_wrap(target, "key", ...)` call must target a `Receiver.method = function`
 --      that exists in the decompiled source (directly or through a base class).
 --      Receivers that are local aliases resolve through HOOK_ALIASES.
+--   5. Bot units marked non-local: vfx_suppression.lua sets is_local_unit = false
+--      for bot units in the contexts NON_LOCAL_BOT_CONTEXTS lists. Engine code there
+--      reads a non-local unit on the server as a remote client's and may call
+--      RemotePlayer methods that BotPlayer lacks. No such call may run unguarded:
+--      a direct `:method(` call fails, and a call into a required module fails when
+--      it reaches one through functions BetterBots does not hook.
 --
 -- Receiver resolution for accesses: a binding in the same file wins; otherwise a
 -- name bound to exactly one system anywhere in the mod is used, which covers
@@ -178,6 +184,20 @@ M.HOOK_SKIPS = {
 -- Shared inputs that weapon templates merge in with
 -- `table.add_missing(weapon_template.action_inputs, BaseTemplateSettings.action_inputs)`.
 M.BASE_TEMPLATE_SETTINGS = "scripts/settings/equipment/weapon_templates/base_template_settings.lua"
+
+-- Engine scripts that see BetterBots' is_local_unit = false for bot units (surface 5):
+-- the wieldable and equipped slot scripts built from PlayerUnitVisualLoadoutExtension's
+-- contexts, the ability effect scripts built from PlayerUnitAbilityExtension's context,
+-- and the two extensions whose own _is_local_unit vfx_suppression.lua overwrites. The
+-- effect templates in vfx_suppression.lua's OWNER_GATED_EFFECT_TEMPLATE_PATHS are added
+-- at run time. A directory entry covers every script in it.
+M.NON_LOCAL_BOT_CONTEXTS = {
+	"scripts/extension_systems/visual_loadout/wieldable_slot_scripts",
+	"scripts/extension_systems/visual_loadout/equipped_slot_scripts",
+	"scripts/extension_systems/ability/equipped_ability_effect_scripts",
+	"scripts/extension_systems/visual_loadout/player_unit_visual_loadout_extension.lua",
+	"scripts/extension_systems/character_state_machine/character_state_machine_extension.lua",
+}
 
 local function shell_quote(value)
 	return "'" .. value:gsub("'", "'\"'\"'") .. "'"
@@ -929,14 +949,22 @@ local function check_hook(context, file, hook)
 		summary.hooks = summary.hooks + 1
 		if modules then
 			for _, module in ipairs(modules) do
+				context.hooked[module .. ":" .. method] = true
 				if not module_defines(index, functions, module, method) then
 					errors[#errors + 1] =
 						string.format("%s hooked %s.%s is not defined by %s", where, hook.receiver, method, module)
 				end
 			end
-		elseif not engine_defines(index, functions, hook.receiver, method) then
-			errors[#errors + 1] =
-				string.format("%s hooked %s.%s is not defined in the decompiled source", where, hook.receiver, method)
+		else
+			context.hooked[hook.receiver .. "." .. method] = true
+			if not engine_defines(index, functions, hook.receiver, method) then
+				errors[#errors + 1] = string.format(
+					"%s hooked %s.%s is not defined in the decompiled source",
+					where,
+					hook.receiver,
+					method
+				)
+			end
 		end
 	end
 end
@@ -959,7 +987,207 @@ local function report_stale(errors, used, scanned, table_name, entries_by_file)
 	end
 end
 
--- Runs all four checks. Returns errors (list of strings) and a summary table.
+-- Methods RemotePlayer defines and BotPlayer (with its HumanPlayer base) lacks, or nil
+-- when either class is missing.
+local function remote_only_methods(index, functions)
+	local remote = functions.by_name.RemotePlayer
+	if not remote or not index.classes.BotPlayer then
+		return nil
+	end
+	local methods = {}
+	for method in pairs(remote) do
+		if not engine_defines(index, functions, "BotPlayer", method) then
+			methods[method] = true
+		end
+	end
+	return methods
+end
+
+-- `local Name = require("path")` bindings of a source.
+local function required_modules(code)
+	local requires = {}
+	for name, path in code:gmatch("local%s+([%a_][%w_]*)%s*=%s*require%(%s*[\"']([^\"']+)[\"']%s*%)") do
+		requires[name] = path
+	end
+	return requires
+end
+
+-- Calls in `masked` text: each `Name.func(` (dotted) and each bare `func(`.
+local function scan_calls(masked, on_dotted, on_bare)
+	for position, name, func in masked:gmatch("()([%a_][%w_]*)%.([%a_][%w_]*)%s*%(") do
+		if not masked:sub(position - 1, position - 1):match("[%w_.:]") then
+			on_dotted(position, name, func)
+		end
+	end
+	if on_bare then
+		for position, func in masked:gmatch("()([%a_][%w_]*)%s*%(") do
+			if not masked:sub(position - 1, position - 1):match("[%w_.:]") then
+				on_bare(position, func)
+			end
+		end
+	end
+end
+
+-- Top-level functions of an engine module: `Name.func = function` (exported) and
+-- `local function func` / `function func` (local), each with the RemotePlayer-only
+-- method its body calls directly and the functions it calls. Cached per module.
+local function analyze_module(context, module)
+	local cached = context.modules[module]
+	if cached ~= nil then
+		return cached or nil
+	end
+	local handle = io.open(context.decompile_root .. "/" .. module .. ".lua", "r")
+	if not handle then
+		context.modules[module] = false
+		return nil
+	end
+	local code, masked = blank_comments(handle:read("*a"))
+	handle:close()
+	local info = { nodes = {}, exported = {}, requires = required_modules(code), tables = {} }
+	local bodies = {}
+	for name, func, body in ("\n" .. masked):gmatch("\n([%a_][%w_]*)%.([%a_][%w_]*)%s*=%s*function(.-)\nend%f[^%w_]") do
+		info.tables[name] = true
+		info.exported[func] = name .. "." .. func
+		bodies[#bodies + 1] = { key = name .. "." .. func, table_name = name, func = func, body = body }
+	end
+	for func, body in ("\n" .. masked):gmatch("\nlocal%s+function%s+([%a_][%w_]*)(.-)\nend%f[^%w_]") do
+		bodies[#bodies + 1] = { key = func, body = body }
+	end
+	for func, body in ("\n" .. masked):gmatch("\nfunction%s+([%a_][%w_]*)(.-)\nend%f[^%w_]") do
+		bodies[#bodies + 1] = { key = func, body = body }
+	end
+	local locals = {}
+	for _, entry in ipairs(bodies) do
+		if not entry.table_name then
+			locals[entry.key] = true
+		end
+	end
+	for _, entry in ipairs(bodies) do
+		local node = { table_name = entry.table_name, func = entry.func, calls = {} }
+		for method in entry.body:gmatch(":%s*([%a_][%w_]*)%s*%(") do
+			if context.remote_only[method] then
+				node.direct = method
+			end
+		end
+		scan_calls(entry.body, function(_, name, func)
+			if info.tables[name] then
+				node.calls[#node.calls + 1] = { module = module, func = func }
+			elseif info.requires[name] then
+				node.calls[#node.calls + 1] = { module = info.requires[name], func = func }
+			end
+		end, function(_, func)
+			if locals[func] then
+				node.calls[#node.calls + 1] = { module = module, key = func }
+			end
+		end)
+		info.nodes[entry.key] = node
+	end
+	context.modules[module] = info
+	return info
+end
+
+-- Follows calls from `module`.`func` (exported) or the local `key` until one reaches a
+-- RemotePlayer-only method call without passing a function BetterBots hooks. Returns
+-- "module key calls :method()" for the first such call, or nil.
+local function find_unguarded(context, module, func, key, visited)
+	local info = analyze_module(context, module)
+	key = key or (info and info.exported[func])
+	local node = info and key and info.nodes[key]
+	local id = module .. "|" .. tostring(key)
+	if not node or visited[id] then
+		return nil
+	end
+	visited[id] = true
+	if
+		node.table_name
+		and (context.hooked[node.table_name .. "." .. node.func] or context.hooked[module .. ":" .. node.func])
+	then
+		return nil
+	end
+	if node.direct then
+		return string.format("%s %s calls :%s()", module, key, node.direct)
+	end
+	for _, call in ipairs(node.calls) do
+		local found = find_unguarded(context, call.module, call.func, call.key, visited)
+		if found then
+			return found
+		end
+	end
+	return nil
+end
+
+local function check_non_local_bot_contexts(context, sources)
+	local errors, summary, root = context.errors, context.summary, context.decompile_root
+	context.remote_only = remote_only_methods(context.index, context.functions)
+	if not context.remote_only then
+		errors[#errors + 1] = "found no RemotePlayer or BotPlayer class under scripts/ (parser drift)"
+		return
+	end
+	context.modules = {}
+
+	local files = {}
+	for _, entry in ipairs(M.NON_LOCAL_BOT_CONTEXTS) do
+		local found = entry:match("%.lua$")
+				and command_lines("ls " .. shell_quote(root .. "/" .. entry) .. " 2>/dev/null")
+			or command_lines("rg --files -g '*.lua' " .. shell_quote(root .. "/" .. entry) .. " 2>/dev/null | sort")
+		if #found == 0 then
+			errors[#errors + 1] = string.format("non-local bot context %s has no scripts (parser drift)", entry)
+		end
+		for _, path in ipairs(found) do
+			files[#files + 1] = path:sub(#root + 2)
+		end
+	end
+	for _, file in ipairs(sources) do
+		if file.name == "vfx_suppression.lua" then
+			for _, module in ipairs(M.collect_listed_paths(file.source, "OWNER_GATED_EFFECT_TEMPLATE_PATHS")) do
+				files[#files + 1] = module .. ".lua"
+			end
+		end
+	end
+
+	for _, relative in ipairs(files) do
+		local handle = io.open(root .. "/" .. relative, "r")
+		if handle then
+			summary.non_local_scripts = summary.non_local_scripts + 1
+			local code, masked = blank_comments(handle:read("*a"))
+			handle:close()
+			for position, method in masked:gmatch("():%s*([%a_][%w_]*)%s*%(") do
+				if context.remote_only[method] then
+					errors[#errors + 1] = string.format(
+						"%s:%d: calls RemotePlayer-only :%s(), which BotPlayer lacks, where BetterBots"
+							.. " marks bot units non-local (vfx_suppression.lua)",
+						relative,
+						line_at(masked, position),
+						method
+					)
+				end
+			end
+			local requires = required_modules(code)
+			scan_calls(masked, function(position, name, func)
+				local module = requires[name]
+				if not module then
+					return
+				end
+				summary.non_local_calls = summary.non_local_calls + 1
+				local found = find_unguarded(context, module, func, nil, {})
+				if found then
+					errors[#errors + 1] = string.format(
+						"%s:%d: %s.%s reaches a RemotePlayer-only method BotPlayer lacks (%s) where"
+							.. " BetterBots marks bot units non-local (vfx_suppression.lua); hook a function"
+							.. " on that path to skip it for bots",
+						relative,
+						line_at(masked, position),
+						name,
+						func,
+						found
+					)
+				end
+			end)
+		end
+	end
+end
+
+-- Runs all five checks. Returns errors (list of strings) and a summary table.
 function M.run(repo_root, decompile_root)
 	local index = M.new_engine_index(decompile_root)
 	local errors = {}
@@ -973,6 +1201,8 @@ function M.run(repo_root, decompile_root)
 		hooks = 0,
 		hook_aliases = 0,
 		hook_skips = 0,
+		non_local_scripts = 0,
+		non_local_calls = 0,
 	}
 	local used = {}
 
@@ -1193,7 +1423,15 @@ function M.run(repo_root, decompile_root)
 	end
 
 	local functions = M.collect_engine_functions(decompile_root)
-	local context = { errors = errors, summary = summary, used = used, index = index, functions = functions }
+	local context = {
+		errors = errors,
+		summary = summary,
+		used = used,
+		index = index,
+		functions = functions,
+		hooked = {},
+		decompile_root = decompile_root,
+	}
 	for _, file in ipairs(sources) do
 		for _, hook in ipairs(M.collect_hooks(file.source)) do
 			check_hook(context, file, hook)
@@ -1202,6 +1440,7 @@ function M.run(repo_root, decompile_root)
 	if next(functions.by_name) == nil then
 		errors[#errors + 1] = "found no `Name.method = function` definitions under scripts/ (parser drift)"
 	end
+	check_non_local_bot_contexts(context, sources)
 
 	report_stale(errors, used, scanned, "HOOK_SKIPS", M.HOOK_SKIPS)
 	report_stale(errors, used, scanned, "HOOK_ALIASES", M.HOOK_ALIASES)
@@ -1226,7 +1465,8 @@ if arg and arg[0] and arg[0]:match("engine_api_check%.lua$") then
 		string.format(
 			"  %s:  engine API usage -> %d production accesses across %d systems (%d on enemy units),"
 				.. " %d mock allowlist members, %d queued inputs (%d sequences),"
-				.. " %d engine hooks (%d aliased receivers, %d skipped calls)",
+				.. " %d engine hooks (%d aliased receivers, %d skipped calls),"
+				.. " %d scripts seeing non-local bots (%d module calls traced)",
 			#errors == 0 and "ok" or "--",
 			summary.accesses,
 			summary.systems,
@@ -1236,7 +1476,9 @@ if arg and arg[0] and arg[0]:match("engine_api_check%.lua$") then
 			summary.input_sequences,
 			summary.hooks,
 			summary.hook_aliases,
-			summary.hook_skips
+			summary.hook_skips,
+			summary.non_local_scripts,
+			summary.non_local_calls
 		)
 	)
 	os.exit(#errors == 0 and 0 or 1)

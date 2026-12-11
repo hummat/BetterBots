@@ -175,6 +175,7 @@ tail -f "<path>/console_logs/console-*.log" | grep --line-buffered "BetterBots\|
 | `servo-skull order cancelled … (aim_timeout\|target_invalid\|out_of_reach\|…)` / `servo-skull order held (<reason>)` | The order gave up: the engine never confirmed the target within 1 s, or the target stopped qualifying. `block_cancel` goes out at once only when `action_aim` has run past its 0.1 s `minimum_hold_time`; otherwise the orphan sweep sends it. Hold reasons: `no_disabled_ally`, `inject_skull_unavailable`, `flamer_skull_unavailable`, `flamer_reserve_for_inject`, `no_enemy_target`, `low_value`, `dormant_daemonhost`, `too_close`, `out_of_reach`, `no_los`. Keys: `servo_skull_order:cancel:<reason>:<unit>`, `servo_skull_order:hold:<reason>:<unit>`, `servo_skull_order:disabled:<unit>` (#113) |
 | `servo-skull order cancelling an action_aim it does not own (after <reason>\|wait_charge\|reset)` | An `action_aim` was running that no live order owned: a press still queued when the order cancelled, a cancel the engine dropped inside `minimum_hold_time`, or a release the engine dropped. `block_cancel` is resent once per fixed frame until the aim ends. A run of these that never stops means the cancel isn't reaching the engine; before this fix the bot aimed with a ground decal for the rest of the mission. Key: `servo_skull_order:orphan_cancel:<unit>` (#113) |
 | `patched effect template companion_servo_skull_aim_on_ground_effect is_local_unit=false for bot` | The skull order's ground decal started for a bot and was marked non-local, so the host no longer sees the bot's aim decal (vanilla gates it on `not player.remote`). Key: `vfx_suppression:effect_template:<template>:<unit>` (#42/#113) |
+| `skipped lag compensation for bot marked non-local` | A bot's meltagun beam (or other engine code that reads the `is_local_unit = false` VFX fix as a remote client) asked for its lag-compensation rewind; BetterBots returned 0 instead of the crash `lag_compensation.lua:10: attempt to call method 'lag_compensation_rewind_ms'`. Logged once per bot. Key: `vfx_fix_lag_comp:<unit>` (#42/#123) |
 | `ability blitz complete (charge confirmed) (component=grenade_ability_action, template=cryptic_force_field …)` | One-press Skitarii blitz (`cryptic_force_field`, `cryptic_servo_skull_order_base`) spent its charge; `(timeout)` means the press did not start the action within 3 s. Key: `grenade_ability_complete:<unit>` (#113) |
 | `fallback held cryptic_precision_stance (already active; re-press would end it)` | The Precision Stance is running; pressing it again would toggle it off, so the template path skips it. Key: `stance_active:<template>:<unit>` (#113) |
 | `precision stance active, kept ranged target type over melee` / `precision stance yields to melee under immediate pressure` | Target-type retention while the stance runs: the stance ends on any slot but `slot_secondary`, so BetterBots holds the ranged target type unless an enemy is inside the immediate-pressure distance. Keys: `stance_keep_ranged:<unit>`, `stance_melee_pressure:<unit>` (#113) |
@@ -514,6 +515,16 @@ passed. A binding whose unit expression names an enemy (`ENEMY_UNIT_TOKENS`: `ta
 nor `Bot*`. Guarded accesses go in `ENEMY_MEMBER_ALLOWLIST` with the reason. The check picks
 the nearest binding of that name above the access and ignores function scope, so reusing one
 name for a bot and an enemy extension in the same file can misfire. Rename the local.
+
+**Host crashed when a Sister bot fired its meltagun, every check green:** the #42 VFX fix sets
+`is_local_unit = false` for bot units in the slot-script contexts, and `MeltagunBeamEffects`
+read that as a remote client: it called `LagCompensation.rewind_miliseconds`, which calls
+`player:lag_compensation_rewind_ms()`, a `RemotePlayer` method that `BotPlayer` lacks.
+`engine_api_check.lua` now scans the engine scripts in `NON_LOCAL_BOT_CONTEXTS` (plus the
+effect templates in `OWNER_GATED_EFFECT_TEMPLATE_PATHS`) for calls to methods `RemotePlayer`
+defines and `BotPlayer` does not, directly or through required modules, and fails unless a
+function on the path is hooked. A new context the VFX fix patches goes in
+`NON_LOCAL_BOT_CONTEXTS`. Calls through `self:` methods or table fields are not traced.
 
 **Binding inside a wrapped closure ignored:** `logical_lines` joined everything between the
 parentheses of `_wrap(t, "k", function(original) ... end)` into one statement, so only the

@@ -190,6 +190,7 @@ tail -f "$LOG_DIR/$LATEST" | rg --line-buffered "BetterBots|\\[MOD\\]\\[BetterBo
 - `patched visual loadout is_local_unit=false for bot (pre-init)` (spawn-time loadout VFX suppression applied before slot scripts initialized; direct validation signal for `#53`)
 - `patched ability effect context is_local_unit=false for bot` (ability effect VFX suppression applied for bot-owned ability contexts; VFX validation signal)
 - `patched CharacterStateMachine _is_local_unit=false for bot` (state-machine local-unit suppression applied for bot units; VFX/SFX validation signal)
+- `skipped lag compensation for bot marked non-local` (engine code read the VFX fix's `is_local_unit=false` as a remote client and asked for a bot's lag-compensation rewind; BetterBots returned 0 instead of crashing on the `RemotePlayer`-only `lag_compensation_rewind_ms`. First seen with the Sister meltagun beam)
 - `restored visual loadout is_local_unit after init error` (visual loadout hook restored shared state before rethrowing; direct failure-path validation signal for `#73`)
 - `installed consolidated bt_bot_melee_action hooks (melee_attack_choice, poxburster, engagement_leash)` (the shared `bt_bot_melee_action` hook installer ran; startup validation signal for `#67`)
 - `BetterBots: <module> hook install failed: <err>` (startup/runtime warning for optional hook installation failures; these are warning-channel messages so `bb-log warnings` can see them)

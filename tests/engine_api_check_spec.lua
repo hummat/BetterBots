@@ -24,7 +24,7 @@ local function make_root()
 end
 
 local function engine_tree()
-	return {
+	local files = {
 		[ENGINE_ABILITY_BASE_FILE] = table.concat({
 			"-- chunkname: base",
 			'local AbilityExtensionBase = class("AbilityExtensionBase")',
@@ -77,7 +77,25 @@ AbilitySystem.update = function (self) end
 			"\t},",
 			"}",
 		}, "\n"),
+		-- Surface 5 needs the player classes and a script in each non-local bot context.
+		["scripts/managers/player/remote_player.lua"] = table.concat({
+			'local RemotePlayer = class("RemotePlayer")',
+			"RemotePlayer.is_human_controlled = function (self)",
+			"end",
+			"RemotePlayer.lag_compensation_rewind_ms = function (self)",
+			"end",
+		}, "\n"),
+		["scripts/managers/player/human_player.lua"] = table.concat({
+			'local HumanPlayer = class("HumanPlayer")',
+			"HumanPlayer.is_human_controlled = function (self)",
+			"end",
+		}, "\n"),
+		["scripts/managers/player/bot_player.lua"] = 'local BotPlayer = class("BotPlayer", "HumanPlayer")\n',
 	}
+	for _, entry in ipairs(EngineApiCheck.NON_LOCAL_BOT_CONTEXTS) do
+		files[entry:match("%.lua$") and entry or entry .. "/fixture.lua"] = "local Fixture = {}\n"
+	end
+	return files
 end
 
 local function run(mod_files, test_helper_source, engine_files)
@@ -552,5 +570,56 @@ return system:member()
 					.. " OWNER_GATED_EFFECT_TEMPLATE_PATHS has no paths",
 			}, empty)
 		end)
+	end)
+
+	it("traces calls where bots count as non-local to RemotePlayer-only methods, up to a hooked function", function()
+		local engine_files = engine_tree()
+		local slot_dir = EngineApiCheck.NON_LOCAL_BOT_CONTEXTS[1]
+		local ability_dir = EngineApiCheck.NON_LOCAL_BOT_CONTEXTS[3]
+		-- Mirrors lag_compensation.lua:5-20.
+		engine_files["scripts/utilities/lag_compensation.lua"] = table.concat({
+			"local LagCompensation = {}",
+			"LagCompensation.rewind_miliseconds = function (is_server, is_local_unit, player)",
+			"\tif is_server and not is_local_unit then",
+			"\t\treturn player:lag_compensation_rewind_ms()",
+			"\tend",
+			"\treturn 0",
+			"end",
+			"LagCompensation.rewind_seconds = function (is_server, is_local_unit, player)",
+			"\treturn LagCompensation.rewind_miliseconds(is_server, is_local_unit, player) * 0.001",
+			"end",
+			"return LagCompensation",
+		}, "\n")
+		-- Reaches the remote-only call through a renamed require, a local helper, and a
+		-- second function of the required module.
+		engine_files[slot_dir .. "/beam_effects.lua"] = table.concat({
+			'local LagComp = require("scripts/utilities/lag_compensation")',
+			"local function _do_raycast(is_server, is_local_unit, player)",
+			"\treturn LagComp.rewind_seconds(is_server, is_local_unit, player)",
+			"end",
+		}, "\n")
+		engine_files[ability_dir .. "/lunge_effects.lua"] = table.concat({
+			"LungeEffects.update = function (self)",
+			"\treturn self._player:lag_compensation_rewind_ms()",
+			"end",
+		}, "\n")
+		local direct_error = "scripts/extension_systems/ability/equipped_ability_effect_scripts/lunge_effects.lua:2:"
+			.. " calls RemotePlayer-only :lag_compensation_rewind_ms(), which BotPlayer lacks, where BetterBots"
+			.. " marks bot units non-local (vfx_suppression.lua)"
+
+		local unguarded = run({}, nil, engine_files)
+		local guarded = run({
+			["lag_guard.lua"] = '_mod:hook(LagCompensation, "rewind_miliseconds", function(func, ...) end)\n',
+		}, nil, engine_files)
+
+		assert.same({
+			direct_error,
+			"scripts/extension_systems/visual_loadout/wieldable_slot_scripts/beam_effects.lua:3:"
+				.. " LagComp.rewind_seconds reaches a RemotePlayer-only method BotPlayer lacks"
+				.. " (scripts/utilities/lag_compensation LagCompensation.rewind_miliseconds calls"
+				.. " :lag_compensation_rewind_ms()) where BetterBots marks bot units non-local"
+				.. " (vfx_suppression.lua); hook a function on that path to skip it for bots",
+		}, unguarded)
+		assert.same({ direct_error }, guarded, "a hook on rewind_miliseconds guards every caller")
 	end)
 end)

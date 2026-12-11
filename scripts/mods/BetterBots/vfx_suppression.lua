@@ -9,6 +9,15 @@
 -- bot units after init. This suppresses local-only effects (lunge screen
 -- distortion, lunge sounds, shout aim indicator, targeted dash crosshair,
 -- item placement previews) without touching gameplay state.
+--
+-- Engine code that sees the patched flag reads a non-local unit on the server as a
+-- remote client's. MeltagunBeamEffects passes it to LagCompensation.rewind_miliseconds
+-- (meltagun_beam_effects.lua:244, :869), which then calls
+-- player:lag_compensation_rewind_ms() (lag_compensation.lua:9-10), a RemotePlayer
+-- method (remote_player.lua:163) BotPlayer lacks: a Sister bot firing its meltagun
+-- crashed the host. A bot runs on the host, so vanilla never rewinds it; the
+-- rewind_miliseconds hook below returns 0 for bots. scripts/engine_api_check.lua
+-- (surface 5) fails on any other call that reaches a RemotePlayer-only method there.
 local _mod
 
 local function _hook_require_now(path, callback)
@@ -31,6 +40,7 @@ local M = {}
 local ABILITY_EXTENSION_SENTINEL = "__bb_vfx_suppression_ability_installed"
 local VISUAL_LOADOUT_EXTENSION_SENTINEL = "__bb_vfx_suppression_loadout_installed"
 local CHARACTER_STATE_MACHINE_SENTINEL = "__bb_vfx_suppression_csm_installed"
+local LAG_COMPENSATION_SENTINEL = "__bb_vfx_suppression_lag_compensation_installed"
 
 -- Effect templates whose start() derives template_data.is_local_unit from
 -- `not player.remote` and gate their local-only VFX on it in update()/stop(). A bot is
@@ -211,6 +221,31 @@ function M.register_hooks()
 	for i = 1, #OWNER_GATED_EFFECT_TEMPLATE_PATHS do
 		_hook_require_now(OWNER_GATED_EFFECT_TEMPLATE_PATHS[i], _install_effect_template_hook)
 	end
+
+	_hook_require_now("scripts/utilities/lag_compensation", function(LagCompensation)
+		if not LagCompensation or rawget(LagCompensation, LAG_COMPENSATION_SENTINEL) == M then
+			return
+		end
+
+		LagCompensation[LAG_COMPENSATION_SENTINEL] = M
+
+		_mod:hook(LagCompensation, "rewind_miliseconds", function(func, is_server, is_local_unit, player)
+			if is_server and not is_local_unit and not player:is_human_controlled() then
+				if _debug_enabled() then
+					_debug_log(
+						"vfx_fix_lag_comp:" .. _unit_label(player.player_unit),
+						0,
+						"skipped lag compensation for bot marked non-local",
+						nil,
+						"info"
+					)
+				end
+				return 0
+			end
+
+			return func(is_server, is_local_unit, player)
+		end)
+	end)
 end
 
 return M
