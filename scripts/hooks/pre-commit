@@ -12,6 +12,7 @@ if ! command -v stylua &>/dev/null; then
 	exit 0
 fi
 
+# shellcheck disable=SC2086 # one argument per staged file
 if ! stylua --check $staged_lua; then
 	echo ""
 	echo "pre-commit: StyLua formatting violations in staged files."

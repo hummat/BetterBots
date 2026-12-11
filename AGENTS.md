@@ -25,14 +25,14 @@ Mods are disabled after every game update. Re-patch from the game root with `tog
 ## Testing
 
 **Automated** (outside the game):
-- `make test` — unit tests via busted (see `tests/*_spec.lua` for the full list; inventory enforced by `make doc-check`)
+- `make test` — unit tests via busted on LuaJIT, the game's Lua (see `tests/*_spec.lua` for the full list; inventory enforced by `make doc-check`)
 - `make patch-check` — verify BetterBots' engine anchor contracts, plus (`scripts/engine_api_check.lua`) every engine function it hooks or wraps (`mod:hook*`, `_wrap`; alias receivers via `HOOK_ALIASES`), methods and fields on variables bound through `ScriptUnit.(has_)extension(...)` or the extension manager (table-field receivers are not checked; enemy bindings must use members minion classes have), every audited mock-builder member, every literal action/raw input it queues (inputs listed in one profile must share a template), and every call from engine scripts that see the VFX fix's `is_local_unit = false` for bots (`NON_LOCAL_BOT_CONTEXTS`) that reaches a `RemotePlayer`-only method through unhooked functions, plus (`scripts/profile_template_check.lua`) every bot profile template's talents against its archetype's tree layout (node exists, reachable from the start node, one per exclusive group, within the talent points), its resulting combat ability and blitz against BetterBots' heuristics tables, its loadout weapons against the weapon template registry, and every talent name a module keys behavior on (`_has_talent`, `talents.x ~= nil`) against the tree layouts and base talents, against the current `../Darktide-Source-Code` checkout
 - `make patch-check-refresh` — `git pull --ff-only` the decompiled source, then rerun the engine anchor checks
 - `make patch-audit` — refresh the decompiled source, then run the full non-mutating local gate
 - `Engine drift` GitHub workflow — hourly `make patch-check` against the newest decompiled source via darktide-devkit's shared engine-drift workflow; failures open or update one `engine-drift` issue. Check that issue first after a Darktide patch.
 - `make profile-item-check` — every item id in the bot profile templates and `outfit_tiers.lua` (weapons, blessings, perks, curios, cosmetics) against the item catalog Darktide caches locally; CI has no catalog. Needs the game started once since the last patch and `../darktide-devkit`. Run it after a Darktide patch and before a release.
-- `make check` — local quality gate: auto-format, then lint + lsp + test + patch-check + doc-check
-- `make check-ci` — CI quality gate: format-check + lint + lsp + test + patch-check + doc-check
+- `make check` — local quality gate: auto-format, then lint + lsp + type + test + patch-check + doc-check
+- `make check-ci` — CI quality gate: format-check + lint + lsp + type + test + patch-check + doc-check
 
 **In-game** (manual verification):
 1. Launch with SoloPlay + Tertium4Or5 (Tertium 5, 26.10.12 or newer) active
@@ -129,14 +129,15 @@ Use project-local tooling configs before handing off changes:
 
 - `make tool-info` → show the exact tool binaries and fallback paths that `make` will use
 - `make deps` → install git hooks (conventional commits + StyLua pre-commit)
-- `make lint` → `luacheck` with `.luacheckrc`
-- `make format-check` / `make format` → `stylua` with `.stylua.toml`
+- `make lint` → the mod parses as LuaJIT, then `luacheck` with `.luacheckrc`, ruff and shellcheck
+- `make format-check` / `make format` → `stylua` with `.stylua.toml` and `ruff format`
 - `make lsp-check` → `lua-language-server --check` with `.luarc.json`
+- `make type` → pyright on `scripts/*.py`
 - `make patch-check` / `make patch-check-refresh` → verify BetterBots' engine contract anchors against `../Darktide-Source-Code`
 - `make profile-item-check` → check bot profile item ids against the locally cached item catalog
 - `make patch-audit` → refresh decompiled source, then run `make check-ci`
 - `make doc-check` → verify doc claims against code (heuristic function counts, closed issue state)
-- `make check` → auto-formats, then runs lint + lsp + test + patch-check + doc-check
+- `make check` → auto-formats, then runs lint + lsp + type + test + patch-check + doc-check
 - `make check-ci` → non-mutating CI gate
 - `make package` → build Nexus-ready `BetterBots.zip`
 - `make release VERSION=X.Y.Z` → patch-check-refresh + check + package + tag + push + upload ZIP (CI also attaches ZIP)
@@ -150,8 +151,9 @@ Use project-local tooling configs before handing off changes:
 
 Notes:
 
-- `make test` tries `busted`, `lua-busted`, then Arch's packaged luarocks path.
-- `make test` is a no-op unless a `tests/` directory exists.
+- `make test` runs busted on LuaJIT: Arch's `lua51-busted` package when installed, else `busted` on PATH.
+- ruff and pyright come from `uv sync --group dev` (`pyproject.toml`).
+- CI runs darktide-devkit's shared `darktide-check.yml` workflow, which installs the same toolchain for BetterBots, FullSolo and darktide-devkit and runs `make check-ci`.
 
 ## Commit conventions
 

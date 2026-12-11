@@ -184,10 +184,13 @@ describe("visual-loadout patch contract", function()
 		local function quote(value)
 			return "'" .. value:gsub("'", "'\"'\"'") .. "'"
 		end
-		local ok, _, status = os.execute("rg -qU -e " .. quote(anchor) .. " -- " .. quote(path))
+		-- The shell prints rg's exit status: os.execute reports it differently in LuaJIT and Lua 5.2+.
+		local pipe = assert(io.popen("rg -qU -e " .. quote(anchor) .. " -- " .. quote(path) .. "; echo $?"))
+		local status = tonumber(pipe:read("*l"))
+		pipe:close()
 		os.remove(path)
-		assert.is_true(ok == true or status == 1, "ripgrep failed to evaluate the contract")
-		return ok == true
+		assert.is_true(status == 0 or status == 1, "ripgrep failed to evaluate the contract")
+		return status == 0
 	end
 
 	local lookup = "\tlocal weapon_template = visual_loadout_extension:weapon_template_from_slot(slot_to_wield)"

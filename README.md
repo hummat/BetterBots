@@ -37,14 +37,14 @@ git clone https://github.com/hummat/BetterBots.git
 git clone --depth 1 https://github.com/Aussiemon/Darktide-Source-Code.git Darktide-Source-Code
 cd BetterBots
 make deps          # install the commit-msg hook
-make check-ci      # non-mutating gate: format-check + lint + lsp + tests + patch checks + doc checks
+make check-ci      # non-mutating gate: format-check + lint + lsp + types + tests + patch checks + doc checks
 ```
 
 Typical inner loop:
 
 ```bash
 # edit code, then:
-make check         # auto-formats, then runs lint + lsp + tests + patch checks + doc checks
+make check         # auto-formats, then runs lint + lsp + types + tests + patch checks + doc checks
 make test          # tests only, faster
 ```
 
@@ -53,11 +53,12 @@ The repo does not modify your shell `PATH`. `make tool-info` prints exactly whic
 ### Required tools
 
 - Sibling [decompiled Darktide source](https://github.com/Aussiemon/Darktide-Source-Code) checkout at `../Darktide-Source-Code` for patch checks
-- Lua 5.1 / [LuaJIT](https://luajit.org/) (or anything `busted` supports)
-- `luacheck` — lint (via the repo-local `bin/luacheck` wrapper for the Lua 5.5 mismatch)
+- [LuaJIT](https://luajit.org/), the game's Lua, with `busted` installed for it (Arch: `lua51-busted`) — tests
+- `luacheck` — lint
 - `stylua` — format
 - `lua-language-server` — static diagnostics
-- `busted` (or `lua-busted`, or the Arch-packaged runner) — tests
+- `shellcheck` — shell script lint
+- [uv](https://docs.astral.sh/uv/) — ruff and pyright for the Python scripts (`uv sync --group dev`)
 
 ### Required for live validation
 
@@ -76,11 +77,12 @@ Verify in-game: start a Solo Play mission and look for `BetterBots loaded` in ch
 | Target | Description |
 |--------|-------------|
 | `make deps` | Install git hooks ([Conventional Commits](https://www.conventionalcommits.org/)) |
-| `make check` | Auto-format, then run lint + lsp + tests + patch checks + doc checks |
-| `make check-ci` | Non-mutating CI gate: format-check + lint + lsp + tests + patch checks + doc checks |
-| `make test` | Run busted tests |
-| `make lint` | Run luacheck (via repo-local wrapper) |
-| `make format` | Format with StyLua |
+| `make check` | Auto-format, then run lint + lsp + types + tests + patch checks + doc checks |
+| `make check-ci` | Non-mutating CI gate: format-check + lint + lsp + types + tests + patch checks + doc checks |
+| `make test` | Run busted tests on LuaJIT |
+| `make lint` | LuaJIT parse, luacheck, ruff and shellcheck |
+| `make type` | Run pyright on the Python scripts |
+| `make format` | Format with StyLua and ruff |
 | `make format-check` | Dry-run format check |
 | `make lsp-check` | Run lua-language-server diagnostics |
 | `make doc-check` | Validate doc invariants (see `scripts/doc-check/`) |
@@ -92,7 +94,7 @@ Verify in-game: start a Solo Play mission and look for `BetterBots loaded` in ch
 | `make release VERSION=X.Y.Z` | patch-check-refresh + check + package + tag + push + upload ZIP |
 | `make tool-info` | Print which tool binaries and fallbacks will run |
 
-CI runs `make check-ci` on every push to `main` and every PR against the decompiled source revision pinned in `darktide-source.json`. Use `make patch-audit` after a Darktide patch: it refreshes the decompiled checkout, then runs the same non-mutating local gate.
+CI runs `make check-ci` through darktide-devkit's shared `darktide-check.yml` workflow on every push to `main` and every PR, against the decompiled source revision pinned in `darktide-source.json`. Use `make patch-audit` after a Darktide patch: it refreshes the decompiled checkout, then runs the same non-mutating local gate.
 
 ## Development workflow
 

@@ -450,19 +450,18 @@ tests/
 ### Running tests
 
 ```bash
-make tool-info # shows the exact wrappers/binaries this repo will use
-make test      # runs busted, lua-busted, or Arch's luarocks path
-make check     # auto-formats, then runs lint + lsp + test + patch-check + doc-check
-make check-ci  # non-mutating CI gate: format-check + lint + lsp + test + patch-check + doc-check
+make tool-info # shows the exact binaries this repo will use
+make test      # runs busted on LuaJIT
+make check     # auto-formats, then runs lint + lsp + type + test + patch-check + doc-check
+make check-ci  # non-mutating CI gate: format-check + lint + lsp + type + test + patch-check + doc-check
 make patch-audit # refreshes decompiled source, then runs check-ci
 ```
 
-`make lint` uses the repo-local `bin/luacheck` wrapper. `make test` does not
-depend on shell `PATH` mutation; it falls back to Arch's packaged luarocks
-runner when `busted` is not installed globally.
+`make test` runs busted on LuaJIT, the game's Lua: Arch's `lua51-busted` package
+when installed, else `busted` on PATH. It does not depend on shell `PATH` mutation.
 
-Tests are enforced by CI — `make check-ci` depends on `test`, and CI installs
-busted via luarocks. Engine contracts are also enforced by CI through
+Tests are enforced by CI — `make check-ci` depends on `test`, and darktide-devkit's
+shared `darktide-check.yml` workflow installs busted for LuaJIT. Engine contracts are also enforced by CI through
 `patch-check`, which requires a sibling `../Darktide-Source-Code` checkout.
 
 **Engine method removed but every check green:** hook anchors only cover functions

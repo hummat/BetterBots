@@ -65,7 +65,7 @@ release_exists() {
 }
 
 release_asset_exists() {
-  gh release view "$TAG" --json assets --jq '.assets[].name' 2>/dev/null | grep -qx "$PACKAGE_ASSET"
+  grep -qx "$PACKAGE_ASSET" < <(gh release view "$TAG" --json assets --jq '.assets[].name' 2>/dev/null)
 }
 
 echo "Release: $TAG"

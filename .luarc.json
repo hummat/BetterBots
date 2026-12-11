@@ -27,7 +27,10 @@
 			"scripts"
 		],
 		"ignoreDir": [
-			"tests"
+			"tests",
+			".lua",
+			".luarocks",
+			".worktrees"
 		]
 	},
 	"format": {

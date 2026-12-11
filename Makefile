@@ -1,26 +1,37 @@
 LUA_FILES := $(shell find scripts tests -name '*.lua')
-BUSTED_BIN := $(shell command -v busted 2>/dev/null || command -v lua-busted 2>/dev/null || echo "")
-ARCH_BUSTED_BIN := $(shell ls /usr/lib/luarocks/rocks-*/busted/*/bin/busted 2>/dev/null | head -n 1)
+MOD_FILES := BetterBots.mod $(wildcard scripts/mods/BetterBots/*.lua)
+SH_FILES := $(wildcard scripts/*.sh) scripts/hooks/commit-msg scripts/hooks/pre-commit
+LUACHECK ?= luacheck
+# busted on LuaJIT, the game's Lua: Arch's lua51-busted, else a busted on PATH (CI installs it for LuaJIT).
+BUSTED_LUAJIT := $(firstword $(wildcard /usr/lib/luarocks/rocks-5.1/busted/*/bin/busted))
+BUSTED ?= $(if $(BUSTED_LUAJIT),luajit $(BUSTED_LUAJIT),busted)
 
-.PHONY: deps lint format format-check lsp-check check check-ci test doc-check patch-check patch-check-refresh patch-audit profile-authoring-reference profile-item-check release package tool-info
+.PHONY: deps lint format format-check lsp-check type check check-ci test doc-check patch-check patch-check-refresh patch-audit profile-authoring-reference profile-item-check release package tool-info
 
 deps:
 	git config core.hooksPath scripts/hooks
 
-LUACHECK_BIN := $(CURDIR)/bin/luacheck
-
+# The mod parses as LuaJIT, the game's Lua, before luacheck, ruff and shellcheck.
 lint:
-	$(LUACHECK_BIN) $(LUA_FILES)
+	@for f in $(MOD_FILES); do luajit -bl "$$f" >/dev/null || exit 1; done
+	$(LUACHECK) $(LUA_FILES)
+	uv run ruff check .
+	shellcheck $(SH_FILES)
 
 format:
 	stylua $(LUA_FILES)
+	uv run ruff format .
 
 format-check:
 	stylua --check $(LUA_FILES)
+	uv run ruff format --check .
 
 lsp-check:
 	@mkdir -p build/luals-log
 	lua-language-server --configpath=.luarc.json --check=. --check_format=pretty --logpath=build/luals-log
+
+type:
+	uv run pyright
 
 doc-check:
 	@scripts/doc-check.sh
@@ -43,34 +54,23 @@ profile-authoring-reference:
 profile-item-check:
 	@set -eu; catalog=$$(mktemp); trap 'rm -f "$$catalog"' EXIT HUP INT TERM; \
 		python3 ../darktide-devkit/tools/item_catalog.py export --out "$$catalog"; \
-		lua scripts/profile_template_check.lua "$(CURDIR)" ../Darktide-Source-Code "$$catalog"
+		luajit scripts/profile_template_check.lua "$(CURDIR)" ../Darktide-Source-Code "$$catalog"
 
-check: format lint lsp-check test patch-check doc-check
+check: format lint lsp-check type test patch-check doc-check
 
-check-ci: format-check lint lsp-check test patch-check doc-check
+check-ci: format-check lint lsp-check type test patch-check doc-check
 
 test:
-	@if [ -d tests ]; then \
-		if [ -n "$(BUSTED_BIN)" ]; then \
-			"$(BUSTED_BIN)"; \
-		elif [ -n "$(ARCH_BUSTED_BIN)" ]; then \
-			lua "$(ARCH_BUSTED_BIN)"; \
-		else \
-			echo "No busted runner found on PATH or in /usr/lib/luarocks."; \
-			exit 1; \
-		fi; \
-	else \
-		echo "No tests directory; skipping busted."; \
-	fi
+	$(BUSTED)
 
 tool-info:
-	@echo "make lint -> $(LUACHECK_BIN)"
-	@echo "system luacheck: $$(command -v luacheck || echo missing)"
-	@echo "system busted: $$(command -v busted || echo missing)"
-	@echo "system lua-busted: $$(command -v lua-busted || echo missing)"
-	@echo "arch luarocks busted: $(if $(ARCH_BUSTED_BIN),$(ARCH_BUSTED_BIN),missing)"
+	@echo "luacheck: $$(command -v $(LUACHECK) || echo missing)"
+	@echo "busted: $(BUSTED)"
+	@echo "luajit: $$(command -v luajit || echo missing)"
 	@echo "stylua: $$(command -v stylua || echo missing)"
 	@echo "lua-language-server: $$(command -v lua-language-server || echo missing)"
+	@echo "shellcheck: $$(command -v shellcheck || echo missing)"
+	@echo "uv: $$(command -v uv || echo missing)"
 
 package:
 	@rm -f BetterBots.zip

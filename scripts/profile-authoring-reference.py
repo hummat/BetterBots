@@ -12,7 +12,6 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Any
 
-
 REPO_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_HADRONS_ROOT = REPO_ROOT.parent / "hadrons-blessing"
 DEFAULT_OUTPUT = REPO_ROOT / "docs" / "bot" / "profile-authoring-reference.md"
@@ -149,11 +148,7 @@ def _load_registry(hadrons_root: Path) -> Registry:
             blessing_family_by_trait_id[trait_id] = _engine_key(family_id)
 
     source_snapshot_ids = sorted(
-        {
-            str(entity["source_snapshot_id"])
-            for entity in entities
-            if isinstance(entity.get("source_snapshot_id"), str)
-        }
+        {str(entity["source_snapshot_id"]) for entity in entities if isinstance(entity.get("source_snapshot_id"), str)}
     )
     return Registry(entities, aliases_by_entity_id, blessing_family_by_trait_id, source_snapshot_ids)
 
@@ -280,7 +275,11 @@ def _blessing_rows(registry: Registry, catalog: ItemCatalog) -> list[list[str]]:
             continue
         entity_id = str(entity.get("id"))
         blessing_family = registry.blessing_family_by_trait_id.get(entity_id, "")
-        display_name = "(no display name)" if not blessing_family or blessing_family.startswith("weapon_trait_") else _title(blessing_family)
+        display_name = (
+            "(no display name)"
+            if not blessing_family or blessing_family.startswith("weapon_trait_")
+            else _title(blessing_family)
+        )
         rows.append(
             [
                 display_name,
@@ -340,7 +339,7 @@ def render_reference(hadrons_root: Path, catalog: ItemCatalog) -> str:
         [
             "## Weapon perk paths",
             "",
-            "Use these under `weapon_overrides.<slot>.perks` via `_perk_override(\"...\")` or `_perk_id(...)`.",
+            'Use these under `weapon_overrides.<slot>.perks` via `_perk_override("...")` or `_perk_id(...)`.',
             "",
         ]
     )
@@ -350,7 +349,8 @@ def render_reference(hadrons_root: Path, catalog: ItemCatalog) -> str:
             "",
             "## Weapon blessing paths",
             "",
-            "Blessing names are display-name families. The override path is weapon-family-specific; copy the exact path for the weapon family you are editing.",
+            "Blessing names are display-name families. The override path is weapon-family-specific; "
+            "copy the exact path for the weapon family you are editing.",
             "",
         ]
     )
@@ -457,7 +457,12 @@ def run_self_test() -> None:
             elite_perk,
             blessing,
             renamed_blessing,
-            {"id": "veteran.ability.veteran_test", "kind": "ability", "domain": "veteran", "internal_name": "veteran_test"},
+            {
+                "id": "veteran.ability.veteran_test",
+                "kind": "ability",
+                "domain": "veteran",
+                "internal_name": "veteran_test",
+            },
             {
                 "id": "veteran.tree_node.node_test",
                 "kind": "tree_node",
