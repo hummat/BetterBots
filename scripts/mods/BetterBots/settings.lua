@@ -106,6 +106,7 @@ local FEATURE_GATES = {
 	adapt_player_gear = "enable_adapt_player_gear",
 	adapt_player_outfit = "enable_adapt_player_outfit",
 	skill_tracking = "enable_skill_tracking",
+	bot_performance_tracking = "enable_bot_performance_tracking",
 }
 
 -- Preset system
@@ -203,6 +204,7 @@ M.DEFAULTS = {
 	enable_bot_incoming_damage_reduction = true,
 	enable_debug_logs = "off",
 	enable_event_log = false,
+	enable_bot_performance_tracking = false,
 	enable_perf_timing = false,
 }
 

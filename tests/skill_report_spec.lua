@@ -265,6 +265,20 @@ describe("skill_report", function()
 			assert.truthy(records[2]:find('"shots":120', 1, true))
 		end)
 
+		it("leaves bot performance tables out of the page and the history records", function()
+			local plain = make_record({ mission = "dm_plain" })
+			local with_bots = make_record({
+				mission = "dm_bots",
+				bot_performance = { v = 1, bots = { { slot = 2, template = "zealot", kills = 40 } } },
+			})
+
+			local data = embedded_data(SkillReport.render({ plain, with_bots }, { generated_at = 1 }))
+
+			assert.is_nil(data:find("bot_performance", 1, true))
+			assert.truthy(data:find('"mission":"dm_bots"', 1, true), "the record itself stays")
+			assert.is_not_nil(with_bots.bot_performance, "the history record keeps its bot data")
+		end)
+
 		it("is deterministic for the same input", function()
 			local records = { make_record(), make_record({ result = "lost" }) }
 

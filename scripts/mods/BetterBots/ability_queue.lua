@@ -25,6 +25,7 @@ local _TeamCooldown
 local _CombatAbilityIdentity
 local _HumanLikeness
 local _perf
+local _bot_performance
 local _is_team_cooldown_enabled
 local _is_combat_template_enabled
 local _is_item_driven_template
@@ -537,6 +538,9 @@ local function _fallback_try_queue_combat_ability(unit, blackboard)
 
 	_clear_pending_jitter(state)
 	action_input_extension:bot_queue_action_input(ability_component_name, action_input, nil)
+	if _bot_performance then
+		_bot_performance.record_queued(unit, "combat", rule)
+	end
 
 	if _EngagementLeash and _EngagementLeash.is_movement_ability(ability_template_name) then
 		_EngagementLeash.record_charge(unit, fixed_t)
@@ -618,6 +622,7 @@ function M.init(deps)
 	_fallback_queue_dumped_by_key = deps.fallback_queue_dumped_by_key
 	DEBUG_SKIP_RELIC_LOG_INTERVAL_S = deps.DEBUG_SKIP_RELIC_LOG_INTERVAL_S
 	_perf = deps.perf
+	_bot_performance = deps.bot_performance
 	_ability_templates = nil
 	_ability_templates_injected = false
 	local shared_rules = deps.shared_rules or {}

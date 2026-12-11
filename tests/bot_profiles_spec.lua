@@ -1120,6 +1120,7 @@ describe("bot_profiles", function()
 				local resolved, swapped = BotProfiles.resolve_profile(profile)
 
 				assert.is_true(swapped)
+				assert.equals("zealot", resolved._bb_template, "bot performance records name the template")
 				assert.is_true(resolved == profile, "resolve_profile must mutate the incoming profile table")
 				assert.equals("veteran_names", resolved.name_list_id)
 				assert.is_true(resolved.loadout == profile.loadout, "loadout table must be preserved")

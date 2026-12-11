@@ -719,4 +719,12 @@ return {
 	enable_perf_timing_description = {
 		en = "Measures how much time each BetterBots system takes. Use /bb_perf to view or reset it.",
 	},
+	enable_bot_performance_tracking = {
+		en = "Record bot performance",
+	},
+	enable_bot_performance_tracking_description = {
+		en = "Adds each bot's build, kills, damage, downs and ability use to the mission history "
+			.. "(betterbots_skill_history.json, newest 500 missions) for comparing builds and ability rules. "
+			.. "Turns on mission tracking even with Track player skill off.",
+	},
 }

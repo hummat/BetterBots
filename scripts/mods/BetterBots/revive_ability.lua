@@ -63,6 +63,7 @@ local _Debug
 local _is_combat_template_enabled
 local _action_input_is_bot_queueable
 local _combat_ability_identity
+local _bot_performance
 
 local INTERACT_ACTION_PATCH_SENTINEL = "__bb_revive_ability_installed"
 local INTERACTION_SUCCESS_PATCH_SENTINEL = "__bb_rescue_success_installed"
@@ -167,6 +168,7 @@ function M.init(deps)
 	_perf = deps.perf
 	_is_feature_enabled = deps.is_feature_enabled
 	_wrap_engine_field = deps.wrap_engine_field
+	_bot_performance = deps.bot_performance
 	local shared_rules = deps.shared_rules or {}
 	_action_input_is_bot_queueable = shared_rules.action_input_is_bot_queueable
 	_combat_ability_identity = deps.combat_ability_identity
@@ -929,6 +931,9 @@ function M.try_pre_revive(unit, _blackboard, action_data) -- luacheck: ignore 21
 
 	local fixed_t = _fixed_time()
 	action_input_extension:bot_queue_action_input("combat_ability_action", action_input, nil)
+	if _bot_performance then
+		_bot_performance.record_queued(unit, "combat", "revive_" .. tostring(interaction_type))
+	end
 
 	local state = existing_state
 	if not state then

@@ -930,6 +930,8 @@ local function resolve_profile(profile)
 	-- (2) our BotPlayer.set_profile hook blocks the lossy overwrite (_bb_resolved)
 	profile.is_local_profile = true
 	profile._bb_resolved = true
+	-- Read by bot_performance.lua to name the bot's build.
+	profile._bb_template = choice
 	_last_resolve_t = os.clock()
 
 	if _debug_enabled() then

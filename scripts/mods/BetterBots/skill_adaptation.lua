@@ -5,7 +5,10 @@
 -- struggling player slower bots, `compensate` gives them sharper ones.
 --
 -- Tracking runs when the `skill_tracking` gate is on or the skill mode is not
--- off; the reaction factor stays 1 unless the mode is match/compensate.
+-- off; the reaction factor stays 1 unless the mode is match/compensate. With
+-- bot performance tracking on (bot_performance.lua), every player's stat events
+-- are also counted into that module's per-player counters, and the mission
+-- record carries its `bot_performance` table.
 --
 -- Signals come from the engine's stat triggers, which the host records for
 -- every player whether or not the stats session tracks them:
@@ -47,6 +50,7 @@ local _skill_mode
 local _is_tracking_enabled
 local _breeds
 local _os
+local _bot_performance
 
 local STATS_MANAGER_PATH = "scripts/managers/stats/stats_manager"
 local BREEDS_PATH = "scripts/settings/breed/breeds"
@@ -134,8 +138,9 @@ local _damage_types_logged = {} -- attack types already logged this mission
 -- they reach the windows and the mission totals (_totals) only when that tick
 -- is still tracking, and a tick that finds the gate off drops them. Tables
 -- instead of one local per counter keep the closures below LuaJIT's upvalue
--- limit (60).
-local COUNTERS = {
+-- limit (60). PLAYER_COUNTERS are the ones one player's events fill, the bot
+-- records' counters too.
+local PLAYER_COUNTERS = {
 	"damage_taken",
 	"damage_taken_melee",
 	"damage_taken_ranged",
@@ -147,7 +152,6 @@ local COUNTERS = {
 	"kills_elite",
 	"kills_special",
 	"kills_monster",
-	"team_kills",
 	"revives",
 	"shots",
 	"shots_hit",
@@ -164,6 +168,11 @@ local COUNTERS = {
 	"blocks",
 	"toughness_breaks",
 }
+M.PLAYER_COUNTERS = PLAYER_COUNTERS
+local COUNTERS = { "team_kills" }
+for i = 1, #PLAYER_COUNTERS do
+	COUNTERS[#COUNTERS + 1] = PLAYER_COUNTERS[i]
+end
 local _pending = {}
 local _totals = {}
 
@@ -299,6 +308,7 @@ function M.init(deps)
 	_fixed_time = deps.fixed_time
 	_skill_mode = deps.skill_mode
 	_is_tracking_enabled = deps.is_tracking_enabled
+	_bot_performance = deps.bot_performance
 	_breeds = deps.breeds
 	local mods_lua = rawget(_G, "Mods")
 	_os = deps.os or (mods_lua and mods_lua.lua and mods_lua.lua.os) or rawget(_G, "os")
@@ -463,18 +473,18 @@ local function _breed_tags(breed_name)
 end
 
 -- Kill categories are exclusive: monster first, then special, then elite.
-local function _count_kill_category(attack_table)
+local function _count_kill_category(counters, attack_table)
 	local tags = type(attack_table) == "table" and _breed_tags(attack_table.target_breed_name) or nil
 	if not tags then
 		return
 	end
 
 	if tags.monster then
-		_pending.kills_monster = _pending.kills_monster + 1
+		counters.kills_monster = counters.kills_monster + 1
 	elseif tags.special then
-		_pending.kills_special = _pending.kills_special + 1
+		counters.kills_special = counters.kills_special + 1
 	elseif tags.elite then
-		_pending.kills_elite = _pending.kills_elite + 1
+		counters.kills_elite = counters.kills_elite + 1
 	end
 end
 
@@ -508,23 +518,25 @@ local function _record_special_kill(attack_table, by_human)
 	end
 end
 
--- attacker_breed is the attacker owner's breed table, or "none" (attack.lua:895).
-local function _count_damage_taken(damage, attack_type, attacker_breed)
+local function _count_damage_taken(counters, damage, attack_type)
 	if type(damage) ~= "number" then
 		return
 	end
 
-	_pending.damage_taken = _pending.damage_taken + damage
+	counters.damage_taken = counters.damage_taken + damage
 	if attack_type == ATTACK_TYPE_MELEE then
-		_pending.damage_taken_melee = _pending.damage_taken_melee + damage
+		counters.damage_taken_melee = counters.damage_taken_melee + damage
 	elseif attack_type == ATTACK_TYPE_RANGED then
-		_pending.damage_taken_ranged = _pending.damage_taken_ranged + damage
+		counters.damage_taken_ranged = counters.damage_taken_ranged + damage
 	else
-		_pending.damage_taken_other = _pending.damage_taken_other + damage
+		counters.damage_taken_other = counters.damage_taken_other + damage
 	end
+end
 
+-- attacker_breed is the attacker owner's breed table, or "none" (attack.lua:895).
+local function _log_damage_type(damage, attack_type, attacker_breed)
 	local type_name = tostring(attack_type)
-	if _damage_types_logged[type_name] or not _log_enabled() then
+	if type(damage) ~= "number" or _damage_types_logged[type_name] or not _log_enabled() then
 		return
 	end
 	_damage_types_logged[type_name] = true
@@ -538,39 +550,71 @@ local function _count_damage_taken(damage, attack_type, attacker_breed)
 	)
 end
 
-local function _count_shot(hit_minion, hit_weakspot, killing_blow)
-	_pending.shots = _pending.shots + 1
+local function _count_shot(counters, hit_minion, hit_weakspot, killing_blow)
+	counters.shots = counters.shots + 1
 	if hit_minion then
-		_pending.shots_hit = _pending.shots_hit + 1
+		counters.shots_hit = counters.shots_hit + 1
 	end
 	if hit_weakspot then
-		_pending.shots_weakspot = _pending.shots_weakspot + 1
+		counters.shots_weakspot = counters.shots_weakspot + 1
 	end
 	if killing_blow then
-		_pending.shots_kill = _pending.shots_kill + 1
+		counters.shots_kill = counters.shots_kill + 1
 	end
 end
 
-local function _count_swing(num_hit_enemies, _, _, hit_weakspot, is_heavy)
-	_pending.swings = _pending.swings + 1
+local function _count_swing(counters, num_hit_enemies, _, _, hit_weakspot, is_heavy)
+	counters.swings = counters.swings + 1
 	if type(num_hit_enemies) == "number" and num_hit_enemies > 0 then
-		_pending.swings_hit = _pending.swings_hit + 1
-		_pending.melee_enemies_hit = _pending.melee_enemies_hit + num_hit_enemies
+		counters.swings_hit = counters.swings_hit + 1
+		counters.melee_enemies_hit = counters.melee_enemies_hit + num_hit_enemies
 	end
 	if hit_weakspot then
-		_pending.swings_weakspot = _pending.swings_weakspot + 1
+		counters.swings_weakspot = counters.swings_weakspot + 1
 	end
 	if is_heavy then
-		_pending.swings_heavy = _pending.swings_heavy + 1
+		counters.swings_heavy = counters.swings_heavy + 1
 	end
 end
 
-local function _count_dodge(_, attack_type)
-	_pending.dodges = _pending.dodges + 1
+local function _count_dodge(counters, _, attack_type)
+	counters.dodges = counters.dodges + 1
 	if attack_type == ATTACK_TYPE_MELEE then
-		_pending.dodges_melee = _pending.dodges_melee + 1
+		counters.dodges_melee = counters.dodges_melee + 1
 	elseif attack_type == ATTACK_TYPE_RANGED then
-		_pending.dodges_ranged = _pending.dodges_ranged + 1
+		counters.dodges_ranged = counters.dodges_ranged + 1
+	end
+end
+
+-- Counts one player's stat event into a table holding PLAYER_COUNTERS.
+local function _count_player_stat(counters, stat_name, ...)
+	if stat_name == "hook_kill" then
+		counters.kills = counters.kills + 1
+		_count_kill_category(counters, ...)
+	elseif stat_name == "hook_damage_dealt" then
+		local attack_table = ...
+		local damage = type(attack_table) == "table" and attack_table.damage_dealt
+		if type(damage) == "number" then
+			counters.damage_dealt = counters.damage_dealt + damage
+		end
+	elseif stat_name == "hook_damage_taken" then
+		_count_damage_taken(counters, ...)
+	elseif stat_name == "hook_ranged_attack_concluded" then
+		_count_shot(counters, ...)
+	elseif stat_name == "hook_sweep_finished" then
+		_count_swing(counters, ...)
+	elseif stat_name == "hook_dodged_attack" then
+		_count_dodge(counters, ...)
+	elseif stat_name == "hook_blocked_damage" then
+		counters.blocks = counters.blocks + 1
+	elseif stat_name == "hook_toughness_broken" then
+		counters.toughness_breaks = counters.toughness_breaks + 1
+	elseif stat_name == "hook_knocked_down" then
+		counters.knockdowns = counters.knockdowns + 1
+	elseif stat_name == "hook_death" then
+		counters.deaths = counters.deaths + 1
+	elseif stat_name == "hook_assist_ally" or stat_name == "hook_rescue_ally" then
+		counters.revives = counters.revives + 1
 	end
 end
 
@@ -580,41 +624,21 @@ local function _on_stat(stat_name, player, ...)
 		return
 	end
 
+	local by_human = player == _human_player
 	if stat_name == "hook_kill" then
-		local attack_table = ...
-		local by_human = player == _human_player
 		_pending.team_kills = _pending.team_kills + 1
-		_record_special_kill(attack_table, by_human)
-		if by_human then
-			_pending.kills = _pending.kills + 1
-			_count_kill_category(attack_table)
+		_record_special_kill(..., by_human)
+	end
+	if by_human then
+		_count_player_stat(_pending, stat_name, ...)
+		if stat_name == "hook_damage_taken" then
+			_log_damage_type(...)
 		end
-	elseif player ~= _human_player then
-		return
-	elseif stat_name == "hook_damage_dealt" then
-		local attack_table = ...
-		local damage = type(attack_table) == "table" and attack_table.damage_dealt
-		if type(damage) == "number" then
-			_pending.damage_dealt = _pending.damage_dealt + damage
-		end
-	elseif stat_name == "hook_damage_taken" then
-		_count_damage_taken(...)
-	elseif stat_name == "hook_ranged_attack_concluded" then
-		_count_shot(...)
-	elseif stat_name == "hook_sweep_finished" then
-		_count_swing(...)
-	elseif stat_name == "hook_dodged_attack" then
-		_count_dodge(...)
-	elseif stat_name == "hook_blocked_damage" then
-		_pending.blocks = _pending.blocks + 1
-	elseif stat_name == "hook_toughness_broken" then
-		_pending.toughness_breaks = _pending.toughness_breaks + 1
-	elseif stat_name == "hook_knocked_down" then
-		_pending.knockdowns = _pending.knockdowns + 1
-	elseif stat_name == "hook_death" then
-		_pending.deaths = _pending.deaths + 1
-	elseif stat_name == "hook_assist_ally" or stat_name == "hook_rescue_ally" then
-		_pending.revives = _pending.revives + 1
+	end
+
+	local counters = _bot_performance and _bot_performance.counters_for(player)
+	if counters then
+		_count_player_stat(counters, stat_name, ...)
 	end
 end
 
@@ -776,6 +800,9 @@ function M.update()
 	end
 	_tracking = true
 	_mode_seen = mode
+	if _bot_performance then
+		_bot_performance.tick(t)
+	end
 
 	local dt = _last_tick_t and t - _last_tick_t or 0
 	_last_tick_t = t
@@ -935,6 +962,9 @@ function M.start_mission()
 
 	_active = true
 	_capture_mission_context()
+	if _bot_performance then
+		_bot_performance.start_mission()
+	end
 
 	if _should_track(mode) then
 		_tracking = true
@@ -1021,6 +1051,7 @@ end
 -- mission was not tracked, not a real mission, or shorter than MIN_RECORD_S.
 function M.end_mission()
 	local record
+	local bot_performance = _bot_performance and _bot_performance.end_mission()
 	-- Events after the last tick count only if tracking is still on.
 	if _tracking and _should_track(_mode()) then
 		_commit_pending()
@@ -1036,6 +1067,7 @@ function M.end_mission()
 			_add_sample(record.duration_s, _score)
 		end
 		record.samples = _samples
+		record.bot_performance = bot_performance
 		_log_record(record)
 	end
 

@@ -12,6 +12,7 @@ local _team_cooldown
 local _combat_ability_identity
 local _event_log
 local _bot_slot_for_unit
+local _bot_performance
 
 function M.init(deps)
 	_fixed_time = deps.fixed_time
@@ -26,6 +27,7 @@ function M.init(deps)
 	_combat_ability_identity = deps.combat_ability_identity
 	_event_log = deps.event_log
 	_bot_slot_for_unit = deps.bot_slot_for_unit
+	_bot_performance = deps.bot_performance
 end
 
 -- hook_safe on PlayerUnitAbilityExtension.consume_ability_usage_cost, the single
@@ -38,6 +40,10 @@ function M.handle(self, ability_type, optional_usage_cost_override)
 	local player = self._player
 	if not player or player:is_human_controlled() then
 		return
+	end
+
+	if _bot_performance then
+		_bot_performance.record_consumed(player, ability_type == "grenade_ability" and "grenade" or "combat")
 	end
 
 	if ability_type == "grenade_ability" then

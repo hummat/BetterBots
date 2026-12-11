@@ -16,6 +16,7 @@ local _is_suppressed
 local _perf
 local _warp_weapon_peril_threshold
 local _bot_slot_for_unit
+local _bot_performance
 
 -- Late-bound cross-module refs (set via wire)
 local _build_context
@@ -807,6 +808,9 @@ local function try_queue(unit, blackboard)
 			state.deadline_t = fixed_t + UNWIELD_TIMEOUT_S
 			state.release_t = fixed_t
 		end
+		if _bot_performance then
+			_bot_performance.record_queued(unit, "grenade", rule)
+		end
 		_grenade_runtime.emit_event("queued", unit, grenade_name, state, fixed_t, {
 			rule = rule,
 			input = aim_input,
@@ -874,6 +878,9 @@ local function try_queue(unit, blackboard)
 			"wield",
 			_grenade_runtime.GRENADE_WIELD_RAW_INPUT
 		)
+		if _bot_performance then
+			_bot_performance.record_queued(unit, "grenade", rule)
+		end
 		_grenade_runtime.emit_event("queued", unit, grenade_name, state, fixed_t, {
 			rule = rule,
 			input = "wield",
@@ -908,6 +915,7 @@ return {
 		_perf = deps.perf
 		_warp_weapon_peril_threshold = deps.warp_weapon_peril_threshold
 		_bot_slot_for_unit = deps.bot_slot_for_unit
+		_bot_performance = deps.bot_performance
 		_grenade_profiles = deps.grenade_profiles
 		assert(_grenade_profiles, "BetterBots: grenade_fallback requires grenade_profiles")
 		_grenade_profiles.init({

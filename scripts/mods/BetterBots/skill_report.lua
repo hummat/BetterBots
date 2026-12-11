@@ -1075,6 +1075,27 @@ render();
 ]==]
 -- luacheck: pop
 
+-- Bot performance tables are for offline analysis; the page never reads them,
+-- so the report leaves them out instead of embedding a second copy.
+local function _report_records(records)
+	local result = {}
+	for i = 1, #records do
+		local record = records[i]
+		if record.bot_performance ~= nil then
+			local copy = {}
+			for key, value in pairs(record) do
+				if key ~= "bot_performance" then
+					copy[key] = value
+				end
+			end
+			record = copy
+		end
+		result[i] = record
+	end
+
+	return result
+end
+
 -- opts.generated_at: os.time() stamp shown in the header (defaults to now when
 -- an os table is available; omitted otherwise so output stays deterministic).
 function M.render(records, opts)
@@ -1087,7 +1108,7 @@ function M.render(records, opts)
 	local payload = {
 		v = 1,
 		generated_at = generated_at,
-		records = records or {},
+		records = _report_records(records or {}),
 	}
 
 	return HTML_HEAD .. M.encode(payload) .. HTML_TAIL

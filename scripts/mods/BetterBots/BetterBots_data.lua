@@ -320,6 +320,7 @@ return {
 							},
 						},
 					},
+					make_checkbox("enable_bot_performance_tracking"),
 				},
 			},
 		},

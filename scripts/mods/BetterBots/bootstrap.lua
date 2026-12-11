@@ -123,6 +123,7 @@ function M.load_and_init(ctx)
 	modules.BotCompensation = load_module(mod, "bot_compensation")
 	modules.HumanLikeness = load_module(mod, "human_likeness")
 	modules.SkillAdaptation = load_module(mod, "skill_adaptation")
+	modules.BotPerformance = load_module(mod, "bot_performance")
 	modules.SkillReport = load_module(mod, "skill_report")
 	modules.SkillHistory = load_module(mod, "skill_history")
 	modules.TargetTypeHysteresis = load_module(mod, "target_type_hysteresis")
@@ -237,6 +238,29 @@ function M.load_and_init(ctx)
 		bot_incoming_damage_reduction_enabled = Settings.bot_incoming_damage_reduction_enabled,
 	})
 
+	-- Bot performance records ride on the mission records, so either toggle tracks.
+	local function mission_tracking_enabled()
+		return Settings.is_feature_enabled("skill_tracking") or Settings.is_feature_enabled("bot_performance_tracking")
+	end
+
+	modules.BotPerformance.init({
+		mod = mod,
+		debug_log = ctx.debug_log,
+		debug_enabled = ctx.debug_enabled,
+		unit_label = Debug.unit_label,
+		fixed_time = ctx.fixed_time,
+		is_enabled = function()
+			return Settings.is_feature_enabled("bot_performance_tracking")
+		end,
+		counter_names = SkillAdaptation.PLAYER_COUNTERS,
+		defaults = Settings.DEFAULTS,
+		resolve_preset = Settings.resolve_preset,
+		autopilot_active = function()
+			local autopilot = get_mod("autopilot")
+			return autopilot ~= nil and autopilot.is_active() == true
+		end,
+	})
+
 	SkillAdaptation.init({
 		mod = mod,
 		debug_log = ctx.debug_log,
@@ -245,9 +269,8 @@ function M.load_and_init(ctx)
 		skill_mode = function()
 			return Settings.adapt_player_skill_mode()
 		end,
-		is_tracking_enabled = function()
-			return Settings.is_feature_enabled("skill_tracking")
-		end,
+		is_tracking_enabled = mission_tracking_enabled,
+		bot_performance = modules.BotPerformance,
 	})
 
 	local mods_lua = rawget(_G, "Mods")
@@ -269,9 +292,7 @@ function M.load_and_init(ctx)
 		mod = mod,
 		debug_log = ctx.debug_log,
 		debug_enabled = ctx.debug_enabled,
-		is_enabled = function()
-			return Settings.is_feature_enabled("skill_tracking")
-		end,
+		is_enabled = mission_tracking_enabled,
 		io = mods_lua and mods_lua.lua and mods_lua.lua.io,
 		os = mods_lua and mods_lua.lua and mods_lua.lua.os,
 		json_encode = cjson_lib and cjson_lib.encode,
@@ -423,6 +444,7 @@ function M.load_and_init(ctx)
 		bot_slot_for_unit = Debug.bot_slot_for_unit,
 		item_profiles = ItemProfiles,
 		combat_ability_identity = CombatAbilityIdentity,
+		bot_performance = modules.BotPerformance,
 	})
 
 	Debug.init({
@@ -481,6 +503,7 @@ function M.load_and_init(ctx)
 		combat_ability_identity = CombatAbilityIdentity,
 		event_log = EventLog,
 		bot_slot_for_unit = Debug.bot_slot_for_unit,
+		bot_performance = modules.BotPerformance,
 	})
 
 	GestaltInjector.init({
@@ -734,6 +757,7 @@ function M.load_and_init(ctx)
 		DEBUG_SKIP_RELIC_LOG_INTERVAL_S = ctx.DEBUG_SKIP_RELIC_LOG_INTERVAL_S,
 		perf = Perf,
 		shared_rules = SharedRules,
+		bot_performance = modules.BotPerformance,
 	})
 
 	ReviveAbility.init({
@@ -750,6 +774,7 @@ function M.load_and_init(ctx)
 		shared_rules = SharedRules,
 		combat_ability_identity = CombatAbilityIdentity,
 		is_feature_enabled = Settings.is_feature_enabled,
+		bot_performance = modules.BotPerformance,
 	})
 
 	GrenadeFallback.init({
@@ -768,6 +793,7 @@ function M.load_and_init(ctx)
 		grenade_profiles = GrenadeProfiles,
 		grenade_aim = GrenadeAim,
 		grenade_runtime = GrenadeRuntime,
+		bot_performance = modules.BotPerformance,
 	})
 
 	ServoSkullOrder.init({

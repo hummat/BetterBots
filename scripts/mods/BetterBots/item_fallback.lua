@@ -19,6 +19,7 @@ local _query_weapon_switch_lock
 local _is_grenade_sequence_active
 local _item_profiles
 local _combat_ability_identity
+local _bot_performance
 
 local ABILITY_STATE_FAIL_RETRY_S = 0.35
 -- Since 1.13.0 weapon templates switch slots through the shared `wield` action input
@@ -395,6 +396,9 @@ end
 
 local function _queue_item_start_input(unit, ability_name, state, fixed_t, blackboard)
 	_queue_weapon_action_input(state, state.item_start_input)
+	if _bot_performance then
+		_bot_performance.record_queued(unit, "combat", state.item_rule)
+	end
 	if _debug_enabled() then
 		_debug_log(
 			"fallback_item_start:" .. ability_name,
@@ -956,6 +960,7 @@ M.init = function(deps)
 	_ITEM_DEFAULT_START_DELAY_S = deps.ITEM_DEFAULT_START_DELAY_S
 	_event_log = deps.event_log
 	_bot_slot_for_unit = deps.bot_slot_for_unit
+	_bot_performance = deps.bot_performance
 	_item_profiles = deps.item_profiles
 	assert(_item_profiles, "BetterBots: item_fallback requires item_profiles")
 	_combat_ability_identity = deps.combat_ability_identity
