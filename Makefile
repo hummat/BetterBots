@@ -13,7 +13,7 @@ deps:
 
 # The mod parses as LuaJIT, the game's Lua, before luacheck, ruff and shellcheck.
 lint:
-	@for f in $(MOD_FILES); do luajit -bl "$$f" >/dev/null || exit 1; done
+	@for f in $(MOD_FILES); do luajit -e "assert(loadfile('$$f'))" || exit 1; done
 	$(LUACHECK) $(LUA_FILES)
 	uv run ruff check .
 	shellcheck $(SH_FILES)
