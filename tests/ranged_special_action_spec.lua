@@ -71,6 +71,7 @@ local function reset(opts)
 		end,
 		rippergun_bayonet_distance = opts.rippergun_bayonet_distance,
 		ranged_bash_distance = opts.ranged_bash_distance,
+		shared_rules = dofile("scripts/mods/BetterBots/shared_rules.lua"),
 	})
 end
 
@@ -107,6 +108,32 @@ local function set_target(bot_unit, target_unit, target_distance)
 			target_enemy_distance = target_distance,
 		},
 	}
+end
+
+-- Stakethrower bot: faith pool, act-of-faith costs per slot, and the engine's verdict on
+-- special_action (the bless condition: clip loaded, no armed bolt, bare cost).
+local function mount_sister_crossbow(unit, opts)
+	mount_bot(unit, "crossbow_p1_m1", opts.special_active)
+	_extensions[unit].weapon_system = {
+		action_input_is_currently_valid = function(_, component_name, action_input)
+			return component_name == "weapon_action"
+				and action_input == "special_action"
+				and opts.special_valid ~= false
+		end,
+	}
+	_extensions[unit].ability_system = test_helper.make_player_ability_extension({
+		overrides = {
+			remaining_ability_resource = function()
+				return opts.faith
+			end,
+			has_enough_ability_resource = function(_, _ability_type, resource_needed)
+				return resource_needed <= opts.faith, resource_needed
+			end,
+			get_ability_resource_cost_per_use = function(_, ability_type)
+				return ability_type == "combat_ability" and opts.combat_cost or 0
+			end,
+		},
+	})
 end
 
 describe("ranged_special_action", function()
@@ -534,5 +561,82 @@ describe("ranged_special_action", function()
 		set_target(bot_unit, second_target)
 		RangedSpecialAction.observe_queued_weapon_action(bot_unit, "shoot_pressed", "shoot_pressed")
 		assert.is_truthy(find_debug_log("spent shotgun special for shotgun_p1_m1 target=chaos_poxwalker"))
+	end)
+
+	describe("Stakethrower bless", function()
+		local bot_unit = "sister_1"
+		local target_unit = "gunner_1"
+
+		before_each(function()
+			rawset(_G, "Armor", {
+				armor_type = function()
+					return 1
+				end,
+			})
+			mount_target(target_unit, {
+				name = "renegade_gunner",
+				tags = { elite = true },
+			})
+			set_target(bot_unit, target_unit)
+		end)
+
+		it("blesses the next bolt for an elite when faith stays above the Act of Faith reserve", function()
+			mount_sister_crossbow(bot_unit, { faith = 80, combat_cost = 65 })
+
+			local action_input = RangedSpecialAction.rewrite_weapon_action_input(bot_unit, "shoot_pressed", nil)
+			RangedSpecialAction.observe_queued_weapon_action(bot_unit, action_input, "shoot_pressed")
+
+			assert.equals("special_action", action_input)
+			assert.is_truthy(
+				find_debug_log(
+					"queued bless for crossbow_p1_m1 target=renegade_gunner "
+						.. "(bot=4, fire_input=shoot_pressed, faith=80, cost=15, reserve=65)"
+				)
+			)
+			-- The armed state lets the following shot spend the blessed bolt.
+			assert.equals(
+				"shoot_pressed",
+				(RangedSpecialAction.rewrite_weapon_action_input(bot_unit, "shoot_pressed", nil))
+			)
+		end)
+
+		it("keeps firing plain bolts when the bless would dip into the reserve", function()
+			mount_sister_crossbow(bot_unit, { faith = 79, combat_cost = 65 })
+			assert.equals(
+				"shoot_pressed",
+				RangedSpecialAction.rewrite_weapon_action_input(bot_unit, "shoot_pressed", nil)
+			)
+
+			mount_sister_crossbow(bot_unit, { faith = 65, combat_cost = 65 })
+			assert.equals(
+				"shoot_pressed",
+				RangedSpecialAction.rewrite_weapon_action_input(bot_unit, "shoot_pressed", nil)
+			)
+		end)
+
+		it("keeps firing when a bolt is already blessed or the engine rejects the bless", function()
+			mount_sister_crossbow(bot_unit, { faith = 100, combat_cost = 65, special_active = true })
+			assert.equals(
+				"shoot_pressed",
+				RangedSpecialAction.rewrite_weapon_action_input(bot_unit, "shoot_pressed", nil)
+			)
+
+			-- Empty clip or aimed (action_zoom has no special_action chain): the input is invalid.
+			mount_sister_crossbow(bot_unit, { faith = 100, combat_cost = 65, special_valid = false })
+			assert.equals("zoom_shoot", RangedSpecialAction.rewrite_weapon_action_input(bot_unit, "zoom_shoot", nil))
+		end)
+
+		it("does not bless bolts for trash targets", function()
+			mount_target(target_unit, {
+				name = "renegade_melee",
+				tags = {},
+			})
+			mount_sister_crossbow(bot_unit, { faith = 100, combat_cost = 65 })
+
+			assert.equals(
+				"shoot_pressed",
+				RangedSpecialAction.rewrite_weapon_action_input(bot_unit, "shoot_pressed", nil)
+			)
+		end)
 	end)
 end)

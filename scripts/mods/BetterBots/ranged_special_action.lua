@@ -1,4 +1,5 @@
--- Ranged weapon-special support for verified shotgun loaders, rippergun bayonets, and Ogryn bashes.
+-- Ranged weapon-special support for verified shotgun loaders, the Stakethrower bless, rippergun
+-- bayonets, and Ogryn bashes.
 -- Keeps policy separate from weapon_action.lua so queue rewriting stays a seam.
 
 local _mod
@@ -15,6 +16,7 @@ local _is_enabled
 local _rippergun_bayonet_distance
 local _ranged_bash_distance
 local _armor
+local _shared_rules
 
 local _armed_state_by_unit = setmetatable({}, { __mode = "k" })
 
@@ -27,6 +29,13 @@ local SUPPORTED_SHOTGUN_TEMPLATES = {
 	shotgun_p1_m3 = true,
 	shotgun_p4_m1 = true,
 	shotgun_p4_m2 = true,
+}
+
+-- Faith cost of each ranged bless. crossbow_p1_m1 action_bless arms a blessed bolt
+-- (`special_active`) that the next shot spends; its condition wants faith, a loaded clip and no
+-- bolt already armed (crossbow_p1_m1.lua:33, :579-658; disable_special_on_shoot :228).
+local SUPPORTED_BLESS_TEMPLATES = {
+	crossbow_p1_m1 = 15,
 }
 
 local SUPPORTED_RIPPERGUN_TEMPLATES = {
@@ -253,6 +262,32 @@ local function _log_spend(unit, template_name, target_breed_name, fire_input)
 	)
 end
 
+local function _log_bless(unit, template_name, target_breed_name, fire_input)
+	if not (_debug_enabled and _debug_enabled()) then
+		return
+	end
+
+	local _, faith, reserve, consumption = _shared_rules.faith_after_cost_keeps_reserve(
+		ScriptUnit.has_extension(unit, "ability_system"),
+		SUPPORTED_BLESS_TEMPLATES[template_name]
+	)
+
+	_debug_log(
+		"ranged_bless:" .. _unit_label(unit) .. ":" .. tostring(template_name),
+		_fixed_time(),
+		string.format(
+			"queued bless for %s target=%s (bot=%s, fire_input=%s, faith=%.0f, cost=%.0f, reserve=%.0f)",
+			tostring(template_name),
+			tostring(target_breed_name),
+			tostring(_bot_slot(unit)),
+			tostring(fire_input),
+			faith,
+			consumption,
+			reserve
+		)
+	)
+end
+
 local function _log_bayonet(unit, template_name, target_breed_name, fire_input)
 	if not (_debug_enabled and _debug_enabled()) then
 		return
@@ -307,6 +342,7 @@ function M.init(deps)
 	_is_enabled = deps.is_enabled
 	_rippergun_bayonet_distance = deps.rippergun_bayonet_distance
 	_ranged_bash_distance = deps.ranged_bash_distance
+	_shared_rules = deps.shared_rules
 	_armor = nil
 	_armed_state_by_unit = setmetatable({}, { __mode = "k" })
 end
@@ -331,6 +367,46 @@ function M.rewrite_weapon_action_input(unit, action_input, raw_input)
 		local target_breed = _current_target_breed(unit)
 		local target_armor = _current_target_armor(unit, target_breed)
 		if not _should_arm_special(target_breed, target_armor) then
+			return action_input, raw_input
+		end
+
+		return "special_action", raw_input
+	end
+
+	local bless_cost = SUPPORTED_BLESS_TEMPLATES[template_name]
+	if bless_cost then
+		local existing_state = _armed_state_by_unit[unit]
+		if existing_state and existing_state.template_name == template_name then
+			return action_input, raw_input
+		end
+
+		local inventory_slot_component = _current_wielded_slot_component(unit)
+		if not inventory_slot_component or inventory_slot_component.special_active then
+			return action_input, raw_input
+		end
+
+		local target_breed = _current_target_breed(unit)
+		local target_armor = _current_target_armor(unit, target_breed)
+		if not _should_arm_special(target_breed, target_armor) then
+			return action_input, raw_input
+		end
+
+		-- The engine condition covers the clip, the armed bolt and the bare cost; it also
+		-- rejects the input while aimed, since action_zoom has no special_action chain
+		-- (crossbow_p1_m1.lua:496-505), so the shot goes out unblessed instead of being lost.
+		local weapon_extension = ScriptUnit.has_extension(unit, "weapon_system")
+		if
+			not weapon_extension:action_input_is_currently_valid("weapon_action", "special_action", nil, _fixed_time())
+		then
+			return action_input, raw_input
+		end
+
+		if
+			not _shared_rules.faith_after_cost_keeps_reserve(
+				ScriptUnit.has_extension(unit, "ability_system"),
+				bless_cost
+			)
+		then
 			return action_input, raw_input
 		end
 
@@ -372,7 +448,8 @@ function M.observe_queued_weapon_action(unit, action_input, original_action_inpu
 		active_state = nil
 	end
 
-	if SUPPORTED_SHOTGUN_TEMPLATES[template_name] then
+	local is_shotgun = SUPPORTED_SHOTGUN_TEMPLATES[template_name]
+	if is_shotgun or SUPPORTED_BLESS_TEMPLATES[template_name] then
 		if action_input == "special_action" and FIRE_ACTION_INPUTS[original_action_input] then
 			local target_breed = _current_target_breed(unit)
 			local target_breed_name = target_breed and target_breed.name or "unknown"
@@ -382,17 +459,24 @@ function M.observe_queued_weapon_action(unit, action_input, original_action_inpu
 				target_breed_name = target_breed_name,
 				fire_input = original_action_input,
 			}
-			_log_arm(unit, template_name, target_breed_name, original_action_input)
+			if is_shotgun then
+				_log_arm(unit, template_name, target_breed_name, original_action_input)
+			else
+				_log_bless(unit, template_name, target_breed_name, original_action_input)
+			end
 			return
 		end
 
 		if active_state and FIRE_ACTION_INPUTS[action_input] then
-			local target_breed = _current_target_breed(unit)
-			local target_breed_name = target_breed and target_breed.name or active_state.target_breed_name or "unknown"
-			local fire_input = action_input
-
 			_armed_state_by_unit[unit] = nil
-			_log_spend(unit, template_name, target_breed_name, fire_input)
+			if is_shotgun then
+				local target_breed = _current_target_breed(unit)
+				local target_breed_name = target_breed and target_breed.name
+					or active_state.target_breed_name
+					or "unknown"
+
+				_log_spend(unit, template_name, target_breed_name, action_input)
+			end
 			return
 		end
 

@@ -244,7 +244,15 @@ Shared families the Sister can also equip: `chainaxe_p1`, `chainsword_p1`, `chai
 
 `flamer_pistol_p1_m1` carries the keywords `ranged`, `flamer_pistol`, `p1` and no `flamer` keyword (`settings/equipment/weapon_templates/flamer_pistols/flamer_pistol_p1_m1.lua:828-832`). BetterBots' flamer close-range policy keys on `flamer` (`scripts/mods/BetterBots/ranged_meta_data.lua:388-389`) and does not cover it. `flamer_p1_m1` is already supported.
 
-Three Sister weapon specials spend faith from the ability pool: Stakethrower 15, Novitiate Blade and Blade and Shield 20 (`settings/equipment/weapon_templates/crossbows/crossbow_p1_m1.lua:33`, `:594`, `:653-654`; `combat_swords/combatsword_p4_m1.lua:33`; `combat_sword_shields/combatsword_shield_p1_m1.lua:33`). BetterBots' special-action tables list none of these families (`scripts/mods/BetterBots/ranged_special_action.lua`; `melee_attack_choice.lua:205-365`), so bots never spend faith on them.
+Three Sister weapon specials spend faith from the ability pool: Stakethrower 15, Novitiate Blade and Blade and Shield 20 (`settings/equipment/weapon_templates/crossbows/crossbow_p1_m1.lua:33`, `:594`, `:653-654`; `combat_swords/combatsword_p4_m1.lua:33`; `combat_sword_shields/combatsword_shield_p1_m1.lua:33`, `_m2.lua:32`). Only `combatsword_p4_m1` blesses; `combatsword_p4_m2`'s special is a sweep stab with no faith cost (`combat_swords/combatsword_p4_m2.lua:1287-1376`).
+
+| Special | Action | What it does |
+|---|---|---|
+| Novitiate Blade `combatsword_p4_m1` | `action_special_bless`, kind `block`, `special_action` | 2 s uninterruptible with a movement slow; adds `melee_power_bonus_on_bless` for 40 s at 1.2 s, when the faith is paid. Valid only while that buff is down and the pool holds the cost (`combatsword_p4_m1.lua:1456-1532`) |
+| Blade and Shield `combatsword_shield_p1_m1`, `_m2` | `action_bless`, kind `block`, `special_action` | Same shape; adds `block_cost_reduction_on_bless` for 40 s at 1.65 s (`combatsword_shield_p1_m1.lua:1394-1463`; `_m2.lua:1310-1379`) |
+| Stakethrower `crossbow_p1_m1` | `action_bless`, kind `activate_special`, `special_action` | Arms a blessed bolt (`special_active`, 0.8 s) that the next shot spends (`disable_special_on_shoot`). Valid only with a loaded clip, no armed bolt and the cost in the pool; reachable from wield, reload and both shots, not while aimed (`crossbow_p1_m1.lua:205-223`, `:228`, `:496-505`, `:579-658`) |
+
+BetterBots uses all three (rules in `sisters-tactics.md`, "Weapon blesses"): the blades through the melee special prelude (`scripts/mods/BetterBots/melee_attack_choice.lua`, family `sister_bless`), the Stakethrower through the ranged fire rewrite (`ranged_special_action.lua`). Both keep the faith reserve in `shared_rules.lua`.
 
 The bot templates carry `maul_2h_p1_m1` and `meltagun_p1_m1` (`dauntless_banner`), `combataxe_p2_m3` and `crossbow_p1_m1` (`dauntless_prayer`). No run has shown how bots fire the meltagun: `shoot_pressed` starts a short charge (`hold_combo`) that chains into the beam once charged (`settings/equipment/weapon_templates/melta_guns/meltagun_p1_m1.lua:220-302`).
 
@@ -262,6 +270,7 @@ The bot templates carry `maul_2h_p1_m1` and `meltagun_p1_m1` (`dauntless_banner`
 | Holy grenade, blitz slot | Grenade fallback, standard throw (`aim_hold`, then `aim_released`). Category `enable_grenades` | `grenade_profiles.lua:83-86` | Not run in game |
 | Rules | One rule per ability for both slots; the holy grenade rule covers the blitz slot. A build with one ability pick keeps the faith-pool placeholder `dauntless_dummy_ability_resource_pool` in the blitz slot, which holds (`dauntless_empty_slot`) | `heuristics_sisters.lua:103-194`; `heuristics_grenade.lua:674-686` | Unit-tested |
 | Placement | Bots take the remote-player path in `_place_unit` | `item_fallback.lua:336-362` | Unit-tested |
+| Weapon blesses | Novitiate Blade and Blade and Shield: `special_action` prelude before the chosen melee attack, then `start_attack` at the bless's chain time (1.225 s / 1.7 s). Category `enable_melee_improvements`. Stakethrower: a shot at a priority target is rewritten into `special_action`; the next shot spends the bolt. Category `enable_ranged_improvements` | `melee_attack_choice.lua` (family `sister_bless`); `ranged_special_action.lua` (`SUPPORTED_BLESS_TEMPLATES`); `shared_rules.lua` (`faith_after_cost_keeps_reserve`) | Unit-tested, not run in game |
 | Holy grenade in the combat slot, syringe, whip | No profile and no rule | | Unsupported |
 | Talent slots | `talent_slots` in a template picks the `ability_choice` slot; a pick it leaves out takes the combat slot | `bot_profiles.lua:219-285` | Unit-tested; templates `dauntless_banner` (banner + holy grenade), `dauntless_prayer` (prayer, empty blitz) |
 
@@ -275,7 +284,7 @@ The bot templates carry `maul_2h_p1_m1` and `meltagun_p1_m1` (`dauntless_banner`
 | `dauntless_holy_grenade` | implemented in the blitz slot, not validated | Standard generator throw. Rule: horde of 5 with challenge 2.5 (preset offsets), blocked inside 4 m and while its 15 s cloud is up. No faith check; combat slot unsupported |
 | `dauntless_syringe` | unsupported | Ally seeding for the 0.1° precision target (like the Skitarii inject seed), wield, `select_lunge_or_use`, revive-first heuristic |
 | `dauntless_whip` | unsupported | Wield profile with optional extra `ability_pressed` per lash; frontal crowd heuristic |
-| Faith pool | partial | No pool-fraction context and no cross-slot reservation. In `dauntless_banner` every 35-faith holy grenade delays the 100-faith banner |
+| Faith pool | partial | No pool-fraction context and no cross-slot reservation between the two Acts of Faith. In `dauntless_banner` every 35-faith holy grenade delays the 100-faith banner. Weapon blesses do keep a reserve: they spend only faith above the dearer slot's cost |
 
 ## Dormant content at 1.14.2
 

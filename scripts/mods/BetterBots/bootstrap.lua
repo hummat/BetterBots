@@ -558,6 +558,7 @@ function M.load_and_init(ctx)
 		end,
 		melee_horde_light_bias = Settings.melee_horde_light_bias,
 		warp_weapon_peril_threshold = Settings.warp_weapon_peril_threshold,
+		shared_rules = SharedRules,
 	})
 
 	RangedMetaData.init({
@@ -682,6 +683,7 @@ function M.load_and_init(ctx)
 		end,
 		rippergun_bayonet_distance = Settings.rippergun_bayonet_distance,
 		ranged_bash_distance = Settings.ranged_bash_distance,
+		shared_rules = SharedRules,
 	})
 
 	SustainedFire.init({

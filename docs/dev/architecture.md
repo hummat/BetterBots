@@ -245,6 +245,7 @@ This mod targets bot ability activation in three paths:
     - rewrite policy is target-value driven: visible elite/special/captain/monster/boss or armored/super-armor target required; `shotgun_p2_m1`, autogun p3, force-staff stabs, flashlight variants, mauls, and other hold/release or non-combat specials are still out of scope
     - state is tracked per bot unit so BetterBots can log both shell-arm and shell-spend with the current target breed name, which is the validation signal for “loaded and used on something worthwhile” versus “loaded and wasted on trash”
     - rippergun bayonet and direct ranged-bash support are single-step: successful queueing logs `queued rippergun bayonet ...` or `queued ranged bash ...` with template, target breed, bot slot, and original fire input
+    - the Sisters' Stakethrower (`crossbow_p1_m1`) follows the shotgun arm/spend state: a shot at the same target-value set becomes the faith-paid `special_action` bless only when the engine accepts the input (`weapon_system:action_input_is_currently_valid`, which covers the loaded clip, the armed bolt and aiming) and `shared_rules.faith_after_cost_keeps_reserve` holds; it logs `queued bless for crossbow_p1_m1 ...`
 30. Melee target selection distance penalty (#19, via `target_selection.lua`):
     - hook `BotTargetSelection.slot_weight` during melee scoring
     - penalizes melee score for distant special enemies (>18m) when bot has sufficient ranged ammo (>50%) so ranged engagement wins instead of a long chase (#19)
@@ -319,6 +320,7 @@ This mod targets bot ability activation in three paths:
 35. Shared rule tables (`shared_rules.lua`):
     - single source of truth for `DAEMONHOST_BREED_NAMES` and `RESCUE_CHARGE_RULES`
     - consumed by `ability_queue.lua` and `sprint.lua` to prevent cross-module drift
+    - `faith_after_cost_keeps_reserve(ability_extension, cost)`: the Sister faith reserve shared by `melee_attack_choice.lua` (Novitiate Blade and Blade and Shield bless preludes, family `sister_bless`) and `ranged_special_action.lua` (Stakethrower bless). A bless may only spend faith above the dearer per-use cost of the two Act of Faith slots
 36. Default class-diverse bot profiles (#45/#63, via `bot_profiles.lua`):
     - hook `BotSynchronizerHost.add_bot`: resolve per-slot class setting → swap archetype, weapons, talents, cosmetics, blessings/perks, and the companion name (Arbites templates also carry the dog's cosmetic slots; vanilla bot profiles have neither, so the dog would render as the empty fallback item with a `<Missing Name>` nameplate)
     - hook `BotPlayer.set_profile` (#65): block lossy network-sync overwrite for BetterBots-resolved profiles (`_bb_resolved` sentinel). Tags profiles with `is_local_profile = true` to bypass 1.11+ `validate_talent_layouts` in `unit_templates.lua`

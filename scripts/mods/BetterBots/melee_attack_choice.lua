@@ -13,6 +13,7 @@ local _armored_type
 local _super_armor_type
 local _armor
 local _is_enabled
+local _shared_rules
 local _logged_choice_keys = {}
 local _logged_missing_special_action_meta = {}
 local _logged_defend_suppression_keys = {}
@@ -31,6 +32,10 @@ local DEFAULT_MAXIMAL_MELEE_RANGE = 2.5
 local DIRECT_SPECIAL_REUSE_DELAY_S = 6
 local FORCE_SWORD_2H_MIN_CHARGES = 10
 local FORCE_SWORD_2H_MIN_ENEMIES = 4
+-- Sister blesses buff for 40 s but hold the Sister in a 2 s uninterruptible action
+-- (combatsword_p4_m1.lua:1456-1472, combatsword_shield_p1_m1.lua:1394-1408), so they open
+-- a real fight: a priority target or this many enemies close by.
+local SISTER_BLESS_MIN_ENEMIES = 3
 local HIGH_HEALTH_BREEDS = {
 	-- Approximate "worth folding the latrine shovel for" table, sourced from
 	-- docs/knowledge/enemy-stats.md (Damnation/Auric HP). Keep this intentionally
@@ -359,6 +364,23 @@ local SPECIAL_WEAPON_POLICIES = {
 			activate_special = true,
 		},
 	},
+	{
+		-- Faith-paid blesses: Novitiate Blade action_special_bless (melee power,
+		-- combatsword_p4_m1.lua:1456-1532) and Blade and Shield action_bless (block cost,
+		-- combatsword_shield_p1_m1.lua:1394-1463, _m2.lua:1310-1379). combatsword_p4_m2's
+		-- special is a sweep stab with no faith cost (combatsword_p4_m2.lua:1287-1376).
+		family = "sister_bless",
+		prefixes = {
+			"combatsword_p4_m1",
+			"combatsword_shield_p1_",
+		},
+		action_kinds = {
+			block = true,
+		},
+		-- The blade's bless lists two start_attack chains, both at 1.225 s
+		-- (combatsword_p4_m1.lua:1497-1506).
+		start_attack_list = true,
+	},
 }
 
 local function _starts_with(value, prefix)
@@ -393,11 +415,16 @@ local function _resolve_special_action_meta(weapon_template)
 	for action_name, action in pairs(weapon_template.actions or {}) do
 		if action.start_input == "special_action" and policy.action_kinds[action.kind] then
 			local start_attack = (action.allowed_chain_actions or {}).start_attack
+			local start_attack_chain_time = start_attack and start_attack.chain_time
+			if start_attack_chain_time == nil and start_attack and policy.start_attack_list then
+				start_attack_chain_time = start_attack[1] and start_attack[1].chain_time
+			end
 			local meta = {
 				action_input = "special_action",
 				action_name = action_name,
-				chain_time = start_attack and start_attack.chain_time or action.activation_time or 0,
+				chain_time = start_attack_chain_time or action.activation_time or 0,
 				family = policy.family,
+				ability_resource_cost = action.ability_resource_cost,
 			}
 
 			if action.kind == "sweep" then
@@ -559,6 +586,20 @@ local function _is_ogryn_latrine_shovel_heavy_target(target_breed, target_armor)
 	return _is_high_health_target(target_breed) and _is_armored_bucket(target_armor, _armored_type, _super_armor_type)
 end
 
+local function _is_sister_bless_target(scratchpad, target_breed)
+	local tags = target_breed and target_breed.tags or nil
+
+	if target_breed and target_breed.is_boss then
+		return true
+	end
+
+	if tags and (tags.elite or tags.special or tags.monster or tags.captain) then
+		return true
+	end
+
+	return (scratchpad and scratchpad.num_enemies_in_proximity or 0) >= SISTER_BLESS_MIN_ENEMIES
+end
+
 local function _is_priority_special_target(special_action_meta, scratchpad, target_breed, target_armor)
 	if not special_action_meta then
 		return false
@@ -610,6 +651,10 @@ local function _is_priority_special_target(special_action_meta, scratchpad, targ
 
 	if special_action_meta.family == "powermaul" or special_action_meta.family == "ogryn_powermaul" then
 		return _is_powermaul_target(target_breed, target_armor)
+	end
+
+	if special_action_meta.family == "sister_bless" then
+		return _is_sister_bless_target(scratchpad, target_breed)
 	end
 
 	return false
@@ -806,9 +851,39 @@ local function _maybe_wrap_special_attack(target_breed, target_armor, scratchpad
 		return chosen_attack_meta_data, false
 	end
 
+	local faith_cost = special_action_meta.ability_resource_cost
+	local unit = scratchpad.bb_unit
+	local faith_allowed, faith, faith_reserve, faith_consumption
+	if faith_cost then
+		faith_allowed, faith, faith_reserve, faith_consumption =
+			_shared_rules.faith_after_cost_keeps_reserve(ScriptUnit.has_extension(unit, "ability_system"), faith_cost)
+		if not faith_allowed then
+			return chosen_attack_meta_data, false
+		end
+	end
+
 	_mark_direct_special_template(scratchpad, special_action_meta)
 
-	return _prepend_special_action(chosen_attack_meta_data, special_action_meta), true
+	local wrapped = _prepend_special_action(chosen_attack_meta_data, special_action_meta)
+
+	if faith_cost and wrapped ~= chosen_attack_meta_data and _debug_log and _debug_enabled and _debug_enabled() then
+		local label = _unit_label(unit)
+		_debug_log(
+			"melee_bless:" .. tostring(special_action_meta.family) .. ":" .. label,
+			_fixed_time(),
+			string.format(
+				"queued %s %s for %s (faith=%.0f, cost=%.0f, reserve=%.0f)",
+				tostring(special_action_meta.family),
+				tostring(special_action_meta.action_name),
+				label,
+				faith,
+				faith_consumption,
+				faith_reserve
+			)
+		)
+	end
+
+	return wrapped, true
 end
 
 local function _armor_api()
@@ -1018,6 +1093,7 @@ function M.init(deps)
 	_is_enabled = deps.is_enabled
 	_melee_horde_light_bias = deps.melee_horde_light_bias
 	_warp_weapon_peril_threshold = deps.warp_weapon_peril_threshold
+	_shared_rules = deps.shared_rules
 end
 
 -- Called from the consolidated bt_bot_melee_action hook_require in BetterBots.lua (#67).

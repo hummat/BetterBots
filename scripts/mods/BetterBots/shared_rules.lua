@@ -77,4 +77,22 @@ function M.is_non_aggroed_daemonhost(target_unit)
 	return true, aggro_state, stage
 end
 
+-- Sister weapon blesses spend the shared faith pool `combat_ability` that both Act of Faith
+-- slots draw from (dauntless_abilities.lua resource_pool_override; bless conditions read
+-- has_enough_ability_resource("combat_ability", cost), e.g. combatsword_p4_m1.lua:1513-1531).
+-- A bless may only spend faith above the dearer of the two slots' per-use costs, so it never
+-- delays an Act of Faith. Cost and consumption go through the engine's own stat buff math
+-- (player_unit_ability_extension.lua:735-744, :1485-1522).
+-- Returns allowed, remaining, reserve, consumption.
+function M.faith_after_cost_keeps_reserve(ability_extension, cost)
+	local _, consumption = ability_extension:has_enough_ability_resource("combat_ability", cost)
+	local remaining = ability_extension:remaining_ability_resource("combat_ability")
+	local reserve = math.max(
+		ability_extension:get_ability_resource_cost_per_use("combat_ability"),
+		ability_extension:get_ability_resource_cost_per_use("grenade_ability")
+	)
+
+	return remaining - consumption >= reserve, remaining, reserve, consumption
+end
+
 return M

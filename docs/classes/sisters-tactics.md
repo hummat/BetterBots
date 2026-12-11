@@ -10,7 +10,7 @@ Costs: whip 20, holy grenade 35, buff drone 50, prayer 65, syringe 75, banner 10
 
 Neither slot has charges; `remaining_ability_charges` is always 0 (`player_unit_ability_extension.lua:746-758`, `:782-786`). Readiness comes from `can_use_ability(<slot type>)` and the pool fraction.
 
-Faith also pays for three weapon specials: Stakethrower 15, Novitiate Blade and Blade and Shield 20 (`docs/classes/sisters.md`, Weapons). Players report these compete with two Acts of Faith for the pool (Fatshark forum, community). BetterBots bots never use those specials. With Auto-Chastise, faith regen stops while the ranged weapon is out (`settings/buff/archetype_buff_templates/dauntless_buff_templates.lua:2219-2244`). The `dauntless_prayer` template takes that keystone, so its bot refills no faith while it shoots the Stakethrower.
+Faith also pays for three weapon specials: Stakethrower 15, Novitiate Blade and Blade and Shield 20 (`docs/classes/sisters.md`, Weapons). Players report these compete with two Acts of Faith for the pool (Fatshark forum, community). BetterBots bots use them under a faith reserve that keeps the dearer Act of Faith castable ("Weapon blesses" below). With Auto-Chastise, faith regen stops while the ranged weapon is out (`settings/buff/archetype_buff_templates/dauntless_buff_templates.lua:2219-2244`). The `dauntless_prayer` template takes that keystone, so its bot refills no faith while it shoots the Stakethrower.
 
 Health 200 and toughness 125 (`settings/archetype/archetypes/dauntless_archetype.lua:36`; `settings/toughness/archetype_toughness_templates.lua:149-150`). Vanilla `bot_dauntless_*` ship `talents = {}` (`settings/bot_profiles/ingame_bot_profiles.lua:1422`) and so cast nothing.
 
@@ -289,6 +289,30 @@ Confidence: MEDIUM (wield-only path; cone thresholds untested)
 
 ---
 
+## Weapon blesses (Novitiate Blade, Blade and Shield, Stakethrower)
+
+Cost: 20 faith (blades), 15 (Stakethrower), from the same pool as the Acts of Faith | Effect: blades 40 s of `melee_power_bonus_on_bless` (Novitiate Blade `combatsword_p4_m1`) or `block_cost_reduction_on_bless` (Blade and Shield) after a 2 s uninterruptible `block`-kind action; Stakethrower arms one blessed bolt that the next shot spends (`docs/classes/sisters.md`, Weapons) | Role: damage and block uptime between Acts of Faith
+
+### USE WHEN
+- Blade: a melee fight starts against an elite, special, monster or captain, or against a crowd, and the buff is down.
+- Stakethrower: the next bolt goes into an elite, special, monster or armored target.
+
+### DON'T USE WHEN
+- Paying would leave less faith than the Act of Faith in either slot costs.
+- The buff is still up, a bolt is already armed, or the clip is empty.
+- The 2 s blade cast would start against lone trash.
+
+### CURRENT BETTERBOTS RULES
+- Faith reserve (`shared_rules.faith_after_cost_keeps_reserve`): faith after paying the bless, with the engine's consumption buffs applied, must stay at or above the dearer per-use cost of the two slots (`player_unit_ability_extension.lua:735-744`, `:1485-1522`). With prayer that is 65, so a blade bless needs 85 faith and a Stakethrower bless 80. With the banner at the base max of 100 no bless fires; Sainted Reliquae's +50 max faith opens a 50-faith margin. With a single Act of Faith the placeholder slot costs 0, so the reserve is that one Act's cost.
+- Blades (family `sister_bless` in `melee_attack_choice.lua`, `enable_melee_improvements`): the bless is queued as a `special_action` prelude before the chosen attack when the target is a boss, monster, captain, elite or special, or at least 3 enemies are in proximity, and the engine accepts `special_action` (buff down, cost in the pool). The attack follows at the bless's `start_attack` chain time (1.225 s blade, 1.7 s shield).
+- Stakethrower (`ranged_special_action.lua`, `enable_ranged_improvements`): a `shoot_pressed` / `zoom_shoot` at a boss, monster, captain, elite, special or armored target becomes `special_action` when no bolt is armed and the engine accepts the input (loaded clip; not from `action_zoom`, which has no bless chain). The next shot fires the blessed bolt; one bless per armed bolt.
+
+With Auto-Chastise (`dauntless_prayer` template) faith does not regenerate while the Stakethrower is out; the reserve is what keeps the prayer castable. Left out: weighing the 40 s blade buff against the fight's expected length, and blessing from reload or wield chains.
+
+Confidence: MEDIUM (source-verified inputs; not run in game)
+
+---
+
 ## Pairing recommendation for bots
 
 Bots aim poorly at small targets, dodge rarely and do not weakspot. The best pairs need no aim beyond facing the fight.
@@ -304,7 +328,7 @@ Bots aim poorly at small targets, dodge rarely and do not weakspot. The best pai
 
 Faith reserve rule for all pairs: when the other slot holds prayer, keep 65 faith unless the trigger is an emergency.
 
-BetterBots ships two published builds instead: `dauntless_banner` is Wolfnacht's "SISTER FLAMEBEARER" (banner, holy grenade, God-Emperor's Beacon) and `dauntless_prayer` is epiccole's "Pray on the Weak" (prayer alone with Auto-Chastise, blitz slot empty), both in `scripts/mods/BetterBots/bot_profile_templates.lua`. None of the Sister builds in hadrons-blessing pairs the banner with the prayer or uses the drone. Nothing reserves faith across slots yet, so holy grenades can delay the banner.
+BetterBots ships two published builds instead: `dauntless_banner` is Wolfnacht's "SISTER FLAMEBEARER" (banner, holy grenade, God-Emperor's Beacon) and `dauntless_prayer` is epiccole's "Pray on the Weak" (prayer alone with Auto-Chastise, blitz slot empty), both in `scripts/mods/BetterBots/bot_profile_templates.lua`. None of the Sister builds in hadrons-blessing pairs the banner with the prayer or uses the drone. Nothing reserves faith between the two Acts of Faith yet, so holy grenades can delay the banner; only weapon blesses keep a reserve.
 
 ## Sources
 

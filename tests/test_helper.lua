@@ -315,6 +315,9 @@ function M.make_player_ability_extension(opts)
 		missing_ability_resource_until_next_charge = true,
 		max_regen_time_for_ability_charge = true,
 		has_ability_type = true,
+		remaining_ability_resource = true,
+		has_enough_ability_resource = true,
+		get_ability_resource_cost_per_use = true,
 		_equipped_abilities = true,
 	})
 

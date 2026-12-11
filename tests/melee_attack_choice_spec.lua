@@ -188,6 +188,101 @@ local function install_enemy_breeds(breeds_by_unit)
 	_G.ScriptUnit = test_helper.make_script_unit_mock(extension_map)
 end
 
+local function make_faith_ability_extension(faith, combat_cost, grenade_cost)
+	return test_helper.make_player_ability_extension({
+		overrides = {
+			remaining_ability_resource = function()
+				return faith
+			end,
+			has_enough_ability_resource = function(_, _ability_type, resource_needed)
+				return resource_needed <= faith, resource_needed
+			end,
+			get_ability_resource_cost_per_use = function(_, ability_type)
+				return ability_type == "combat_ability" and combat_cost or grenade_cost
+			end,
+		},
+	})
+end
+
+local function install_bless_choose_handler(MeleeAttackChoice, ability_extension, debug_logs)
+	local choose_attack_handler
+
+	_G.Armor = {
+		armor_type = function()
+			return 1
+		end,
+	}
+	_G.ScriptUnit = {
+		has_extension = function(unit, system_name)
+			if unit == "bot_unit" and system_name == "ability_system" then
+				return ability_extension
+			end
+			return nil
+		end,
+	}
+
+	MeleeAttackChoice.init({
+		mod = {
+			hook = function(_, _, method_name, handler)
+				if method_name == "_choose_attack" then
+					choose_attack_handler = handler
+				end
+			end,
+		},
+		unit_label = tostring,
+		debug_log = function(key, _fixed_t, message)
+			debug_logs[#debug_logs + 1] = { key = key, message = message }
+		end,
+		debug_enabled = function()
+			return true
+		end,
+		fixed_time = function()
+			return 13
+		end,
+		ARMOR_TYPE_ARMORED = ARMORED,
+		ARMOR_TYPE_SUPER_ARMOR = SUPER_ARMOR,
+		shared_rules = dofile("scripts/mods/BetterBots/shared_rules.lua"),
+	})
+	MeleeAttackChoice.install_melee_hooks({})
+
+	return choose_attack_handler
+end
+
+local function bless_scratchpad(opts)
+	return {
+		bb_unit = "bot_unit",
+		num_enemies_in_proximity = opts.num_enemies or 1,
+		weapon_template = {
+			name = "combatsword_p4_m1",
+			attack_meta_data = {
+				light_attack = attack_meta(),
+			},
+		},
+		special_action_meta = {
+			action_input = "special_action",
+			action_name = "action_special_bless",
+			chain_time = 1.225,
+			family = "sister_bless",
+			ability_resource_cost = 20,
+		},
+		inventory_slot_component = { special_active = false },
+		weapon_extension = {
+			action_input_is_currently_valid = function()
+				return opts.special_valid ~= false
+			end,
+		},
+	}
+end
+
+local function find_log(debug_logs, key_prefix)
+	for i = 1, #debug_logs do
+		if string.sub(debug_logs[i].key, 1, #key_prefix) == key_prefix then
+			return debug_logs[i]
+		end
+	end
+	return nil
+end
+
 describe("melee_attack_choice", function()
 	after_each(function()
 		_G.ScriptUnit = saved_script_unit
@@ -3522,6 +3617,141 @@ describe("melee_attack_choice", function()
 		end, nil, "target_unit", { tags = { elite = true } }, scratchpad)
 
 		assert.equals(heavy_attack, chosen)
+	end)
+
+	it("resolves Sister blesses with their faith cost and first start_attack chain during enter", function()
+		local MeleeAttackChoice = load_module()
+		local enter_handler = install_enter_handler(MeleeAttackChoice)
+		local blade = {
+			weapon_template = {
+				name = "combatsword_p4_m1",
+				actions = {
+					action_special_bless = {
+						start_input = "special_action",
+						kind = "block",
+						ability_resource_cost = 20,
+						allowed_chain_actions = {
+							start_attack = {
+								{ action_name = "action_melee_start_5_special", chain_time = 1.225 },
+								{ action_name = "action_melee_start_5", chain_time = 1.225 },
+							},
+						},
+					},
+				},
+			},
+		}
+		local shield = {
+			weapon_template = {
+				name = "combatsword_shield_p1_m2",
+				actions = {
+					action_bless = {
+						start_input = "special_action",
+						kind = "block",
+						ability_resource_cost = 20,
+						allowed_chain_actions = {
+							start_attack = { action_name = "action_melee_start_2", chain_time = 1.7 },
+						},
+					},
+				},
+			},
+		}
+
+		enter_handler(function() end, nil, "bot_unit", nil, nil, blade, nil, 13)
+		enter_handler(function() end, nil, "bot_unit", nil, nil, shield, nil, 13)
+
+		assert.same({
+			action_input = "special_action",
+			action_name = "action_special_bless",
+			chain_time = 1.225,
+			family = "sister_bless",
+			ability_resource_cost = 20,
+		}, blade.special_action_meta)
+		assert.same({
+			action_input = "special_action",
+			action_name = "action_bless",
+			chain_time = 1.7,
+			family = "sister_bless",
+			ability_resource_cost = 20,
+		}, shield.special_action_meta)
+	end)
+
+	it("queues the Sister bless when faith stays above the Act of Faith reserve", function()
+		local MeleeAttackChoice = load_module()
+		local debug_logs = {}
+		local choose_attack_handler =
+			install_bless_choose_handler(MeleeAttackChoice, make_faith_ability_extension(90, 65, 0), debug_logs)
+		local scratchpad = bless_scratchpad({ num_enemies = 1 })
+
+		local chosen = choose_attack_handler(function()
+			error("original _choose_attack should not run")
+		end, nil, "target_unit", { name = "renegade_gunner", tags = { elite = true } }, scratchpad)
+
+		assert.equals("special_action", chosen.action_inputs[1].action_input)
+		assert.equals("start_attack", chosen.action_inputs[2].action_input)
+		assert.equals(1.225, chosen.action_inputs[2].timing)
+		local log = find_log(debug_logs, "melee_bless:sister_bless:bot_unit")
+		assert.is_not_nil(log)
+		assert.truthy(string.find(log.message, "faith=90, cost=20, reserve=65", 1, true))
+	end)
+
+	it("queues the Sister bless for a crowd without a priority target", function()
+		local MeleeAttackChoice = load_module()
+		local choose_attack_handler =
+			install_bless_choose_handler(MeleeAttackChoice, make_faith_ability_extension(100, 65, 0), {})
+		local scratchpad = bless_scratchpad({ num_enemies = 3 })
+
+		local chosen = choose_attack_handler(function()
+			error("original _choose_attack should not run")
+		end, nil, "target_unit", { name = "chaos_poxwalker", tags = {} }, scratchpad)
+
+		assert.equals("special_action", chosen.action_inputs[1].action_input)
+	end)
+
+	it("holds the Sister bless when paying it would dip into the reserve of either slot", function()
+		local cases = {
+			{ faith = 80, combat_cost = 65, grenade_cost = 0 },
+			{ faith = 65, combat_cost = 65, grenade_cost = 0 },
+			{ faith = 80, combat_cost = 0, grenade_cost = 65 },
+		}
+
+		for i = 1, #cases do
+			local case = cases[i]
+			local MeleeAttackChoice = load_module()
+			local debug_logs = {}
+			local choose_attack_handler = install_bless_choose_handler(
+				MeleeAttackChoice,
+				make_faith_ability_extension(case.faith, case.combat_cost, case.grenade_cost),
+				debug_logs
+			)
+			local scratchpad = bless_scratchpad({ num_enemies = 1 })
+
+			local chosen = choose_attack_handler(function()
+				error("original _choose_attack should not run")
+			end, nil, "target_unit", { name = "renegade_gunner", tags = { elite = true } }, scratchpad)
+
+			assert.equals("start_attack", chosen.action_inputs[1].action_input)
+			assert.is_nil(find_log(debug_logs, "melee_bless:"))
+		end
+	end)
+
+	it("holds the Sister bless while its buff is up or the fight is a lone trash target", function()
+		local MeleeAttackChoice = load_module()
+		local choose_attack_handler =
+			install_bless_choose_handler(MeleeAttackChoice, make_faith_ability_extension(100, 65, 0), {})
+		-- The bless condition rejects special_action while its buff is active
+		-- (combatsword_p4_m1.lua:1520-1525), which the engine reports as an invalid input.
+		local buffed = bless_scratchpad({ num_enemies = 3, special_valid = false })
+		local lone_trash = bless_scratchpad({ num_enemies = 1 })
+
+		local buffed_choice = choose_attack_handler(function()
+			error("original _choose_attack should not run")
+		end, nil, "target_unit", { name = "renegade_gunner", tags = { elite = true } }, buffed)
+		local trash_choice = choose_attack_handler(function()
+			error("original _choose_attack should not run")
+		end, nil, "target_unit", { name = "chaos_poxwalker", tags = {} }, lone_trash)
+
+		assert.equals("start_attack", buffed_choice.action_inputs[1].action_input)
+		assert.equals("start_attack", trash_choice.action_inputs[1].action_input)
 	end)
 
 	-- #81: settings wiring
