@@ -8,11 +8,12 @@ Make Darktide bots as capable as VT2's modded bots (Grimalackt's Bot Improvement
 
 Every open issue sits in one GitHub milestone. Version milestones ship in order; `Validation` and `Architecture backlog` carry no version.
 
-### v1.6.0: team positioning and support
+### v1.6.0: Sisters Novitiate, team positioning and support
 
 | # | Issue | Next step |
 |---|-------|-----------|
-| 119 | Place area abilities where they cover the team | Not started. |
+| 123 | Sisters Novitiate bot support | Baseline run with a temporary Sister template first. Templates must set each ability node's slot `choice`; `bot_profiles.lua` writes 0, which keeps every ability in the combat slot. Testing a player-made Sister through Tertium 5 needs the DLC. |
+| 119 | Place area abilities where they cover the team | Not started. Add the Sisters' banner and buff drone (both place a unit) once #123 lands. |
 | 120 | Bots move into friendly area effects | Not started; uses the same area data as #119. |
 | 117 | Formation spacing | Investigate before adding a spread setting. |
 | 115 | Short ranged engagements | Find the blocking selection, follow or firing decision before adding a distance setting. |
@@ -148,6 +149,9 @@ Unscheduled (formerly the `Post-1.0` milestone): #22, #28, #80, #84, #86. Detail
 
 ### v1.5.0 (2026-12-05)
 - Player adaptation (#122): BetterBots profile bots take the player's level (talent trimming), weapon power, blessings and perks, and a level-tier outfit; skill tracking with the `/bb_skill` dashboard and the `/bb_skill_report` HTML report; optional skill mode, off by default. Bots pick up plasteel and diamantine (#121).
+
+### v1.5.1 (2026-12-08)
+- Darktide 1.14 compatibility: tag reads use the new smart-tag ID API (fixes a crash when bots score an enemy), and built-in profiles use the new talent format.
 
 ## Planned batches
 

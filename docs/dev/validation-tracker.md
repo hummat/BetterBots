@@ -11,12 +11,12 @@ Track manual Darktide validation runs with consistent evidence so issue decision
 3. Tier 3 item-ability fallback validation (`#3`)
 4. Regression sanity checks (revive/rescue/navigation/basic combat)
 5. Post-v1.1.0 `needs-testing` issues: #8, #13, #43, #56, #88, #92, #97, #101
-6. v1.2.3 Ogryn animation-slot regression: cold boot with BetterBots first and last in the mod order; exercise a Rock/grenade Ogryn with Gunlugger stance and a Poxburster catapult; require zero `animation_event failed`, `airtime_bwd`, `mid_reload_finished`, Lua errors, or crash lines
+6. v1.2.3 Ogryn animation-slot regression: the forced `slot_unarmed` release has not fired in any run (v1.3.0, v1.5.0 and v1.5.1 cold-booted cleanly with BetterBots first and last). Exercise a Rock/grenade Ogryn with Gunlugger stance and a Poxburster catapult; require zero `animation_event failed`, `airtime_bwd`, `mid_reload_finished`, Lua errors, or crash lines
 7. DLC classes shipped in v1.4.0 (#8 Hive Scum, #113 Skitarii): an inject-ally servo-skull order (needs a downed ally), Arc Grenade and Force Field (in no template), and Stimm Supply and Precision Stance on the balanced preset (every in-game cast so far was a testing-preset override). #114 objective hacking is not supported.
 
 Expected v1.2.3 coordination markers when the collision paths occur:
 
-- `fallback ability blocked: grenade sequence active for <grenade>` or `BT enter blocked <ability> (grenade sequence active for <grenade>)`
+- `fallback ability blocked: grenade sequence active for <grenade>`
 - `released weapon lock for forced slot_unarmed during <ability>` when a catapult, ledge, or disabled state interrupts an owned ability/grenade slot
 - `released grenade weapon lock for interaction during <grenade>` when an interaction starts during an active grenade sequence
 - normal grenade and combat-ability activation after the conflicting sequence finishes
@@ -31,6 +31,8 @@ Expected v1.2.3 coordination markers when the collision paths occur:
 - a grenade or blitz interrupted mid-sequence (stagger, catapult, ledge) resets cleanly; Assail, Smite, and Chain Lightning sequences still end without a stuck grenade lock
 - team cooldown still staggers same-category abilities (`suppressed <template> (<reason>)` or rule `team_cooldown_suppressed` after another bot's `charge consumed`)
 - after `Ctrl+Shift+R`, the `consume_ability_usage_cost` hook still fires (`charge consumed` lines resume, zero rehook warnings in `bb-log warnings`)
+
+9. Sisters Novitiate (#123, new in 1.14): no run has spawned a Sister bot. A temporary BetterBots template with `archetype = "dauntless"` gives a baseline run without owning the class; a player-made Sister through Tertium 5 needs the DLC.
 
 **v1.2.4 #118 candidate (2026-10-11)**: branch `fix/118-slot-wield-input`, commit
 `78a6fda4a864a4f588699f7bcdbb8ed9d2c5060e`; `BetterBots.zip` SHA-256

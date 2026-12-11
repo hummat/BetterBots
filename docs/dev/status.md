@@ -1,6 +1,29 @@
-# Status Snapshot (December 5, 2026)
+# Status Snapshot (December 11, 2026)
 
 ## Current work
+
+### December 2026: Darktide 1.14 compatibility (v1.5.1)
+
+- Released v1.5.1 on 2026-12-08 (8a42af4) after a Nexus report of a crash when bots met an
+  enemy on 1.14. 1.14 replaced `SmartTagSystem:unit_tag()` with `unit_tag_ids()` and
+  `tag_by_id()`, and BetterBots' target scoring still called the old method. Target scoring,
+  pinging, smart-tag orders and companion tags now read each tag on a unit by ID. Built-in
+  profiles build 1.14's `{ tier, choice }` node selections and add the archetype's base talents
+  themselves, since the local parser no longer does.
+- `engine_api_check.lua` now also checks calls on systems fetched from the extension manager; it
+  missed the crash because target scoring gets the smart-tag system there. CI checks against the
+  decompiled source pinned in `darktide-source.json` (1.14.1), and the Engine drift workflow runs
+  `patch-check` against the newest source every hour.
+- Validated in run `2026-12-08-tower-114-compat` (`docs/dev/validation-tracker.md`): cold boots
+  with BetterBots first and last, then the installed order with updated mods, all with zero
+  BetterBots warnings. The runs did not reach a Poxwalker Spewer, a human and a bot tagging the
+  same enemy, or Expedition.
+- Sisters Novitiate (`dauntless`, new in 1.14) has no BetterBots template or ability rules (#123).
+  Its six abilities are all items, and the build decides which of them fill the combat and the
+  blitz slot (`ability_choice` nodes in `dauntless_tree.lua`). `item_profiles.lua` has none of
+  them, and no run has spawned a Sister bot yet. The game checks DLC ownership only for the
+  player's own operative, so a BetterBots Sister template should spawn without owning the class
+  (unverified until that run).
 
 ### December 2026: player adaptation and material pickup (v1.5.0)
 
@@ -185,7 +208,7 @@
 
 ## Evidence Source
 
-- Latest analyzed log: `console-2026-12-04-07.52.45` (base-class psyker skip-log rerun, v1.4.0 tree)
+- Latest analyzed log: `console-2026-12-08-12.35.48` (1.14 installed-order run, commit `8a42af4`)
 - Full evidence matrix: `docs/dev/validation-tracker.md`
 - Log timestamps are UTC, not local timezone
 
