@@ -583,11 +583,11 @@ return {
 	bot_profile_cryptic_chordclaw = {
 		en = "Skitarius (Chordclaw Strike) - Phosphor Blast Pistol + Paired Transonic Blades",
 	},
-	bot_profile_dauntless_banner_prayer = {
-		en = "Sister (Icon of Purity + Shield of Aversion) - Purgation Flamer + Crusher",
+	bot_profile_dauntless_banner = {
+		en = "Sister (Icon of Purity) - Meltagun + Mace of the Righteous",
 	},
-	bot_profile_dauntless_banner_drone = {
-		en = "Sister (Icon of Purity + Auto-Broadcaster) - Combat Shotgun + Heavy Eviscerator",
+	bot_profile_dauntless_prayer = {
+		en = "Sister (Shield of Aversion) - Stakethrower + Tactical Axe",
 	},
 	bot_weapon_quality = {
 		en = "Bot weapon quality",

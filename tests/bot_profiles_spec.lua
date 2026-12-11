@@ -183,8 +183,8 @@ for _, class_name in ipairs({
 	"cryptic_discharge",
 	"cryptic_chordclaw",
 	"ogryn_gunlugger",
-	"dauntless_banner_prayer",
-	"dauntless_banner_drone",
+	"dauntless_banner",
+	"dauntless_prayer",
 }) do
 	EXPECTED_CURIOS_BY_CLASS[class_name] = EXPECTED_CURIOS_BY_CLASS.adamant_charge
 end
@@ -1502,17 +1502,17 @@ describe("bot_profiles", function()
 					primary_template = "transonic_sword_transonic_knife_p1_m1",
 					secondary_template = "phosphor_pistol_p1_m1",
 				},
-				dauntless_banner_prayer = {
-					primary = "content/items/weapons/player/melee/powermaul_2h_p1_m1",
-					secondary = "content/items/weapons/player/ranged/flamer_p1_m1",
-					primary_template = "powermaul_2h_p1_m1",
-					secondary_template = "flamer_p1_m1",
+				dauntless_banner = {
+					primary = "content/items/weapons/player/melee/maul_2h_p1_m1",
+					secondary = "content/items/weapons/player/ranged/meltagun_p1_m1",
+					primary_template = "maul_2h_p1_m1",
+					secondary_template = "meltagun_p1_m1",
 				},
-				dauntless_banner_drone = {
-					primary = "content/items/weapons/player/melee/chainsword_2h_p1_m2",
-					secondary = "content/items/weapons/player/ranged/shotgun_p1_m1",
-					primary_template = "chainsword_2h_p1_m2",
-					secondary_template = "shotgun_p1_m1",
+				dauntless_prayer = {
+					primary = "content/items/weapons/player/melee/combataxe_p2_m3",
+					secondary = "content/items/weapons/player/ranged/crossbow_p1_m1",
+					primary_template = "combataxe_p2_m3",
+					secondary_template = "crossbow_p1_m1",
 				},
 			}
 
@@ -1789,110 +1789,143 @@ describe("bot_profiles", function()
 			assert.is_true(ok, err)
 		end)
 
-		it("puts each Sister ability pick in the slot its template names", function()
-			local saved_require = require
-			local layout_path = "scripts/ui/views/talent_builder_view/layouts/dauntless_tree"
+		-- Each build names the slot of every ability pick. The prayer build has no blitz pick, so
+		-- the empty blitz keeps its faith pool.
+		for _, case in ipairs({
+			{
+				template = "dauntless_banner",
+				weapons = { "maul_2h_p1_m1", "meltagun_p1_m1" },
+				picks = {
+					dauntless_ability_banner = { node = "node_banner", slot = "slot_combat_ability", choice = 1 },
+					dauntless_ability_holy_grenade = {
+						node = "node_holy_grenade",
+						slot = "slot_grenade_ability",
+						choice = 2,
+					},
+				},
+				pools = {},
+			},
+			{
+				template = "dauntless_prayer",
+				weapons = { "combataxe_p2_m3", "crossbow_p1_m1" },
+				picks = {
+					dauntless_ability_prayer = { node = "node_prayer", slot = "slot_combat_ability", choice = 1 },
+				},
+				pools = { dauntless_dummy_grenade_ability_pool = "slot_grenade_ability" },
+			},
+		}) do
+			it("puts each " .. case.template .. " ability pick in the slot its template names", function()
+				local saved_require = require
+				local layout_path = "scripts/ui/views/talent_builder_view/layouts/dauntless_tree"
 
-			local ok, err = pcall(function()
-				local dauntless = fake_archetype("dauntless", "human")
-				dauntless.talent_layout_file_path = layout_path
-				-- Shape of dauntless_archetype.lua:65-83 base_talents.
-				dauntless.base_talents = {
-					dauntless_aura_base_02 = { tier = 1 },
-					dauntless_dummy_combat_ability_pool = { target_slot = "slot_combat_ability", tier = 1 },
-					dauntless_dummy_grenade_ability_pool = { target_slot = "slot_grenade_ability", tier = 1 },
-				}
-				-- ability_choice nodes as in dauntless_tree.lua (banner :159, prayer :122): the
-				-- node default is the combat slot, choice 2 is the blitz slot.
-				local function ability_choice_node(widget_name, talent)
-					return {
-						widget_name = widget_name,
-						talent = talent,
-						type = "ability_choice",
-						target_slot = "slot_combat_ability",
-						choices = {
-							{ target_slot = "slot_combat_ability" },
-							{ target_slot = "slot_grenade_ability" },
+				local ok, err = pcall(function()
+					local dauntless = fake_archetype("dauntless", "human")
+					dauntless.talent_layout_file_path = layout_path
+					-- Shape of dauntless_archetype.lua:65-83 base_talents.
+					dauntless.base_talents = {
+						dauntless_aura_base_02 = { tier = 1 },
+						dauntless_dummy_combat_ability_pool = { target_slot = "slot_combat_ability", tier = 1 },
+						dauntless_dummy_grenade_ability_pool = { target_slot = "slot_grenade_ability", tier = 1 },
+					}
+					-- ability_choice nodes as in dauntless_tree.lua (prayer :122, banner :159, holy
+					-- grenade :197): the node default is the combat slot, choice 2 is the blitz slot.
+					local function ability_choice_node(widget_name, talent)
+						return {
+							widget_name = widget_name,
+							talent = talent,
+							type = "ability_choice",
+							target_slot = "slot_combat_ability",
+							choices = {
+								{ target_slot = "slot_combat_ability" },
+								{ target_slot = "slot_grenade_ability" },
+							},
+						}
+					end
+					local fake_layout = {
+						node_points = 30,
+						nodes = {
+							ability_choice_node("node_prayer", "dauntless_ability_prayer"),
+							ability_choice_node("node_banner", "dauntless_ability_banner"),
+							ability_choice_node("node_holy_grenade", "dauntless_ability_holy_grenade"),
 						},
 					}
-				end
-				local fake_layout = {
-					node_points = 30,
-					nodes = {
-						ability_choice_node("node_prayer", "dauntless_ability_prayer"),
-						ability_choice_node("node_banner", "dauntless_ability_banner"),
-					},
-				}
+					local weapon_templates = {}
+					for _, weapon in ipairs(case.weapons) do
+						weapon_templates[weapon] = { base_stats = { damage_stat = {} } }
+					end
 
-				rawset(_G, "require", function(modname)
-					if modname == "scripts/backend/master_items" then
-						return {
-							get_cached = function()
-								return all_expected_curio_defs()
-							end,
-							get_item_or_fallback = function(item_id)
-								return { name = item_id }
-							end,
-							get_item_instance = function(gear)
-								return { name = gear.masterDataInstance.id }
-							end,
-						}
+					rawset(_G, "require", function(modname)
+						if modname == "scripts/backend/master_items" then
+							return {
+								get_cached = function()
+									return all_expected_curio_defs()
+								end,
+								get_item_or_fallback = function(item_id)
+									return { name = item_id }
+								end,
+								get_item_instance = function(gear)
+									return { name = gear.masterDataInstance.id }
+								end,
+							}
+						end
+						if modname == "scripts/utilities/local_profile_backend_parser" then
+							return engine_profile_parser
+						end
+						if modname == "scripts/settings/archetype/archetypes" then
+							return { dauntless = dauntless }
+						end
+						if modname == "scripts/settings/equipment/weapon_templates/weapon_templates" then
+							return weapon_templates
+						end
+						if modname == layout_path then
+							return fake_layout
+						end
+						return saved_require(modname)
+					end)
+
+					local Profiles = dofile("scripts/mods/BetterBots/bot_profiles.lua")
+					Profiles.init({
+						mod = mock_mod,
+						debug_log = function() end,
+						debug_enabled = function()
+							return false
+						end,
+						profile_templates = BotProfileTemplates,
+					})
+					Profiles.reset()
+					_mock_settings.bot_slot_1_profile = case.template
+
+					local resolved = Profiles.resolve_profile({ archetype = "veteran", loadout = {}, talents = {} })
+
+					for talent, pick in pairs(case.picks) do
+						assert.same(
+							{ tier = 1, target_slot = pick.slot, node_name = pick.node },
+							resolved.talents[talent],
+							talent
+						)
+						-- TalentLayoutParser reads the pick back from selected_nodes[widget].choice
+						-- (talent_layout_parser.lua:286-298); 0 means the node's own target_slot.
+						assert.same({ tier = 1, choice = pick.choice }, resolved.selected_nodes[pick.node], talent)
 					end
-					if modname == "scripts/utilities/local_profile_backend_parser" then
-						return engine_profile_parser
+					-- A slot the template leaves empty keeps its faith pool; a claimed one loses it.
+					for _, pool in ipairs({
+						"dauntless_dummy_combat_ability_pool",
+						"dauntless_dummy_grenade_ability_pool",
+					}) do
+						local slot = case.pools[pool]
+						if slot then
+							assert.same({ tier = 1, target_slot = slot }, resolved.talents[pool], pool)
+						else
+							assert.is_nil(resolved.talents[pool], pool)
+						end
 					end
-					if modname == "scripts/settings/archetype/archetypes" then
-						return { dauntless = dauntless }
-					end
-					if modname == "scripts/settings/equipment/weapon_templates/weapon_templates" then
-						return {
-							powermaul_2h_p1_m1 = { base_stats = { damage_stat = {} } },
-							flamer_p1_m1 = { base_stats = { damage_stat = {} } },
-						}
-					end
-					if modname == layout_path then
-						return fake_layout
-					end
-					return saved_require(modname)
+					assert.same({ tier = 1 }, resolved.talents.dauntless_aura_base_02)
 				end)
 
-				local Profiles = dofile("scripts/mods/BetterBots/bot_profiles.lua")
-				Profiles.init({
-					mod = mock_mod,
-					debug_log = function() end,
-					debug_enabled = function()
-						return false
-					end,
-					profile_templates = BotProfileTemplates,
-				})
-				Profiles.reset()
-				_mock_settings.bot_slot_1_profile = "dauntless_banner_prayer"
-
-				local resolved = Profiles.resolve_profile({ archetype = "veteran", loadout = {}, talents = {} })
-
-				assert.same({
-					tier = 1,
-					target_slot = "slot_combat_ability",
-					node_name = "node_banner",
-				}, resolved.talents.dauntless_ability_banner, "banner is the combat ability")
-				assert.same({
-					tier = 1,
-					target_slot = "slot_grenade_ability",
-					node_name = "node_prayer",
-				}, resolved.talents.dauntless_ability_prayer, "prayer is the blitz")
-				-- TalentLayoutParser reads the pick back from selected_nodes[widget].choice
-				-- (talent_layout_parser.lua:286-298).
-				assert.same({ tier = 1, choice = 1 }, resolved.selected_nodes.node_banner)
-				assert.same({ tier = 1, choice = 2 }, resolved.selected_nodes.node_prayer)
-				-- Both slots are claimed, so neither empty faith pool replaces a pick.
-				assert.is_nil(resolved.talents.dauntless_dummy_combat_ability_pool)
-				assert.is_nil(resolved.talents.dauntless_dummy_grenade_ability_pool)
-				assert.same({ tier = 1 }, resolved.talents.dauntless_aura_base_02)
+				rawset(_G, "require", saved_require)
+				assert.is_true(ok, err)
 			end)
-
-			rawset(_G, "require", saved_require)
-			assert.is_true(ok, err)
-		end)
+		end
 
 		it("gives Hive Scum bots the Cartel Special recharge their Stimm Lab points earn", function()
 			local saved_require = require

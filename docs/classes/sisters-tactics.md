@@ -192,7 +192,14 @@ ELSE hold                                                             (dauntless
 Driving: wield, `aim_hold`, release with `aim_released` after the 0.3 s minimum hold (`grenade_weapon_template_generator.lua:298-364`). The 0.8 s wield-to-aim chain is shorter than the frag default (`holy_grenade.lua:10-17`).
 
 ### CURRENT BETTERBOTS RULES
-None yet (#123).
+Blitz slot only (`scripts/mods/BetterBots/heuristics_grenade.lua:670-682`):
+```
+BLOCK IF target_enemy_distance < 4                                    (grenade_holy_block_melee_range)
+IF num_nearby >= 5 AND challenge_rating_sum >= 2.5 THEN activate      (grenade_holy_horde)
+  BLOCK IF seconds_since_last_grenade_charge < 15                     (grenade_holy_block_cloud_active)
+ELSE hold                                                             (grenade_holy_hold)
+```
+Aggressive: horde 4, challenge 2.0. Conservative: horde 6, challenge 3.0. One enemy fewer while an ally interacts. The 15 s block keeps a second grenade out of a cloud that is still burning. Left out: the faith reserve and the elite and smoke triggers. Category `enable_grenades`.
 
 Confidence: MEDIUM (throw path is the same as frag; cluster thresholds untested)
 
@@ -278,13 +285,15 @@ Bots aim poorly at small targets, dodge rarely and do not weakspot. The best pai
 
 Faith reserve rule for all pairs: when the other slot holds prayer, keep 65 faith unless the trigger is an emergency.
 
-BetterBots ships the first two pairs as `dauntless_banner_prayer` and `dauntless_banner_drone` (`scripts/mods/BetterBots/bot_profile_templates.lua`). Neither reserves faith across slots yet; the prayer's balanced thresholds keep it to emergencies.
+BetterBots ships two published builds instead: `dauntless_banner` is Wolfnacht's "SISTER FLAMEBEARER" (banner, holy grenade, God-Emperor's Beacon) and `dauntless_prayer` is epiccole's "Pray on the Weak" (prayer alone with Auto-Chastise, blitz slot empty), both in `scripts/mods/BetterBots/bot_profile_templates.lua`. None of the Sister builds in hadrons-blessing pairs the banner with the prayer or uses the drone. Nothing reserves faith across slots yet, so holy grenades can delay the banner.
 
 ## Sources
 
 - `docs/classes/sisters.md`: mechanics, inputs and source citations
 - Decompiled source `53cc427fa`: `settings/talent/talent_settings_dauntless.lua`, `settings/buff/archetype_buff_templates/dauntless_buff_templates.lua`, `settings/ability/player_abilities/abilities/dauntless_abilities.lua`, `settings/equipment/weapon_templates/combat_abilities/dauntless_*.lua`, `extension_systems/weapon/actions/action_dauntless_*.lua`
 - Community builds used as reference (talent detection on the site is heuristic):
+  - "SISTER FLAMEBEARER" by Wolfnacht, banner + holy grenade, God-Emperor's Beacon (template `dauntless_banner`): https://darktide.gameslantern.com/builds/a35a28c7-105f-474b-b006-6348fae3e053/sister-flamebearer
+  - "Pray on the Weak" by epiccole, prayer, Auto-Chastise (template `dauntless_prayer`): https://darktide.gameslantern.com/builds/a3635318-ad88-4aa3-81f0-35b25c01c159/pray-on-the-weak
   - "Divine Inspiration" by SkoomaV, banner + holy grenade, God-Emperor's Beacon: https://darktide.gameslantern.com/builds/a363dc29-76e1-4882-b468-546212be1ba4/divine-inspiration
   - "Day 0 Icon of Purity can have 100% uptime" by HERETIC HATER, banner, Auto-Chastise: https://darktide.gameslantern.com/builds/a3642450-0404-46af-b89c-4ffda56901f1/day-0-icon-of-purity-can-have-100-uptime
   - "Mister E's Iconic Sister" by Mister E, banner, Auto-Chastise: https://darktide.gameslantern.com/builds/a36bf97c-3ce5-4daf-9e1a-8f0997d3248f/mister-es-iconic-sister

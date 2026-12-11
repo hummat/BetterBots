@@ -434,7 +434,7 @@ The sub-module split (`heuristics.lua` dispatcher, `heuristics_context.lua`, the
 tests/
   test_helper.lua           # make_context(), mock factories, engine stubs
   heuristics_spec.lua       # heuristic functions (17 combat + 5 item), dispatch and context
-  heuristics_sisters_spec.lua # Sisters banner, buff drone and prayer rules in both slots
+  heuristics_sisters_spec.lua # Sisters banner, buff drone and prayer rules in both slots; holy grenade rule
   heuristics_skitarii_spec.lua # Skitarii Discharge, Precision Stance, Chordclaw rules
   meta_data_spec.lua        # injection, overrides, idempotency
   resolve_decision_spec.lua # centralized nil→fallback paths

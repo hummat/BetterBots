@@ -13,6 +13,10 @@ local DEFAULT_ASSAIL_PERIL_THRESHOLD = 0.85
 local FORCE_FIELD_DURATION_S = 8
 local FORCE_FIELD_INCREASED_DURATION_S = 12
 local FORCE_FIELD_DURATION_TALENT = "cryptic_force_field_duration_increase"
+-- Holy grenade: a 6 m blast leaves a 15 s holy-water cloud that stacks damage on enemies
+-- inside (talent_settings_dauntless.lua:93-104; player_projectile_templates.lua:1314-1340).
+-- Faith is spent at the throw, so time since the last charge tells whether the cloud is up.
+local HOLY_GRENADE_CLOUD_S = 15
 
 local GRENADE_HORDE_PRESETS = {
 	aggressive = { nearby_offset = -1, challenge_offset = -0.5 },
@@ -663,6 +667,20 @@ local function _grenade_fire(context, preset)
 	return true, rule
 end
 
+local function _grenade_holy(context, preset)
+	local should_throw, rule = _grenade_horde(context, 5, 2.5, "grenade_holy", preset)
+	if not should_throw then
+		return false, rule
+	end
+
+	local since_last_charge = context.seconds_since_last_grenade_charge
+	if since_last_charge ~= nil and since_last_charge < HOLY_GRENADE_CLOUD_S then
+		return false, "grenade_holy_block_cloud_active"
+	end
+
+	return true, rule
+end
+
 local function _grenade_defensive_nonexplosive(context, rule_prefix, preset)
 	local should_throw, rule = _grenade_defensive(context, rule_prefix, preset)
 	if not should_throw then
@@ -894,6 +912,9 @@ local GRENADE_HEURISTICS = {
 	cryptic_servo_skull_order_base = _grenade_cryptic_servo_skull_order,
 	cryptic_servo_skull_order = _grenade_cryptic_servo_skull_order_dedicated_path,
 	cryptic_servo_skull_order_base_inactive = _grenade_cryptic_servo_skull_order_inactive,
+	dauntless_holy_grenade = function(context)
+		return _grenade_holy(context, context.preset)
+	end,
 }
 
 return {

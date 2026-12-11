@@ -32,13 +32,16 @@ Expected v1.2.3 coordination markers when the collision paths occur:
 - team cooldown still staggers same-category abilities (`suppressed <template> (<reason>)` or rule `team_cooldown_suppressed` after another bot's `charge consumed`)
 - after `Ctrl+Shift+R`, the `consume_ability_usage_cost` hook still fires (`charge consumed` lines resume, zero rehook warnings in `bb-log warnings`)
 
-9. Sisters Novitiate (#123, new in 1.14): no run has spawned a Sister bot. The templates `dauntless_banner_prayer` (banner + prayer) and `dauntless_banner_drone` (banner + buff drone) need no DLC for bots; a player-made Sister through Tertium 5 does. Put both in bot slots and run `scripts/autopilot.sh --scenarios --invulnerable`, then one mission on the balanced preset. Expected:
+9. Sisters Novitiate (#123, new in 1.14): no run has spawned a Sister bot. The templates `dauntless_banner` (banner + holy grenade, meltagun, Mace of the Righteous) and `dauntless_prayer` (prayer alone, stakethrower, tactical axe) need no DLC for bots; a player-made Sister through Tertium 5 does. Put both in bot slots and run `scripts/autopilot.sh --scenarios --invulnerable`, then one mission on the balanced preset. Expected:
 
-- both bots spawn in Sister gear with their template weapons; the banner sits in the combat slot, prayer or drone in the blitz slot
+- both bots spawn in Sister gear with their template weapons; `dauntless_banner` has the banner in the combat slot and the holy grenade in the blitz slot, `dauntless_prayer` the prayer in the combat slot and an empty blitz slot
 - `fallback item queued dauntless_banner input=place_aim_end`, `bot placed unit without camera projection (placed=true)`, then `charge consumed for dauntless_banner`; the banner stands at the bot's feet and allies in its sight gain toughness
-- `grenade queued wield for dauntless_prayer` / `… dauntless_buff_drone`, then `grenade charge consumed for …`; the drone flies along the bot's facing and pulses
+- `fallback item queued dauntless_prayer input=wield`, then `charge consumed for dauntless_prayer`
+- `grenade queued wield for dauntless_holy_grenade`, then `grenade charge consumed for dauntless_holy_grenade` with rule `grenade_holy_horde`; the cloud lands in the horde and no second grenade follows within 15 s
 - the bot is back on its weapon after each cast, with no stuck `slot_combat_ability` or `slot_grenade_ability`
-- the rules fire on the balanced preset (`dauntless_banner_*`, `dauntless_prayer_*`, `dauntless_buff_drone_*`), and the prayer does not starve the banner of faith
+- the rules fire on the balanced preset (`dauntless_banner_*`, `dauntless_prayer_*`, `grenade_holy_*`), and holy grenades (35 faith) do not keep the banner (100) from ever firing
+- bots fire the meltagun (short charge, then the beam) and the stakethrower, and melee with the mace and the axe
+- no template carries the buff drone; test it on a temporary template if the run has time
 - zero `Could not find matching input_sequence`, Lua errors and crashes
 - watch for a faith UI sound on the human's side when a bot spends faith and can still cast: `ActionBase._consume_ability_usage_cost` plays it on any non-dedicated host for a `dauntless` caster (`action_base.lua:166-175`)
 

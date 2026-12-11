@@ -343,7 +343,7 @@ See [CONTRIBUTING.md](.github/CONTRIBUTING.md) for contributor-side process note
 
 - Pick up an issue from the [Architecture backlog](https://github.com/hummat/BetterBots/milestone/4) milestone if you want significant work. The bucket is explicitly open-ended.
 - DLC class gaps: a Solo Play log where a Skitarius bot's servo-skull injects a downed ally, or where a bot throws Arc Grenades or raises the Force Field.
-- Sisters Novitiate (#123): a Solo Play log with a player-made Sister assigned to a bot slot through Tertium 5, or with a Sister template whose holy grenade, syringe or whip has no rules yet.
+- Sisters Novitiate (#123): a Solo Play log with a Sister bot (either built-in template, or a player-made Sister through Tertium 5), or rules for the syringe and whip.
 - Performance — re-check the v1.0 target (median ≤125 µs/bot/frame, no single run > 140) if new runtime logs exceed the bar again.
 
 **Review cadence:** best-effort. Forks are fine. If activity resumes, it will show up in `docs/dev/status.md`.

@@ -80,6 +80,10 @@ local SUPPORTED_THROW_TEMPLATES = {
 		component = "grenade_ability_action",
 		aim_input = "aim_pressed",
 	},
+	-- Sisters Novitiate holy grenade: standard generator throw; its wield chains aim_hold
+	-- at 0.8 s (holy_grenade.lua:5-17). The ability has no ability_template, so the item
+	-- route applies (dauntless_abilities.lua:89-108).
+	dauntless_holy_grenade = DEFAULT_THROW_DELAY_S,
 	-- Sisters Novitiate abilities in the blitz slot (the item is the same in either slot).
 	-- Prayer's wield chains the pray action and the weapon leaves on its own
 	-- (dauntless_prayer.lua:54-110). Banner and buff drone chain an aim dummy once the wield

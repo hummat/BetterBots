@@ -89,4 +89,30 @@ describe("heuristics_sisters", function()
 			end)
 		end)
 	end
+
+	it("holy grenade goes into a horde and waits out its 15 s cloud", function()
+		local horde = { num_nearby = 6, challenge_rating_sum = 4, target_enemy_distance = 8 }
+		local function with(overrides)
+			local fields = {}
+			for k, v in pairs(horde) do
+				fields[k] = v
+			end
+			for k, v in pairs(overrides) do
+				fields[k] = v
+			end
+			return ctx(fields)
+		end
+		local cases = {
+			{ {}, true, "grenade_holy_horde" },
+			{ { num_nearby = 3 }, false, "grenade_holy_hold" },
+			{ { target_enemy_distance = 2 }, false, "grenade_holy_block_melee_range" },
+			{ { seconds_since_last_grenade_charge = 14 }, false, "grenade_holy_block_cloud_active" },
+			{ { seconds_since_last_grenade_charge = 16 }, true, "grenade_holy_horde" },
+		}
+		for i, case in ipairs(cases) do
+			local ok, rule = Heuristics.evaluate_grenade_heuristic("dauntless_holy_grenade", with(case[1]))
+			assert.equals(case[3], rule, "holy grenade case " .. i)
+			assert.equals(case[2], ok, "holy grenade case " .. i)
+		end
+	end)
 end)

@@ -12,7 +12,7 @@ Every open issue sits in one GitHub milestone. Version milestones ship in order;
 
 | # | Issue | Next step |
 |---|-------|-----------|
-| 123 | Sisters Novitiate bot support | Banner, prayer and buff drone in either slot plus two templates are on `main`, unvalidated. Next: the in-game run (`validation-tracker.md`, Active Scope 9), then the holy grenade, syringe, whip and faith reservation across slots. Testing a player-made Sister through Tertium 5 needs the DLC. |
+| 123 | Sisters Novitiate bot support | Banner, prayer and buff drone in either slot, the holy grenade in the blitz slot, and templates for two published builds (banner + holy grenade, prayer alone) are on `main`, unvalidated. Next: the in-game run (`validation-tracker.md`, Active Scope 9), then the syringe, whip and faith reservation across slots. Testing a player-made Sister through Tertium 5 needs the DLC. |
 | 119 | Place area abilities where they cover the team | Not started. Add the Sisters' banner and buff drone (both place a unit) once #123 lands. |
 | 120 | Bots move into friendly area effects | Not started; uses the same area data as #119. |
 | 117 | Formation spacing | Investigate before adding a spread setting. |

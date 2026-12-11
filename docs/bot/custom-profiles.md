@@ -34,10 +34,10 @@ python3 scripts/profile-authoring-reference.py --item-catalog <catalog.json>
 
 ## Built-In Profiles
 
-Since v1.4.0 the base-class templates follow published [Games Lantern](https://darktide.gameslantern.com/)
-builds for patch 1.13. Each entry names its source build and lists every talent the bot swaps out, in the comment above
-its `talents` table. Most swaps replace talents that pay off on dodges, backstabs or block timing, which bots rarely
-trigger.
+Every built-in template follows a published [Games Lantern](https://darktide.gameslantern.com/) build from the ones
+[`hadrons-blessing`](https://github.com/hummat/hadrons-blessing) collects in `data/builds/`. Each entry names its
+source build and lists every talent the bot swaps out, in the comment above its `talents` table. Most swaps replace
+talents that pay off on dodges, backstabs or block timing, which bots rarely trigger.
 
 | Key | Ability, blitz, keystone | Weapons | Source build |
 | --- | --- | --- | --- |
@@ -52,8 +52,8 @@ trigger.
 | `adamant_charge` | Break the Line, Forceful, Lone Wolf (no Cyber-Mastiff), Voltaic Shock Mine | Arbites Shock Maul, Exterminator Shotgun | "Arby's OP Melee Meta Havoc-40" by B-To-The-Ryan |
 | `adamant_stance` | Castigator's Stance, Execution Order, Whistle, Cyber-Mastiff | Arbites Shock Maul, Exterminator Shotgun | "BUSTED - Havoc 40" by charname |
 
-The Hive Scum and Skitarii templates (`broker_rage`, `broker_stimm`, `cryptic_discharge`, `cryptic_chordclaw`) cite
-their Games Lantern sources the same way.
+The Hive Scum, Skitarii and Sisters Novitiate templates (`broker_rage`, `broker_stimm`, `cryptic_discharge`,
+`cryptic_chordclaw`, `dauntless_banner`, `dauntless_prayer`) cite their Games Lantern sources the same way.
 
 `adamant_drone` (Nuncio-Aquila) is retired. A slot saved with that value loads `adamant_stance` through
 `RETIRED_PROFILE_CHOICES` in `bot_profiles.lua`, but the mod settings menu shows the saved value as "Unavailable" until
@@ -64,8 +64,9 @@ you pick a profile again.
 1. Open `scripts/mods/BetterBots/bot_profile_templates.lua`.
 2. Pick an entry under `M.DEFAULT_PROFILE_TEMPLATES`. Entries are keyed by their slot dropdown value (`veteran`,
    `zealot`, `zealot_chorus`, `psyker`, `psyker_dome`, `psyker_shriek`, `ogryn`, `ogryn_gunlugger`, `adamant_charge`,
-   `adamant_stance`, `broker_rage`, `broker_stimm`, `cryptic_discharge`, `cryptic_chordclaw`); `archetype` names the
-   class. A new entry also needs an option in `BetterBots_data.lua` and a label in `BetterBots_localization.lua`.
+   `adamant_stance`, `broker_rage`, `broker_stimm`, `cryptic_discharge`, `cryptic_chordclaw`, `dauntless_banner`,
+   `dauntless_prayer`); `archetype` names the class. A new entry also needs an option in `BetterBots_data.lua` and a
+   label in `BetterBots_localization.lua`.
 3. Change only one part at a time: weapons, weapon overrides, or talents.
 4. Copy exact paths and keys from `docs/bot/profile-authoring-reference.md`.
 5. If you are editing from a source checkout, run the local checks before launching. `make patch-check` fails when a

@@ -19,12 +19,15 @@
   BetterBots warnings. The runs did not reach a Poxwalker Spewer, a human and a bot tagging the
   same enemy, or Expedition.
 - Sisters Novitiate (`dauntless`, new in 1.14, #123): implemented on `main`, not yet run in
-  game. Templates `dauntless_banner_prayer` and `dauntless_banner_drone` set each ability
-  node's slot through `talent_slots`. Prayer, banner and buff drone work from either slot
-  (item fallback in the combat slot, grenade fallback in the blitz slot) with rules in
-  `heuristics_sisters.lua`. Bots place the banner and drone through the remote-player path of
-  `ActionPlacePredictedUnit._place_unit`, since they have no camera. The holy grenade, syringe
-  and whip have no support yet. Checklist: `docs/dev/validation-tracker.md`, Active Scope 9.
+  game. Templates `dauntless_banner` (Wolfnacht's "SISTER FLAMEBEARER": banner + holy grenade)
+  and `dauntless_prayer` (epiccole's "Pray on the Weak": prayer alone) are published Games
+  Lantern builds from hadrons-blessing; `talent_slots` sets each ability node's slot. Prayer,
+  banner and buff drone work from either slot (item fallback in the combat slot, grenade
+  fallback in the blitz slot) with rules in `heuristics_sisters.lua`; the holy grenade works
+  from the blitz slot with a rule in `heuristics_grenade.lua`. Bots place the banner and drone
+  through the remote-player path of `ActionPlacePredictedUnit._place_unit`, since they have no
+  camera. No template carries the drone, and the syringe and whip have no support yet.
+  Checklist: `docs/dev/validation-tracker.md`, Active Scope 9.
 
 ### December 2026: player adaptation and material pickup (v1.5.0)
 

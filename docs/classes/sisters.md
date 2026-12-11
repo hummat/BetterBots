@@ -4,7 +4,7 @@
 
 Class DLC added in Darktide 1.14. The engine name is `dauntless` everywhere: archetype, talents, abilities, buffs and bot profiles. Tactical guidance per ability: `docs/classes/sisters-tactics.md`. Tracking issue: #123.
 
-Nothing in this file has been validated in game. BetterBots drives the prayer, banner and buff drone in either slot (#123, not yet run in game); the holy grenade, syringe and whip have no support. Mappings come from source. In-game names are community names (Fatshark launch notes and guides, see Sources) unless a source line is given.
+Nothing in this file has been validated in game. BetterBots drives the prayer, banner and buff drone in either slot and the holy grenade in the blitz slot (#123, not yet run in game); the syringe and whip have no support. Mappings come from source. In-game names are community names (Fatshark launch notes and guides, see Sources) unless a source line is given.
 
 ## Archetype
 
@@ -230,7 +230,7 @@ Sister-equippable player weapons in the local item catalog (`../darktide-devkit/
 | `melee/chainsword_2h_p2_m1` | Penitent Eviscerator |
 | `melee/combatsword_shield_p1_m1`, `_m2` | Blade and Shield |
 | `melee/combatsword_p4_m1`, `_m2` | (unknown) |
-| `melee/maul_2h_p1_m1` | (unknown) |
+| `melee/maul_2h_p1_m1` | Mace of the Righteous (Games Lantern) |
 | `melee/blessed_shield_p1_m1`, `_m2` | (no weapon template in the catalog) |
 | `ranged/crossbow_p1_m1` | Stakethrower |
 | `ranged/flamer_pistol_p1_m1` | Purgatus Hand Flamer |
@@ -239,6 +239,8 @@ Sister-equippable player weapons in the local item catalog (`../darktide-devkit/
 Shared families the Sister can also equip: `chainaxe_p1`, `chainsword_p1`, `chainsword_2h_p1`, `combataxe_p1`/`_p2`, `combatsword_p2`, `powermaul_p1`, `powermaul_2h_p1`, `autogun_p1`-`_p3`, `autopistol_p1`, `flamer_p1_m1`, `shotgun_p1`/`_p2`/`_p3`, `stubrevolver_p1`.
 
 `flamer_pistol_p1_m1` carries the keywords `ranged`, `flamer_pistol`, `p1` and no `flamer` keyword (`settings/equipment/weapon_templates/flamer_pistols/flamer_pistol_p1_m1.lua:828-832`). BetterBots' flamer close-range policy keys on `flamer` (`scripts/mods/BetterBots/ranged_meta_data.lua:388-389`) and does not cover it. `flamer_p1_m1` is already supported.
+
+The bot templates carry `maul_2h_p1_m1` and `meltagun_p1_m1` (`dauntless_banner`), `combataxe_p2_m3` and `crossbow_p1_m1` (`dauntless_prayer`). No run has shown how bots fire the meltagun: `shoot_pressed` starts a short charge (`hold_combo`) that chains into the beam once charged (`settings/equipment/weapon_templates/melta_guns/meltagun_p1_m1.lua:220-302`).
 
 ---
 
@@ -250,11 +252,12 @@ Shared families the Sister can also equip: `chainaxe_p1`, `chainsword_p1`, `chai
 |---|---|---|---|
 | Prayer, combat slot | Item fallback, profile `channel`: wield with `combat_ability_pressed`; the template chains the cast. Weapon-switch lock until the pray action spends the faith. Category `enable_shouts` | `scripts/mods/BetterBots/item_profiles.lua:24-29`, `:153-155`; `settings.lua:63-67` | Not run in game |
 | Banner, buff drone, combat slot | Item fallback, profiles `place_banner` / `place_drone`: wield, then `place_aim_end` 1.3 s / 0.5 s later; no unwield input, the placement unwields. Category `enable_deployables` | `item_profiles.lua:112-133`, `:156-157`; `settings.lua:51-61` | Not run in game |
-| Prayer, banner, buff drone, blitz slot | Grenade fallback with `grenade_ability_pressed`: prayer `auto_unwield`; banner and drone `aim_input = "place_aim_end"` after `aim_delay` 1.3 s / 0.5 s. Category `enable_grenades` | `grenade_profiles.lua:83-98`; `grenade_fallback.lua:219`, `:777` | Not run in game |
-| Rules | One rule per ability for both slots | `heuristics_sisters.lua:103-190` | Unit-tested |
+| Prayer, banner, buff drone, blitz slot | Grenade fallback with `grenade_ability_pressed`: prayer `auto_unwield`; banner and drone `aim_input = "place_aim_end"` after `aim_delay` 1.3 s / 0.5 s. Category `enable_grenades` | `grenade_profiles.lua:87-102`; `grenade_fallback.lua:219`, `:777` | Not run in game |
+| Holy grenade, blitz slot | Grenade fallback, standard throw (`aim_hold`, then `aim_released`). Category `enable_grenades` | `grenade_profiles.lua:83-86` | Not run in game |
+| Rules | One rule per ability for both slots; the holy grenade rule covers the blitz slot. A build with one ability pick keeps the faith-pool placeholder `dauntless_dummy_ability_resource_pool` in the blitz slot, which holds (`dauntless_empty_slot`) | `heuristics_sisters.lua:103-194`; `heuristics_grenade.lua:670-682` | Unit-tested |
 | Placement | Bots take the remote-player path in `_place_unit` | `item_fallback.lua:336-362` | Unit-tested |
-| Holy grenade, syringe, whip | No profile and no rule | | Unsupported |
-| Talent slots | `talent_slots` in a template picks the `ability_choice` slot | `bot_profiles.lua:219-285` | Unit-tested; templates `dauntless_banner_prayer` (banner + prayer), `dauntless_banner_drone` (banner + drone) |
+| Holy grenade in the combat slot, syringe, whip | No profile and no rule | | Unsupported |
+| Talent slots | `talent_slots` in a template picks the `ability_choice` slot; a pick it leaves out takes the combat slot | `bot_profiles.lua:219-285` | Unit-tested; templates `dauntless_banner` (banner + holy grenade), `dauntless_prayer` (prayer, empty blitz) |
 
 ### Classification
 
@@ -263,10 +266,10 @@ Shared families the Sister can also equip: `chainaxe_p1`, `chainsword_p1`, `chai
 | `dauntless_prayer` | implemented, not validated | Wield-only profile in either slot. Rules: self emergency, low health, protect a rescue, team emergency, monster (`sisters-tactics.md`) |
 | `dauntless_banner` | implemented, not validated | Placement after the wield; places at the bot's first-person position, no aim at the floor. Rules: monster, horde with allies in coherency, low team toughness |
 | `dauntless_buff_drone` | implemented, not validated | Placement after the wield; throws along the bot's facing, no aim at the enemy lane. Rules: horde, protect a rescue, peel |
-| `dauntless_holy_grenade` | unsupported | Standard generator throw profile (`aim_hold` → `aim_released`) and a horde heuristic; cost check against the faith pool |
+| `dauntless_holy_grenade` | implemented in the blitz slot, not validated | Standard generator throw. Rule: horde of 5 with challenge 2.5 (preset offsets), blocked inside 4 m and while its 15 s cloud is up. No faith check; combat slot unsupported |
 | `dauntless_syringe` | unsupported | Ally seeding for the 0.1° precision target (like the Skitarii inject seed), wield, `select_lunge_or_use`, revive-first heuristic |
 | `dauntless_whip` | unsupported | Wield profile with optional extra `ability_pressed` per lash; frontal crowd heuristic |
-| Faith pool | partial | No pool-fraction context and no cross-slot reservation. The banner's 100 cost drains the pool, so the templates pair it with an emergency-only prayer or a 50-faith drone |
+| Faith pool | partial | No pool-fraction context and no cross-slot reservation. In `dauntless_banner` every 35-faith holy grenade delays the 100-faith banner |
 
 ## Dormant content at 1.14.1
 

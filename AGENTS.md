@@ -113,6 +113,16 @@ Every BetterBots addition must be adjustable or toggleable via the mod settings 
 
 **Why:** Solo Play users have wildly different preferences and hardware. A feature that helps one player may annoy another. Settings cost almost nothing to add but are impossible to retrofit without breaking saved configs. The mod's value proposition is "bots that actually use abilities" — not "bots that behave exactly how the developer thinks they should."
 
+## Built-in templates
+
+Every template in `bot_profile_templates.lua` copies a published Games Lantern build that [hadrons-blessing](https://github.com/hummat/hadrons-blessing) has scraped into `../hadrons-blessing/data/builds/` (source link in each file's `provenance.source_url`). Never author a build from scratch; if no published build fits, say so and ask first.
+
+To add or replace a template:
+1. Pick a build whose combat ability and blitz BetterBots drives (`make patch-check` fails otherwise). Among those, prefer one without negative `BOT:` flags in its hadrons-blessing score (`npm run score -- <file>`, frozen results in `tests/fixtures/ground-truth/scores/`), then the higher score.
+2. Copy weapons, blessings, perks and curios as published.
+3. Swap only talents bots cannot trigger (dodge, backstab, block timing, melee weakspot hits). Each replacement must keep the tree connected; `make patch-check` checks reachability and the point budget.
+4. In the comment above `talents`, cite the build's title, author, date and patch, and URL, and list every swap with its reason.
+
 ## Local static checks
 
 Use project-local tooling configs before handing off changes:
@@ -249,7 +259,7 @@ The BT already has nodes for `activate_combat_ability` and `activate_grenade_abi
 | 3 | Validated | Hive Scum Stimm Supply, Skitarii Chordclaw Strike | Item-based fallback; validated 2026-12-03 on `dev/dlc-classes` |
 | 3 | Validated | Standard grenades, Psyker Smite/Assail/Chain Lightning, knives, whistle, mines | Grenade/blitz fallback + per-grenade heuristics |
 | 3 | Validated | Hive Scum Blinder/Chem Grenade/Boom Bringer/Cartel Special, Skitarii flamer and base servo-skull orders | Grenade fallback, `pocketable_pickup.lua`, `servo_skull_order.lua`; validated 2026-12-03. Inject-ally order, Arc Grenade and Force Field not yet seen in game |
-| 3 | Not validated | Sisters Shield of Aversion (prayer), Icon of Purity (banner), Auto-Broadcaster (buff drone) (#123) | Item fallback in the combat slot, grenade fallback in the blitz slot, one rule per ability in `heuristics_sisters.lua`; bots place the banner and drone through the remote-player path of `ActionPlacePredictedUnit._place_unit`. Templates `dauntless_banner_prayer`, `dauntless_banner_drone`. Whip, syringe and holy grenade have no rules |
+| 3 | Not validated | Sisters Shield of Aversion (prayer), Icon of Purity (banner), Auto-Broadcaster (buff drone), holy grenade (#123) | Item fallback in the combat slot, grenade fallback in the blitz slot; banner, prayer and drone rules in `heuristics_sisters.lua`, the holy grenade rule (blitz slot only) in `heuristics_grenade.lua`; bots place the banner and drone through the remote-player path of `ActionPlacePredictedUnit._place_unit`. Templates `dauntless_banner` (banner + holy grenade) and `dauntless_prayer` (prayer); no template uses the drone. Whip and syringe have no rules |
 
 ### Decompiled source repo (Aussiemon/Darktide-Source-Code)
 

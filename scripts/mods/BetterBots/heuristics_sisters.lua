@@ -187,5 +187,10 @@ return {
 		dauntless_banner = _blitz_rule(_can_activate_dauntless_banner, BANNER_THRESHOLDS),
 		dauntless_buff_drone = _blitz_rule(_can_activate_dauntless_buff_drone, BUFF_DRONE_THRESHOLDS),
 		dauntless_prayer = _blitz_rule(_can_activate_dauntless_prayer, PRAYER_THRESHOLDS),
+		-- A Sister with a single ability pick keeps this faith-pool placeholder in the other slot
+		-- (dauntless_archetype.lua:65-83 base_talents). It has no template or item to activate.
+		dauntless_dummy_ability_resource_pool = function()
+			return false, "dauntless_empty_slot"
+		end,
 	},
 }
