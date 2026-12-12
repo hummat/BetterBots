@@ -132,6 +132,7 @@ function M.reset_state(unit, state, next_try_t)
 	state.continue_followup_until_depleted = nil
 	state.confirmation_action = nil
 	state.confirmation_logged = nil
+	state.confirmation_seen = nil
 	state.require_charge_confirmation = nil
 	state.stop_followup_peril_pct = nil
 	state.last_blocked_foreign_input = nil
@@ -497,6 +498,17 @@ function M.record_charge_event(unit, grenade_name, fixed_t)
 	}
 end
 
+-- Chain Lightning's charged action runs during the hold, before the release. When the
+-- engine ends it and switches back before wait_unwield first runs, a check there alone
+-- misses the cast, so the hold stage notes the action too.
+function M.note_confirmation_action(state, unit_data_extension)
+	if state.confirmation_action and not state.confirmation_seen and unit_data_extension then
+		local weapon_action = unit_data_extension:read_component("weapon_action")
+		state.confirmation_seen = weapon_action and weapon_action.current_action_name == state.confirmation_action
+			or nil
+	end
+end
+
 function M.handle_wait_unwield(unit, state, fixed_t, unit_data_extension, wielded_slot, stage_t0)
 	-- Ability-based blitz: no slot change occurred, no unwield needed.
 	-- Just wait for charge confirmation or timeout, then reset.
@@ -530,25 +542,8 @@ function M.handle_wait_unwield(unit, state, fixed_t, unit_data_extension, wielde
 	-- wield transitions, not unwield_to_previous. Release our block and let
 	-- the normal weapon-switch path unwind them.
 	if state.allow_external_wield_cleanup then
-		if wielded_slot ~= "slot_grenade_ability" then
-			if _debug_enabled() then
-				_debug_log(
-					"grenade_external_cleanup_slot:" .. _unit_label(unit),
-					fixed_t,
-					"grenade released cleanup lock without explicit unwield (slot changed)"
-				)
-			end
-			M.emit_event("complete", unit, state.grenade_name, state, fixed_t, { reason = "slot_changed" })
-			M.reset_state(unit, state, fixed_t + RETRY_COOLDOWN_S)
-			M.finish_child_perf("grenade_fallback.stage_machine", stage_t0)
-			return
-		end
-
-		local action_confirmed = false
-		if state.confirmation_action and unit_data_extension then
-			local weapon_action = unit_data_extension:read_component("weapon_action")
-			action_confirmed = weapon_action and weapon_action.current_action_name == state.confirmation_action
-		end
+		M.note_confirmation_action(state, unit_data_extension)
+		local action_confirmed = state.confirmation_seen == true
 
 		if _debug_enabled() and action_confirmed and not state.confirmation_logged then
 			state.confirmation_logged = true
@@ -567,7 +562,25 @@ function M.handle_wait_unwield(unit, state, fixed_t, unit_data_extension, wielde
 			)
 		end
 
-		if action_confirmed and not state.require_charge_confirmation then
+		local cast_confirmed = action_confirmed and not state.require_charge_confirmation
+		if wielded_slot ~= "slot_grenade_ability" then
+			if _debug_enabled() then
+				_debug_log(
+					"grenade_external_cleanup_slot:" .. _unit_label(unit),
+					fixed_t,
+					"grenade released cleanup lock without explicit unwield (slot changed)"
+				)
+			end
+			if cast_confirmed and _bot_performance then
+				_bot_performance.record_cast(unit, "grenade")
+			end
+			M.emit_event("complete", unit, state.grenade_name, state, fixed_t, { reason = "slot_changed" })
+			M.reset_state(unit, state, fixed_t + RETRY_COOLDOWN_S)
+			M.finish_child_perf("grenade_fallback.stage_machine", stage_t0)
+			return
+		end
+
+		if cast_confirmed then
 			if _debug_enabled() then
 				state.confirmation_logged = true
 				_debug_log(

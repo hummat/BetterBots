@@ -476,6 +476,7 @@ local function try_queue(unit, blackboard)
 			_grenade_runtime.reset_state(unit, state, fixed_t + RETRY_COOLDOWN_S)
 			return
 		end
+		_grenade_runtime.note_confirmation_action(state, unit_data_extension)
 
 		if fixed_t >= (state.wait_t or 0) then
 			local release = state.release_input or "aim_released"
