@@ -10,15 +10,18 @@
 --
 -- skill_adaptation.lua drives the lifecycle (start_mission, tick, end_mission)
 -- and counts every player's stat events into counters_for(player); the ability
--- modules report queued inputs (record_queued) and charge_tracker.lua spent
--- charges (record_consumed).
+-- modules report queued inputs (record_queued), charge_tracker.lua spent
+-- charges (record_consumed), and grenade_runtime.lua confirmed casts of free
+-- blitzes, which spend no charge (record_cast).
 --
 -- Only in missions this client hosts: in a Fatshark-hosted mission the server
 -- runs vanilla bots, and this client holds husk extensions for them, which raise
 -- on can_use_ability (player_husk_ability_extension.lua:256).
 local M = {}
 
-local RECORD_VERSION = 1
+-- 2: free blitzes (Smite, Chain Lightning) count confirmed casts as spent and
+-- carry no ready_s.
+local RECORD_VERSION = 2
 -- Seconds after a spent charge whose kills and damage count toward its rule.
 -- Windows close on the first 1 s tick past this.
 local WINDOW_S = 10
@@ -79,6 +82,19 @@ end
 
 local function _round(value)
 	return math.floor(value + 0.5)
+end
+
+-- Smite and Chain Lightning set max_charges = 0 (psyker_abilities.lua:100,111):
+-- they cost peril, never spend a charge, and can_use_ability is always true for
+-- them (player_unit_ability_extension.lua:647-652, :1431-1442).
+local function _is_free(ability)
+	return ability ~= nil and ability.max_charges == 0 and (ability.usage_cost_type or "charges") == "charges"
+end
+
+local function _owner(unit)
+	local spawn_manager = Managers.state and Managers.state.player_unit_spawn
+
+	return spawn_manager and spawn_manager:owner(unit)
 end
 
 local function _new_ability()
@@ -168,7 +184,9 @@ local function _identify(entry, player)
 	entry.weapon_primary = _item_name(loadout.slot_primary)
 	entry.weapon_secondary = _item_name(loadout.slot_secondary)
 	entry.combat.name = combat.name
+	entry.combat.free = _is_free(combat)
 	entry.grenade.name = grenade and grenade.name
+	entry.grenade.free = _is_free(grenade)
 
 	if _log_enabled() then
 		_log_identity(entry, unit)
@@ -224,8 +242,7 @@ function M.record_queued(unit, kind, rule)
 		return
 	end
 
-	local spawn_manager = Managers.state and Managers.state.player_unit_spawn
-	local player = spawn_manager and spawn_manager:owner(unit)
+	local player = _owner(unit)
 	local ability = player and _entry(player)[kind]
 	if not ability then
 		return
@@ -266,6 +283,20 @@ function M.record_consumed(player, kind)
 	}
 end
 
+-- A cast the grenade fallback confirmed (weapon action started). Counts only for
+-- free abilities: a charged one already counts through record_consumed.
+function M.record_cast(unit, kind)
+	if not _active then
+		return
+	end
+
+	local player = _owner(unit)
+	local ability = player and _entry(player)[kind]
+	if ability and ability.free then
+		M.record_consumed(player, kind)
+	end
+end
+
 local function _close_windows(t)
 	local n = #_windows
 	local kept = 0
@@ -301,8 +332,9 @@ local function _add_ready_time(entry, unit, dt)
 	end
 
 	for kind, ability_type in pairs(ABILITY_TYPES) do
-		if ability_extension:can_use_ability(ability_type) then
-			entry[kind].ready_s = entry[kind].ready_s + dt
+		local ability = entry[kind]
+		if not ability.free and ability_extension:can_use_ability(ability_type) then
+			ability.ready_s = ability.ready_s + dt
 		end
 	end
 end
@@ -392,7 +424,7 @@ local function _ability_record(ability)
 		name = ability.name,
 		queued = ability.queued,
 		consumed = ability.consumed,
-		ready_s = _round(ability.ready_s),
+		ready_s = not ability.free and _round(ability.ready_s) or nil,
 		rules = ability.rules,
 	}
 end
@@ -437,6 +469,10 @@ local function _rules_text(ability)
 	return #parts > 0 and table.concat(parts, ", ") or "-"
 end
 
+local function _ready_text(ready_s)
+	return ready_s and string.format("%d s", ready_s) or "n/a"
+end
+
 local function _log_bot_record(record)
 	local key = "bot_performance:record:" .. tostring(record.slot)
 	_debug_log(
@@ -444,8 +480,8 @@ local function _log_bot_record(record)
 		_fixed_time(),
 		string.format(
 			"bot performance record bot%s %s: kills %d (elite %d, special %d, monster %d), dmg dealt %d, "
-				.. "dmg taken %d, downs %d, deaths %d, revives %d; combat %s spent %d of %d queued (ready %d s), "
-				.. "blitz %s spent %d of %d queued (ready %d s)",
+				.. "dmg taken %d, downs %d, deaths %d, revives %d; combat %s spent %d of %d queued (ready %s), "
+				.. "blitz %s spent %d of %d queued (ready %s)",
 			tostring(record.slot),
 			tostring(record.template or record.source),
 			record.kills,
@@ -460,11 +496,11 @@ local function _log_bot_record(record)
 			tostring(record.combat.name),
 			record.combat.consumed,
 			record.combat.queued,
-			record.combat.ready_s,
+			_ready_text(record.combat.ready_s),
 			tostring(record.grenade.name),
 			record.grenade.consumed,
 			record.grenade.queued,
-			record.grenade.ready_s
+			_ready_text(record.grenade.ready_s)
 		),
 		0,
 		"info"

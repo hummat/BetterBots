@@ -15,6 +15,7 @@ local _grenade_aim
 local _equipped_grenade_ability
 local _normalize_grenade_context
 local _query_weapon_switch_lock
+local _bot_performance
 local _grenade_charge_query_failure_logged = {}
 
 local DEFAULT_THROW_DELAY_S = 0.3
@@ -575,6 +576,9 @@ function M.handle_wait_unwield(unit, state, fixed_t, unit_data_extension, wielde
 					"grenade released cleanup lock without explicit unwield (action confirmed)"
 				)
 			end
+			if _bot_performance then
+				_bot_performance.record_cast(unit, "grenade")
+			end
 			M.emit_event("complete", unit, state.grenade_name, state, fixed_t, { reason = "action_confirmed" })
 			M.reset_state(unit, state, fixed_t + RETRY_COOLDOWN_S)
 			M.finish_child_perf("grenade_fallback.stage_machine", stage_t0)
@@ -696,6 +700,7 @@ function M.init(deps)
 	_grenade_state_by_unit = deps.grenade_state_by_unit
 	_last_grenade_charge_event_by_unit = deps.last_grenade_charge_event_by_unit
 	_grenade_aim = deps.grenade_aim
+	_bot_performance = deps.bot_performance
 	DEFAULT_THROW_DELAY_S = deps.default_throw_delay_s or DEFAULT_THROW_DELAY_S
 	RETRY_COOLDOWN_S = deps.retry_cooldown_s or RETRY_COOLDOWN_S
 	SLOT_LOCK_RETRY_S = deps.slot_lock_retry_s or SLOT_LOCK_RETRY_S

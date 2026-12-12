@@ -378,6 +378,41 @@ describe("bot_performance", function()
 		)
 	end)
 
+	it("counts confirmed Smite casts as spent and leaves its ready time out", function()
+		-- Smite spends no charge (max_charges = 0, psyker_abilities.lua:100), so
+		-- charge_tracker.lua never saw it (2026-12-12 log: spent 0 of 27 queued,
+		-- ready 1466 s of a 1467 s mission).
+		local psyker =
+			ability_extension("psyker_shout", "psyker_smite", { combat_ability = true, grenade_ability = true })
+		psyker._equipped_abilities.grenade_ability.max_charges = 0
+		extensions[BOT_B_UNIT] = psyker
+		SkillAdaptation.start_mission()
+		run_ticks(1)
+
+		BotPerformance.record_queued(BOT_B_UNIT, "grenade", "grenade_smite_priority_target")
+		BotPerformance.record_cast(BOT_B_UNIT, "grenade")
+		BotPerformance.record_queued(BOT_A_UNIT, "grenade", "zealot_knife_priority")
+		BotPerformance.record_cast(BOT_A_UNIT, "grenade")
+		run_ticks(34) -- skill_adaptation.lua MIN_RECORD_S = 30
+
+		local performance = SkillAdaptation.end_mission().bot_performance
+		local b = bot_by_slot(performance.bots, 3)
+		assert.equals(1, b.grenade.consumed)
+		assert.equals(1, b.grenade.rules.grenade_smite_priority_target.consumed)
+		assert.is_nil(b.grenade.ready_s, "a free blitz is always ready")
+		assert.equals(34, b.combat.ready_s)
+		local a = bot_by_slot(performance.bots, 2)
+		assert.equals(0, a.grenade.consumed, "a charged blitz counts through its charge alone")
+
+		local record_log
+		for i = 1, #logs do
+			if logs[i].key == "bot_performance:record:3" then
+				record_log = logs[i].message
+			end
+		end
+		assert.is_truthy(record_log:find("blitz psyker_smite spent 1 of 1 queued (ready n/a)", 1, true), record_log)
+	end)
+
 	-- In a Fatshark-hosted mission the server runs vanilla bots and this client
 	-- holds husk extensions for them (2026-12-11 public match: DMF update error
 	-- every second from can_use_ability).

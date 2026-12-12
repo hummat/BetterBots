@@ -943,6 +943,7 @@ return {
 			grenade_state_by_unit = _grenade_state_by_unit,
 			last_grenade_charge_event_by_unit = deps.last_grenade_charge_event_by_unit,
 			grenade_aim = _grenade_aim,
+			bot_performance = _bot_performance,
 			default_throw_delay_s = DEFAULT_THROW_DELAY_S,
 			retry_cooldown_s = RETRY_COOLDOWN_S,
 			slot_lock_retry_s = SLOT_LOCK_RETRY_S,

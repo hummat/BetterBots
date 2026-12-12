@@ -18,6 +18,7 @@ local _aim_calls = {}
 local _grenade_state_by_unit = {}
 local _last_grenade_charge_event_by_unit = {}
 local _perf_calls = {}
+local _recorded_casts = {}
 local _build_context_calls = 0
 local _heuristic_calls = 0
 local unit
@@ -165,6 +166,7 @@ local function reset()
 	_grenade_state_by_unit = {}
 	_last_grenade_charge_event_by_unit = {}
 	_perf_calls = {}
+	_recorded_casts = {}
 	_build_context_calls = 0
 	_heuristic_calls = 0
 	_component_state_by_name = {}
@@ -272,6 +274,12 @@ local function reset()
 		grenade_profiles = GrenadeProfiles,
 		grenade_aim = GrenadeAim,
 		grenade_runtime = GrenadeRuntime,
+		bot_performance = {
+			record_queued = function() end,
+			record_cast = function(cast_unit, kind)
+				_recorded_casts[#_recorded_casts + 1] = { unit = cast_unit, kind = kind }
+			end,
+		},
 	})
 
 	GrenadeFallback.wire({
@@ -3331,6 +3339,7 @@ describe("grenade_fallback", function()
 			GrenadeFallback.try_queue(unit, blackboard)
 			assert.equals(0, #_recorded_inputs)
 			assert.is_nil(_grenade_state_by_unit[unit].stage)
+			assert.same({}, _recorded_casts, "a timeout is no cast")
 		end)
 
 		it("completes Chain Lightning cleanup immediately on charged action confirmation", function()
@@ -3371,6 +3380,7 @@ describe("grenade_fallback", function()
 			assert.is_nil(_grenade_state_by_unit[unit].stage)
 			assert.truthy(find_debug_log("grenade external action confirmed for psyker_chain_lightning"))
 			assert.truthy(find_debug_log("grenade released cleanup lock without explicit unwield (action confirmed)"))
+			assert.same({ { unit = unit, kind = "grenade" } }, _recorded_casts, "the confirmed cast counts as spent")
 		end)
 
 		it("completes Chain Lightning cleanup when the engine unwields away from grenade slot", function()
