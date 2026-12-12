@@ -20,8 +20,9 @@ Usage: scripts/autopilot.sh [--duration S] [--scenarios a,b] [--interval S] [--i
                     installed order)
   --bots a,b,c      BetterBots profiles for bot slots 1..N (keys of DEFAULT_PROFILE_TEMPLATES,
                     e.g. psyker_dome,adamant_charge,adamant_stance) for this run: sets the slot
-                    options, sets every Tertium character to none, then restores
-                    user_settings.config after the game exits (default: unchanged)
+                    options, sets every Tertium character to none and Tertium4Or5's num_bots to
+                    N (at least 3, its minimum), then restores user_settings.config after the
+                    game exits (default: unchanged)
   --preset P        BetterBots behavior preset for this run: testing, aggressive, balanced or
                     conservative (testing fires abilities on most combat signals; default:
                     unchanged)
@@ -115,6 +116,8 @@ if [[ -n "$bots" ]]; then
 		echo "--bots takes at most 5 profiles" >&2
 		exit 2
 	fi
+	# Tertium4Or5 spawns num_bots bots (its slider runs from 3); a 4th or 5th profile needs it raised.
+	tertium_bots=$((${#bot_list[@]} > 3 ? ${#bot_list[@]} : 3))
 	for bot in "${bot_list[@]}"; do
 		if ! awk -v key="$bot" '$1 == key && $2 == "=" && $3 == "{" && /^\t[^\t]/ { found = 1 } END { exit !found }' \
 			"$REPO_DIR/scripts/mods/BetterBots/bot_profile_templates.lua"; then
@@ -232,9 +235,10 @@ if [[ -n "$bots" || -n "$preset" || -n "$bb_lines" ]]; then
 	# Rewrites behavior_profile, bot_slot_<N>_profile and the --bb-set options inside the
 	# BetterBots block (--bb-set options it lacks go in before the block's closing brace) and
 	# character_<N> inside any Tertium block, so Tertium passes vanilla bots through for
-	# BetterBots to replace. Exit 3: no BetterBots block; exit 1: preset or slot lines missing.
+	# BetterBots to replace, plus num_bots in the Tertium4Or5 block (added when missing).
+	# Exit 3: no BetterBots block; exit 1: preset or slot lines missing.
 	rewrite_status=0
-	BB_SETS="$bb_lines" awk -v bots="$bots" -v preset="$preset" '
+	BB_SETS="$bb_lines" awk -v bots="$bots" -v preset="$preset" -v num_bots="${tertium_bots:-}" '
 		BEGIN {
 			n = bots == "" ? 0 : split(bots, b, ",")
 			m = split(ENVIRON["BB_SETS"], set_lines, "\n")
@@ -246,7 +250,7 @@ if [[ -n "$bots" || -n "$preset" || -n "$bb_lines" ]]; then
 				set_order[++set_count] = key
 			}
 		}
-		/^\t[A-Za-z0-9_]+ = \{$/ { block = $1 }
+		/^\t[A-Za-z0-9_]+ = \{$/ { block = $1; num_bots_written = 0 }
 		block == "BetterBots" && /^\t\t[^\t]/ && ($1 in set_line) {
 			print "\t\t" set_line[$1]
 			set_written[$1] = 1
@@ -258,6 +262,7 @@ if [[ -n "$bots" || -n "$preset" || -n "$bb_lines" ]]; then
 				if (!(set_order[i] in set_written)) print "\t\t" set_line[set_order[i]]
 			}
 		}
+		n > 0 && block == "Tertium4Or5" && /^\t\}$/ && !num_bots_written { print "\t\tnum_bots = " num_bots }
 		/^\t\}$/ { block = "" }
 		block == "BetterBots" && preset != "" && $1 == "behavior_profile" {
 			print "\t\tbehavior_profile = \"" preset "\""
@@ -274,6 +279,7 @@ if [[ -n "$bots" || -n "$preset" || -n "$bb_lines" ]]; then
 			}
 		}
 		n > 0 && block ~ /^Tertium/ && $1 ~ /^character_[0-9]+$/ { print "\t\t" $1 " = \"none\""; next }
+		n > 0 && block == "Tertium4Or5" && $1 == "num_bots" { print "\t\tnum_bots = " num_bots; num_bots_written = 1; next }
 		{ print }
 		END {
 			if (set_count > 0 && !betterbots_seen) exit 3
@@ -293,7 +299,7 @@ if [[ -n "$bots" || -n "$preset" || -n "$bb_lines" ]]; then
 		;;
 	esac
 	if [[ -n "$bots" ]]; then
-		echo "Bot lineup: $bots (Tertium characters set to none for this run)"
+		echo "Bot lineup: $bots (Tertium characters set to none and Tertium4Or5 num_bots to $tertium_bots for this run)"
 	fi
 	if [[ -n "$preset" ]]; then
 		echo "Behavior preset: $preset"
