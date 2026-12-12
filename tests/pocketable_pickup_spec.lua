@@ -27,6 +27,18 @@ describe("pocketable_pickup", function()
 	local pocketables_enabled
 	local broker_syringe_enabled
 	local archetype
+	local aim_calls
+	local saved_globals
+
+	local function find_log(fragment)
+		for i = 1, #debug_logs do
+			if debug_logs[i].message:find(fragment, 1, true) then
+				return debug_logs[i]
+			end
+		end
+
+		return nil
+	end
 
 	local function init_module()
 		ok, PocketablePickup = load_module()
@@ -99,6 +111,13 @@ describe("pocketable_pickup", function()
 
 	before_each(function()
 		saved_script_unit = rawget(_G, "ScriptUnit")
+		saved_globals = {
+			POSITION_LOOKUP = rawget(_G, "POSITION_LOOKUP"),
+			Unit = rawget(_G, "Unit"),
+			Quaternion = rawget(_G, "Quaternion"),
+			Vector3 = rawget(_G, "Vector3"),
+		}
+		aim_calls = {}
 		debug_logs = {}
 		queued_inputs = {}
 		fixed_t = 10
@@ -177,13 +196,45 @@ describe("pocketable_pickup", function()
 					end,
 				}),
 				visual_loadout_system = {},
+				input_system = test_helper.make_player_input_extension({
+					bot_unit_input = test_helper.make_bot_unit_input({
+						set_aiming = function(_self, aiming, soft, use_rotation)
+							aim_calls[#aim_calls + 1] = { "set_aiming", aiming, soft, use_rotation }
+						end,
+						set_aim_position = function(_self, position)
+							aim_calls[#aim_calls + 1] = { "set_aim_position", position }
+						end,
+					}),
+				}),
 			},
 		}
+		-- Engine globals: POSITION_LOOKUP, Unit.local_rotation, Quaternion.forward and
+		-- the Vector3(x, y, z) constructor (bot_unit_input.lua:159, :211, :406;
+		-- aim_placement.lua:60). The forward is off-axis so a swapped x/y shows.
+		_G.POSITION_LOOKUP = { [unit] = { x = 10, y = 20, z = 3 } }
+		_G.Unit = {
+			local_rotation = function(target_unit, index)
+				assert(target_unit == unit and index == 1)
+				return "bot_root_rotation"
+			end,
+		}
+		_G.Quaternion = {
+			forward = function(rotation)
+				assert(rotation == "bot_root_rotation")
+				return { x = 0.5, y = -1, z = 0 }
+			end,
+		}
+		_G.Vector3 = function(x, y, z)
+			return { x = x, y = y, z = z }
+		end
 		_G.ScriptUnit = test_helper.make_script_unit_mock(extension_map)
 	end)
 
 	after_each(function()
 		_G.ScriptUnit = saved_script_unit
+		for name, value in pairs(saved_globals) do
+			rawset(_G, name, value)
+		end
 	end)
 
 	it("loads", function()
@@ -745,7 +796,7 @@ describe("pocketable_pickup", function()
 		assert.equals(0, #queued_inputs)
 	end)
 
-	it("queues wield then deploy for a carried medical crate when the team needs healing", function()
+	it("aims at the floor ahead before placing a crate and releases the aim once placed", function()
 		init_module()
 
 		human_units = {
@@ -770,16 +821,38 @@ describe("pocketable_pickup", function()
 			input = "wield",
 			raw_input = "wield_3",
 		}, queued_inputs[1])
+		assert.is_truthy(find_log("queued pocketable wield wield_3 for medical_crate_pocketable (reason=team_health)"))
 
+		-- Placement reads the camera once at the action's start; a bot looking level
+		-- with Ogryn eye height finds no floor (2026-12-12 log: eleven timeouts).
 		inventory_component.wielded_slot = "slot_pocketable"
 		fixed_t = fixed_t + 0.1
 		PocketablePickup.try_queue(unit, { perception = {} })
+		assert.equals(1, #queued_inputs, "no place before the aim")
+		assert.same({
+			{ "set_aiming", true, false, false },
+			{ "set_aim_position", { x = 10.75, y = 18.5, z = 3 } },
+		}, aim_calls, "hard aim at the floor 1.5 m ahead of the bot's feet")
 
+		fixed_t = fixed_t + 0.1
+		PocketablePickup.try_queue(unit, { perception = {} })
+		assert.equals(1, #queued_inputs, "the camera is still turning")
+
+		fixed_t = fixed_t + 0.15
+		PocketablePickup.try_queue(unit, { perception = {} })
 		assert.same({
 			component = "weapon_action",
 			input = "place",
 			raw_input = nil,
 		}, queued_inputs[2])
+		assert.is_truthy(find_log("queued pocketable input place for medical_crate_pocketable (reason=team_health)"))
+
+		inventory_component.slot_pocketable = "not_equipped"
+		inventory_component.wielded_slot = "slot_primary"
+		PocketablePickup.try_queue(unit, { perception = {} })
+		assert.is_truthy(find_log("pocketable use completed"))
+		assert.same({ "set_aiming", false, false, false }, aim_calls[#aim_calls], "aim released after the place")
+		assert.equals(3, #aim_calls)
 	end)
 
 	it("identifies carried ammo crates from swap pickup name instead of deployed pickup name", function()
@@ -845,12 +918,15 @@ describe("pocketable_pickup", function()
 		inventory_component.wielded_slot = "slot_pocketable"
 
 		PocketablePickup.try_queue(unit, { perception = {} })
+		fixed_t = fixed_t + 0.25
+		PocketablePickup.try_queue(unit, { perception = {} })
 
 		assert.same({
 			component = "weapon_action",
 			input = "place",
 			raw_input = nil,
 		}, queued_inputs[1])
+		assert.is_truthy(find_log("(reason=health_request)"))
 	end)
 
 	it("holds a carried medical crate on explicit health request while enemies are nearby", function()
@@ -920,12 +996,15 @@ describe("pocketable_pickup", function()
 		inventory_component.wielded_slot = "slot_pocketable"
 
 		PocketablePickup.try_queue(unit, { perception = {} })
+		fixed_t = fixed_t + 0.25
+		PocketablePickup.try_queue(unit, { perception = {} })
 
 		assert.same({
 			component = "weapon_action",
 			input = "place",
 			raw_input = nil,
 		}, queued_inputs[1])
+		assert.is_truthy(find_log("(reason=ammo_request)"))
 	end)
 
 	it("holds a carried ammo crate on explicit ammo request while enemies are nearby", function()

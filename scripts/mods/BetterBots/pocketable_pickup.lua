@@ -25,6 +25,17 @@ local RETRY_DELAY_S = 1
 local MEDICAL_HEALTH_THRESHOLD = 0.60
 local MEDICAL_CORRUPTION_THRESHOLD = 0.15
 local AMMO_THRESHOLD = 0.30
+-- Crates place where the camera looks: a 2 m ray along the view, then a 2 m ray
+-- down from its end, and the hit needs an upward normal (place_configuration
+-- distance 2, ammo_cache_pocketable.lua:28-30; aim_placement.lua:57-75). Bots
+-- look level, and an Ogryn's camera sits about 2.2 m up (ogryn_breed.lua:14,48), so
+-- the down ray stops short of flat floor and the place action cancels at once
+-- (action_place_base.lua:34-54). Aiming at the floor 1.5 m ahead pitches the
+-- camera down far enough for every class.
+local PLACE_AIM_FLOOR_DISTANCE = 1.5
+-- Lets the camera turn before the place input: the action reads it once at start
+-- (action_place_base.lua:20-23, :124-128).
+local PLACE_AIM_SETTLE_S = 0.2
 local SUPPORTED_PICKUPS = {
 	ammo_cache_pocketable = {
 		kind = "ammo_crate",
@@ -208,16 +219,45 @@ local function _any_human_slot_open(human_units, slot_name)
 end
 
 local function _reset_state(state, next_try_t)
+	if state.aim_input then
+		state.aim_input:set_aiming(false, false, false)
+		state.aim_input = nil
+	end
 	state.stage = nil
 	state.pickup_name = nil
 	state.slot_name = nil
 	state.wield_input = nil
 	state.use_input = nil
+	state.reason = nil
 	state.deadline_t = nil
 	state.wait_t = nil
 	state.use_snapshot = nil
 	state.use_charges = nil
 	state.next_try_t = next_try_t or nil
+end
+
+-- Hard aim (BotUnitInput._update_movement, bot_unit_input.lua:194-195) at the
+-- floor ahead. The player root turns only in yaw
+-- (player_unit_locomotion_extension.lua:1019-1028), so its forward is flat.
+local function _aim_at_floor(unit)
+	local input_extension = _script_unit_has_extension(unit, "input_system")
+	if not input_extension then
+		return nil
+	end
+
+	local bot_unit_input = input_extension:bot_unit_input()
+	local position = POSITION_LOOKUP[unit]
+	local forward = Quaternion.forward(Unit.local_rotation(unit, 1))
+	bot_unit_input:set_aiming(true, false, false)
+	bot_unit_input:set_aim_position(
+		Vector3(
+			position.x + forward.x * PLACE_AIM_FLOOR_DISTANCE,
+			position.y + forward.y * PLACE_AIM_FLOOR_DISTANCE,
+			position.z
+		)
+	)
+
+	return bot_unit_input
 end
 
 local function _queue_weapon_action_input(action_input_extension, input_name)
@@ -290,6 +330,17 @@ local function _carried_pickup_in_slot(unit, inventory_component, slot_name)
 	return _carried_entry(pickup_name), pickup_name
 end
 
+-- reason names the trigger in the queue logs.
+local function _action(pickup_name, slot_name, entry, reason)
+	return {
+		pickup_name = pickup_name,
+		slot_name = slot_name,
+		wield_input = entry.wield_input,
+		use_input = entry.use_input,
+		reason = reason,
+	}
+end
+
 local function _stim_threat_high(context)
 	if not context then
 		return false
@@ -353,12 +404,7 @@ local function _broker_syringe_action(unit, context, pickup_name, slot_name, ent
 		return nil
 	end
 
-	return {
-		pickup_name = pickup_name,
-		slot_name = slot_name,
-		wield_input = entry.wield_input,
-		use_input = entry.use_input,
-	}
+	return _action(pickup_name, slot_name, entry, "stim_threat")
 end
 
 -- One-shot proof per bot that a Hive Scum carries the Cartel Special. It is a
@@ -468,12 +514,7 @@ local function _desired_action_for_entry(unit, context, entry, pickup_name, slot
 
 	if entry.kind == "stim" then
 		if _stim_threat_high(context) then
-			return {
-				pickup_name = pickup_name,
-				slot_name = slot_name,
-				wield_input = entry.wield_input,
-				use_input = entry.use_input,
-			}
+			return _action(pickup_name, slot_name, entry, "stim_threat")
 		end
 
 		return nil
@@ -483,12 +524,7 @@ local function _desired_action_for_entry(unit, context, entry, pickup_name, slot
 		local safe_to_use = context and context.num_nearby == 0 and not context.target_enemy
 
 		if safe_to_use and _corruption_healing_needed(unit) then
-			return {
-				pickup_name = pickup_name,
-				slot_name = slot_name,
-				wield_input = entry.wield_input,
-				use_input = entry.use_input,
-			}
+			return _action(pickup_name, slot_name, entry, "corruption")
 		end
 
 		return nil
@@ -510,43 +546,24 @@ local function _desired_action_for_entry(unit, context, entry, pickup_name, slot
 	local safe_for_explicit_deploy = context and context.num_nearby == 0 and not context.target_enemy
 
 	if entry.kind == "medical_crate" and explicit_health_request and safe_for_explicit_deploy then
-		return {
-			pickup_name = pickup_name,
-			slot_name = slot_name,
-			wield_input = entry.wield_input,
-			use_input = entry.use_input,
-		}
+		return _action(pickup_name, slot_name, entry, "health_request")
 	end
 
 	if entry.kind == "ammo_crate" and explicit_ammo_request and safe_for_explicit_deploy then
-		return {
-			pickup_name = pickup_name,
-			slot_name = slot_name,
-			wield_input = entry.wield_input,
-			use_input = entry.use_input,
-		}
+		return _action(pickup_name, slot_name, entry, "ammo_request")
 	end
 
 	if not safe_to_deploy then
 		return nil
 	end
 
+	-- The team scan includes the bot itself.
 	if entry.kind == "medical_crate" and any_medical_need then
-		return {
-			pickup_name = pickup_name,
-			slot_name = slot_name,
-			wield_input = entry.wield_input,
-			use_input = entry.use_input,
-		}
+		return _action(pickup_name, slot_name, entry, "team_health")
 	end
 
 	if entry.kind == "ammo_crate" and any_low_ammo then
-		return {
-			pickup_name = pickup_name,
-			slot_name = slot_name,
-			wield_input = entry.wield_input,
-			use_input = entry.use_input,
-		}
+		return _action(pickup_name, slot_name, entry, "team_ammo")
 	end
 
 	return nil
@@ -684,11 +701,15 @@ function M.should_block_pickup_order(pickup_unit)
 end
 
 function M.try_queue(unit, blackboard)
+	local state = _state_by_unit[unit]
 	if not (_pocketables_enabled() or _broker_syringe_enabled()) then
+		-- Turned off mid-sequence: release a crate aim.
+		if state and state.aim_input then
+			_reset_state(state)
+		end
 		return
 	end
 
-	local state = _state_by_unit[unit]
 	if not state then
 		state = {}
 		_state_by_unit[unit] = state
@@ -766,8 +787,14 @@ function M.try_queue(unit, blackboard)
 	end
 
 	local desired
-	if state.stage == "waiting_wield" then
-		if wielded_slot ~= state.slot_name then
+	local aimed = false
+	if state.stage == "waiting_wield" or state.stage == "waiting_aim" then
+		if state.stage == "waiting_aim" then
+			if fixed_t < state.wait_t then
+				return
+			end
+			aimed = true
+		elseif wielded_slot ~= state.slot_name then
 			if fixed_t >= (state.deadline_t or 0) then
 				_log(
 					_event_key(state.pickup_name, "wield_timeout", unit),
@@ -780,12 +807,7 @@ function M.try_queue(unit, blackboard)
 		end
 
 		state.stage = nil
-		desired = {
-			pickup_name = state.pickup_name,
-			slot_name = state.slot_name,
-			wield_input = state.wield_input,
-			use_input = state.use_input,
-		}
+		desired = _action(state.pickup_name, state.slot_name, state, state.reason)
 	else
 		desired = _desired_action(unit, blackboard)
 		if not desired then
@@ -818,6 +840,7 @@ function M.try_queue(unit, blackboard)
 	state.slot_name = desired.slot_name
 	state.wield_input = desired.wield_input
 	state.use_input = desired.use_input
+	state.reason = desired.reason
 
 	-- Snapshot before the wield: the syringe's `use_self` fires on its own once
 	-- wielded (auto_use, syringe_pocketable_weapon_template_generator.lua:15-23),
@@ -833,7 +856,13 @@ function M.try_queue(unit, blackboard)
 		state.deadline_t = fixed_t + WIELD_TIMEOUT_S
 		_log(
 			_event_key(desired.pickup_name, "wield", unit),
-			"queued pocketable wield " .. tostring(desired.wield_input) .. " for " .. tostring(desired.pickup_name)
+			"queued pocketable wield "
+				.. tostring(desired.wield_input)
+				.. " for "
+				.. tostring(desired.pickup_name)
+				.. " (reason="
+				.. tostring(desired.reason)
+				.. ")"
 		)
 		return
 	end
@@ -843,13 +872,33 @@ function M.try_queue(unit, blackboard)
 		return
 	end
 
+	if desired.use_input == "place" and not aimed then
+		local bot_unit_input = _aim_at_floor(unit)
+		if bot_unit_input then
+			state.aim_input = bot_unit_input
+			state.stage = "waiting_aim"
+			state.wait_t = fixed_t + PLACE_AIM_SETTLE_S
+			_log(
+				_event_key(desired.pickup_name, "aim", unit),
+				"aiming at the floor before placing " .. tostring(desired.pickup_name)
+			)
+			return
+		end
+	end
+
 	_queue_weapon_action_input(action_input_extension, desired.use_input)
 	state.stage = "waiting_consume"
 	state.deadline_t = fixed_t + USE_TIMEOUT_S
 	state.use_snapshot = _capture_use_snapshot(desired.slot_name, inventory_component)
 	_log(
 		_event_key(desired.pickup_name, "use", unit),
-		"queued pocketable input " .. tostring(desired.use_input) .. " for " .. tostring(desired.pickup_name)
+		"queued pocketable input "
+			.. tostring(desired.use_input)
+			.. " for "
+			.. tostring(desired.pickup_name)
+			.. " (reason="
+			.. tostring(desired.reason)
+			.. ")"
 	)
 end
 
