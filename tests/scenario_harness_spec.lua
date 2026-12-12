@@ -11,6 +11,7 @@ local _despawns
 local _mock_time
 local _bot_unit
 local _bot_alive
+local _bot_archetype
 
 local function vec(x, y, z)
 	return { x = x, y = y, z = z }
@@ -31,8 +32,11 @@ local function reset()
 	_mock_time = 12.5
 	_bot_unit = "bot_unit"
 	_bot_alive = true
+	_bot_archetype = "ogryn"
 
 	package.loaded["scripts/utilities/nav_queries"] = nil
+	package.loaded["scripts/utilities/bot_order"] = nil
+	package.loaded["scripts/utilities/vo"] = nil
 	_G.GwNavQueries = nil
 	_G.Breeds = {
 		chaos_poxwalker_bomber = true,
@@ -136,7 +140,14 @@ local function reset()
 			unit_label = tostring,
 			collect_alive_bots = function()
 				return {
-					{ unit = _bot_unit },
+					{
+						unit = _bot_unit,
+						player = {
+							archetype_name = function()
+								return _bot_archetype
+							end,
+						},
+					},
 				}
 			end,
 		},
@@ -160,6 +171,8 @@ teardown(function()
 	rawset(_G, "Breeds", _saved_globals.Breeds)
 	rawset(_G, "GwNavQueries", _saved_globals.GwNavQueries)
 	package.loaded["scripts/utilities/nav_queries"] = nil
+	package.loaded["scripts/utilities/bot_order"] = nil
+	package.loaded["scripts/utilities/vo"] = nil
 end)
 
 describe("scenario_harness", function()
@@ -200,6 +213,50 @@ describe("scenario_harness", function()
 		assert.equals("spawned_1", _events[2].unit)
 		assert.equals("chaos_poxwalker_bomber", _events[2].breed)
 		assert.equals("BetterBots: scenario poxburster_push spawned 1 unit(s)", _echoes[#_echoes])
+	end)
+
+	it("gives the Ogryn bot an ammo crate, then asks for it through the com wheel", function()
+		local pickups, orders, vo_events = {}, {}, {}
+		-- PickupSystem.spawn_pickup (pickup_system.lua:951), BotOrder.pickup
+		-- (bot_order.lua:64) and Vo.on_demand_vo_event (vo.lua:1202).
+		_G.Managers.state.extension = {
+			system = function(_self, system_name)
+				assert.equals("pickup_system", system_name)
+				return {
+					spawn_pickup = function(_system, pickup_name, position, rotation)
+						pickups[#pickups + 1] = { name = pickup_name, position = position, rotation = rotation }
+						return "crate_unit"
+					end,
+				}
+			end,
+		}
+		package.loaded["scripts/utilities/bot_order"] = {
+			pickup = function(bot_unit, pickup_unit)
+				orders[#orders + 1] = { bot_unit = bot_unit, pickup_unit = pickup_unit }
+			end,
+		}
+		package.loaded["scripts/utilities/vo"] = {
+			on_demand_vo_event = function(unit, concept, trigger_id)
+				vo_events[#vo_events + 1] = { unit = unit, concept = concept, trigger_id = trigger_id }
+			end,
+		}
+
+		_bot_archetype = "veteran"
+		assert.is_false(ScenarioHarness.run("ogryn_ammo_crate"))
+		assert.equals(0, #pickups)
+		assert.equals("BetterBots: scenario ogryn_ammo_crate found no ogryn bot", _echoes[#_echoes])
+
+		_bot_archetype = "ogryn"
+		assert.is_true(ScenarioHarness.run("ogryn_ammo_crate"))
+		assert.equals("ammo_cache_pocketable", pickups[1].name)
+		assert_vec(vec(16, 20, 3), pickups[1].position)
+		assert.same({ bot_unit = _bot_unit, pickup_unit = "crate_unit" }, orders[1])
+
+		assert.is_true(ScenarioHarness.run("need_ammo"))
+		assert.same(
+			{ unit = "player_unit", concept = "on_demand_com_wheel", trigger_id = "com_need_ammo" },
+			vo_events[1]
+		)
 	end)
 
 	it("falls back to the local player for poxburster spawns when no live bot is available", function()

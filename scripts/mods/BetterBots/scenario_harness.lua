@@ -85,6 +85,25 @@ local SCENARIOS = {
 			"dormant=false",
 		},
 	},
+	-- With nobody playing, no bot ever carries a crate: the player's own slot stays
+	-- empty, so bots leave crates to them. These two give the Ogryn one and ask for it,
+	-- for the crate floor aim (#88); run need_ammo after the pickup.
+	ogryn_ammo_crate = {
+		description = "drop an ammo crate 2m ahead of the Ogryn bot and order it picked up",
+		pickup = { name = "ammo_cache_pocketable", archetype = "ogryn", forward = 2 },
+		expect = {
+			"queued pocketable wield wield_3 for ammo_cache_pocketable",
+		},
+	},
+	need_ammo = {
+		description = "send the local player's Need Ammo com-wheel request",
+		com_wheel = "com_need_ammo",
+		expect = {
+			"need ammo request noted",
+			"aiming at the floor before placing ammo_cache_pocketable",
+			"pocketable use completed for ammo_cache_pocketable",
+		},
+	},
 }
 
 local SCENARIO_ORDER = {
@@ -94,6 +113,8 @@ local SCENARIO_ORDER = {
 	"mixed_horde_pressure",
 	"daemonhost_passive_near",
 	"daemonhost_aggroed_control",
+	"ogryn_ammo_crate",
+	"need_ammo",
 }
 
 local function _echo(message)
@@ -322,6 +343,73 @@ local function _clear_spawned(reason)
 	return true
 end
 
+local function _alive_bot_of_archetype(archetype)
+	local bots = _debug and _debug.collect_alive_bots and _debug.collect_alive_bots() or {}
+	for i = 1, #bots do
+		if bots[i].player:archetype_name() == archetype then
+			return bots[i].unit
+		end
+	end
+
+	return nil
+end
+
+-- Spawns the pickup ahead of a bot and orders that bot to take it, as a player's
+-- smart-tag order does (BotOrder.pickup, bot_order.lua:64-106).
+local function _run_pickup_scenario(name, scenario, run_id, fixed_t)
+	local pickup = scenario.pickup
+	local bot_unit = _alive_bot_of_archetype(pickup.archetype)
+	if bot_unit then
+		local origin = Unit.local_position(bot_unit, 1)
+		local wanted_position = _relative_position(origin, Unit.local_rotation(bot_unit, 1), pickup.forward, 0)
+		local position = _place_on_nav_mesh(origin, wanted_position)
+		local pickup_system = Managers.state.extension:system("pickup_system")
+		local pickup_unit = pickup_system:spawn_pickup(pickup.name, position, Quaternion.identity())
+		require("scripts/utilities/bot_order").pickup(bot_unit, pickup_unit, Managers.player:local_player(1))
+	end
+
+	_emit({
+		t = fixed_t,
+		event = "scenario_result",
+		scenario = name,
+		run_id = run_id,
+		status = bot_unit and "spawned" or "failed",
+		spawned = bot_unit and 1 or 0,
+		pickup = pickup.name,
+		bot = bot_unit and _debug.unit_label(bot_unit) or nil,
+	})
+	if bot_unit then
+		_echo(
+			"BetterBots: scenario "
+				.. name
+				.. " ordered "
+				.. _debug.unit_label(bot_unit)
+				.. " to pick up "
+				.. pickup.name
+		)
+	else
+		_echo("BetterBots: scenario " .. name .. " found no " .. pickup.archetype .. " bot")
+	end
+
+	return bot_unit ~= nil
+end
+
+-- The local player's com-wheel request, sent as hud_element_smart_tagging.lua:368 does.
+local function _run_com_wheel_scenario(name, scenario, player_unit, run_id, fixed_t)
+	require("scripts/utilities/vo").on_demand_vo_event(player_unit, "on_demand_com_wheel", scenario.com_wheel)
+	_emit({
+		t = fixed_t,
+		event = "scenario_result",
+		scenario = name,
+		run_id = run_id,
+		status = "sent",
+		spawned = 0,
+	})
+	_echo("BetterBots: scenario " .. name .. " sent " .. scenario.com_wheel)
+
+	return true
+end
+
 local function _run_scenario(name, options)
 	local scenario = SCENARIOS[name]
 	if not scenario then
@@ -364,6 +452,13 @@ local function _run_scenario(name, options)
 		requested_count = options and options.count,
 		repeat_count = repeat_count,
 	})
+
+	if scenario.pickup then
+		return _run_pickup_scenario(name, scenario, run_id, fixed_t)
+	end
+	if scenario.com_wheel then
+		return _run_com_wheel_scenario(name, scenario, player_unit, run_id, fixed_t)
+	end
 
 	for i = 1, #scenario.spawns do
 		local spawn = scenario.spawns[i]
