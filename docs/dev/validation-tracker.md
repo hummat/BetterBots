@@ -10,7 +10,7 @@ Track manual Darktide validation runs with consistent evidence so issue decision
 2. Tier 2 ability validation (`#1`)
 3. Tier 3 item-ability fallback validation (`#3`)
 4. Regression sanity checks (revive/rescue/navigation/basic combat)
-5. Post-v1.1.0 `needs-testing` issues: #8, #13, #43, #56, #88, #92, #97, #101
+5. Post-v1.1.0 `needs-testing` issues: #8, #13, #43, #56, #92, #97, #101
 6. v1.2.3 Ogryn animation-slot regression: the forced `slot_unarmed` release has not fired in any run (v1.3.0, v1.5.0 and v1.5.1 cold-booted cleanly with BetterBots first and last). Exercise a Rock/grenade Ogryn with Gunlugger stance and a Poxburster catapult; require zero `animation_event failed`, `airtime_bwd`, `mid_reload_finished`, Lua errors, or crash lines
 7. DLC classes shipped in v1.4.0 (#8 Hive Scum, #113 Skitarii): an inject-ally servo-skull order (needs a downed ally), Arc Grenade and Force Field (in no template), and Stimm Supply and Precision Stance on the balanced preset (every in-game cast so far was a testing-preset override). #114 objective hacking is not supported.
 
@@ -233,14 +233,22 @@ boots in the installed mod order. They cover the three fixes from the 12-12 17.1
 check (`4c046f1`, `9b9cb46`, `58d2e8e`).
 
 - Run 1, `zealot`, `psyker`, `ogryn`, `psyker_dome`, `87a830c`, scenarios
-  `ogryn_ammo_crate` and `need_ammo`, then hordes, Crushers and Maulers for 480 s. Only
-  the first three bots joined, so `psyker_dome` never spawned. Log:
+  `ogryn_ammo_crate` and `need_ammo`, then hordes, Crushers and Maulers for 480 s.
+  Tertium4Or5 `num_bots` was 3, so `psyker_dome` never spawned; `scripts/autopilot.sh
+  --bots` now sets it to the lineup size. Log:
   `console-2026-12-12-18.19.55-64efef55-e22f-4f2a-8620-923968ffad23.log`.
   - Ammo crate (#88): the Ogryn took the ordered crate at once. On Need Ammo 40 s later
     it wielded the crate (`reason=ammo_request`), aimed at the floor 12 ms later, queued
     `place` 0.21 s after that and logged `pocketable use completed for
     ammo_cache_pocketable` at 0.56 s. It placed on the first try, and took ammo from
     the deployed cache four times afterwards.
+  - The played 17.13 run before the fix
+    (`console-2026-12-12-17.13.07-12c9251b-b619-4afa-a1b0-30198ca68355.log`) covers the
+    rest of #88: proactive mule pickups of an ammo crate (bot4, 17:36:08) and a medical
+    crate (bot2, 17:39:39), an ammo crate placed for team need at 17:37:34 (before any
+    Need Ammo request) that timed out 10 times before it went down, and a medical crate
+    placed on the first try inside a Need Health window (17:41:44). #88 closed on these
+    two logs.
   - Chain Lightning (#125): `blitz psyker_chain_lightning spent 3 of 7 queued (ready
     n/a)`. One sequence aborted on the peril revalidation. Three released sequences had
     switched back to the staff by the first `wait_unwield` tick, so the record missed

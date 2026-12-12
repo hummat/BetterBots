@@ -37,7 +37,6 @@ Shipped code that still needs in-game evidence. Close an issue from a run log, o
 | 13 | Navmesh validation for charge/dash | The Arbites charge reporter's log, build and settings. |
 | 43 | Force staff charged fire | Voidblast p1: `voidblast anchor locked` plus a charged-fire override or a real `trigger_explosion`. |
 | 56 | Com-wheel response | Live responses to `com_cheer`, `com_need_ammo` and `com_need_health`. |
-| 88 | Crate carry and deploy | A bot deploying a carried ammo or medical crate. |
 | 92 | Per-breed weakspot aim | The Crusher rear-arc node is provisional; chase it only with a cheap scenario. |
 | 97 | Non-book resource arbitration | Med-crate or health-deployable use to completion, and a clean ammo-driven grenade refill marker. |
 | 101 | Wield timeout on a BetterBots slot lock | A `slot_locked` fast retry in a run log. |
@@ -264,7 +263,7 @@ Sprint 4 stopped being "invent a missing primitive" once the decompiled source w
 | 24 (a) | Medicae discipline | **Code-complete 2026-04-18; in-game validation pending.** `healing_deferral.lua` owns the human-first medicae policy, Martyrdom carve-out, and station/deployable deferral hooks. The original Sprint 4 MVP shipped conservative bot-side onset rules here; `#97` later narrowed that to "any missing amount once humans are above reserve" for non-Martyrdom bots without reviving the broad wound-cure / ally-handoff scope. A 2026-05-02 follow-up added station-charge-aware bot ordering so scarce charges go to clearly more-injured bots first. A later setting can require a human smart-tag before bots use health stations at all. Broad ally-handoff behavior is still not shipped. |
 | 24 (b) | Stim usage | **Code-complete 2026-04-18; in-game validation pending.** Supported combat stims self-use on high-threat combat entry after the carried stim is wielded into `slot_pocketable_small`; `syringe_corruption_pocketable` is also pickable now and self-uses conservatively when the bot itself needs healing/corruption relief while ally-give stays deferred. |
 | 24 (c) | Pocketable wound-cure / ally distribution | **Deferred post-1.0 on 2026-04-18.** The carry primitive exists, but reliable give-to-ally / wound-cure behavior is not load-bearing for v1.0.0 and the vanilla handoff path is too narrow/flaky for an MVP claim. |
-| 88 | Deployable crate carry + deploy | **Code-complete 2026-04-18; in-game validation pending.** Ammo + medical crates now ride the vanilla mule carry path and auto-deploy from `slot_pocketable` only when the bot is safe, at least two allies are in coherency, and the team actually needs the resource; explicit `Need Ammo` / `Need Health` wheel requests make a bot deploy the matching carried crate immediately. |
+| 88 | Deployable crate carry + deploy | **Closed 2026-12-12.** Ammo + medical crates ride the vanilla mule carry path and auto-deploy from `slot_pocketable` only when the bot is safe, at least two allies are in coherency, and the team actually needs the resource; explicit `Need Ammo` / `Need Health` wheel requests make a bot deploy the matching carried crate immediately. A played run showed both carries and deploys; an autopilot run showed the crate floor aim fixing repeated place timeouts (`validation-tracker.md`, run 2026-12-12-tower-autopilot-release-fixes). |
 
 #### Sprint 5 — Team coordination + safety
 
