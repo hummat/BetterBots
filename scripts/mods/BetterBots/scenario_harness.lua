@@ -104,6 +104,15 @@ local SCENARIOS = {
 			"pocketable use completed for ammo_cache_pocketable",
 		},
 	},
+	-- For the Emperor: bots play the aggressive preset for 5 s (#56).
+	cheer = {
+		description = "send the local player's For the Emperor com-wheel cheer",
+		com_wheel = "com_cheer",
+		expect = {
+			"battle cry request noted",
+			"battle cry override applied: balanced -> aggressive",
+		},
+	},
 }
 
 local SCENARIO_ORDER = {
@@ -115,6 +124,7 @@ local SCENARIO_ORDER = {
 	"daemonhost_aggroed_control",
 	"ogryn_ammo_crate",
 	"need_ammo",
+	"cheer",
 }
 
 local function _echo(message)

@@ -492,7 +492,7 @@ Each spawn point is the anchor's position offset forward and sideways, then clam
 
 Each run emits `scenario_start`, `scenario_spawn`, `scenario_spawn_failed`, `scenario_result`, and `scenario_clear` JSONL events. Inspect them with `bb-log events scenarios`.
 
-Two scenarios spawn no minions. `ogryn_ammo_crate` spawns an ammo crate through `PickupSystem.spawn_pickup` ahead of the first live Ogryn bot and gives that bot a `BotOrder.pickup` order; `need_ammo` calls `Vo.on_demand_vo_event(player_unit, "on_demand_com_wheel", "com_need_ammo")` as the com wheel does, so `com_wheel_response.lua` records the request through its usual hook.
+Three scenarios spawn no minions. `ogryn_ammo_crate` spawns an ammo crate through `PickupSystem.spawn_pickup` ahead of the first live Ogryn bot and gives that bot a `BotOrder.pickup` order; `need_ammo` and `cheer` call `Vo.on_demand_vo_event(player_unit, "on_demand_com_wheel", "com_need_ammo" | "com_cheer")` as the com wheel does, so `com_wheel_response.lua` records the request through its usual hook.
 
 ## Unattended autopilot
 

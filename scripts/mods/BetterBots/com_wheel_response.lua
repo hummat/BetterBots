@@ -20,6 +20,8 @@ local _debug_enabled
 local _fixed_time
 local _is_enabled
 local _battle_cry_until_t
+-- The window whose override was already logged, so each battle cry logs once.
+local _battle_cry_logged_until_t
 local _request_state_by_unit = setmetatable({}, { __mode = "k" })
 
 local COM_WHEEL_CONCEPT = "on_demand_com_wheel"
@@ -98,11 +100,13 @@ function M.init(deps)
 	_fixed_time = deps.fixed_time
 	_is_enabled = deps.is_enabled
 	_battle_cry_until_t = nil
+	_battle_cry_logged_until_t = nil
 	_request_state_by_unit = setmetatable({}, { __mode = "k" })
 end
 
 function M.reset()
 	_battle_cry_until_t = nil
+	_battle_cry_logged_until_t = nil
 	_request_state_by_unit = setmetatable({}, { __mode = "k" })
 end
 
@@ -155,6 +159,14 @@ function M.override_behavior_profile(base_preset)
 
 	if base_preset == "testing" or base_preset == "aggressive" then
 		return nil
+	end
+
+	if _battle_cry_logged_until_t ~= _battle_cry_until_t then
+		_battle_cry_logged_until_t = _battle_cry_until_t
+		_log(
+			"com_wheel_battle_cry_applied",
+			"battle cry override applied: " .. tostring(base_preset) .. " -> aggressive"
+		)
 	end
 
 	return "aggressive"
