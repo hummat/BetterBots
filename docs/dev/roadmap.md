@@ -8,9 +8,9 @@ Make Darktide bots as capable as VT2's modded bots (Grimalackt's Bot Improvement
 
 Every open issue sits in one GitHub milestone. Version milestones ship in order; `Validation` and `Architecture backlog` carry no version.
 
-### v1.7.0: Sisters remainder, team positioning and support, class and weapon depth
+### v1.8.0: Sisters remainder, team positioning and support, class and weapon depth
 
-v1.6.0 shipped on 2026-12-11 with the Sisters Novitiate bots; its other issues moved here.
+v1.7.0 shipped on 2026-12-12 with bot performance records (#125) and the crate, Smite and Stunstorm fixes; its other issues moved here.
 
 | # | Issue | Next step |
 |---|-------|-----------|

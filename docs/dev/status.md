@@ -1,6 +1,17 @@
-# Status Snapshot (December 11, 2026)
+# Status Snapshot (December 12, 2026)
 
 ## Current work
+
+### December 2026: bot performance records (v1.7.0)
+
+- Released v1.7.0 on 2026-12-12 (4aed7e1): per-bot performance records (#125, off by
+  default), crates aimed at the floor so the first placement lands (#88, closed), the Psyker
+  weapon switch held until Smite casts, the Stunstorm melee re-check at 3 m, chargeless blitz
+  casts counted as spent, skill tracking limited to missions this client hosts, and the
+  `cheer` scenario (#56, closed). Cold boot: runs 3 and 4 of
+  `2026-12-12-tower-autopilot-release-fixes` (installed order, zero warnings). Hook
+  registration did not change since v1.6.0, so the BetterBots-first and -last boots were
+  skipped.
 
 ### December 2026: Sisters Novitiate bots (v1.6.0)
 
@@ -356,4 +367,4 @@ All post-v1.0 validation items are closed with live evidence:
 - **`#97` partial evidence**: May 2-3 logs validate tiny ammo top-off, world grenade pickups, and practical medicae use; keep open for med-crate / health-deployable use completion and clearer ammo-driven grenade refill evidence.
 - **Closed from focused non-game evidence**: #98 sparse metadata hardening, because the acceptance criteria are boundary guards plus sparse-shape regressions rather than a naturally reproducible gameplay trigger.
 
-See `docs/dev/roadmap.md` for the milestone plan (v1.7.0, Validation, Architecture backlog) and batch details.
+See `docs/dev/roadmap.md` for the milestone plan (v1.8.0, Validation, Architecture backlog) and batch details.
