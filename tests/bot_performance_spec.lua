@@ -239,9 +239,6 @@ describe("bot_performance", function()
 			is_enabled = function()
 				return perf_enabled
 			end,
-			is_host_singleplay = function()
-				return host_singleplay
-			end,
 			counter_names = SkillAdaptation.PLAYER_COUNTERS,
 			defaults = DEFAULTS,
 			resolve_preset = function()
@@ -261,6 +258,9 @@ describe("bot_performance", function()
 			end,
 			is_tracking_enabled = function()
 				return true
+			end,
+			is_host_singleplay = function()
+				return host_singleplay
 			end,
 			bot_performance = BotPerformance,
 			breeds = BREEDS,
@@ -417,7 +417,7 @@ describe("bot_performance", function()
 	-- holds husk extensions for them (2026-12-11 public match: DMF update error
 	-- every second from can_use_ability).
 	for _, case in ipairs({
-		{ name = "with the setting off", enabled = false, host_singleplay = true },
+		{ name = "with the setting off", enabled = false, host_singleplay = true, player_record = true },
 		{ name = "in a mission the client does not host", enabled = true, host_singleplay = false },
 	}) do
 		it("adds nothing and reads no bot ability " .. case.name, function()
@@ -435,8 +435,12 @@ describe("bot_performance", function()
 
 			assert.is_nil(BotPerformance.counters_for(bot_a))
 			local record = SkillAdaptation.end_mission()
-			assert.is_not_nil(record, "the player's record still saves")
-			assert.is_nil(record.bot_performance)
+			if case.player_record then
+				assert.is_not_nil(record, "the player's record still saves")
+				assert.is_nil(record.bot_performance)
+			else
+				assert.is_nil(record, "a mission the client does not host saves no record")
+			end
 		end)
 	end
 

@@ -653,7 +653,7 @@ return {
 		en = "Track player skill",
 	},
 	enable_skill_tracking_description = {
-		en = "Records your skill score for each mission for the skill dashboard (/bb_skill, /bb_skill_report). "
+		en = "Records your skill score for each Solo Play mission for the skill dashboard (/bb_skill, /bb_skill_report). "
 			.. "Works whether or not bot skill adaptation is on.",
 	},
 	skill_dashboard_keybind = {

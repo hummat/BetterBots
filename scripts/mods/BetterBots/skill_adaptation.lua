@@ -51,6 +51,7 @@ local _is_tracking_enabled
 local _breeds
 local _os
 local _bot_performance
+local _is_host_singleplay
 
 local STATS_MANAGER_PATH = "scripts/managers/stats/stats_manager"
 local BREEDS_PATH = "scripts/settings/breed/breeds"
@@ -309,6 +310,7 @@ function M.init(deps)
 	_skill_mode = deps.skill_mode
 	_is_tracking_enabled = deps.is_tracking_enabled
 	_bot_performance = deps.bot_performance
+	_is_host_singleplay = deps.is_host_singleplay
 	_breeds = deps.breeds
 	local mods_lua = rawget(_G, "Mods")
 	_os = deps.os or (mods_lua and mods_lua.lua and mods_lua.lua.os) or rawget(_G, "os")
@@ -953,6 +955,23 @@ function M.start_mission()
 				"skill_tracking:skip:" .. reason,
 				0,
 				"skill tracking skipped: not a real mission (game mode " .. reason .. ")",
+				0,
+				"info"
+			)
+		end
+		return
+	end
+
+	-- In a Fatshark-hosted mission this client sees no kill, damage or result
+	-- stats (public match records held kills 0, damage 0, result unknown), and
+	-- the bots' ability extensions are husks whose can_use_ability raises.
+	if not (_is_host_singleplay and _is_host_singleplay()) then
+		_active = false
+		if _should_track(mode) and _log_enabled() then
+			_debug_log(
+				"skill_tracking:skip:not_host",
+				0,
+				"skill tracking skipped: mission not hosted locally",
 				0,
 				"info"
 			)

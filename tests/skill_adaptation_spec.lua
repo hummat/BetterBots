@@ -37,6 +37,7 @@ describe("skill_adaptation", function()
 	local now
 	local mode
 	local tracking_enabled
+	local host_singleplay
 	local level
 	local game_mode_name
 	local human
@@ -75,6 +76,9 @@ describe("skill_adaptation", function()
 			end,
 			is_tracking_enabled = function()
 				return tracking_enabled
+			end,
+			is_host_singleplay = function()
+				return host_singleplay
 			end,
 			breeds = BREEDS,
 			os = {
@@ -135,6 +139,7 @@ describe("skill_adaptation", function()
 		now = 0
 		mode = "match"
 		tracking_enabled = false
+		host_singleplay = true
 		level = 15
 		game_mode_name = "coop_complete_objective"
 		logs = {}
@@ -414,6 +419,18 @@ describe("skill_adaptation", function()
 			local skip = find_log("skill_tracking:skip:hub")
 			assert.equals("info", skip.level)
 			assert.is_nil(find_log("skill_tracking:start"))
+		end)
+
+		it("skips a mission the client does not host", function()
+			-- Public match records held kills 0, damage 0 and result unknown.
+			tracking_enabled = true
+			host_singleplay = false
+			SkillAdaptation.start_mission()
+
+			assert.equals(0, run_ticks(60, bad_second))
+			assert.equals(1, SkillAdaptation.reaction_factor())
+			assert.is_nil(SkillAdaptation.end_mission())
+			assert.equals("info", find_log("skill_tracking:skip:not_host").level)
 		end)
 
 		it("skips training grounds even when adaptation is on", function()

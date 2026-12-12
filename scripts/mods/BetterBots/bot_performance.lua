@@ -14,9 +14,10 @@
 -- charges (record_consumed), and grenade_runtime.lua confirmed casts of free
 -- blitzes, which spend no charge (record_cast).
 --
--- Only in missions this client hosts: in a Fatshark-hosted mission the server
--- runs vanilla bots, and this client holds husk extensions for them, which raise
--- on can_use_ability (player_husk_ability_extension.lua:256).
+-- skill_adaptation.lua starts it only in missions this client hosts: in a
+-- Fatshark-hosted mission the server runs vanilla bots, and this client holds
+-- husk extensions for them, which raise on can_use_ability
+-- (player_husk_ability_extension.lua:256).
 local M = {}
 
 -- 2: free blitzes (Smite, Chain Lightning) count confirmed casts as spent and
@@ -35,7 +36,6 @@ local _debug_enabled
 local _unit_label
 local _fixed_time
 local _is_enabled
-local _is_host_singleplay
 local _counter_names
 local _defaults
 local _resolve_preset
@@ -68,7 +68,6 @@ function M.init(deps)
 	_unit_label = deps.unit_label
 	_fixed_time = deps.fixed_time
 	_is_enabled = deps.is_enabled
-	_is_host_singleplay = deps.is_host_singleplay
 	_counter_names = deps.counter_names
 	_defaults = deps.defaults
 	_resolve_preset = deps.resolve_preset
@@ -379,18 +378,6 @@ end
 function M.start_mission()
 	_reset()
 	if not (_is_enabled and _is_enabled()) then
-		return
-	end
-	if not (_is_host_singleplay and _is_host_singleplay()) then
-		if _log_enabled() then
-			_debug_log(
-				"bot_performance:skip_not_host",
-				_fixed_time(),
-				"bot performance tracking skipped: mission not hosted locally",
-				0,
-				"info"
-			)
-		end
 		return
 	end
 
