@@ -225,6 +225,45 @@ Conclusion:
 
 ## Recorded Runs
 
+### Run 2026-12-12-tower-autopilot-release-fixes
+
+Tower, `dm_rise`, balanced preset, `scripts/autopilot.sh --invulnerable --interval 40`,
+debug logs on `trace` and `enable_bot_performance_tracking` on. Both runs were cold
+boots in the installed mod order. They cover the three fixes from the 12-12 17.13 log
+check (`4c046f1`, `9b9cb46`, `58d2e8e`).
+
+- Run 1, `zealot`, `psyker`, `ogryn`, `psyker_dome`, `87a830c`, scenarios
+  `ogryn_ammo_crate` and `need_ammo`, then hordes, Crushers and Maulers for 480 s. Only
+  the first three bots joined, so `psyker_dome` never spawned. Log:
+  `console-2026-12-12-18.19.55-64efef55-e22f-4f2a-8620-923968ffad23.log`.
+  - Ammo crate (#88): the Ogryn took the ordered crate at once. On Need Ammo 40 s later
+    it wielded the crate (`reason=ammo_request`), aimed at the floor 12 ms later, queued
+    `place` 0.21 s after that and logged `pocketable use completed for
+    ammo_cache_pocketable` at 0.56 s. It placed on the first try, and took ammo from
+    the deployed cache four times afterwards.
+  - Chain Lightning (#125): `blitz psyker_chain_lightning spent 3 of 7 queued (ready
+    n/a)`. One sequence aborted on the peril revalidation. Three released sequences had
+    switched back to the staff by the first `wait_unwield` tick, so the record missed
+    them; `1c57120` makes the hold stage note the charged action.
+  - Stunstorm: `zealot_shock_grenade spent 2 of 3`. Its one revalidation abort came at
+    2.06 m, inside the new 3 m line. The 17.13 log from before the fix had three, at
+    3.40, 3.58 and 3.91 m.
+- Run 2, `psyker_dome`, `psyker`, `zealot`, `1c57120`, hordes, Crushers and Maulers for
+  420 s. Log: `console-2026-12-12-18.32.40-637e9ba6-d27a-45d2-b5d1-d1ae71ba133f.log`.
+  - Chain Lightning: `spent 12 of 13 queued`; the missing one aborted on peril before
+    the cast.
+  - Smite: `spent 2 of 5 queued (ready n/a)`. Two aborted on
+    `grenade_smite_block_proc_cover` before the cast. In the fifth (18:36:58) the bot
+    queued `use_power`, and 24 ms later the wielded slot was `slot_primary` with no
+    `action_use_power` seen. `action_use_power` allows a wield only after 0.3 s
+    (`psyker_smite.lua`), so the bot's own melee switch most likely cancelled the
+    sticky charge before the cast: once the sequence reaches `wait_unwield`,
+    `is_sequence_active` stops blocking the behavior tree's weapon switch. Not fixed.
+  - Stunstorm: 3 of 3 spent, no revalidation aborts.
+
+Both runs logged `[Log end]`, zero `rehook active`, `[ERROR]`, `lua error` or `CRASH`
+lines and zero BetterBots warnings.
+
 ### Run 2026-12-11-tower-autopilot-sisters
 
 Tower, `scripts/autopilot.sh --invulnerable --duration 480 --interval 60` with eight
