@@ -271,8 +271,19 @@ check (`4c046f1`, `9b9cb46`, `58d2e8e`).
     (17:35:57). Fixed: `is_sequence_active` now holds the switch until
     `action_use_power` starts, for at most 0.5 s.
   - Stunstorm: 3 of 3 spent, no revalidation aborts.
+- Run 3, `psyker_dome`, `psyker_shriek`, `ogryn`, `zealot`, `b15a682` (Smite switch hold,
+  Tertium4Or5 `num_bots` from `--bots`), crusher, horde and Mauler scenarios every 40 s
+  for 600 s. Log: `console-2026-12-12-18.53.28-08d70511-2253-4c0c-b0de-1f13272d6eaf.log`.
+  - All four bots spawned (bot2 to bot5).
+  - Smite on both Psykers: 20 of 32 queued spent. All 20 `use_power` inputs reached
+    `action_use_power` and none ended on `slot changed`; the 12 others stopped before
+    `use_power`, 8 of them on `grenade_smite_block_proc_cover`. Before the fix, 2 of 16
+    `use_power` inputs were lost. The switch-block line logs once per sequence, so the
+    log cannot show how often the hold itself fired.
+  - The Ogryn's frag grenade was ready for the whole mission (`ready 619 s`) and never
+    queued.
 
-Both runs logged `[Log end]`, zero `rehook active`, `[ERROR]`, `lua error` or `CRASH`
+All three runs logged `[Log end]`, zero `rehook active`, `[ERROR]`, `lua error` or `CRASH`
 lines and zero BetterBots warnings.
 
 ### Run 2026-12-11-tower-autopilot-sisters
