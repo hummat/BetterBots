@@ -10,7 +10,7 @@ Track manual Darktide validation runs with consistent evidence so issue decision
 2. Tier 2 ability validation (`#1`)
 3. Tier 3 item-ability fallback validation (`#3`)
 4. Regression sanity checks (revive/rescue/navigation/basic combat)
-5. Post-v1.1.0 `needs-testing` issues: #8, #13, #43, #56, #92, #97, #101
+5. Post-v1.1.0 `needs-testing` issues: #8, #13, #43, #92, #97, #101
 6. v1.2.3 Ogryn animation-slot regression: the forced `slot_unarmed` release has not fired in any run (v1.3.0, v1.5.0 and v1.5.1 cold-booted cleanly with BetterBots first and last). Exercise a Rock/grenade Ogryn with Gunlugger stance and a Poxburster catapult; require zero `animation_event failed`, `airtime_bwd`, `mid_reload_finished`, Lua errors, or crash lines
 7. DLC classes shipped in v1.4.0 (#8 Hive Scum, #113 Skitarii): an inject-ally servo-skull order (needs a downed ally), Arc Grenade and Force Field (in no template), and Stimm Supply and Precision Stance on the balanced preset (every in-game cast so far was a testing-preset override). #114 objective hacking is not supported.
 
@@ -281,9 +281,22 @@ check (`4c046f1`, `9b9cb46`, `58d2e8e`).
     `use_power` inputs were lost. The switch-block line logs once per sequence, so the
     log cannot show how often the hold itself fired.
   - The Ogryn's frag grenade was ready for the whole mission (`ready 619 s`) and never
-    queued.
+    queued. That matches the rule (`grenade_ogryn_frag`): it keeps the single charge for
+    a monster, or for 3+ elites/specials with 4+ enemies nearby, at 6 m or more, and no
+    scenario spawned a monster.
+- Run 4, `psyker_shriek`, `zealot`, `ogryn`, `psyker_dome`, `555f462` (skill tracking
+  only in hosted missions, `cheer` scenario), horde and crusher scenarios with `cheer`
+  between them every 20 s for 300 s. Log:
+  `console-2026-12-12-19.25.14-3e728631-040c-4a4b-a998-2e6616881f88.log`.
+  - Cheer (#56): all five `battle cry request noted` lines were followed 2-4 ms later by
+    `battle cry override applied: balanced -> aggressive`. Each 20 s gap had cleared the
+    previous spawn: the first three windows logged no target, the last two only targets
+    114-151 m away, so no ability decision changed; the run shows the preset switch,
+    not a decision it flipped.
+  - Solo Play still counts as hosted: `skill tracking start` at mission start and a
+    `skill tracking record` at the end, no `mission not hosted locally` line.
 
-All three runs logged `[Log end]`, zero `rehook active`, `[ERROR]`, `lua error` or `CRASH`
+All four runs logged `[Log end]`, zero `rehook active`, `[ERROR]`, `lua error` or `CRASH`
 lines and zero BetterBots warnings.
 
 ### Run 2026-12-11-tower-autopilot-sisters
