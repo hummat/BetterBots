@@ -40,6 +40,7 @@ This mod targets bot ability activation in three paths:
 6. Adds queue-level weapon-switch protection for item and grenade abilities (via `weapon_action.lua`):
    - hook `PlayerUnitActionInputExtension.bot_queue_action_input`
    - block bot `weapon_action:wield` while protected item or grenade abilities are active/in-sequence; the grenade's own slot-switch request (raw input `grenade_ability_pressed` during its `wield` stage) passes
+   - templates that leave the grenade slot through the normal weapon switch (Assail, Smite, Chain Lightning) free the switch in `wait_unwield`, with two holds: Assail until a charge is consumed, and Smite until `action_use_power` starts (at most 0.5 s after `use_power`). A wield input clears the action input queue (`psyker_smite.lua` `action_inputs.wield`), and the sticky charge chains to wield at any time, so a behavior-tree switch queued next to `use_power` dropped the cast in 2 of 16 Smite casts across the 2026-12-12 logs
 7. Adds `wield_slot` redirect for protected ability sequences (via `weapon_action.lua`):
    - redirects conflicting wield calls back to the slot owned by the active item or grenade sequence (prevents cancel loops)
    - always permits the engine's forced `slot_unarmed` transition for interactions and disruptive character states such as catapulted, ledge, or disabled; animation events otherwise run against the stale ability/grenade state machine and can crash

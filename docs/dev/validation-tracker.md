@@ -256,9 +256,12 @@ check (`4c046f1`, `9b9cb46`, `58d2e8e`).
     `grenade_smite_block_proc_cover` before the cast. In the fifth (18:36:58) the bot
     queued `use_power`, and 24 ms later the wielded slot was `slot_primary` with no
     `action_use_power` seen. `action_use_power` allows a wield only after 0.3 s
-    (`psyker_smite.lua`), so the bot's own melee switch most likely cancelled the
-    sticky charge before the cast: once the sequence reaches `wait_unwield`,
-    `is_sequence_active` stops blocking the behavior tree's weapon switch. Not fixed.
+    (`psyker_smite.lua`), so the bot's own melee switch cancelled the sticky charge
+    before the cast: once the sequence reaches `wait_unwield`, `is_sequence_active`
+    stopped blocking the behavior tree's weapon switch, and a wield input clears the
+    queued `use_power`. The played 17.13 run lost 1 of 13 casts the same way
+    (17:35:57). Fixed: `is_sequence_active` now holds the switch until
+    `action_use_power` starts, for at most 0.5 s.
   - Stunstorm: 3 of 3 spent, no revalidation aborts.
 
 Both runs logged `[Log end]`, zero `rehook active`, `[ERROR]`, `lua error` or `CRASH`

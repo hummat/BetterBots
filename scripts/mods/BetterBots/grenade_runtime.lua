@@ -22,6 +22,9 @@ local DEFAULT_THROW_DELAY_S = 0.3
 local RETRY_COOLDOWN_S = 2.0
 local SLOT_LOCK_RETRY_S = 0.35
 local ACTIVE_WEAPON_CHARGE_ACTION = "action_charge"
+-- How long wait_unwield keeps a behavior-tree weapon switch back while the cast
+-- action has not started; use_power stays buffered for 0.7 s (psyker_smite.lua).
+local CONFIRMATION_HOLD_S = 0.5
 -- Item grenades and blitzes enter slot_grenade_ability through the shared `wield`
 -- action input with this raw input (slot_configuration.slot_grenade_ability
 -- .wield_inputs.pressed[1]); 1.13.0 removed the per-template `grenade_ability` input.
@@ -216,14 +219,26 @@ function M.is_sequence_active(unit)
 		return false
 	end
 	if state.stage == "wait_unwield" and state.allow_external_wield_cleanup then
-		-- Assail has no chain-time gate here; keep the BT from switching away
-		-- before the projectile actually consumes a charge.
-		if
-			state.require_charge_confirmation
-			and not M.has_confirmed_charge(state, unit)
-			and (not state.deadline_t or _fixed_time() < state.deadline_t)
-		then
-			return true, state.grenade_name or "grenade_ability"
+		local fixed_t = _fixed_time()
+		if not state.deadline_t or fixed_t < state.deadline_t then
+			-- Assail has no chain-time gate here; keep the BT from switching away
+			-- before the projectile actually consumes a charge.
+			if state.require_charge_confirmation and not M.has_confirmed_charge(state, unit) then
+				return true, state.grenade_name or "grenade_ability"
+			end
+			-- Smite's last input, use_power, starts its cast. A wield input clears the
+			-- input queue (psyker_smite.lua action_inputs.wield) and the sticky charge
+			-- chains to wield at any time, so a BT switch queued right after use_power can
+			-- drop the cast. Hold it until the cast action starts. Chain Lightning casts
+			-- during the hold, so its release has nothing left to lose.
+			if
+				state.confirmation_action
+				and not state.release_input
+				and not state.confirmation_seen
+				and fixed_t < (state.release_t or 0) + CONFIRMATION_HOLD_S
+			then
+				return true, state.grenade_name or "grenade_ability"
+			end
 		end
 		return false
 	end

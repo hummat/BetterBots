@@ -3527,6 +3527,49 @@ describe("grenade_fallback", function()
 			assert.equals("wait_unwield", _grenade_state_by_unit[unit].stage)
 		end)
 
+		it("holds the behavior tree's weapon switch after use_power until the Smite cast starts", function()
+			GrenadeFallback.wire({
+				build_context = function()
+					return { target_enemy = "enemy_1", num_nearby = 1, peril_pct = 0.1 }
+				end,
+				evaluate_grenade_heuristic = function()
+					return true, "grenade_smite_priority_target"
+				end,
+				equipped_grenade_ability = function()
+					return mock_ability_extension, { name = "psyker_smite" }
+				end,
+			})
+
+			local function queue_use_power()
+				GrenadeFallback.try_queue(unit, blackboard)
+				_wielded_slot = "slot_grenade_ability"
+				_mock_time = _mock_time + 0.5
+				GrenadeFallback.try_queue(unit, blackboard)
+				_mock_time = _mock_time + 0.5
+				GrenadeFallback.try_queue(unit, blackboard)
+				_mock_time = _mock_time + 2.1
+				GrenadeFallback.try_queue(unit, blackboard)
+				assert.equals("wait_unwield", _grenade_state_by_unit[unit].stage)
+			end
+
+			queue_use_power()
+			-- A wield queued now would clear use_power from the input queue.
+			assert.is_true(GrenadeFallback.should_block_wield_input(unit, "wield_1"), "switch held before the cast")
+
+			_component_state_by_name.weapon_action = { current_action_name = "action_use_power" }
+			_mock_time = _mock_time + 0.03
+			GrenadeFallback.try_queue(unit, blackboard)
+			assert.is_false(GrenadeFallback.should_block_wield_input(unit, "wield_1"), "switch free once cast")
+			assert.same({ { unit = unit, kind = "grenade" } }, _recorded_casts)
+
+			-- A cast that never starts frees the switch after the hold, not the 3 s deadline.
+			_component_state_by_name.weapon_action = { current_action_name = "none" }
+			_mock_time = _mock_time + 3
+			queue_use_power()
+			_mock_time = _mock_time + 0.6
+			assert.is_false(GrenadeFallback.should_block_wield_input(unit, "wield_1"), "switch freed after the hold")
+		end)
+
 		it("ability-based blitz completes on charge confirm without unwield", function()
 			GrenadeFallback.wire({
 				build_context = function()
