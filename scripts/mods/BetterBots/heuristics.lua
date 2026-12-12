@@ -367,12 +367,15 @@ local function evaluate_grenade_heuristic(grenade_template_name, context, opts)
 	local saved_preset = context.preset
 	context.preset = preset
 
-	local relaxed_num_nearby = opts and opts.revalidation and type(context.num_nearby) == "number"
+	local revalidation = opts and opts.revalidation == true
+	local relaxed_num_nearby = revalidation and type(context.num_nearby) == "number"
 	local saved_num_nearby
 	if relaxed_num_nearby then
 		saved_num_nearby = context.num_nearby
 		context.num_nearby = saved_num_nearby + 1
 	end
+	-- Read by heuristics_grenade.lua's melee-range block (3 m instead of 4 m).
+	context.grenade_revalidation = revalidation or nil
 
 	local fn = _grenade_heuristics[grenade_template_name]
 	local can_activate, rule
@@ -387,6 +390,7 @@ local function evaluate_grenade_heuristic(grenade_template_name, context, opts)
 	if relaxed_num_nearby then
 		context.num_nearby = saved_num_nearby
 	end
+	context.grenade_revalidation = nil
 
 	context.preset = saved_preset
 	return _apply_behavior_profile(can_activate, rule, context, opts)

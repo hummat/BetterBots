@@ -17,6 +17,12 @@ local FORCE_FIELD_DURATION_TALENT = "cryptic_force_field_duration_increase"
 -- inside (talent_settings_dauntless.lua:93-104; player_projectile_templates.lua:1314-1340).
 -- Faith is spent at the throw, so time since the last charge tells whether the cloud is up.
 local HOLY_GRENADE_CLOUD_S = 15
+-- Committed throws start only with the target at least 4 m away (#71). The
+-- aim-window re-check after the wield accepts 3 m: a crowd closing in crosses
+-- 4 m during the wield (3.4-3.9 m for the three aborted Stunstorm throws in the
+-- 2026-12-12 Solo Play log), and aborting there costs a second weapon swap.
+local MELEE_BLOCK_DISTANCE = 4
+local REVALIDATION_MELEE_BLOCK_DISTANCE = 3
 
 local GRENADE_HORDE_PRESETS = {
 	aggressive = { nearby_offset = -1, challenge_offset = -0.5 },
@@ -101,7 +107,8 @@ local function _grenade_blocked_by_melee_engagement(context, rule_prefix, opts)
 	end
 
 	local target_distance = context.target_enemy_distance
-	if target_distance and target_distance < 4 then
+	local block_distance = context.grenade_revalidation and REVALIDATION_MELEE_BLOCK_DISTANCE or MELEE_BLOCK_DISTANCE
+	if target_distance and target_distance < block_distance then
 		return true, rule_prefix .. "_block_melee_range"
 	end
 

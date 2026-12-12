@@ -2312,6 +2312,29 @@ describe("heuristics", function()
 			assert.equals(0, local_ctx.num_nearby)
 		end)
 
+		it("revalidation lowers the melee-range block from 4 m to 3 m", function()
+			-- 2026-12-12 log: three Stunstorm throws aborted after the wield with the
+			-- crowd at 3.4-3.9 m; each had passed the 4 m check 0.2 s before.
+			local function shock(distance, opts)
+				local context = helper.make_context({
+					num_nearby = 6,
+					challenge_rating_sum = 3,
+					target_enemy = "chaos_newly_infected",
+					target_enemy_distance = distance,
+					toughness_pct = 0.95,
+				})
+				local result, rule = Heuristics.evaluate_grenade_heuristic("zealot_shock_grenade", context, opts)
+				assert.is_nil(context.grenade_revalidation, "the flag must not leak into the caller's context")
+				return result, rule
+			end
+
+			assert.same({ false, "grenade_shock_block_melee_range" }, { shock(3.6) })
+			local ok_result, ok_rule = shock(3.6, { revalidation = true })
+			assert.is_true(ok_result)
+			assert.matches("crowd", ok_rule)
+			assert.same({ false, "grenade_shock_block_melee_range" }, { shock(2.9, { revalidation = true }) })
+		end)
+
 		it("returns false for nil context", function()
 			local result, rule = Heuristics.evaluate_grenade_heuristic("veteran_frag_grenade", nil)
 			assert.is_false(result)
