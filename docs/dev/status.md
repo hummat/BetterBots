@@ -406,8 +406,7 @@ All post-v1.0 validation items are closed with live evidence:
 - **Post-1.0 "Intelligence Architecture" (milestone `Architecture backlog`)**: #80, #84 and #86 are implemented in v2.0 and validated in the 2026-12-16 runs; #22 and #28 were decided against (see the v2.0 section).
 - **Broad-scope cuts** (scope-exited under parent issues): v2.0 covers the ally pocketable part of #24, the extended specials of #33, ADS and burst fire of #41 and the static Crusher pin of #92; the dropped specials (flashlights, forcestaff stab, `ogryn_gauntlet`, transonic sword stance, stub pistol twirl, needle pistol chem cycle) stay out.
 - **Validation open**: #8 (Hive Scum) and #113 (Skitarii): core abilities validated 2026-12-03; open for the gaps listed under Current work.
-- **`needs-testing`**: #8, #13, #43 (p1 voidblast), #92, #97, #101 — implemented but awaiting further in-game proof.
-- **`#97` partial evidence**: May 2-3 logs validate tiny ammo top-off, world grenade pickups, and practical medicae use; keep open for med-crate / health-deployable use completion and clearer ammo-driven grenade refill evidence.
+- **`needs-testing`**: #8, #101 — implemented but awaiting further in-game proof. #13 closed 2026-12-16 on balanced-preset Ogryn charges (`validation-tracker.md`, Run 2026-12-12-tower-autopilot-release-fixes).
 - **Closed from focused non-game evidence**: #98 sparse metadata hardening, because the acceptance criteria are boundary guards plus sparse-shape regressions rather than a naturally reproducible gameplay trigger.
 
 See `docs/dev/roadmap.md` for the milestone plan (v2.0, Validation, Architecture backlog) and batch details.

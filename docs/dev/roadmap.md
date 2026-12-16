@@ -22,7 +22,6 @@ Shipped code that still needs in-game evidence. Close an issue from a run log, o
 |---|-------|------------------|
 | 8 | Hive Scum ability support | Stimm Supply on the balanced preset. |
 | 113 | Skitarii ability support | Inject-ally skull order, Arc Grenade, Force Field, Precision Stance on the balanced preset. |
-| 13 | Navmesh validation for charge/dash | The Arbites charge reporter's log, build and settings. |
 | 114 | Skitarii servo-skull objective hacking | A decoder mission (`--mission km_station` or `dm_rise`) with a Skitarii bot that has `cryptic_servo_skull_order`; no built-in template takes it, so a user profile or Tertium character. |
 | 101 | Wield timeout on a BetterBots slot lock | A `slot_locked` fast retry in a run log. |
 

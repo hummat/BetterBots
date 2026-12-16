@@ -10,7 +10,7 @@ Track manual Darktide validation runs with consistent evidence so issue decision
 2. Tier 2 ability validation (`#1`)
 3. Tier 3 item-ability fallback validation (`#3`)
 4. Regression sanity checks (revive/rescue/navigation/basic combat)
-5. Post-v1.1.0 `needs-testing` issues: #8, #13, #43, #92, #97, #101
+5. Open `needs-testing` issues: #8, #101
 6. v1.2.3 Ogryn animation-slot regression: the forced `slot_unarmed` release has not fired in any run (v1.3.0, v1.5.0 and v1.5.1 cold-booted cleanly with BetterBots first and last). Exercise a Rock/grenade Ogryn with Gunlugger stance and a Poxburster catapult; require zero `animation_event failed`, `airtime_bwd`, `mid_reload_finished`, Lua errors, or crash lines
 7. DLC classes shipped in v1.4.0 (#8 Hive Scum, #113 Skitarii): an inject-ally servo-skull order (needs a downed ally), Arc Grenade and Force Field (in no template), and Stimm Supply and Precision Stance on the balanced preset (every in-game cast so far was a testing-preset override). #114 objective hacking is not supported.
 
@@ -429,6 +429,14 @@ check (`4c046f1`, `9b9cb46`, `58d2e8e`).
     Need Ammo request) that timed out 10 times before it went down, and a medical crate
     placed on the first try inside a Need Health window (17:41:44). #88 closed on these
     two logs.
+  - The same 17.13 log has an Ogryn charge through the charge navmesh check on the
+    balanced preset (#13): `fallback validated ogryn_charge (charge_nav=clear,
+    endpoint=lunge_forward_wall)` and `charge consumed for ogryn_charge` at 17:40:48
+    (rule `ogryn_charge_escape`). An earlier balanced run on 12-08
+    (`console-2026-12-08-13.07.15-4e4ec8dc-b936-46c8-b2a4-24d3f4dfe0a8.log`) shows the
+    negative paths first (`ray_blocked`, `cached_ray_blocked`, `projection_failed`),
+    then two clear validations, each consumed within 40 ms (13:18:03, 13:18:27). #13
+    closed on these two logs.
   - Chain Lightning (#125): `blitz psyker_chain_lightning spent 3 of 7 queued (ready
     n/a)`. One sequence aborted on the peril revalidation. Three released sequences had
     switched back to the staff by the first `wait_unwield` tick, so the record missed
