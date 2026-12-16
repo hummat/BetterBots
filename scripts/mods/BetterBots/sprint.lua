@@ -9,6 +9,7 @@ local _daemonhost_keepout_distance
 local _is_daemonhost_avoidance_enabled
 local _is_non_aggroed_daemonhost
 local _hazard_avoidance
+local _is_ability_sequence_active
 local _logged_sprint_disabled = false
 local _logged_dh_avoidance_off = false
 
@@ -641,6 +642,20 @@ local function on_update_movement(func, self, unit, input, dt, t)
 	end
 
 	local should, reason = _should_sprint(self, unit, input)
+	-- Starting a sprint stops weapon actions that disallow it (interrupt.lua:41-46) and unwields
+	-- ability slots (player_character_state_sprinting.lua:83-103), which cancels a grenade throw
+	-- or item ability halfway through. Hold the sprint until the sequence ends.
+	if should and _is_ability_sequence_active and _is_ability_sequence_active(unit) then
+		if _debug_enabled() then
+			_debug_log(
+				"sprint_held_sequence:" .. _unit_label(unit),
+				_fixed_time(),
+				"sprint held for active ability sequence (wanted=" .. tostring(reason) .. ")"
+			)
+		end
+		should = false
+		reason = "ability_sequence"
+	end
 
 	-- Always set hold_to_sprint so Sprint.sprint_input uses the hold path.
 	-- Without this, the else branch sets wants_sprint = is_sprinting,
@@ -691,6 +706,7 @@ Sprint.init = function(deps)
 	_daemonhost_keepout_distance = deps.daemonhost_keepout_distance
 	_is_daemonhost_avoidance_enabled = deps.is_daemonhost_avoidance_enabled
 	_hazard_avoidance = deps.hazard_avoidance
+	_is_ability_sequence_active = deps.is_ability_sequence_active
 	local shared_rules = deps.shared_rules or {}
 	DAEMONHOST_BREED_NAMES = shared_rules.DAEMONHOST_BREED_NAMES or DAEMONHOST_BREED_NAMES
 	_is_non_aggroed_daemonhost = shared_rules.is_non_aggroed_daemonhost

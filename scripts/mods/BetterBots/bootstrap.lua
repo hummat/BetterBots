@@ -656,6 +656,9 @@ function M.load_and_init(ctx)
 		is_daemonhost_avoidance_enabled = function()
 			return Settings.is_feature_enabled("daemonhost_avoidance")
 		end,
+		is_ability_sequence_active = function(unit)
+			return GrenadeFallback.is_sequence_active(unit) or ItemFallback.should_lock_weapon_switch(unit)
+		end,
 	})
 
 	MeleeMetaData.init({
