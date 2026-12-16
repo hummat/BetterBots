@@ -130,6 +130,41 @@ describe("debug", function()
 		assert.equals("none", Debug.unit_label("none"))
 	end)
 
+	it("lists only the bots this machine runs for debug commands", function()
+		local saved_alive = rawget(_G, "ALIVE")
+		-- BotPlayer and HumanPlayer have no remote field; RemotePlayer sets it (remote_player.lua:13).
+		local function player(unit, slot, human, remote)
+			return {
+				player_unit = unit,
+				remote = remote,
+				slot = function()
+					return slot
+				end,
+				is_human_controlled = function()
+					return human
+				end,
+			}
+		end
+		_G.Managers = {
+			player = {
+				players = function()
+					return {
+						player("local_bot", 3, false, nil),
+						player("server_bot", 2, false, true),
+						player("human", 1, true, nil),
+					}
+				end,
+			},
+		}
+		_G.ALIVE = { local_bot = true, server_bot = true, human = true }
+
+		local bots = Debug.collect_alive_bots()
+		_G.ALIVE = saved_alive
+
+		assert.equals(1, #bots)
+		assert.equals("local_bot", bots[1].unit)
+	end)
+
 	it("includes daemonhost dormancy diagnostics in context snapshots", function()
 		local snapshot = Debug.context_snapshot({
 			target_is_dormant_daemonhost = true,

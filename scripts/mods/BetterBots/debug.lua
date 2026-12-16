@@ -148,7 +148,9 @@ local function _collect_alive_bots()
 	end
 
 	for _, player in pairs(players) do
-		if player and not player:is_human_controlled() then
+		-- A multiplayer client sees server bots as RemotePlayers (remote_player.lua:13) whose
+		-- husk ability extension raises on has_ability_type (player_husk_ability_extension.lua:268-270).
+		if player and not player.remote and not player:is_human_controlled() then
 			local unit = player.player_unit
 			if unit and alive_lookup and alive_lookup[unit] then
 				bots[#bots + 1] = {
