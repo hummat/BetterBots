@@ -19,7 +19,8 @@ Usage: scripts/autopilot.sh [--duration S] [--scenarios a,b] [--interval S] [--i
                     mods/mod_load_order.txt afterwards (pre-release cold-boot test; default:
                     installed order)
   --bots a,b,c      BetterBots profiles for bot slots 1..N (keys of DEFAULT_PROFILE_TEMPLATES,
-                    e.g. psyker_dome,adamant_charge,adamant_stance) for this run: sets the slot
+                    e.g. psyker_dome,adamant_charge,adamant_stance, or user_<id> for a custom
+                    profile from betterbots_profiles.json) for this run: sets the slot
                     options, sets every Tertium character to none and Tertium4Or5's num_bots to
                     N (at least 3, its minimum), then restores user_settings.config after the
                     game exits (default: unchanged)
@@ -145,6 +146,9 @@ if [[ -n "$bots" ]]; then
 	# Tertium4Or5 spawns num_bots bots (its slider runs from 3); a 4th or 5th profile needs it raised.
 	tertium_bots=$((${#bot_list[@]} > 3 ? ${#bot_list[@]} : 3))
 	for bot in "${bot_list[@]}"; do
+		# user_<id> keys name custom profiles from betterbots_profiles.json; BetterBots checks
+		# those at load and warns on an unknown id.
+		[[ "$bot" =~ ^user_[A-Za-z0-9_]+$ ]] && continue
 		if ! awk -v key="$bot" '$1 == key && $2 == "=" && $3 == "{" && /^\t[^\t]/ { found = 1 } END { exit !found }' \
 			"$REPO_DIR/scripts/mods/BetterBots/bot_profile_templates.lua"; then
 			echo "--bots: unknown profile '$bot' (see DEFAULT_PROFILE_TEMPLATES in bot_profile_templates.lua)" >&2
