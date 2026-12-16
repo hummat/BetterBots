@@ -4,23 +4,28 @@ Darktide's Solo Play bots never use their combat abilities, grenades or blitzes;
 
 [size=3][b]Abilities, grenades and blitzes[/b][/size]
 
-Bots use combat abilities, grenades and blitzes. BetterBots decides when to use them based on the bot's health, toughness and peril, the enemies around it and the state of its teammates. After one bot uses a shout, taunt or charge, the others wait a few seconds before using the same kind, except in emergencies.
+Bots decide when to use their abilities based on their talents, health, toughness and peril, the enemies around them and how their teammates are doing. A Zealot with Chorus, for example, can pull out the relic when a monster gets close even if the bot is busy fighting something else.
+
+Bots aim grenades at groups and try to avoid throwing several at the same pack. After one bot uses a shout, taunt or charge, the others wait a few seconds before using the same kind, except in emergencies.
 
 [size=3][b]In combat[/b][/size]
 
 [list]
 [*]Bots use weapon specials, such as power swords, thunder hammers, chain weapons, Ogryn shovels, shotgun special shells and rippergun bayonets.
-[*]They hold the trigger on flamers and other sustained-fire weapons instead of tapping them.
-[*]They use a defensive combat ability right before they revive or rescue a teammate.
+[*]They hold the trigger on flamers, fire bursts at distant targets and switch between hip fire and aiming down sights depending on the weapon and target.
+[*]They try to cover teammates with shields and domes, including while reviving someone.
+[*]If you die and respawn tied up, bots clear nearby enemies before coming to untie you. By default they'll come up to 30 m for a rescue.
 [*]They shoot Poxbursters from a distance and push them away up close.
 [*]They stop fighting and sprinting near a sleeping daemonhost, move out of fused-barrel blasts and avoid dodging off ledges.
 [*]They ping elites and specials, and Arbites bots send their Cyber-Mastiff after high-priority enemies. Arbites bots also favor enemies carrying their own Execution Order mark.
-[*]Sister bots bless their weapons when they have faith to spare, and keep enough faith for their abilities.
+[*]Sister bots can use the syringe on an ally or the whip on a crowd. They save faith for their more expensive ability before blessing a weapon.
 [/list]
 
 [size=3][b]Pickups[/b][/size]
 
-Bots carry tomes, and grimoires only if you allow them in the settings. They leave ammo to you until your own reserve is mostly full, and health stations and med-crates unless they're badly hurt (both adjustable). When no enemies are close, a bot carrying a med or ammo crate puts it down if the team is grouped up and someone needs it, or when you call [font=Courier New]Need Ammo[/font] or [font=Courier New]Need Health[/font]. [font=Courier New]For the Emperor[/font] switches the bots to aggressive settings for a few seconds.
+Bots carry tomes, and grimoires only if you allow them in the settings. They leave ammo to you until your own reserve is mostly full, and health stations and med-crates unless they're badly hurt (both adjustable). They can also use a healing stim on a teammate.
+
+Call [font=Courier New]Need Ammo[/font] or [font=Courier New]Need Health[/font] near a bot carrying the right crate and it can hand it to you. If you can't take it, the bot can put it down instead once the team is together and the area is safe. Bots also put crates down on their own when someone needs one. [font=Courier New]For the Emperor[/font] switches the bots to aggressive settings for a few seconds.
 
 The settings can also make bots wait for your tag before they take ammo, grenade refills, books, crates or stims, or use a health station.
 
@@ -28,13 +33,13 @@ Bots also pick up plasteel and diamantine between fights. Solo Play doesn't pay 
 
 [size=3][b]Bot profiles[/b][/size]
 
-BetterBots replaces the base game's bots with its own builds based on Games Lantern builds, with at least one for each of the eight classes and two for the Sisters Novitiate. You pick the build for each bot slot in the mod settings.
+Pick a build for each bot slot in the mod settings. BetterBots comes with 33 builds across all eight classes, including four for the Sisters Novitiate. Each is based on a published Games Lantern build.
 
 By default these bots match your character: they get your level and only as many talents as you have points for, weapons with the power, blessings and perks of yours, and an outfit that fits your level. Turn off the matching options under Player Adaptation for full-strength bots.
 
 [url=https://www.nexusmods.com/warhammer40kdarktide/mods/183]Tertium 5[/url] can add a fourth bot and lets you use your own characters as bots. Your characters take priority over the slot setting and keep their own builds.
 
-You can also edit the builds by hand. [url=https://github.com/hummat/BetterBots/blob/main/docs/bot/custom-profiles.md]Custom Bot Profiles[/url] explains how; it means editing the mod's Lua files, as there's no in-game editor.
+To add your own builds, save [font=Courier New]betterbots_profiles.json[/font] in [font=Courier New]%APPDATA%\Fatshark\Darktide[/font] and restart the game. Your builds show up under [i]Custom:[/i] in the same dropdowns. If one is missing, type [font=Courier New]/bb_profiles[/font] in chat to find out why. See [url=https://github.com/hummat/BetterBots/blob/main/docs/bot/custom-profiles.md]Custom Bot Profiles[/url] for the file format and how to export a build from hadrons-blessing.
 
 [size=3][b]Skill dashboard[/b][/size]
 
@@ -46,7 +51,7 @@ BetterBots records a skill score and combat stats for each Solo Play mission you
 
 [size=3][b]Settings[/b][/size]
 
-You can switch off or tune almost every part of this in the mod settings, from presets down to single features and thresholds.
+You can change how far bots spread out, how far away they engage ranged targets and when they use supplies. Moving into friendly area effects and looking for cover are both off by default.
 
 [size=3][b]Requirements[/b][/size]
 
@@ -79,9 +84,8 @@ No. BetterBots brings its own builds. They match your level by default, so turn 
 [size=3][b]Known limits[/b][/size]
 
 [list]
-[*]Sister bots use the Icon of Purity, Shield of Aversion, Sanctification Grenade and Auto-Broadcaster, but not the syringe or whip. Neither built-in Sister build carries the Auto-Broadcaster (I tested it on a temporary build). On the default preset the bots save the Shield of Aversion for emergencies, and none of my test runs produced one.
-[*]Bots have code for the Skitarius inject order, Arc Grenades and the Force Field, but I haven't seen them used in a game yet. Skitarius bots don't use their servo-skull to hack objectives.
-[*]Bots don't rescue teammates who died and respawned tied up. Darktide drops those teammates before its rescue logic runs, and BetterBots doesn't patch that yet. Revives, net removal and ledge rescues work.
+[*]None of the built-in Sister builds carries the Auto-Broadcaster. I tested it on a temporary build. I haven't seen a Sister use Shield of Aversion on the default preset yet.
+[*]I haven't seen a Skitarius bot use the inject order, Arc Grenade or Force Field in a mission yet. Hacking a tagged decoder needs a servo-skull build that none of the built-in profiles uses, so that's untested too.
 [*][font=Courier New]/bb_skill_report[/font] has only been tested under Proton on Linux.
 [/list]
 

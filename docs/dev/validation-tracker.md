@@ -38,6 +38,34 @@ Expected v1.2.3 coordination markers when the collision paths occur:
 - a holy grenade stall on the testing preset: a banner bot ran wield, `aim_hold` and `aim_released` 35 times at one grenadier 25 to 29 m away without a throw, and the stuck sequence blocked the banner for four minutes. The timeout line now names the weapon action (`grenade forced unwield_to_previous on timeout (component=weapon_action, template=holy_grenade, action=<action>)`), so the next stall shows whether the aim never started or the engine refused the release
 - a faith UI sound on the human's side when a bot spends faith and can still cast: `ActionBase._consume_ability_usage_cost` plays it on any non-dedicated host for a `dauntless` caster (`action_base.lua:166-175`)
 
+10. v2.0 batch (`dev/v2.0`). Four autopilot runs cover the 17 new templates and one custom profile. Pass `--bb-set enable_adapt_player_level=false --bb-set enable_adapt_player_gear=false --bb-set enable_bot_performance_tracking=true` so the builds keep their talents and gear and the run records bot stats. Each run must log `BetterBots loaded`, show zero `[ERROR]`, `lua error`, `CRASH` or rehook lines, and leave `bb-log warnings` empty.
+
+| Run | Command flags | Bots | Scenarios (interval 60 s) |
+|---|---|---|---|
+| A | `--load-order first --preset balanced` (mortal host) | veteran_infiltrate, adamant_nuncio, broker_adrenaline, psyker_assail, dauntless_syringe | down_ally, hogtie_ally, net_ally, wounded_ally_stim, medcrate_deployed, medical_crate_carry, request_health, grenade_cluster, fight_then_calm |
+| B | `--load-order last --preset testing --invulnerable` | veteran_executioner, zealot_shroudfield, ogryn_carapace, cryptic_precision, dauntless_whip | close_horde, crusher_close, monster_alive, bulwark_pack, ranged_mix, distant_grenadier, fight_then_calm |
+| C | `--preset balanced --invulnerable --bb-set enable_zone_seeking=true --bb-set enable_cover_seeking=true --bb-set formation_spread_m=5 --bb-set ranged_engagement_distance=40` | veteran_smoke, psyker_voidblast, adamant_grenade, broker_vulture, psyker_dome | zone_idle, down_ally, ranged_mix, distant_grenadier, grenade_cluster, monster_alive, crusher_close, close_horde |
+| D | `--preset balanced --invulnerable`, `betterbots_profiles.json` from the hadrons-blessing exporter (`07-zealot-hammer-flamer`) | user_zealot_hammer_flamer, psyker_smite, ogryn_indomitable, broker_desperado, dauntless_banner | ammo_refill_knives, close_horde, bulwark_pack, crusher_close, monster_alive, ranged_mix, grenade_cluster, distant_grenadier |
+
+Expected markers (each needs at least one hit in the run that covers it):
+
+- Templates: every bot spawns with its template weapons, and the profile parse produces no `profile parse failed` line. Run D logs `loaded 1 custom bot profiles` and `bot slot 1 uses custom profile`.
+- #112 hogtied rescue (A): `rescue priority assigned ... need_type=hogtied`, then `rescue interaction started`.
+- #119/#86 placement (A, C): `area placement <ability> mode=`, `revive cover: ... cast` around a revive in `down_ally`.
+- #97 knife refill (D): `grenade refill from ammo pickup` after `ammo_refill_knives`.
+- #24/#97 healing (A): `pocketable ally use completed` in `wounded_ally_stim`, `medical crate permitted` or `medical crate reached` in `medcrate_deployed`, and `pocketable handed over` after `request_health`.
+- #38 talent rules (all): `talent rule <rule> (talent=..., activate=...)` lines for the class keystones; Precision Stance toggles off after `fight_then_calm` (B).
+- #41/#115/#92 ranged (B, C, D): ADS policy and burst lines from `logging.md` in `ranged_mix` and `distant_grenadier`; no burst fire at a monster.
+- #33/#43 weapon specials (B, D): `ranged special <windup|queued|released>`, a parry or defense special against crushers, and a Voidblast charged shot (C).
+- #80 grenade tactics (A, C, D): `grenade tactics commit` in `grenade_cluster`; `held ... team overlap` when two bots aim at one pack.
+- #120/#117 zones and spacing (C): `friendly zone detected:`, then `zone follow entered dome` in `zone_idle`; `formation spread` only with `formation_spread_m` above 3.
+- Cover seeking (C): `cover fallback chosen` or `cover kept vanilla spawn point` in `ranged_mix` or `distant_grenadier`; zero cover lines in runs without the setting.
+- #123 Sisters (A, B, D): the syringe bot injects an ally (`dauntless` syringe lines), the whip bot whips a crowd, the banner bot keeps its faith reserve, and no holy grenade stall (no repeated `aim_hold`/`aim_released` without a throw).
+- Records: `bb-log perf` reads the run's record (version 3, `decision_blocks` present).
+- Cold boot: A with BetterBots first and B with BetterBots last cover the release check for this release's hook changes.
+
+Not reachable by autopilot: #114 objective hacking needs `cryptic_servo_skull_order`, which no published build takes and so no template carries, and the devkit's `run_through` solves decoders itself. Hacking stays unvalidated in game unless a human plays a decoder mission with a custom Skitarii profile.
+
 **v1.2.4 #118 candidate (2026-10-11)**: branch `fix/118-slot-wield-input`, commit
 `78a6fda4a864a4f588699f7bcdbb8ed9d2c5060e`; `BetterBots.zip` SHA-256
 `9c9b3db0928da3a3d0330338d31615407bac33778ee8e8c13870fe42844bfc31`.

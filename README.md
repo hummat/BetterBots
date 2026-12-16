@@ -12,7 +12,7 @@ A [DMF](https://github.com/Darktide-Mod-Framework/Darktide-Mod-Framework) mod th
 
 - The [releases page](https://github.com/hummat/BetterBots/releases) has the latest version and what changed in each one. [`docs/dev/status.md`](docs/dev/status.md) describes the current state and [`docs/dev/roadmap.md`](docs/dev/roadmap.md) the milestones.
 - The primary maintainer is stepping back. The mod is stable and covers its original scope; issues, PRs and forks are welcome, and reviews happen when time allows.
-- Every open issue sits in a GitHub milestone: Validation for shipped code that still needs in-game evidence (some Hive Scum and Skitarii abilities among it, plus the v2.0 features), and Architecture backlog for larger redesigns. The v2.0 slices (rescue, team placement, zones, cover, grenade tactics, ranged engagement, weapon specials, user profiles and more) are implemented and pending in-game validation; [`docs/dev/roadmap.md`](docs/dev/roadmap.md) lists them.
+- Every open issue sits in a GitHub milestone: Validation for shipped code that still needs in-game evidence (some Hive Scum and Skitarii abilities among it, plus the v2.0 features), and Architecture backlog for larger redesigns. The v2.0 slices (rescue, team placement, zones, cover, grenade tactics, ranged engagement, weapon specials, Sisters syringe and whip, user profiles and more) are implemented and pending in-game validation; [`docs/dev/roadmap.md`](docs/dev/roadmap.md) lists them.
 
 ## Project orientation
 
@@ -359,9 +359,9 @@ See [CONTRIBUTING.md](.github/CONTRIBUTING.md) for contributor-side process note
 
 **Good entry points for new contributors:**
 
-- Pick up an issue from the [Architecture backlog](https://github.com/hummat/BetterBots/milestone/4) milestone if you want significant work. The bucket is explicitly open-ended.
+- v2.0 validation: run a scenario from `docs/dev/debugging.md` and attach the log lines it expects (or their absence).
 - DLC class gaps: a Solo Play log where a Skitarius bot's servo-skull injects a downed ally, or where a bot throws Arc Grenades or raises the Force Field.
-- Sisters Novitiate (#123): a Solo Play log with a Sister bot (either built-in template, or a player-made Sister through Tertium 5), or rules for the syringe and whip.
+- Sisters Novitiate (#123): a Solo Play log with a Sister bot using the syringe or whip (templates `dauntless_syringe`, `dauntless_whip`, or a player-made Sister through Tertium 5).
 - Performance — re-check the v1.0 target (median ≤125 µs/bot/frame, no single run > 140) if new runtime logs exceed the bar again.
 
 **Review cadence:** best-effort. Forks are fine. If activity resumes, it will show up in `docs/dev/status.md`.

@@ -240,7 +240,11 @@ bb-log events holds   # JSONL: false decision distribution
 bb-log events items   # JSONL: item stage transitions + blocks
 bb-log events scenarios  # JSONL: /bb_scenario start/spawn/result rows
 bb-log events raw 'jq-filter'  # JSONL: raw jq passthrough
+bb-log warnings       # BetterBots warning breakdown (rehook, install failures)
+bb-log perf           # per-bot performance tables from the skill history (scripts/bot_perf_report.py)
 ```
+
+`bb-log perf [options]` runs `scripts/bot_perf_report.py` over the `bot_performance` tables in `betterbots_skill_history.json` (`--file PATH`, else `$BB_SKILL_HISTORY`, else the Proton `AppData` path, else `binaries/dump/`). Records without a `bot_performance` table are skipped. Filters, each repeatable: `--version X` (`unknown` selects records from before the version stamps), `--game-version X`, `--preset P`, `--template T` (template or source); plus `--autopilot on|off|any` (default `any`) and `--last N`. `--table template|class|rule` (repeatable, default all three) picks the `Per template`, `Per class` and `Per rule` tables. Columns: missions, kills, damage, activations, spent, kills and damage in the 10 s windows after each spent charge (total and per charge), ready seconds, blocks and blocked seconds; rule rows merge a rule's activations with its blocks. An unreadable file exits 1 with `bot_perf_report: cannot read <path>: ...`.
 
 For recurring "check for regressions" requests and major-release log reviews,
 use `docs/dev/core-regression-checks.md` as the checklist.
@@ -307,7 +311,7 @@ These are implemented and intended for targeted diagnostics, not constant spam.
    - Reopen the mod settings menu if the UI does not immediately redraw after the reset.
 6. `/bb_scenarios`, `/bb_scenario <name> [distance] [count]`, and `/bb_scenario_clear`
    - Lists and runs scripted validation spawns for live Solo Play testing.
-   - Built-in scenarios: `poxburster_push`, `crusher_pack`, `mauler_weakspot`, `mixed_horde_pressure`, `daemonhost_passive_near`, `daemonhost_aggroed_control`, `ogryn_ammo_crate`, `need_ammo`, `cheer`.
+   - Built-in scenarios: `poxburster_push`, `crusher_pack`, `mauler_weakspot`, `mixed_horde_pressure`, `daemonhost_passive_near`, `daemonhost_aggroed_control`, `ogryn_ammo_crate`, `need_ammo`, `cheer`, plus the v2.0 rescue, support and ranged scenarios below. Distance is clamped to 2-80 m and count to 1-12 (or the scenario's `max_repeat`).
    - Optional `distance` overrides the forward spawn distance in meters; optional `count` repeats each scenario spawn and spreads copies sideways. `mixed_horde_pressure` caps repeat count at 2 because its base composition is already 20 spawned units.
    - `poxburster_push` spawns near the first live bot and targets that bot when possible; if no live bot can be resolved, it falls back to the local player.
    - `mixed_horde_pressure` spawns trash, melee, Maulers, a gunner, and a grenadier to exercise ability triggers, grenade/blitz targeting, melee specials, target-type hysteresis, and perf under realistic clutter.
@@ -315,6 +319,29 @@ These are implemented and intended for targeted diagnostics, not constant spam.
    - `daemonhost_aggroed_control` spawns an aggroed daemonhost targeting the player; use it as the control case proving BetterBots still allows legitimate daemonhost combat once aggro is real.
    - `ogryn_ammo_crate` spawns an ammo crate pickup 2 m ahead of the first live Ogryn bot and orders that bot to take it (`BotOrder.pickup`, the smart-tag order path); `need_ammo` sends the local player's Need Ammo com-wheel request. Run `need_ammo` once the bot holds the crate: within the 10 s request window it places it (`queued pocketable input place for ammo_cache_pocketable (reason=ammo_request)`). An autopilot player never carries a crate, so without these the bots leave crates alone and the crate floor aim (#88) never runs.
    - `cheer` sends the local player's For the Emperor com-wheel cheer; the bots play the aggressive preset for 5 s (`battle cry override applied: balanced -> aggressive`, #56).
+   - v2.0 scenarios, with the lines each one expects and the setting it needs (default settings unless named):
+
+     | Scenario | What it does | Expect | Needs |
+     |---|---|---|---|
+     | `hogtie_ally` | Writes `hogtied_state_input.hogtie` on a bot | `need_type=hogtied`, `rescue interaction started`, `rescue interaction succeeded` | `enable_human_revive_priority` on, `hogtied_rescue_distance` > 0 (#112) |
+     | `down_ally` | Knocks a bot down (`PlayerDeath.knock_down`) and spawns 4 `renegade_melee` 14 m ahead | `need_type=knocked_down`, `revive cover:`, `revive ability queued`, `rescue interaction succeeded` | A bot with a force field, drone or Stimm Supply for `revive cover:` (`enable_revive_cover`, #86) |
+     | `down_player` | Knocks the local player down | `need_type=knocked_down`, `rescue interaction succeeded` | |
+     | `net_ally` | One `renegade_netgunner` 9 m ahead of the first bot | `need_type=netted`, `rescue interaction succeeded` | |
+     | `bulwark_pack` | 3 `chaos_ogryn_bulwark` 12-13 m ahead | `anti-armor ranged`, `weakspot aim selected` | An anti-armor secondary (#92) |
+     | `distant_grenadier` | One `renegade_grenadier` 27 m ahead | `grenade queued`, `grenade releasing toward` | A bot with a long-range blitz (the #123 holy grenade stall) |
+     | `medcrate_deployed` | Wounds a bot to 50 % and deploys a `medical_crate` 3 m ahead of it | `medical crate permitted`, `medical crate reached` | (#97) |
+     | `wounded_ally_stim` | Wounds the player to 40 % with 25 % corruption and drops `syringe_corruption_pocketable` 2 m ahead, ordered to the first bot | `for syringe_corruption_pocketable`, `pocketable ally use completed` | `enable_pocketable_support`, `enable_pocketable_ally_use` (#24) |
+     | `zone_idle` | Places a Psyker void shell (`deployable_force_field`) 9 m to the player's right, no enemies | `friendly zone detected: dome`, `zone follow entered dome`, `zone follow released dome (reason=zone_ended)` | `--bb-set enable_zone_seeking=true` (off by default, #120) |
+     | `ammo_refill_knives` | Empties the grenade charges of the bot holding `zealot_throwing_knives` and drops a `small_clip` 3 m ahead, no order | `grenade pickup bound into ammo slot`, `grenade refill from ammo pickup`, `ammo pickup success: small_clip` | A Zealot bot with throwing knives (#97) |
+     | `ranged_mix` | Crusher and Bulwark 22 m, Rager 20 m, Reaper 30 m, plasma gunner 28 m, 2 `renegade_gunner` 32 m, 2 `renegade_rifleman` 34 m | `weakspot override applied`, `burst pause started`, `cryptic_precision_stance`, `combat utility floored for ranged target` | Skitarii with Precision Stance; `--bb-set ranged_engagement_distance=40` for the floor line (#92, #41, #115). Rager and Crusher close in fast; a short corridor clamps the spawns |
+     | `close_horde` | 12 poxwalkers in rows of 4 at 3, 4.5 and 6 m | `hipfire instead of ADS` | `--invulnerable` (#41) |
+     | `grenade_cluster` | 1 poxwalker 6 m ahead, 6 more at 15-16 m | `grenade tactics commit`, `placement=cluster` | A bot with an area grenade (#80) |
+     | `monster_alive` | One `chaos_plague_ogryn` 25 m ahead | `grenade_missile_block_reserve_monster`, `zealot_relic_monster` | A Boom Bringer bot and a relic Zealot (#38, #80) |
+     | `crusher_close` | 3 Crushers 6 m ahead (the autopilot form of `/bb_scenario crusher_pack 6`) | `grenade_missile_armored_pack` | A Boom Bringer bot (#80) |
+     | `fight_then_calm` | 4 `renegade_melee` 10 m ahead; the calm is the scenario interval | `precision stance toggled off after` | Skitarii with Precision Stance, `--interval` of at least 20 s (#38) |
+     | `medical_crate_carry` | Drops a `medical_crate_pocketable` 2 m ahead of a bot and orders it picked up | `mule pickup success: medical_crate_pocketable` | Run before `request_health` |
+     | `request_health` | Wounds the player to 40 % (bypasses `--invulnerable`) and sends `com_need_health` | `need health request noted`, `pocketable handed over` | A bot already carrying the crate (`enable_pocketable_handover`, #97) |
+
    - `/bb_scenario_clear` despawns units created by the scenario harness via `MinionSpawnManager:despawn_minion`.
    - Scenario start/spawn/result rows go to JSONL with requested and resolved distance/count fields and are summarized by `bb-log events scenarios`. Spawns are clamped to the navmesh between the anchor and the requested point, so a wall ahead shortens the distance; `placement=nav_clamped` marks those rows and the chat line ends with `N stopped at a wall`.
 7. `/bb_skill` and `/bb_skill_report`
@@ -322,6 +349,11 @@ These are implemented and intended for targeted diagnostics, not constant spam.
    - `/bb_skill_report` opens `betterbots_skill_report.html` (next to the history JSON in `%APPDATA%/Fatshark/Darktide/`, else `./dump/`) in the browser. It writes nothing; the report refreshes after each recorded mission. With no report yet it echoes `BetterBots: no skill report yet; finish a tracked mission first (<path>)`.
    - Missions are only recorded while `enable_skill_tracking` is on (default). History warnings (`BetterBots: skill history ...`) go through `mod:warning`; a corrupt history file is moved to `.bak` on the next save.
    - Preview the report outside the game with `lua scripts/render_skill_report.lua [record_count] [out_path]` (default `/tmp/bb-skill-report.html`).
+8. `/bb_profiles` and `/bb_profiles reload` (#84, `user_profiles.lua`)
+   - `/bb_profiles` echoes the profile file path (or `no profile file; create it to add custom bots`, or the file error), one `loaded <name> (<key>, <archetype>, looks from <base>)` line per valid profile with any `spawn error:` sub-lines, and a `skipped <label>:` block per rejected profile.
+   - `/bb_profiles reload` re-reads the file and echoes `custom bot profiles reloaded; restart the game to update the bot slot lists`. The slot dropdowns are built once when `BetterBots_data.lua` loads, so a new profile shows up only after a restart.
+   - File: `betterbots_profiles.json` in `%APPDATA%/Fatshark/Darktide/` (else `./dump/`), `{"version":1,"profiles":[...]}`. Field reference: the header comment in `user_profiles.lua`. Each valid profile becomes a `Custom: <name>` entry (value `user_<id>`) at the end of every `bot_slot_N_profile` dropdown; there is no separate setting. Item ids are checked against the item catalog when the bot spawns, so catalog errors appear as `spawn error:` lines, and a slot whose profile is missing or invalid keeps the base-game bot.
+   - hadrons-blessing exports a build into this format: `npm run build && npm run betterbots:profile -- data/builds/<file>.json --out "$APPDATA/Fatshark/Darktide/betterbots_profiles.json"`.
 
 ### Practical debug workflow
 
@@ -345,6 +377,8 @@ For the load-order sessions of the pre-release test (step 3 below), `--load-orde
 - Mission and difficulty come from the current SoloPlay settings. The bot lineup does too unless `--bots a,b,c` names BetterBots profiles (keys of `DEFAULT_PROFILE_TEMPLATES`, e.g. `psyker_dome,adamant_charge,adamant_stance`): the script then writes those slot options, sets every Tertium character to `none`, sets Tertium4Or5's `num_bots` to the number of profiles (at least 3, the slider's minimum), and restores `user_settings.config` after the game exits. Without that, a 4th profile in `--bots` never spawned while `num_bots` stayed at 3 (2026-12-12). The ability-specific profiles exist so one run can cover the Psyker dome and Arbites charge, stance, whistle, and mine paths without hand-built characters.
 - `--preset testing` sets the BetterBots behavior preset for one run the same way. The `balanced` thresholds rarely fire some abilities in a few minutes against spawned scenarios (Telekine Dome waits for low toughness or an ally in trouble); the testing preset turns their hold and safe-toughness blocks into casts when an elite, a special, or two enemies are near.
 - `--bb-set key=value` (repeatable) sets any other BetterBots option for one run, e.g. `--bb-set adapt_player_skill_mode=match --bb-set enable_event_log=true`. The key must be in `M.DEFAULTS` of `settings.lua`, and the value must fit its default's type: `true`/`false`, a number, or text, which the script writes quoted. Keybind (table) options are refused, and so are `behavior_profile` with `--preset` and `bot_slot_N_profile` with `--bots`. An option missing from `user_settings.config` is added to the BetterBots block; the file is restored after the game exits.
+- `--mission NAME` picks the SoloPlay mission for one run: it sets `choose_mission` in the SoloPlay block of `user_settings.config` (added when missing) and restores the file after the game exits. NAME is a mission template name (`^[a-z0-9_]+$`) and must exist in `scripts/settings/mission/templates/*.lua` of the decompiled source (`$DARKTIDE_SOURCE_DIR`, else `../Darktide-Source-Code`), because SoloPlay silently falls back to its first mission on an unknown name. The script's help names `km_station` and `dm_rise` as missions with decoding objectives, which the Skitarii servo-skull hack (#114) needs. In the 1.14.3 templates `minigame_type = "decode_search"` also appears in `lm_cooling`, `fm_cargo` and `hm_cartel`.
+- `--mission-end X` is passed to the devkit runner: `quit` (default) quits the game at `--duration`, `complete` wins the mission, and `run_through` walks (teleports) the player along the main path doing the objectives. With `run_through` the player can work a decoder itself, so a hack line (`servo-skull hack started`) is the evidence the skull did it.
 - `--dashboard-at S` opens the in-game skill dashboard `S` seconds after mission settle and closes it 15 s later (`S` + 15 must fit in `--duration`). With `--screenshot-dir DIR` as well, `autopilot.lua` writes `betterbots_autopilot_dashboard.txt` (the mission second) next to `user_settings.config` when it opens the dashboard, and a background watcher waits for that file to change after launch, then takes two full-screen captures 5 s apart with `spectacle -b -n -f` (KDE) as `DIR/skill-dashboard-<YYYYmmdd-HHMMSS>.png`; the script lists them after the run. The watcher stops when the game exits or at `--timeout` + 300 s.
 - **Console log lines reach the file minutes late.** Darktide buffers `console_logs/console-*.log`: in a quiet mission the `skill dashboard opened` line (09:49:51) reached the file only at the quit four minutes later, so a watcher grepping the log captured the desktop after the game closed (2026-12-05). A script that must react during a run cannot use the console log as its trigger; have the mod write and close a small file instead. Reading the log after the game exits is fine.
 - The local player stands at the spawn without using its weapons (the default `mission_end=quit` plan). Bots fight, revive, and rescue around it but never move through the level, so traversal, sprint catch-up, and airlock behavior still need a played run, and so do the player's own combat metrics (shots, swings, dodges, blocks, special clear time). Without `--scenarios` few enemies reach the spawn: a 6-minute run on Archivum Sycorax with none logged no kills and no ability use.
@@ -437,15 +471,15 @@ When debug logging is enabled, BetterBots emits a **one-shot context dump** the 
 
 ### What's testable outside the game
 
-The sub-module split (`heuristics.lua` dispatcher, `heuristics_context.lua`, the career-specific `heuristics_*.lua` files, `meta_data.lua`, `event_log.lua`, etc.) created clean test seams. The 25 `_can_activate_*` heuristic functions (17 combat + 8 item, 3 of them Sisters rules that also serve the blitz slot) are **pure functions** — they take a context table and return `(bool, string)` with zero engine dependencies. The `evaluate_heuristic(template_name, context, opts)` public API exposes them for testing without the ugly internal 10-param dispatch signature. The `event_log` module is independently testable (buffer, flush, lifecycle, false-decision compression).
+The sub-module split (`heuristics.lua` dispatcher, `heuristics_context.lua`, the career-specific `heuristics_*.lua` files, `meta_data.lua`, `event_log.lua`, etc.) created clean test seams. The 27 `_can_activate_*` heuristic functions (17 combat + 10 item, 5 of them Sisters rules that also serve the blitz slot) are **pure functions** — they take a context table and return `(bool, string)` with zero engine dependencies. The `evaluate_heuristic(template_name, context, opts)` public API exposes them for testing without the ugly internal 10-param dispatch signature. The `event_log` module is independently testable (buffer, flush, lifecycle, false-decision compression).
 
 ### Test structure
 
 ```
 tests/
   test_helper.lua           # make_context(), mock factories, engine stubs
-  heuristics_spec.lua       # heuristic functions (17 combat + 5 item), dispatch and context
-  heuristics_sisters_spec.lua # Sisters banner, buff drone and prayer rules in both slots; holy grenade rule
+  heuristics_spec.lua       # rules for 14 combat templates (Veteran to Hive Scum) + 4 item templates, grenade/blitz rules, build_context, presets, interaction and daemonhost guards
+  heuristics_sisters_spec.lua # Sisters banner, buff drone, prayer, syringe and whip rules in both slots, faith reserve; holy grenade rule
   heuristics_skitarii_spec.lua # Skitarii Discharge, Precision Stance, Chordclaw rules
   meta_data_spec.lua        # injection, overrides, idempotency
   resolve_decision_spec.lua # centralized nil→fallback paths
@@ -470,6 +504,13 @@ when installed, else `busted` on PATH. It does not depend on shell `PATH` mutati
 Tests are enforced by CI — `make check-ci` depends on `test`, and darktide-devkit's
 shared `darktide-check.yml` workflow installs busted for LuaJIT. Engine contracts are also enforced by CI through
 `patch-check`, which requires a sibling `../Darktide-Source-Code` checkout.
+
+**Talent rule keyed on a talent no tree has:** `scripts/profile_template_check.lua`
+(in `patch-check`) checks the talents modules key behavior on through `_has_talent`
+and through any helper that forwards a talent parameter to a lookup
+(`talent_forwarders`, e.g. `_talent_rule`). Before v2.0 it only saw `_has_talent`,
+so the #38 talent names in the Ogryn, Veteran, Zealot, Arbites and Hive Scum
+heuristics went unchecked.
 
 **Engine method removed but every check green:** hook anchors only cover functions
 BetterBots wraps, so 1.13.0 removing `PlayerUnitAbilityExtension.remaining_ability_cooldown`

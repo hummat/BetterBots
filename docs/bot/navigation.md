@@ -123,9 +123,15 @@ successful refresh.
 In `_update_movement_target()`, destinations are evaluated in this order:
 
 1. **Hold position** -- if set and current destination is outside radius, force nav to hold position
-2. **Cover position** -- if in line of fire from ranged enemies, move to cover
+2. **Cover position** -- if in line of fire from ranged enemies, move to cover (dead in 1.14.3 without BetterBots' `cover_seeking.lua`, see section 7)
 3. **Melee engage position** -- if melee component has an engage position set
 4. **Standard follow** -- timer-based refresh of the follow destination (described above)
+
+BetterBots `friendly_zones.lua` (#120) adds a move-override layer under step 4: a
+`hook_safe` on `BotGroup._update_move_targets` replaces a bot's `follow_position` with
+the highest-priority active override (`set_move_override` / `clear_move_override`).
+A hold order still wins, and ally aid, priority targets and pickups still outrank the
+follow point. Zone seeking (`enable_zone_seeking`, default off) is its only client.
 
 ### Sprint Behavior
 
@@ -431,7 +437,7 @@ The rotation/facing for the cluster is derived from:
 
 `_find_destination_points()` distributes bots in a fan pattern around the cluster position:
 
-- **Range:** 3m from cluster center
+- **Range:** 3m from cluster center (`DESTINATION_POINTS_RANGE`, a file-local upvalue; BetterBots `formation_spread_m`, 3-6 m, re-runs the fan with a larger range through a `_find_destination_points` hook, #117)
 - **Spacing:** 1m per bot
 - **Pattern:** Alternating left/right vectors at 22.5-degree increments (pi/8 steps)
 
@@ -467,7 +473,9 @@ positions **outside** the volume instead:
 ### Cover System
 
 `BotBehaviorExtension._update_cover()` detects when the bot is in a ranged enemy's line
-of fire and seeks cover:
+of fire and seeks cover. **In 1.14.3 this never runs:** it walks `cover_data.threats`,
+which is created at `bot_behavior_extension.lua:31`, read at `:506-507`, and written
+nowhere. The parameters below describe what it does once threats exist:
 
 **Line of fire check parameters:**
 - `LINE_OF_FIRE_CHECK_LENGTH` = 40m
@@ -478,6 +486,13 @@ occluded from the threat. Bots avoid sharing cover positions (`set_in_cover`/`in
 tracking per bot group).
 
 Cover overrides the normal follow destination but respects hold position constraints.
+
+BetterBots `cover_seeking.lua` (`enable_cover_seeking`, default off) revives it: an
+`_update_cover` hook fills `threats` with aggroed minions within 40 m whose running action
+shoots (refresh 0.3 s, linger 3 s), withheld under melee pressure, ally aid, a priority
+target or an interaction. A `_find_cover` hook keeps the vanilla spawn point when it is close
+and inside coherency, else scores navmesh points around the bot and its follow point by
+static line-of-sight breaks.
 
 ### Melee Engage Position
 
