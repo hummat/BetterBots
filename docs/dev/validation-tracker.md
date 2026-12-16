@@ -388,6 +388,23 @@ All seven runs logged `[Log end]` and zero `rehook active`, `lua error`, `CRASH`
 warning lines; the `[ERROR]` lines are the ones listed above. `bb-log perf` reads the records with
 hold episodes per rule.
 
+Cover seeking crashes on `op_train`, both with `enable_cover_seeking = true`:
+- Played board mission (FullSolo offline, user):
+  `console-2026-12-16-18.36.49-099667fe-78fe-4e04-873b-e8de315b0910.log`. Native crash in
+  `GwNavSpawnPoints.get_occluded_points` called from vanilla `_find_cover` with `group_index = nil`
+  (Lua locals in the crash report). Before it, 12 `cover fallback chosen` lines, the first chosen
+  cover spots seen in game. `e81f477` calls vanilla only when the spawn group exists.
+- Cold-boot check of `e81f477`: `--mission op_train --invulnerable --bb-set
+  enable_cover_seeking=true --scenarios ranged_mix x4 --interval 100`, the user also playing.
+  `console-2026-12-16-18.54.32-2720eb3d-8c01-46a9-a5a5-117aad403834.log`. One
+  `cover fallback chosen (reason=no_spawn_group, ...)` at 18:58:45, the case that crashed before,
+  and 121 fallback spots chosen in all. At 19:01:48 a second native crash: access violation at
+  `0x18` inside `gwnav_pluginw64` on a worker thread, no Lua stack. In the minidump the main
+  thread waits in a different gwnav binding than `get_occluded_points` (most likely
+  `GwNavWorld.join_async_update`), so a worker hit it while processing async navigation work such
+  as path searches. The last cover pick was 14 s earlier. Cause unknown; no earlier crash log on
+  this machine involves gwnav. Cover seeking stays opt-in and is marked experimental.
+
 ### Run 2026-12-12-tower-autopilot-release-fixes
 
 Tower, `dm_rise`, balanced preset, `scripts/autopilot.sh --invulnerable --interval 40`,

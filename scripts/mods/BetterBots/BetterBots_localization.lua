@@ -272,7 +272,8 @@ return {
 	enable_cover_seeking_description = {
 		en = "Bots under fire from enemy gunners move behind nearby cover that blocks the shots, "
 			.. "and stay within coherency of the player they follow. "
-			.. "Close enemies, a downed ally or a disabler keep them fighting instead.",
+			.. "Close enemies, a downed ally or a disabler keep them fighting instead. "
+			.. "Experimental: the game crashed twice with this on, and I haven't found the cause yet.",
 	},
 	enable_zone_seeking = {
 		en = "Stand in friendly zones",
