@@ -74,6 +74,7 @@ function M.load_and_init(ctx)
 	modules.Heuristics = load_module(mod, "heuristics")
 	modules.ItemProfiles = load_module(mod, "item_profiles")
 	modules.ItemFallback = load_module(mod, "item_fallback")
+	modules.AreaPlacement = load_module(mod, "area_placement")
 	modules.ChargeTracker = load_module(mod, "charge_tracker")
 	modules.GestaltInjector = load_module(mod, "gestalt_injector")
 	modules.UpdateDispatcher = load_module(mod, "update_dispatcher")
@@ -106,6 +107,7 @@ function M.load_and_init(ctx)
 	modules.GrenadeProfiles = load_module(mod, "grenade_profiles")
 	modules.GrenadeAim = load_module(mod, "grenade_aim")
 	modules.GrenadeRuntime = load_module(mod, "grenade_runtime")
+	modules.GrenadeTactics = load_module(mod, "grenade_tactics")
 	modules.PingSystem = load_module(mod, "ping_system")
 	modules.CompanionTag = load_module(mod, "companion_tag")
 	modules.HealingDeferral = load_module(mod, "healing_deferral")
@@ -115,10 +117,12 @@ function M.load_and_init(ctx)
 	modules.MaterialPickup = load_module(mod, "material_pickup")
 	modules.PocketablePickup = load_module(mod, "pocketable_pickup")
 	modules.ServoSkullOrder = load_module(mod, "servo_skull_order")
+	modules.ServoSkullHack = load_module(mod, "servo_skull_hack")
 	modules.SmartTagOrders = load_module(mod, "smart_tag_orders")
 	modules.BotProfileTemplates = load_module(mod, "bot_profile_templates")
 	modules.PlayerAdaptation = load_module(mod, "player_adaptation")
 	modules.OutfitTiers = load_module(mod, "outfit_tiers")
+	modules.UserProfiles = load_module(mod, "user_profiles")
 	modules.BotProfiles = load_module(mod, "bot_profiles")
 	modules.BotCompensation = load_module(mod, "bot_compensation")
 	modules.HumanLikeness = load_module(mod, "human_likeness")
@@ -128,9 +132,14 @@ function M.load_and_init(ctx)
 	modules.SkillHistory = load_module(mod, "skill_history")
 	modules.TargetTypeHysteresis = load_module(mod, "target_type_hysteresis")
 	modules.WeakspotAim = load_module(mod, "weakspot_aim")
+	modules.RangedEngagement = load_module(mod, "ranged_engagement")
 	modules.ChargeNavValidation = load_module(mod, "charge_nav_validation")
 	modules.EngagementLeash = load_module(mod, "engagement_leash")
+	modules.FriendlyZones = load_module(mod, "friendly_zones")
+	modules.CoverSeeking = load_module(mod, "cover_seeking")
+	modules.FormationSpacing = load_module(mod, "formation_spacing")
 	modules.ReviveAbility = load_module(mod, "revive_ability")
+	modules.SistersAbilities = load_module(mod, "sisters_abilities")
 	modules.SkillDashboardDefinitions = load_module(mod, "skill_dashboard_definitions")
 	modules.SkillDashboard = load_module(mod, "skill_dashboard")
 
@@ -153,6 +162,7 @@ function M.load_and_init(ctx)
 	local HeuristicsGrenade = modules.HeuristicsGrenade
 	local ItemProfiles = modules.ItemProfiles
 	local ItemFallback = modules.ItemFallback
+	local AreaPlacement = modules.AreaPlacement
 	local ChargeTracker = modules.ChargeTracker
 	local GestaltInjector = modules.GestaltInjector
 	local UpdateDispatcher = modules.UpdateDispatcher
@@ -185,6 +195,7 @@ function M.load_and_init(ctx)
 	local GrenadeProfiles = modules.GrenadeProfiles
 	local GrenadeAim = modules.GrenadeAim
 	local GrenadeRuntime = modules.GrenadeRuntime
+	local GrenadeTactics = modules.GrenadeTactics
 	local PingSystem = modules.PingSystem
 	local CompanionTag = modules.CompanionTag
 	local HealingDeferral = modules.HealingDeferral
@@ -194,6 +205,7 @@ function M.load_and_init(ctx)
 	local MaterialPickup = modules.MaterialPickup
 	local PocketablePickup = modules.PocketablePickup
 	local ServoSkullOrder = modules.ServoSkullOrder
+	local ServoSkullHack = modules.ServoSkullHack
 	local SmartTagOrders = modules.SmartTagOrders
 	local BotProfileTemplates = modules.BotProfileTemplates
 	local BotProfiles = modules.BotProfiles
@@ -202,9 +214,11 @@ function M.load_and_init(ctx)
 	local SkillAdaptation = modules.SkillAdaptation
 	local TargetTypeHysteresis = modules.TargetTypeHysteresis
 	local WeakspotAim = modules.WeakspotAim
+	local RangedEngagement = modules.RangedEngagement
 	local ChargeNavValidation = modules.ChargeNavValidation
 	local EngagementLeash = modules.EngagementLeash
 	local ReviveAbility = modules.ReviveAbility
+	local SistersAbilities = modules.SistersAbilities
 
 	CombatAbilityIdentity.init({
 		mod = mod,
@@ -217,6 +231,20 @@ function M.load_and_init(ctx)
 		combat_ability_identity = CombatAbilityIdentity,
 	})
 
+	-- User-authored bot profiles (#84): read and checked once at load, warnings for invalid ones.
+	local user_profiles_mods_lua = rawget(_G, "Mods")
+	local user_profiles_cjson = rawget(_G, "cjson")
+	modules.UserProfiles.init({
+		mod = mod,
+		debug_log = ctx.debug_log,
+		debug_enabled = ctx.debug_enabled,
+		io = user_profiles_mods_lua and user_profiles_mods_lua.lua and user_profiles_mods_lua.lua.io,
+		os = user_profiles_mods_lua and user_profiles_mods_lua.lua and user_profiles_mods_lua.lua.os,
+		json_decode = user_profiles_cjson and user_profiles_cjson.decode,
+		profile_templates = BotProfileTemplates,
+	})
+	modules.UserProfiles.load()
+
 	BotProfiles.init({
 		mod = mod,
 		debug_log = ctx.debug_log,
@@ -225,6 +253,7 @@ function M.load_and_init(ctx)
 		player_adaptation = modules.PlayerAdaptation,
 		outfit_tiers = modules.OutfitTiers,
 		is_feature_enabled = Settings.is_feature_enabled,
+		user_profiles = modules.UserProfiles,
 	})
 
 	BotCompensation.init({
@@ -237,6 +266,20 @@ function M.load_and_init(ctx)
 		bot_compensation_buff_enabled = Settings.bot_compensation_buff_enabled,
 		bot_incoming_damage_reduction_enabled = Settings.bot_incoming_damage_reduction_enabled,
 	})
+
+	-- Version stamps for mission records. APPLICATION_SETTINGS is Application.settings()
+	-- (boot_state_set_globals.lua:24); game_version and content_revision are what the game
+	-- reports in telemetry (telemetry_settings.lua:60-62), with LOCAL_CONTENT_REVISION as the
+	-- content fallback (boot_init.lua:29-31).
+	local function record_versions()
+		local app_settings = rawget(_G, "APPLICATION_SETTINGS")
+		local content_revision = app_settings and app_settings.content_revision or rawget(_G, "LOCAL_CONTENT_REVISION")
+		return {
+			betterbots_version = ctx.MOD_VERSION,
+			game_version = app_settings and app_settings.game_version and tostring(app_settings.game_version) or nil,
+			game_content_revision = content_revision and tostring(content_revision) or nil,
+		}
+	end
 
 	-- Bot performance records ride on the mission records, so either toggle tracks.
 	local function mission_tracking_enabled()
@@ -259,6 +302,7 @@ function M.load_and_init(ctx)
 			local autopilot = get_mod("autopilot")
 			return autopilot ~= nil and autopilot.is_active() == true
 		end,
+		versions = record_versions,
 	})
 
 	SkillAdaptation.init({
@@ -272,6 +316,7 @@ function M.load_and_init(ctx)
 		is_tracking_enabled = mission_tracking_enabled,
 		is_host_singleplay = local_solo_session,
 		bot_performance = modules.BotPerformance,
+		versions = record_versions,
 	})
 
 	local mods_lua = rawget(_G, "Mods")
@@ -358,6 +403,16 @@ function M.load_and_init(ctx)
 		end,
 	})
 
+	RangedEngagement.init({
+		mod = mod,
+		debug_log = ctx.debug_log,
+		unit_label = Debug.unit_label,
+		debug_enabled = ctx.debug_enabled,
+		fixed_time = ctx.fixed_time,
+		engagement_distance = Settings.ranged_engagement_distance,
+		close_range_ranged_policy = RangedMetaData.close_range_ranged_policy,
+	})
+
 	ChargeNavValidation.init({
 		debug_log = ctx.debug_log,
 		unit_label = Debug.unit_label,
@@ -414,6 +469,9 @@ function M.load_and_init(ctx)
 		is_position_near_daemonhost = function(unit, position)
 			return Sprint.is_position_near_daemonhost(unit, position, Sprint.daemonhost_keepout_range_sq())
 		end,
+		is_talent_aware_enabled = function()
+			return Settings.is_feature_enabled("talent_aware_abilities")
+		end,
 		warp_weapon_peril_threshold = Settings.warp_weapon_peril_threshold,
 		context_module = HeuristicsContext,
 		veteran_module = HeuristicsVeteran,
@@ -446,6 +504,48 @@ function M.load_and_init(ctx)
 		item_profiles = ItemProfiles,
 		combat_ability_identity = CombatAbilityIdentity,
 		bot_performance = modules.BotPerformance,
+		is_relic_channel_abort_enabled = function()
+			return Settings.is_feature_enabled("relic_channel_abort")
+		end,
+	})
+
+	AreaPlacement.init({
+		debug_log = ctx.debug_log,
+		unit_label = Debug.unit_label,
+		debug_enabled = ctx.debug_enabled,
+		fixed_time = ctx.fixed_time,
+		is_feature_enabled = Settings.is_feature_enabled,
+	})
+
+	HeuristicsContext.wire({
+		is_revive_cover_enabled = function()
+			return Settings.is_feature_enabled("revive_cover")
+		end,
+		is_area_placement_enabled = function()
+			return Settings.is_feature_enabled("team_area_placement")
+		end,
+		augment_sisters_context = SistersAbilities.augment_context,
+	})
+
+	-- Sisters (#123): faith reserve, syringe ally, whip second lash, bot faith sound.
+	SistersAbilities.init({
+		mod = mod,
+		debug_log = ctx.debug_log,
+		unit_label = Debug.unit_label,
+		debug_enabled = ctx.debug_enabled,
+		fixed_time = ctx.fixed_time,
+		is_feature_enabled = Settings.is_feature_enabled,
+	})
+	SistersAbilities.wire({
+		build_context = Heuristics.build_context,
+		whip_second_lash = HeuristicsSisters.whip_second_lash,
+	})
+	HeuristicsSisters.wire({
+		is_feature_enabled = Settings.is_feature_enabled,
+		debug_log = ctx.debug_log,
+		debug_enabled = ctx.debug_enabled,
+		unit_label = Debug.unit_label,
+		fixed_time = ctx.fixed_time,
 	})
 
 	Debug.init({
@@ -521,6 +621,7 @@ function M.load_and_init(ctx)
 		grenade_fallback = GrenadeFallback,
 		pocketable_pickup = PocketablePickup,
 		servo_skull_order = ServoSkullOrder,
+		servo_skull_hack = ServoSkullHack,
 		ping_system = PingSystem,
 		companion_tag = CompanionTag,
 		settings = Settings,
@@ -583,6 +684,12 @@ function M.load_and_init(ctx)
 		melee_horde_light_bias = Settings.melee_horde_light_bias,
 		warp_weapon_peril_threshold = Settings.warp_weapon_peril_threshold,
 		shared_rules = SharedRules,
+		is_extended_specials_enabled = function()
+			return Settings.is_feature_enabled("extended_weapon_specials")
+		end,
+		is_parry_specials_enabled = function()
+			return Settings.is_feature_enabled("parry_specials")
+		end,
 	})
 
 	RangedMetaData.init({
@@ -680,17 +787,31 @@ function M.load_and_init(ctx)
 		wrap_engine_field = ctx.wrap_engine_field,
 		bot_slot_for_unit = Debug.bot_slot_for_unit,
 		perf = Perf,
-		close_range_ranged_policy = RangedMetaData.close_range_ranged_policy,
+		ranged_ads_policy = RangedMetaData.ranged_ads_policy,
+		is_ads_policy_enabled = function()
+			return Settings.is_feature_enabled("ranged_ads_policy")
+		end,
+		is_burst_fire_enabled = function()
+			return Settings.is_feature_enabled("ranged_burst_fire")
+		end,
 		is_enabled = function()
 			return Settings.is_feature_enabled("ranged_improvements")
 		end,
 		warp_weapon_peril_threshold = Settings.warp_weapon_peril_threshold,
+		is_peril_talent_vent_enabled = function()
+			return Settings.is_feature_enabled("peril_talent_vent_window")
+		end,
+		peril_talent_vent_start = Settings.peril_talent_vent_start,
 		is_weakspot_aim_enabled = function()
 			return Settings.is_feature_enabled("weakspot_aim")
 		end,
 		weapon_action_logging = WeaponActionLogging,
 		weapon_action_shoot = WeaponActionShoot,
 		weapon_action_voidblast = WeaponActionVoidblast,
+		is_voidblast_charged_fire_enabled = function()
+			return Settings.is_feature_enabled("voidblast_charged_fire")
+		end,
+		voidblast_min_charge = Settings.voidblast_min_charge,
 	})
 
 	RangedSpecialAction.init({
@@ -708,6 +829,9 @@ function M.load_and_init(ctx)
 		rippergun_bayonet_distance = Settings.rippergun_bayonet_distance,
 		ranged_bash_distance = Settings.ranged_bash_distance,
 		shared_rules = SharedRules,
+		is_extended_specials_enabled = function()
+			return Settings.is_feature_enabled("extended_weapon_specials")
+		end,
 	})
 
 	SustainedFire.init({
@@ -736,6 +860,7 @@ function M.load_and_init(ctx)
 		is_daemonhost_avoidance_enabled = function()
 			return Settings.is_feature_enabled("daemonhost_avoidance")
 		end,
+		warp_vent_window = WeaponAction.warp_vent_window,
 		is_near_daemonhost = function(unit)
 			return Sprint.is_near_daemonhost(unit, Sprint.DAEMONHOST_COMBAT_RANGE_SQ)
 		end,
@@ -776,6 +901,20 @@ function M.load_and_init(ctx)
 		combat_ability_identity = CombatAbilityIdentity,
 		is_feature_enabled = Settings.is_feature_enabled,
 		bot_performance = modules.BotPerformance,
+		hogtied_rescue_distance = Settings.hogtied_rescue_distance,
+	})
+
+	GrenadeTactics.init({
+		debug_log = ctx.debug_log,
+		unit_label = Debug.unit_label,
+		debug_enabled = ctx.debug_enabled,
+		has_line_of_sight = GrenadeAim.has_line_of_sight,
+		is_enabled = function()
+			return Settings.is_feature_enabled("grenade_tactics")
+		end,
+		is_team_stagger_enabled = function()
+			return Settings.is_feature_enabled("grenade_team_stagger")
+		end,
 	})
 
 	GrenadeFallback.init({
@@ -794,6 +933,7 @@ function M.load_and_init(ctx)
 		grenade_profiles = GrenadeProfiles,
 		grenade_aim = GrenadeAim,
 		grenade_runtime = GrenadeRuntime,
+		grenade_tactics = GrenadeTactics,
 		bot_performance = modules.BotPerformance,
 	})
 
@@ -810,6 +950,19 @@ function M.load_and_init(ctx)
 		last_grenade_charge_event_by_unit = ctx.last_grenade_charge_event_by_unit,
 	})
 
+	ServoSkullHack.init({
+		debug_log = ctx.debug_log,
+		unit_label = Debug.unit_label,
+		debug_enabled = ctx.debug_enabled,
+		fixed_time = ctx.fixed_time,
+		is_enabled = function()
+			return Settings.is_feature_enabled("servo_skull_hack")
+		end,
+		is_host_singleplay = function()
+			return local_solo_session()
+		end,
+	})
+
 	PingSystem.init({
 		mod = mod,
 		debug_log = ctx.debug_log,
@@ -820,6 +973,7 @@ function M.load_and_init(ctx)
 		bot_targeting = BotTargeting,
 		has_recent_companion_target = CompanionTag.is_recent_command_target,
 		commands_companion = CompanionTag.commands_companion,
+		tagger_faces_target = CompanionTag.tagger_faces_target,
 		shared_rules = SharedRules,
 		is_daemonhost_avoidance_enabled = function()
 			return Settings.is_feature_enabled("daemonhost_avoidance")
@@ -837,6 +991,9 @@ function M.load_and_init(ctx)
 		shared_rules = SharedRules,
 		is_daemonhost_avoidance_enabled = function()
 			return Settings.is_feature_enabled("daemonhost_avoidance")
+		end,
+		is_servo_skull_tag_enabled = function()
+			return Settings.is_feature_enabled("servo_skull_tag")
 		end,
 	})
 
@@ -891,10 +1048,25 @@ function M.load_and_init(ctx)
 		is_enabled = function()
 			return Settings.is_feature_enabled("pocketable_support")
 		end,
+		is_talent_aware_enabled = function()
+			return Settings.is_feature_enabled("talent_aware_abilities")
+		end,
 		is_broker_syringe_enabled = function()
 			return Settings.is_feature_enabled("broker_syringe")
 		end,
+		is_ally_use_enabled = function()
+			return Settings.is_feature_enabled("pocketable_ally_use")
+		end,
+		is_handover_enabled = function()
+			return Settings.is_feature_enabled("pocketable_handover")
+		end,
+		is_spare_healing_enabled = function()
+			return Settings.is_feature_enabled("pocketable_spare_healing")
+		end,
+		ally_range = Settings.pocketable_ally_range,
 	})
+	-- After init: init clears the provider list (pocketable_pickup.lua M.init).
+	PocketablePickup.register_ally_seed(SistersAbilities.syringe_seed_target)
 
 	SmartTagOrders.init({
 		mod = mod,
@@ -973,6 +1145,38 @@ function M.load_and_init(ctx)
 		reserve_material_pickup = MaterialPickup.assign_tagged,
 	})
 
+	modules.FriendlyZones.init({
+		mod = mod,
+		debug_log = ctx.debug_log,
+		unit_label = Debug.unit_label,
+		debug_enabled = ctx.debug_enabled,
+		fixed_time = ctx.fixed_time,
+		is_enabled = function()
+			return Settings.is_feature_enabled("zone_seeking")
+		end,
+	})
+
+	modules.CoverSeeking.init({
+		mod = mod,
+		debug_log = ctx.debug_log,
+		unit_label = Debug.unit_label,
+		debug_enabled = ctx.debug_enabled,
+		fixed_time = ctx.fixed_time,
+		perf = Perf,
+		is_enabled = function()
+			return Settings.is_feature_enabled("cover_seeking")
+		end,
+	})
+
+	modules.FormationSpacing.init({
+		mod = mod,
+		debug_log = ctx.debug_log,
+		unit_label = Debug.unit_label,
+		debug_enabled = ctx.debug_enabled,
+		fixed_time = ctx.fixed_time,
+		formation_spread = Settings.formation_spread_m,
+	})
+
 	Settings.wire({
 		behavior_profile_override = ComWheelResponse.override_behavior_profile,
 	})
@@ -992,6 +1196,7 @@ function M.load_and_init(ctx)
 			return GrenadeFallback.should_lock_weapon_switch(unit)
 		end,
 		is_grenade_sequence_active = GrenadeFallback.is_sequence_active,
+		area_placement = AreaPlacement,
 	})
 
 	Debug.wire({

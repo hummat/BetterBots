@@ -69,12 +69,17 @@ local SHOUT_ITEMS = {
 -- Item abilities with their own toggle instead of enable_deployables: ability_name → feature_name
 local ITEM_ABILITY_FEATURES = {
 	cryptic_chordclaw = "chordclaw",
+	-- Sisters syringe and whip (#123): the same item serves either slot.
+	dauntless_syringe = "dauntless_syringe",
+	dauntless_whip = "dauntless_whip",
 }
 
 -- Blitz sub-toggles under the enable_grenades master switch: grenade_name → feature_name
 local GRENADE_FEATURES = {
 	cryptic_servo_skull_order_base = "servo_skull_order",
 	cryptic_servo_skull_order = "servo_skull_order",
+	dauntless_syringe = "dauntless_syringe",
+	dauntless_whip = "dauntless_whip",
 }
 
 -- Feature gates: feature_name → setting_id
@@ -85,28 +90,50 @@ local FEATURE_GATES = {
 	melee_improvements = "enable_melee_improvements",
 	ranged_improvements = "enable_ranged_improvements",
 	team_cooldown = "enable_team_cooldown",
+	grenade_tactics = "enable_grenade_tactics",
+	grenade_team_stagger = "enable_grenade_team_stagger",
 	engagement_leash = "enable_engagement_leash",
 	smart_targeting = "enable_smart_targeting",
 	daemonhost_avoidance = "enable_daemonhost_avoidance",
 	target_type_hysteresis = "enable_target_type_hysteresis",
 	ammo_policy = "enable_ammo_policy",
 	pocketable_support = "enable_pocketable_support",
+	pocketable_ally_use = "enable_pocketable_ally_use",
+	pocketable_handover = "enable_pocketable_handover",
+	pocketable_spare_healing = "enable_pocketable_spare_healing",
 	broker_syringe = "enable_broker_syringe",
+	talent_aware_abilities = "enable_talent_aware_abilities",
+	relic_channel_abort = "enable_relic_channel_abort",
 	smart_tag_orders = "enable_smart_tag_orders",
 	com_wheel_responses = "enable_com_wheel_responses",
 	human_revive_priority = "enable_human_revive_priority",
 	bot_tome_pickup = "enable_bot_tome_pickup",
 	weakspot_aim = "enable_weakspot_aim",
+	ranged_ads_policy = "enable_ranged_ads_policy",
+	ranged_burst_fire = "enable_ranged_burst_fire",
 	charge_nav_validation = "enable_charge_nav_validation",
 	hazard_movement_avoidance = "enable_hazard_movement_avoidance",
+	zone_seeking = "enable_zone_seeking",
+	cover_seeking = "enable_cover_seeking",
+	team_area_placement = "enable_team_area_placement",
+	revive_cover = "enable_revive_cover",
 	servo_skull_order = "enable_servo_skull_order",
+	servo_skull_hack = "enable_servo_skull_hack",
+	servo_skull_tag = "enable_servo_skull_tag",
 	chordclaw = "enable_chordclaw",
+	dauntless_syringe = "enable_dauntless_syringe",
+	dauntless_whip = "enable_dauntless_whip",
+	dauntless_faith_reserve = "enable_dauntless_faith_reserve",
 	material_pickup = "enable_material_pickup",
 	adapt_player_level = "enable_adapt_player_level",
 	adapt_player_gear = "enable_adapt_player_gear",
 	adapt_player_outfit = "enable_adapt_player_outfit",
 	skill_tracking = "enable_skill_tracking",
 	bot_performance_tracking = "enable_bot_performance_tracking",
+	peril_talent_vent_window = "enable_peril_talent_vent_window",
+	extended_weapon_specials = "enable_extended_weapon_specials",
+	parry_specials = "enable_parry_specials",
+	voidblast_charged_fire = "enable_voidblast_charged_fire",
 }
 
 -- Preset system
@@ -126,15 +153,26 @@ local DEFAULT_HUMAN_GRENADE_RESERVE_THRESHOLD = 1.00
 local HUMAN_GRENADE_RESERVE_THRESHOLD_SETTING_ID = "bot_human_grenade_reserve_threshold"
 local DEFAULT_WARP_WEAPON_PERIL_THRESHOLD = 0.99
 local WARP_WEAPON_PERIL_THRESHOLD_SETTING_ID = "warp_weapon_peril_threshold"
+local DEFAULT_PERIL_TALENT_VENT_START = 0.75
+local PERIL_TALENT_VENT_START_SETTING_ID = "peril_talent_vent_start"
 M.DEFAULTS = {
 	enable_stances = true,
 	enable_charges = true,
 	enable_shouts = true,
 	enable_stealth = true,
 	enable_deployables = true,
+	enable_team_area_placement = true,
+	enable_revive_cover = true,
 	enable_grenades = true,
+	enable_grenade_tactics = true,
+	enable_grenade_team_stagger = true,
 	enable_servo_skull_order = true,
+	enable_servo_skull_hack = true,
+	enable_servo_skull_tag = false,
 	enable_chordclaw = true,
+	enable_dauntless_syringe = true,
+	enable_dauntless_whip = true,
+	enable_dauntless_faith_reserve = true,
 	behavior_profile = "balanced",
 	enable_pinging = true,
 	enable_poxburster = true,
@@ -147,14 +185,27 @@ M.DEFAULTS = {
 	enable_target_type_hysteresis = true,
 	enable_ammo_policy = true,
 	enable_pocketable_support = true,
+	enable_pocketable_ally_use = true,
+	pocketable_ally_range = 3,
+	enable_pocketable_handover = true,
+	enable_pocketable_spare_healing = false,
 	enable_broker_syringe = true,
+	enable_talent_aware_abilities = true,
+	enable_relic_channel_abort = true,
 	enable_smart_tag_orders = true,
 	enable_com_wheel_responses = true,
 	enable_human_revive_priority = true,
+	hogtied_rescue_distance = 30,
 	enable_bot_tome_pickup = true,
 	enable_weakspot_aim = true,
+	enable_ranged_ads_policy = true,
+	enable_ranged_burst_fire = true,
+	ranged_engagement_distance = 0,
 	enable_charge_nav_validation = true,
 	enable_hazard_movement_avoidance = true,
+	enable_zone_seeking = false,
+	enable_cover_seeking = false,
+	formation_spread_m = 3,
 	human_timing_profile = "auto",
 	pressure_leash_profile = "auto",
 	human_timing_reaction_min = 2,
@@ -185,11 +236,17 @@ M.DEFAULTS = {
 	melee_horde_light_bias = 4,
 	rippergun_bayonet_distance = 3,
 	ranged_bash_distance = 3,
+	enable_extended_weapon_specials = true,
+	enable_parry_specials = true,
+	enable_voidblast_charged_fire = true,
+	voidblast_min_charge = 75,
 	immediate_melee_pressure_distance = 2.5,
 	bot_ranged_ammo_threshold = 20,
 	bot_human_ammo_reserve_threshold = 80,
 	bot_human_grenade_reserve_threshold = 100,
 	warp_weapon_peril_threshold = 99,
+	enable_peril_talent_vent_window = true,
+	peril_talent_vent_start = 75,
 	healing_deferral_mode = "stations_and_deployables",
 	healing_deferral_human_threshold = 90,
 	healing_deferral_emergency_threshold = 25,
@@ -512,6 +569,10 @@ function M.warp_weapon_peril_threshold()
 	return _read_percent_setting(WARP_WEAPON_PERIL_THRESHOLD_SETTING_ID, DEFAULT_WARP_WEAPON_PERIL_THRESHOLD, 0, 100)
 end
 
+function M.peril_talent_vent_start()
+	return _read_percent_setting(PERIL_TALENT_VENT_START_SETTING_ID, DEFAULT_PERIL_TALENT_VENT_START, 50, 95)
+end
+
 -- Slider-with-zero migration helper: read the slider setting, but if it's nil
 -- (user hasn't touched it) AND a legacy checkbox was explicitly false, return 0.
 local function _read_slider_with_legacy(slider_id, legacy_id, default_value, min_value, max_value)
@@ -549,6 +610,10 @@ function M.ranged_bash_distance()
 	return _read_numeric_setting("ranged_bash_distance", 3, 0, 6)
 end
 
+function M.voidblast_min_charge()
+	return _read_numeric_setting("voidblast_min_charge", 75, 0, 100) / 100
+end
+
 function M.immediate_melee_pressure_distance()
 	return _read_numeric_setting("immediate_melee_pressure_distance", 2.5, 1, 6)
 end
@@ -565,8 +630,29 @@ function M.hazard_avoidance_buffer()
 	return _read_numeric_setting("hazard_avoidance_buffer", 1.5, 0, 5)
 end
 
+-- 3 is the vanilla follow fan range (bot_group.lua:899); the 6 m cap stays
+-- below the 8 m coherency radius (player_character_constants.lua:908-909) (#117).
+function M.formation_spread_m()
+	return _read_numeric_setting("formation_spread_m", M.DEFAULTS.formation_spread_m, 3, 6)
+end
+
+-- 0 keeps vanilla combat-vs-follow utility; otherwise ranged targets up to this
+-- many metres keep the combat branch competitive (#115).
+function M.ranged_engagement_distance()
+	return _read_numeric_setting("ranged_engagement_distance", M.DEFAULTS.ranged_engagement_distance, 0, 50)
+end
+
 function M.special_chase_penalty_range()
 	return _read_slider_with_legacy("special_chase_penalty_range", "enable_special_penalty", 18, 0, 30)
+end
+
+-- 0 turns hogtied rescue off; otherwise the straight-line cap in metres.
+function M.hogtied_rescue_distance()
+	return _read_numeric_setting("hogtied_rescue_distance", M.DEFAULTS.hogtied_rescue_distance, 0, 60)
+end
+
+function M.pocketable_ally_range()
+	return _read_numeric_setting("pocketable_ally_range", M.DEFAULTS.pocketable_ally_range, 2, 6)
 end
 
 function M.material_pickup_radius()

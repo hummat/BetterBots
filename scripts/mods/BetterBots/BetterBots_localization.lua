@@ -73,12 +73,48 @@ return {
 	enable_deployables_description = {
 		en = "Bots place support tools such as relics, shields, drones, and the Sisters' banner.",
 	},
+	enable_team_area_placement = {
+		en = "Team-aware placement",
+	},
+	enable_team_area_placement_description = {
+		en = "Bots aim shields, domes and drones so they cover you and the team, and wait to drop "
+			.. "Stimm Supply until allies stand close enough to use it.",
+	},
+	enable_revive_cover = {
+		en = "Revive cover",
+	},
+	enable_revive_cover_description = {
+		en = "A bot on its way to revive or free an ally first drops a ready shield, dome, drone "
+			.. "or Stimm Supply over that ally, then starts the revive.",
+	},
 	enable_chordclaw = {
 		en = "Skitarii Chordclaw",
 	},
 	enable_chordclaw_description = {
 		en = "Skitarii bots strike elites, specials and monsters in melee reach with the Chordclaw, "
 			.. "and use it to break free when overwhelmed at low toughness.",
+	},
+	enable_dauntless_syringe = {
+		en = "Sisters Syringe",
+	},
+	enable_dauntless_syringe_description = {
+		en = "Sister bots inject a downed, netted or badly wounded ally with the Syringe, "
+			.. "and only when that ally is in reach.",
+	},
+	enable_dauntless_whip = {
+		en = "Sisters Whip",
+	},
+	enable_dauntless_whip_description = {
+		en = "Sister bots lash a crowd in front of them with the Whip, "
+			.. "and lash a second time while the crowd is still there.",
+	},
+	enable_dauntless_faith_reserve = {
+		en = "Sisters faith reserve",
+	},
+	enable_dauntless_faith_reserve_description = {
+		en = "A Sister bot keeps enough faith for her stronger ability (banner, prayer, drone or syringe) "
+			.. "instead of spending it on the cheaper one. When faith is full and the stronger "
+			.. "ability is not needed, the cheaper one may still be used.",
 	},
 	enable_broker_syringe = {
 		en = "Hive Scum Cartel Special",
@@ -88,12 +124,44 @@ return {
 			.. "A bot that also runs Stimm Supply holds the stimm while the field is about to come back, "
 			.. "because the field spends the stimm charge for its Stimm Lab buffs.",
 	},
+	enable_talent_aware_abilities = {
+		en = "Talent-aware abilities",
+	},
+	enable_talent_aware_abilities_description = {
+		en = "Bots time their combat ability, blitz and keystone use to the talents they run. "
+			.. "For example, a Veteran whose stance outlines elites recasts it on elites and specials, "
+			.. "an Ogryn with Heavy Plating taunts while its plates are intact and holds once they are stripped, "
+			.. "and a Hive Scum with Adrenaline Junkie chains Rampage into Frenzy.",
+	},
+	enable_relic_channel_abort = {
+		en = "Zealot relic channel abort",
+	},
+	enable_relic_channel_abort_description = {
+		en = "A Zealot bot cancels its relic channel when it drops to low health in a crowd "
+			.. "with no ally in coherency to receive the buffs.",
+	},
 	enable_grenades = {
 		en = "Grenades & blitz",
 	},
 	enable_grenades_description = {
 		en = "Bots throw grenades and use blitz attacks such as Assail, Smite, and Chain Lightning. "
 			.. "A Sisters bot's blitz-slot ability counts as a blitz.",
+	},
+	enable_grenade_tactics = {
+		en = "Tactical grenade placement",
+	},
+	enable_grenade_tactics_description = {
+		en = "Bots pick where a grenade lands: area grenades go into the densest pack instead of the enemy in front of them, "
+			.. "single-target blitzes go to the most dangerous elite or special, smoke and stun cover a downed ally, "
+			.. "and shock mines go at the bot's feet, in front of an ally or across the enemy's path. "
+			.. "On the Conservative profile bots keep one area grenade for emergencies. Needs Grenades & blitz.",
+	},
+	enable_grenade_team_stagger = {
+		en = "Spread grenades between bots",
+	},
+	enable_grenade_team_stagger_description = {
+		en = "A bot doesn't throw an area grenade onto a pack another bot's grenade is already hitting, "
+			.. "unless an ally is down or being grabbed. Needs Tactical grenade placement.",
 	},
 	enable_servo_skull_order = {
 		en = "Skitarii servo-skull order",
@@ -102,6 +170,14 @@ return {
 		en = "Skitarii bots order their servo-skull to fire faster and harder while it is alive and enemies are engaged. "
 			.. "With the inject-ally or flamethrower skull talents, they send it to revive a downed, netted or hogtied ally, "
 			.. "or to burn a horde or elite. Needs Grenades & blitz.",
+	},
+	enable_servo_skull_hack = {
+		en = "Skitarii servo-skull hacking",
+	},
+	enable_servo_skull_hack_description = {
+		en = "Skitarii bots with the base servo-skull send it to decode a stalled decoding device within 25 m, "
+			.. "or anywhere when you tag the device. They leave a device alone while someone is decoding it "
+			.. "or another skull is on it. Hacking costs no blitz charge.",
 	},
 	-- Behavior preset
 	behavior_profile = {
@@ -128,6 +204,15 @@ return {
 	},
 	enable_pinging_description = {
 		en = "Bots ping dangerous enemies they spot. Also helps Arbites bots send the dog after tagged targets.",
+	},
+	enable_servo_skull_tag = {
+		en = "Skitarii servo-skull enemy tags",
+	},
+	enable_servo_skull_tag_description = {
+		en = "Skitarii bots with the base servo-skull double-tag elites, specials and monsters so the skull shoots them. "
+			.. "Each tag needs a quarter of a combat-ability charge, "
+			.. "and with the improved-tagging talent it spends up to that much. "
+			.. "Needs Enemy pinging.",
 	},
 	enable_poxburster = {
 		en = "Poxburster safety",
@@ -181,6 +266,29 @@ return {
 	enable_hazard_movement_avoidance_description = {
 		en = "Bots add extra movement safety around fused barrels, sleeping daemonhosts, and unsafe dodge endpoints.",
 	},
+	enable_cover_seeking = {
+		en = "Take cover from gunfire",
+	},
+	enable_cover_seeking_description = {
+		en = "Bots under fire from enemy gunners move behind nearby cover that blocks the shots, "
+			.. "and stay within coherency of the player they follow. "
+			.. "Close enemies, a downed ally or a disabler keep them fighting instead.",
+	},
+	enable_zone_seeking = {
+		en = "Stand in friendly zones",
+	},
+	enable_zone_seeking_description = {
+		en = "When they have nothing else to do, bots wait inside a nearby Telekine Dome, behind a Telekine Shield, "
+			.. "or in range of a Nuncio-Aquila drone, Stimm Field or Sisters banner. "
+			.. "A close enemy, a downed ally or a pickup pulls them out.",
+	},
+	formation_spread_m = {
+		en = "Formation spread (m)",
+	},
+	formation_spread_m_description = {
+		en = "How far bots spread out around you when following. 3 is the base game. "
+			.. "Narrow corridors still bunch them up.",
+	},
 	enable_target_type_hysteresis = {
 		en = "Reduce weapon swap thrashing",
 	},
@@ -198,8 +306,31 @@ return {
 		en = "Aim for real weakspots on armored elites",
 	},
 	enable_weakspot_aim_description = {
-		en = "Bots aim for the torso on Scab Maulers so shots do not glance off the helmet. "
-			.. "Other armored elites keep base-game aim until their weakspot nodes are verified.",
+		en = "Bots aim at the softest exposed part of armored enemies: the torso on Scab Maulers, "
+			.. "plasma gunners and other helmeted elites, the head on Crushers, Ragers, Reapers and "
+			.. "gunners, and the head of a Bulwark once its shield no longer covers it.",
+	},
+	enable_ranged_ads_policy = {
+		en = "Weapon-aware aim down sights",
+	},
+	enable_ranged_ads_policy_description = {
+		en = "Bots fire from the hip at close range instead of aiming down sights: shotguns, "
+			.. "flamers and other close-range guns at any close target, long guns only against "
+			.. "nearby horde enemies. Elites, specials and distant targets still get aimed shots.",
+	},
+	enable_ranged_burst_fire = {
+		en = "Burst fire at range",
+	},
+	enable_ranged_burst_fire_description = {
+		en = "Bots fire automatic weapons in short bursts at targets beyond 15 m so the spread "
+			.. "settles between bursts. Close targets and monsters still get sustained fire.",
+	},
+	ranged_engagement_distance = {
+		en = "Keep shooting distant enemies up to (m)",
+	},
+	ranged_engagement_distance_description = {
+		en = "Bots with long guns keep engaging ranged targets up to this distance instead of "
+			.. "giving up the fight to follow you. Set to 0 for base-game behavior.",
 	},
 	enable_charge_nav_validation = {
 		en = "Prevent unsafe charge paths",
@@ -366,6 +497,35 @@ return {
 		en = "Lets bots carry supported stims and crates, then self-use or deploy them conservatively. "
 			.. "Bots still leave matching empty pocket slots to humans.",
 	},
+	enable_pocketable_ally_use = {
+		en = "Bots heal allies with carried syringes",
+	},
+	enable_pocketable_ally_use_description = {
+		en = "A bot carrying a healing syringe injects the most wounded ally in reach instead of saving it "
+			.. "for itself. Humans come first. With enemies nearby, only a badly wounded ally gets it.",
+	},
+	pocketable_ally_range = {
+		en = "Ally syringe and hand-over reach (m)",
+	},
+	pocketable_ally_range_description = {
+		en = "How close an ally must be, in meters, before a bot injects or hands over a carried item. "
+			.. "A player can reach 2 m.",
+	},
+	enable_pocketable_handover = {
+		en = "Bots hand items to players who ask",
+	},
+	enable_pocketable_handover_description = {
+		en = "When you use the communication wheel to ask for health or ammo, a nearby bot gives you its "
+			.. "medical crate, ammo crate, or healing syringe, or injects the syringe if you are hurt. "
+			.. "Your matching pocket slot must be empty for a hand-over.",
+	},
+	enable_pocketable_spare_healing = {
+		en = "Bots carry spare healing items",
+	},
+	enable_pocketable_spare_healing_description = {
+		en = "Lets bots pick up medical crates and healing syringes that healthy players left behind, "
+			.. "even when a player has an empty slot. Bots still leave them to a wounded player with an empty slot.",
+	},
 	enable_smart_tag_orders = {
 		en = "Respond to smart-tag pickup orders",
 	},
@@ -385,6 +545,13 @@ return {
 	enable_human_revive_priority_description = {
 		en = "Bots treat downed, netted, ledge-hanging, and captured allies as urgent. "
 			.. "Human players are handled before bot allies.",
+	},
+	hogtied_rescue_distance = {
+		en = "Rescue hogtied allies within (m)",
+	},
+	hogtied_rescue_distance_description = {
+		en = "Bots go free allies who respawned tied up when they are this close. "
+			.. "Bots fight nearby enemies first, and human players come before bots. Set to 0 to turn this off.",
 	},
 	sprint_follow_distance = {
 		en = "Sprint to catch up at (m)",
@@ -441,6 +608,34 @@ return {
 		en = "Bots use supported ranged weapon bashes and pistol whips instead of firing only inside this distance, "
 			.. "and only against valuable targets. Set to 0 to disable ranged bash/whip rewrites.",
 	},
+	enable_extended_weapon_specials = {
+		en = "Extra weapon specials",
+	},
+	enable_extended_weapon_specials_description = {
+		en = "Bots also use the specials of bayonet and stock-bash guns, shovels, crowbars, mauls, "
+			.. "maul-and-shield sets and more, against the targets each special is good for.",
+	},
+	enable_parry_specials = {
+		en = "Parry specials",
+	},
+	enable_parry_specials_description = {
+		en = "Bots with a parry special (some swords) or the slab shield brace use it instead of a normal block "
+			.. "when an elite, special or monster swings at them.",
+	},
+	enable_voidblast_charged_fire = {
+		en = "Voidblast charged blasts",
+	},
+	enable_voidblast_charged_fire_description = {
+		en = "Bots with a Voidblast staff keep charging and detonating blasts on targets in range, "
+			.. "aim the arc of the blast and stay under the peril limit.",
+	},
+	voidblast_min_charge = {
+		en = "Voidblast minimum charge (%%)",
+	},
+	voidblast_min_charge_description = {
+		en = "Bots hold a Voidblast charge until it reaches this level before detonating. "
+			.. "Set to 0 to detonate as soon as the staff allows.",
+	},
 	bot_ranged_ammo_threshold = {
 		en = "Bot ammo reserve (%%)",
 	},
@@ -467,6 +662,21 @@ return {
 	warp_weapon_peril_threshold_description = {
 		en = "Bots stop peril-building warp attacks and Assail crowd bursts once peril reaches this percent, "
 			.. "and skip force sword specials that would reach it. Blocking, melee swings and venting stay allowed.",
+	},
+	enable_peril_talent_vent_window = {
+		en = "Psyker: hold peril for peril talents",
+	},
+	enable_peril_talent_vent_window_description = {
+		en = "Psyker bots with talents that grow stronger at high peril (damage, rending, cleave or toughness "
+			.. "damage reduction from peril) vent later and stop venting at a higher peril. "
+			.. "The overload guard near 100%% still applies.",
+	},
+	peril_talent_vent_start = {
+		en = "Start venting at peril (%%)",
+	},
+	peril_talent_vent_start_description = {
+		en = "With a peril talent, bots start venting at this peril instead of 50%%, "
+			.. "and stop venting about 25 points lower.",
 	},
 	-- Healing deferral
 	healing_deferral_mode = {
@@ -545,11 +755,23 @@ return {
 	bot_profile_veteran = {
 		en = "Veteran - Plasma Gun + Power Sword",
 	},
+	bot_profile_veteran_infiltrate = {
+		en = "Veteran (Infiltrate) - Combat Shotgun + Power Sword",
+	},
+	bot_profile_veteran_executioner = {
+		en = "Veteran (Executioner's Stance) - Infantry Lasgun + Devil's Claw Sword",
+	},
+	bot_profile_veteran_smoke = {
+		en = "Veteran (Infiltrate, Smoke Grenade) - Helbore Lasgun + Combat Blade",
+	},
 	bot_profile_zealot = {
 		en = "Zealot - Bolt Pistol + Heavy Eviscerator",
 	},
 	bot_profile_zealot_chorus = {
 		en = "Zealot (Chorus of Spiritual Fortitude) - Purgation Flamer + Relic Blade",
+	},
+	bot_profile_zealot_shroudfield = {
+		en = "Zealot (Shroudfield) - Spearhead Boltgun + Thunder Hammer",
 	},
 	bot_profile_psyker = {
 		en = "Psyker - Electrokinetic Staff + Force Greatsword",
@@ -560,11 +782,26 @@ return {
 	bot_profile_psyker_shriek = {
 		en = "Psyker (Venting Shriek) - Electrokinetic Staff + Force Greatsword",
 	},
+	bot_profile_psyker_assail = {
+		en = "Psyker (Venting Shriek, Assail) - Voidstrike Staff + Duelling Sword",
+	},
+	bot_profile_psyker_voidblast = {
+		en = "Psyker (Telekine Shield) - Voidblast Staff + Force Sword",
+	},
+	bot_profile_psyker_smite = {
+		en = "Psyker (Brain Rupture, Empowered Psionics) - Shredder Autopistol + Heavy Sword",
+	},
 	bot_profile_ogryn = {
 		en = "Ogryn - Ripper Gun + Delver's Pickaxe",
 	},
 	bot_profile_ogryn_gunlugger = {
 		en = "Ogryn (Point-Blank Barrage) - Twin-Linked Heavy Stubber + Bully Club",
+	},
+	bot_profile_ogryn_indomitable = {
+		en = "Ogryn (Indomitable) - Ripper Gun + Cleaver",
+	},
+	bot_profile_ogryn_carapace = {
+		en = "Ogryn (Feel No Pain) - Grenadier Gauntlet + Battle Maul & Slab Shield",
 	},
 	bot_profile_adamant_charge = {
 		en = "Arbites (Break the Line) - Exterminator Shotgun + Arbites Shock Maul",
@@ -572,11 +809,26 @@ return {
 	bot_profile_adamant_stance = {
 		en = "Arbites (Castigator's Stance) - Exterminator Shotgun + Arbites Shock Maul",
 	},
+	bot_profile_adamant_nuncio = {
+		en = "Arbites (Nuncio-Aquila) - Subductor Shotpistol & Riot Shield + Shock Maul & Suppression Shield",
+	},
+	bot_profile_adamant_grenade = {
+		en = "Arbites (Arbites Grenade) - Bolt Pistol + Crusher",
+	},
 	bot_profile_broker_rage = {
 		en = "Hive Scum (Rampage!) - Dual Stub Pistols + Bone Saw",
 	},
 	bot_profile_broker_stimm = {
 		en = "Hive Scum (Stimm Supply) - Needle Pistol + Bone Saw",
+	},
+	bot_profile_broker_desperado = {
+		en = "Hive Scum (Desperado) - Double-Barrelled Shotgun + Assault Chainaxe",
+	},
+	bot_profile_broker_adrenaline = {
+		en = "Hive Scum (Adrenaline Frenzy) - Needle Pistol + Devil's Claw Sword",
+	},
+	bot_profile_broker_vulture = {
+		en = "Hive Scum (Vulture's Mark) - Dual Stub Pistols + Shivs",
 	},
 	bot_profile_cryptic_discharge = {
 		en = "Skitarius (Voltaic Emitter) - Arc Rifle + Arc Maul",
@@ -584,11 +836,25 @@ return {
 	bot_profile_cryptic_chordclaw = {
 		en = "Skitarius (Chordclaw Strike) - Phosphor Blast Pistol + Paired Transonic Blades",
 	},
+	bot_profile_cryptic_precision = {
+		en = "Skitarius (Advanced Combat Doctrines) - Plasma Gun + Power Falchion",
+	},
 	bot_profile_dauntless_banner = {
 		en = "Sister (Icon of Purity) - Meltagun + Mace of the Righteous",
 	},
 	bot_profile_dauntless_prayer = {
 		en = "Sister (Shield of Aversion) - Stakethrower + Tactical Axe",
+	},
+	bot_profile_dauntless_syringe = {
+		en = "Sister (Chirurgeon's Tools) - Stakethrower + Mace of the Righteous",
+	},
+	bot_profile_dauntless_whip = {
+		en = "Sister (Neural Whip) - Stakethrower + Penitent Eviscerator",
+	},
+	-- Custom bot profiles (#84): prefix; BetterBots_data.lua appends the profile's name
+	-- from betterbots_profiles.json.
+	bot_profile_user = {
+		en = "Custom: ",
 	},
 	bot_weapon_quality = {
 		en = "Bot weapon quality",
