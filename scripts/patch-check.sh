@@ -412,6 +412,10 @@ check_anchor \
 	"self._player:is_human_controlled()" \
 	"behavior human-control gate"
 check_anchor \
+	"scripts/managers/main_path/utilities/spawn_point_queries.lua" \
+	"SpawnPointQueries.group_from_position = function (nav_world, nav_spawn_points, position" \
+	"cover seeking spawn-group guard"
+check_anchor \
 	"scripts/extension_systems/side/side_system.lua" \
 	"self.side_by_unit = {}" \
 	"side system unit lookup"

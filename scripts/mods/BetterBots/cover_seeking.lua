@@ -25,6 +25,12 @@
 -- Threats are withheld while the bot has melee pressure, an ally to aid or a
 -- priority (disabler) target, so cover never outranks those (vanilla puts cover
 -- ahead of _refresh_destination, :440-475).
+-- Filling threats makes vanilla's dead _find_cover live, and it passes
+-- SpawnPointQueries.group_from_position's result to occluded_positions_in_group
+-- unchecked (:638-639). A bot more than 1.5 m above or below every spawn point
+-- group gets a nil group (spawn_point_queries.lua:294-305), and
+-- GwNavSpawnPoints.get_occluded_points crashes natively on it, so the wrapper
+-- only calls vanilla when the group exists.
 
 local M = {}
 
@@ -36,6 +42,7 @@ local _fixed_time
 local _is_enabled
 local _perf
 local _NavQueries
+local _SpawnPointQueries
 local _los_blocked
 local _physics_world_for
 
@@ -414,8 +421,23 @@ local function _fmt_distance(value)
 	return value and string.format("%.1f", value) or "none"
 end
 
+local function _has_spawn_group(self, self_position)
+	local nav_spawn_points = self._nav_spawn_points
+	if nav_spawn_points == nil then
+		return false
+	end
+
+	_SpawnPointQueries = _SpawnPointQueries or require("scripts/managers/main_path/utilities/spawn_point_queries")
+
+	return _SpawnPointQueries.group_from_position(self._nav_world, nav_spawn_points, self_position) ~= nil
+end
+
 function M.on_find_cover(func, self, taking_cover_from, self_position)
-	local num_positions, positions = func(self, taking_cover_from, self_position)
+	local num_positions, positions = 0, nil
+	local has_spawn_group = _has_spawn_group(self, self_position)
+	if has_spawn_group then
+		num_positions, positions = func(self, taking_cover_from, self_position)
+	end
 	if not _is_enabled() then
 		return num_positions, positions
 	end
@@ -451,7 +473,11 @@ function M.on_find_cover(func, self, taking_cover_from, self_position)
 			return num_positions, positions
 		end
 	else
-		reason = num_positions > 0 and "vanilla_all_failed" or "no_vanilla_candidate"
+		if num_positions > 0 then
+			reason = "vanilla_all_failed"
+		else
+			reason = has_spawn_group and "no_vanilla_candidate" or "no_spawn_group"
+		end
 	end
 
 	local num_shooters = _collect_shooters(taking_cover_from, self_position)
@@ -550,6 +576,7 @@ function M.init(deps)
 	_is_enabled = deps.is_enabled
 	_perf = deps.perf
 	_NavQueries = deps.nav_queries
+	_SpawnPointQueries = deps.spawn_point_queries
 	_los_blocked = deps.los_blocked or _default_los_blocked
 	_physics_world_for = deps.physics_world_for or _default_physics_world_for
 	_state_by_unit = setmetatable({}, { __mode = "k" })

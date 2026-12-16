@@ -8,7 +8,7 @@
   2026-12-16 showed them in game (`validation-tracker.md`, Run 2026-12-16-tower-autopilot-v2.0).
   Not seen: #114 servo-skull hacking, the relic channel abort, the opt-in spare healing pickup,
   the shotpistol shield reload translation, the Sisters faith reserve and a chosen cover spot.
-  `MOD_VERSION` is `"2.0.0"` (`BetterBots.lua`; `scripts/release.sh` refuses a tag that
+  `MOD_VERSION` is `"2.0.1"` (`BetterBots.lua`; `scripts/release.sh` refuses a tag that
   does not match it). Patch target: Darktide 1.14.3 (`darktide-source.json` 185d23f04).
 - Rescue and support: hogtied ally rescue (#112, `hogtied_rescue_distance`), team-aware
   area placement and revive cover (#119, #86, `area_placement.lua`), pocketable ally use,
@@ -37,6 +37,11 @@
   upstream, and #84 covers custom builds).
 - Released v2.0.0 on 2026-12-16; the release closed the v2.0.0 milestone and moved #114 to
   Validation. Open limits are item 10 under Medium severity in `docs/dev/known-issues.md`.
+- v2.0.1 (2026-12-16) fixes a native crash in a played mission with cover seeking on
+  (`console-2026-12-16-18.36.49-099667fe-...`): vanilla `_find_cover` passes a nil spawn point
+  group to `GwNavSpawnPoints.get_occluded_points` when the bot stands off every group, and
+  `cover_seeking.lua` now calls vanilla only when the group exists. The same mission chose 12
+  fallback cover spots hidden from the shooters, the first chosen cover spot seen in game.
 
 ### December 2026: bot performance records (v1.7.0)
 

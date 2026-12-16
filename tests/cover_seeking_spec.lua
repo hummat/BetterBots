@@ -16,6 +16,8 @@ describe("cover_seeking", function()
 	local follow_position
 	local side
 	local ext
+	local spawn_group
+	local spawn_point_queries
 
 	local function vec(x, y, z)
 		return { x = x, y = y or 0, z = z or 0 }
@@ -66,6 +68,8 @@ describe("cover_seeking", function()
 		return {
 			_unit = bot,
 			_nav_world = {},
+			-- GwNavSpawnPoints handle (bot_behavior_extension.lua:72-76).
+			_nav_spawn_points = {},
 			_traverse_logic = {},
 			_side = side,
 			_cover_data = {
@@ -142,6 +146,23 @@ describe("cover_seeking", function()
 		-- Side fields (side.lua:48-49).
 		side = { aggroed_minion_target_units = {}, num_aggroed_minion_target_units = 0 }
 
+		-- SpawnPointQueries (spawn_point_queries.lua:297-322). group_from_position
+		-- returns nil when no spawn point group lies within 1.5 m above or below,
+		-- and GwNavSpawnPoints.get_occluded_points crashes natively on a nil group
+		-- (console-2026-12-16-18.36.49 crash dump), so the fake raises.
+		spawn_group = 1
+		spawn_point_queries = {
+			group_from_position = function()
+				return spawn_group
+			end,
+			occluded_positions_in_group = function(_nav_world, _nav_spawn_points, group_index)
+				if group_index == nil then
+					error("GwNavSpawnPoints.get_occluded_points: nil group_index")
+				end
+				return {}
+			end,
+		}
+
 		bot = { label = "bot1" }
 		POSITION_LOOKUP[bot] = vec(0)
 		_G.ALIVE[bot] = true
@@ -175,6 +196,7 @@ describe("cover_seeking", function()
 					return { x = position.x, y = position.y, z = position.z }
 				end,
 			},
+			spawn_point_queries = spawn_point_queries,
 			los_blocked = function(_physics_world, from, to)
 				los_calls = los_calls + 1
 				for i = 1, #walls do
@@ -273,6 +295,43 @@ describe("cover_seeking", function()
 			assert.equals(0, num)
 			assert.is_truthy(find_log("cover found no line-of-sight-breaking spot"))
 		end)
+
+		it(
+			"searches its own spots without vanilla's spawn point query when the bot is off every spawn group",
+			function()
+				-- Transcribed from ../Darktide-Source-Code (1.14.3)
+				-- scripts/extension_systems/behavior/bot_behavior_extension.lua:624-646.
+				local function vanilla_find_cover(self, cover_from, self_position)
+					local nav_spawn_points = self._nav_spawn_points
+					if nav_spawn_points == nil then
+						return 0, nil
+					end
+					local avoid_positions = {}
+					for attacker_unit in pairs(cover_from) do
+						avoid_positions[#avoid_positions + 1] = POSITION_LOOKUP[attacker_unit]
+					end
+					local nav_world = self._nav_world
+					local group_index =
+						spawn_point_queries.group_from_position(nav_world, nav_spawn_points, self_position)
+					local occluded_positions = spawn_point_queries.occluded_positions_in_group(
+						nav_world,
+						nav_spawn_points,
+						group_index,
+						avoid_positions
+					)
+
+					return #occluded_positions, occluded_positions
+				end
+				spawn_group = nil
+				walls[1] = { vec(-4, -1), vec(-4, 1) }
+
+				local num, positions = CoverSeeking.on_find_cover(vanilla_find_cover, ext, taking_cover_from, vec(0))
+
+				assert.equals(1, num)
+				assert.same(WEST_5, positions[1])
+				assert.is_truthy(find_log("cover fallback chosen (reason=no_spawn_group, blocked=1/1"))
+			end
+		)
 
 		it("passes vanilla through untouched when disabled", function()
 			enabled = false
