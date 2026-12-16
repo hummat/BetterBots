@@ -28,6 +28,7 @@ describe("sisters_abilities", function()
 	local saved
 	local extensions
 	local logs
+	local side
 
 	local function init(overrides)
 		local deps = {
@@ -66,7 +67,12 @@ describe("sisters_abilities", function()
 				return rotation
 			end,
 		}
-		local side = { valid_player_units = { "bot", "near_hurt", "near_downed", "far_downed" } }
+		-- Side keeps every player in player_units and drops hogtied ones from
+		-- valid_player_units (side.lua:34-38, side_system.lua:404-427).
+		side = {
+			player_units = { "bot", "near_hurt", "near_downed", "far_downed" },
+			valid_player_units = { "bot", "near_hurt", "near_downed", "far_downed" },
+		}
 		local side_system = helper.make_side_system_double({ side_by_unit = { bot = side } })
 		_G.Managers = {
 			state = {
@@ -104,6 +110,18 @@ describe("sisters_abilities", function()
 			assert.equals("near_downed", ally)
 			assert.is_true(needs_help)
 			assert.is_true(math.abs(distance - 2.5) < 1e-6)
+		end)
+
+		it("picks a hogtied ally, which the side drops from valid_player_units", function()
+			side.player_units[#side.player_units + 1] = "hogtied"
+			POSITION_LOOKUP.hogtied = vec(1.5, 0)
+			_G.HEALTH_ALIVE.hogtied = true
+			extensions.hogtied = { health_system = health(1), unit_data_system = character_state("hogtied") }
+
+			local ally, _, needs_help = SistersAbilities.select_syringe_ally("bot")
+
+			assert.equals("hogtied", ally)
+			assert.is_true(needs_help)
 		end)
 
 		it("falls back to the lowest health ally when nobody is down", function()

@@ -91,12 +91,14 @@ function M.syringe_reach(unit)
 	return SYRINGE_CLOSE_REACH
 end
 
+-- player_units, not valid_player_units: SideSystem drops hogtied players from the valid
+-- list (side_system.lua:404-427), and the syringe forces their assist too.
 local function _side_player_units(unit)
 	local extension_manager = Managers.state and Managers.state.extension
 	local side_system = extension_manager and extension_manager:system("side_system")
 	local side = side_system and side_system.side_by_unit[unit]
 
-	return side and side.valid_player_units
+	return side and side.player_units
 end
 
 -- The ally the syringe should reach: one that needs an assist first (nearest), else the
