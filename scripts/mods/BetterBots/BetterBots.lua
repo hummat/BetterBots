@@ -588,6 +588,11 @@ local function _should_block_wield_input(unit, raw_input)
 		return true, ability_name
 	end
 
+	local pocketable_block, pickup_name = PocketablePickup.should_block_wield_input(unit, raw_input)
+	if pocketable_block then
+		return true, pickup_name
+	end
+
 	return GrenadeFallback.should_block_wield_input(unit, raw_input)
 end
 

@@ -81,6 +81,11 @@ local GIVE_RELEASE_INPUT = "aim_give_release"
 -- pocketables_template_settings.lua:160-165); wield_1 is slot_primary
 -- (player_character_constants.lua:639-649). Cancels without releasing into action_give.
 local CANCEL_TARGET_WIELD_INPUT = "wield_1"
+-- The BT switch node queues the wield input of the slot its target type wants
+-- (bt_bot_inventory_switch_action.lua:41-53): wield_1 or wield_2
+-- (player_character_constants.lua:639-662). It fires as soon as a pocketable is wielded
+-- and cancelled hand-overs and Cartel Special uses mid-way in run D.
+local BT_WIELD_INPUTS = { wield_1 = true, wield_2 = true }
 -- A few fixed updates for _find_target to write target_unit_1 before the use input.
 local ALLY_AIM_SETTLE_S = 0.3
 local ALLY_TARGET_TIMEOUT_S = 1.5
@@ -927,7 +932,6 @@ end
 
 -- Wielding the primary leaves the aim without releasing aim_give into action_give.
 local function _cancel_targeting(unit, state, action_input_extension, fixed_t, reason)
-	_queue_weapon_action_input(action_input_extension, CANCEL_TARGET_WIELD_INPUT)
 	_log(
 		_event_key(state.pickup_name, "target_cancel", unit),
 		"cancelled pocketable "
@@ -940,6 +944,9 @@ local function _cancel_targeting(unit, state, action_input_extension, fixed_t, r
 			.. reason
 			.. ")"
 	)
+	-- The wield guard holds wield_1 while a sequence runs, so end the stage first.
+	state.stage = nil
+	_queue_weapon_action_input(action_input_extension, CANCEL_TARGET_WIELD_INPUT)
 	_reset_state(state, fixed_t + RETRY_DELAY_S)
 	return
 end
@@ -1197,6 +1204,26 @@ function M.should_block_pickup_order(pickup_unit)
 	end
 
 	return false, nil
+end
+
+-- Holds the BT's melee and ranged wield inputs while a pocketable sequence runs, until the
+-- sequence's own deadline. The sequence's wield and its cancel go through.
+function M.should_block_wield_input(unit, raw_input)
+	if not BT_WIELD_INPUTS[raw_input] then
+		return false
+	end
+
+	local state = _state_by_unit and _state_by_unit[unit]
+	if not (state and state.stage) then
+		return false
+	end
+
+	local fixed_t = _fixed_time and _fixed_time() or 0
+	if fixed_t >= (state.deadline_t or state.wait_t or 0) then
+		return false
+	end
+
+	return true, state.pickup_name
 end
 
 function M.try_queue(unit, blackboard)

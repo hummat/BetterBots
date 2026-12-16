@@ -196,6 +196,15 @@ describe("pocketable_pickup", function()
 			[unit] = {
 				action_input_system = test_helper.make_player_action_input_extension({
 					bot_queue_action_input = function(_self, component, input_name, raw_input)
+						-- Same guard as the bot_queue_action_input hook (weapon_action.lua).
+						if
+							component == "weapon_action"
+							and input_name == "wield"
+							and PocketablePickup.should_block_wield_input
+							and PocketablePickup.should_block_wield_input(unit, raw_input)
+						then
+							return
+						end
 						queued_inputs[#queued_inputs + 1] = {
 							component = component,
 							input = input_name,
@@ -1380,6 +1389,37 @@ describe("pocketable_pickup", function()
 
 			assert.is_truthy(find_log("pocketable handed over: medical_crate_pocketable"))
 			assert.is_truthy(find_log("target slot_pocketable=medical_item"))
+		end)
+
+		it("holds the BT's weapon switch while a hand-over runs", function()
+			carried_templates.slot_pocketable.action_inputs = { place = {}, aim_give = {}, aim_give_release = {} }
+			carried_templates.slot_pocketable.actions = {
+				action_aim_give = { validate_target_func = validate_slot_empty("slot_pocketable") },
+			}
+			inventory_component.slot_pocketable_small = "not_equipped"
+			inventory_component.wielded_slot = "slot_pocketable"
+			local human = { is_human = true, inventory = { slot_pocketable = "not_equipped" } }
+			human_units = { human }
+			place(human, 12)
+			com_wheel = {
+				has_recent_health_request = function(units)
+					return units[1] == human
+				end,
+			}
+			init_module()
+			local action_input_extension = extension_map[unit].action_input_system
+			local function bt_switch_to_ranged()
+				-- BtBotInventorySwitchAction.run (bt_bot_inventory_switch_action.lua:41-53).
+				action_input_extension:bot_queue_action_input("weapon_action", "wield", "wield_2")
+				return queued_inputs[#queued_inputs].raw_input == "wield_2"
+			end
+
+			PocketablePickup.try_queue(unit, {})
+			assert.same({ component = "weapon_action", input = "aim_give" }, queued_inputs[1])
+			assert.is_false(bt_switch_to_ranged(), "the BT must not switch away mid hand-over")
+
+			fixed_t = fixed_t + 2
+			assert.is_true(bt_switch_to_ranged(), "the hold ends at the sequence deadline")
 		end)
 
 		it("places the crate instead when the requesting human is out of reach", function()
