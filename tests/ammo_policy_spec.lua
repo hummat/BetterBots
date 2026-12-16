@@ -3063,6 +3063,64 @@ describe("ammo_policy", function()
 		assert.is_truthy(find_debug_log("grenade pickup success: small_grenade (bot=4, charges=0->1/1)"))
 	end)
 
+	it("marks a grenade refill from an ammo pickup apart from a world grenade pickup", function()
+		local grenade_charges = { bot1 = 1 }
+
+		install_module({
+			debug_enabled = true,
+			bot_slot_for_unit = function(unit)
+				return unit == "bot1" and 3 or nil
+			end,
+			ammo_module = {
+				current_total_percentage = function()
+					return 1
+				end,
+				uses_ammo = function()
+					return true
+				end,
+			},
+			ability_extension = function(unit)
+				if unit ~= "bot1" then
+					return nil
+				end
+
+				return {
+					get_current_grenade_ability_name = function()
+						return "zealot_throwing_knives"
+					end,
+					remaining_ability_charges = function()
+						return grenade_charges[unit]
+					end,
+					max_ability_charges = function()
+						return 12
+					end,
+				}
+			end,
+		})
+
+		-- ammunition_interaction.lua:73-82 restores grenade charges on the ammo pickup.
+		local AmmunitionInteraction = {
+			stop = function(_self, _world, interactor_unit)
+				grenade_charges[interactor_unit] = 7
+			end,
+		}
+		_G.Unit = {
+			get_data = function()
+				return "small_clip"
+			end,
+		}
+
+		AmmoPolicy.install_interaction_hooks(AmmunitionInteraction)
+		AmmunitionInteraction.stop({}, nil, "bot1", { target_unit = "pickup_clip" }, 100, "success", true)
+
+		assert.is_truthy(
+			find_debug_log(
+				"grenade refill from ammo pickup: small_clip (bot=3, ability=zealot_throwing_knives, charges=1->7/12)"
+			)
+		)
+		assert.equals(0, count_debug_logs("grenade pickup success"))
+	end)
+
 	it("is idempotent against repeated install_interaction_hooks calls on the same target", function()
 		local ammo_percentage = { bot1 = 0.10 }
 

@@ -301,27 +301,28 @@ local CLOSE_RANGE_RANGED_POLICIES = {
 	flamer = {
 		family = "flamer",
 		hold_ranged_target_distance_sq = meters_sq(12),
-		hipfire_distance_sq = meters_sq(12),
+	},
+	-- flamer_pistol_p1_m1.lua:829-830 keywords { "ranged", "flamer_pistol" }; it
+	-- reuses the flamer ammo/burninating traits (flamer_pistol_p1_m1.lua:866-907).
+	flamer_pistol = {
+		family = "flamer_pistol",
+		hold_ranged_target_distance_sq = meters_sq(12),
 	},
 	shotgun = {
 		family = "shotgun",
 		hold_ranged_target_distance_sq = meters_sq(8),
-		hipfire_distance_sq = meters_sq(8),
 	},
 	shotgun_grenade = {
 		family = "shotgun_grenade",
 		hold_ranged_target_distance_sq = meters_sq(8),
-		hipfire_distance_sq = meters_sq(8),
 	},
 	heavystubber = {
 		family = "heavystubber",
 		hold_ranged_target_distance_sq = meters_sq(11),
-		hipfire_distance_sq = meters_sq(11),
 	},
 	autopistol = {
 		family = "autopistol",
 		hold_ranged_target_distance_sq = meters_sq(10),
-		hipfire_distance_sq = meters_sq(10),
 	},
 	rippergun = {
 		family = "rippergun",
@@ -389,6 +390,10 @@ local function close_range_ranged_policy(weapon_template)
 		return CLOSE_RANGE_RANGED_POLICIES.flamer
 	end
 
+	if has_keyword(weapon_template, "flamer_pistol") then
+		return CLOSE_RANGE_RANGED_POLICIES.flamer_pistol
+	end
+
 	if has_keyword(weapon_template, "shotgun") then
 		return CLOSE_RANGE_RANGED_POLICIES.shotgun
 	end
@@ -443,6 +448,171 @@ local function anti_armor_ranged_policy(weapon_template)
 
 	if has_keyword(weapon_template, "galvanic_rifle") then
 		return ANTI_ARMOR_RANGED_POLICIES.galvanic_rifle
+	end
+
+	return nil
+end
+
+-- ADS vs hip-fire and burst cadence per ranged family (#41).
+-- Vanilla aims whenever the ranged gestalt wants it (killshot wants_aim,
+-- bot_actions.lua:48-89) and the bot is within 8 m of its follow target
+-- (bt_bot_shoot_action.lua:136-159). Aiming delays the first shot by
+-- AIM_TIME = 0.2 s (bt_bot_shoot_action.lua:21, _may_fire) and slows movement.
+--   hipfire_distance_sq: hip-fire every target inside this distance.
+--   horde_hipfire_distance_sq: hip-fire targets without elite/special/monster/
+--     captain tags inside this distance; priority targets keep the aimed shot.
+--   burst: full-auto family. Beyond the burst distance it fires in bursts so the
+--     shooting spread decays between them (autogun_spread_templates.lua:9-70:
+--     from_shooting_grace_time 0.3 s, then decay).
+-- Force staffs and the grenadier gauntlet have no entry: their "aim" input is a
+-- charged attack or the grenade, not a sight picture.
+local RANGED_ADS_POLICIES = {
+	flamer = { family = "flamer", hipfire_distance_sq = meters_sq(12) },
+	flamer_pistol = { family = "flamer_pistol", hipfire_distance_sq = meters_sq(12) },
+	shotgun = { family = "shotgun", hipfire_distance_sq = meters_sq(8) },
+	shotgun_grenade = { family = "shotgun_grenade", hipfire_distance_sq = meters_sq(8) },
+	shotpistol_shield = { family = "shotpistol_shield", hipfire_distance_sq = meters_sq(8) },
+	melta_gun = { family = "melta_gun", hipfire_distance_sq = meters_sq(8) },
+	heavystubber = {
+		family = "heavystubber",
+		hipfire_distance_sq = meters_sq(11),
+		horde_hipfire_distance_sq = meters_sq(15),
+		burst = true,
+	},
+	autopistol = {
+		family = "autopistol",
+		hipfire_distance_sq = meters_sq(10),
+		horde_hipfire_distance_sq = meters_sq(15),
+		burst = true,
+	},
+	rippergun = {
+		family = "rippergun",
+		hipfire_distance_sq = meters_sq(6),
+		horde_hipfire_distance_sq = meters_sq(10),
+		burst = true,
+	},
+	dual_stubpistols = {
+		family = "dual_stubpistols",
+		hipfire_distance_sq = meters_sq(6),
+		horde_hipfire_distance_sq = meters_sq(10),
+	},
+	bolter = { family = "bolter", hipfire_distance_sq = meters_sq(6), horde_hipfire_distance_sq = meters_sq(12) },
+	bolter_auto = {
+		family = "bolter_auto",
+		hipfire_distance_sq = meters_sq(6),
+		horde_hipfire_distance_sq = meters_sq(12),
+		burst = true,
+	},
+	boltpistol = {
+		family = "boltpistol",
+		hipfire_distance_sq = meters_sq(5),
+		horde_hipfire_distance_sq = meters_sq(10),
+	},
+	plasmagun = { family = "plasmagun", hipfire_distance_sq = meters_sq(6), horde_hipfire_distance_sq = meters_sq(12) },
+	arc_rifle = { family = "arc_rifle", hipfire_distance_sq = meters_sq(6), horde_hipfire_distance_sq = meters_sq(10) },
+	phosphor_pistol = {
+		family = "phosphor_pistol",
+		hipfire_distance_sq = meters_sq(4),
+		horde_hipfire_distance_sq = meters_sq(8),
+	},
+	autogun_p1 = { family = "autogun_p1", horde_hipfire_distance_sq = meters_sq(8), burst = true },
+	autogun_p2 = { family = "autogun_p2", horde_hipfire_distance_sq = meters_sq(10), burst = true },
+	autogun_p3 = { family = "autogun_p3", horde_hipfire_distance_sq = meters_sq(6) },
+	lasgun_p1 = { family = "lasgun_p1", horde_hipfire_distance_sq = meters_sq(6) },
+	lasgun_p2 = { family = "lasgun_p2", horde_hipfire_distance_sq = meters_sq(6) },
+	lasgun_p3 = { family = "lasgun_p3", horde_hipfire_distance_sq = meters_sq(8), burst = true },
+	laspistol = { family = "laspistol", horde_hipfire_distance_sq = meters_sq(6) },
+	stubrevolver = { family = "stubrevolver", horde_hipfire_distance_sq = meters_sq(6) },
+	needlepistol = { family = "needlepistol", horde_hipfire_distance_sq = meters_sq(6) },
+	galvanic_rifle = { family = "galvanic_rifle", horde_hipfire_distance_sq = meters_sq(6) },
+	crossbow = { family = "crossbow", horde_hipfire_distance_sq = meters_sq(6) },
+}
+
+-- Keyword-only families, checked in order after the name-specific ones.
+local ADS_KEYWORD_FAMILIES = {
+	"flamer",
+	"flamer_pistol",
+	"shotgun",
+	"shotgun_grenade",
+	"shotpistol_shield",
+	"melta_gun",
+	"heavystubber",
+	"autopistol",
+	"rippergun",
+	"boltpistol",
+	"arc_rifle",
+	"phosphor_pistol",
+	"laspistol",
+	"needlepistol",
+	"galvanic_rifle",
+	"crossbow",
+}
+
+local function _variant_keyword(weapon_template)
+	if has_keyword(weapon_template, "p1") then
+		return "p1"
+	end
+	if has_keyword(weapon_template, "p2") then
+		return "p2"
+	end
+	if has_keyword(weapon_template, "p3") then
+		return "p3"
+	end
+
+	return nil
+end
+
+local function ranged_ads_policy(weapon_template)
+	if type(weapon_template) ~= "table" then
+		return nil
+	end
+
+	local name = weapon_template.name
+
+	-- bot_lasgun_killshot / high_bot_lasgun_killshot carry only { "ranged" }.
+	if name and (name:find("^bot_lasgun_") or name:find("^high_bot_lasgun_")) then
+		return RANGED_ADS_POLICIES.lasgun_p1
+	end
+
+	if has_keyword(weapon_template, "stub_pistol") then
+		-- dual_stubpistols_p1_m1 and stubrevolver_p1_m* share the stub_pistol keyword.
+		if name and name:find("^dual_stubpistols_") then
+			return RANGED_ADS_POLICIES.dual_stubpistols
+		end
+
+		return RANGED_ADS_POLICIES.stubrevolver
+	end
+
+	if has_keyword(weapon_template, "bolter") then
+		-- bolter_p1_m2 is the full-auto variant (sustained_fire.lua covers it).
+		if name == "bolter_p1_m2" then
+			return RANGED_ADS_POLICIES.bolter_auto
+		end
+
+		return RANGED_ADS_POLICIES.bolter
+	end
+
+	if has_keyword(weapon_template, "plasma_rifle") or has_keyword(weapon_template, "plasmagun") then
+		return RANGED_ADS_POLICIES.plasmagun
+	end
+
+	if has_keyword(weapon_template, "autogun") then
+		local variant = _variant_keyword(weapon_template)
+
+		return variant and RANGED_ADS_POLICIES["autogun_" .. variant] or nil
+	end
+
+	if has_keyword(weapon_template, "lasgun") then
+		local variant = _variant_keyword(weapon_template)
+
+		return variant and RANGED_ADS_POLICIES["lasgun_" .. variant] or nil
+	end
+
+	for i = 1, #ADS_KEYWORD_FAMILIES do
+		local family = ADS_KEYWORD_FAMILIES[i]
+		if has_keyword(weapon_template, family) then
+			return RANGED_ADS_POLICIES[family]
+		end
 	end
 
 	return nil
@@ -726,6 +896,7 @@ return {
 	_find_aim_fire_input = find_aim_fire_input,
 	_find_aim_action_for_fire = find_aim_action_for_fire,
 	close_range_ranged_policy = close_range_ranged_policy,
+	ranged_ads_policy = ranged_ads_policy,
 	anti_armor_ranged_policy = anti_armor_ranged_policy,
 	supports_weakspot_aim = should_inject_weakspot_aim,
 	_should_inject_weakspot_aim = should_inject_weakspot_aim,

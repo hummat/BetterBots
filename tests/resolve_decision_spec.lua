@@ -405,6 +405,49 @@ describe("resolve_decision", function()
 			assert.is_nil(second.target_enemy_type)
 		end)
 
+		it("rebuilds the context on a new render frame within the same fixed frame", function()
+			-- POSITION_LOOKUP positions are frame temporaries; a context cached for the
+			-- fixed frame went stale on the next render frame ("[Stale Vector3]" in run D).
+			-- TimeManager.has_timer / time (time_manager.lua:40-42, 82-84).
+			local saved_managers = rawget(_G, "Managers")
+			local main_t = 10
+			_G.Managers = {
+				time = {
+					has_timer = function(_, name)
+						return name == "main"
+					end,
+					time = function(_, name)
+						assert(name == "main")
+						return main_t
+					end,
+				},
+			}
+			helper.init_split_heuristics(Heuristics, {
+				fixed_time = function()
+					return fixed_t
+				end,
+				decision_context_cache = {},
+				resolve_decision_cache = {},
+				resolve_decision_cache_hits_logged = {},
+				super_armor_breed_cache = {},
+				ARMOR_TYPE_SUPER_ARMOR = 6,
+				combat_ability_identity = CombatAbilityIdentity,
+			})
+			local blackboard = { perception = {} }
+
+			local first = Heuristics.build_context("bot1", blackboard)
+			local _, _, first_resolved = resolve("zealot_dash", {}, "bot1", blackboard, nil, nil, nil, false, nil)
+			assert.equals(first, Heuristics.build_context("bot1", blackboard), "same render frame reuses the context")
+
+			main_t = 10.013
+			local second = Heuristics.build_context("bot1", blackboard)
+			local _, _, second_resolved = resolve("zealot_dash", {}, "bot1", blackboard, nil, nil, nil, false, nil)
+			_G.Managers = saved_managers
+
+			assert.are_not.equal(first, second, "a new render frame must rebuild the context")
+			assert.are_not.equal(first_resolved, second_resolved, "a cached decision must not hand out an old context")
+		end)
+
 		it("refreshes same-frame resolve_decision cache when perception target fields change", function()
 			helper.init_split_heuristics(Heuristics, {
 				fixed_time = function()

@@ -241,6 +241,9 @@ local function init_module(opts)
 			end
 			return true
 		end,
+		hogtied_rescue_distance = function()
+			return opts and opts.hogtied_rescue_distance or 30
+		end,
 	})
 
 	local mock_meta_data = {
@@ -641,6 +644,41 @@ describe("revive_ability", function()
 			assert.equals(0, #_debug_logs)
 		end)
 
+		it("logs the rescue interaction start with its target and need type", function()
+			local hogtied_ally = make_unit("human_hogtied")
+			_debug_on = true
+
+			ReviveAbility.try_pre_revive(unit, { behavior = { interaction_unit = hogtied_ally } }, {
+				interaction_type = "rescue",
+			})
+
+			local log = _debug_logs[1]
+			assert.equals(
+				"rescue_interaction_start:rescue:" .. tostring(hogtied_ally) .. ":" .. tostring(unit),
+				log.key
+			)
+			assert.truthy(
+				string.find(
+					log.message,
+					"rescue interaction started: target="
+						.. tostring(hogtied_ally)
+						.. " need_type=hogtied interaction=rescue",
+					1,
+					true
+				)
+			)
+		end)
+
+		it("does not log an interaction start for non-rescue interactions", function()
+			_debug_on = true
+
+			ReviveAbility.try_pre_revive(unit, { behavior = { interaction_unit = make_unit("health_station") } }, {
+				interaction_type = "health_station",
+			})
+
+			assert.equals(0, #_debug_logs)
+		end)
+
 		it("emits event log with interaction type", function()
 			ReviveAbility.try_pre_revive(unit, blackboard, { interaction_type = "rescue" })
 			assert.equals(1, #_event_log_events)
@@ -928,6 +966,305 @@ describe("revive_ability", function()
 			assert.is_true(self._follow_component.needs_destination_refresh)
 			assert.equals(rescuer, registered().unit)
 			assert.equals(disabled_bot, registered().target)
+		end)
+
+		describe("hogtied allies", function()
+			local saved_extension_manager, saved_player_unit_spawn, saved_time_manager
+			local players_by_unit, liquid_allows_assist, gameplay_t, path_status_by_ally
+
+			local function make_player(is_human)
+				return {
+					is_human_controlled = function()
+						return is_human
+					end,
+				}
+			end
+
+			-- Respawned players enter "hogtied" (respawn_beacon_extension.lua:120). SideSystem keeps
+			-- them in player_units but leaves them out of the valid_* lists (side_system.lua:404-427).
+			local function make_hogtied_ally(id, is_human, position)
+				local ally = make_unit(id)
+				setup_human_unit(ally, "hogtied")
+				players_by_unit[ally] = make_player(is_human)
+				_G.POSITION_LOOKUP[ally] = position
+				return ally
+			end
+
+			local function make_rescuer(id, can_interact)
+				local bot = make_unit(id)
+				local calls = {}
+				_extensions[bot] = {
+					interactor_system = test_helper.make_interactor_extension({
+						can_interact = function(_, target, interaction_type)
+							calls[#calls + 1] = { target = target, interaction_type = interaction_type }
+							return can_interact ~= false
+						end,
+					}),
+				}
+				players_by_unit[bot] = make_player(false)
+				_G.POSITION_LOOKUP[bot] = vec(0)
+				return bot, calls
+			end
+
+			-- BotBehaviorExtension.ally_path_status (bot_behavior_extension.lua:975-979).
+			local function make_rescuer_self(bot, side, bot_data)
+				local self, registered, aid_destination = make_priority_self(bot, side, bot_data)
+				self.ally_path_status = function(_, ally_unit)
+					return path_status_by_ally[ally_unit]
+				end
+				return self, registered, aid_destination
+			end
+
+			before_each(function()
+				players_by_unit = {}
+				liquid_allows_assist = true
+				gameplay_t = 50
+				path_status_by_ally = {}
+				_debug_on = true
+
+				local managers = _G.Managers
+				saved_extension_manager = managers.state.extension
+				saved_player_unit_spawn = managers.state.player_unit_spawn
+				saved_time_manager = managers.time
+
+				local liquid_area_system = test_helper.make_liquid_area_system_double({
+					is_bots_allowed_to_assist_at_position = function()
+						return liquid_allows_assist
+					end,
+				})
+				managers.state.extension = {
+					system = function(_, system_name)
+						return system_name == "liquid_area_system" and liquid_area_system or nil
+					end,
+				}
+				managers.state.player_unit_spawn = {
+					owner = function(_, unit)
+						return players_by_unit[unit]
+					end,
+				}
+				managers.time = {
+					time = function(_, clock_name)
+						assert.equals("gameplay", clock_name)
+						return gameplay_t
+					end,
+				}
+			end)
+
+			after_each(function()
+				local managers = _G.Managers
+				managers.state.extension = saved_extension_manager
+				managers.state.player_unit_spawn = saved_player_unit_spawn
+				managers.time = saved_time_manager
+				_debug_on = false
+			end)
+
+			it("rescues a hogtied human that is missing from valid_player_units", function()
+				local bot, can_interact_calls = make_rescuer("bot_rescuer")
+				local human = make_hogtied_ally("human_hogtied", true, vec(2))
+				local self, registered, aid_destination = make_rescuer_self(bot, {
+					valid_human_units = {},
+					valid_player_units = { bot },
+					player_units = { bot, human },
+				})
+
+				assert.is_true(ReviveAbility.apply_human_revive_priority(self, bot))
+
+				local perception = self._perception_component
+				assert.equals(human, perception.target_ally)
+				assert.equals("hogtied", perception.target_ally_need_type)
+				assert.is_true(perception.target_ally_needs_aid)
+				assert.is_false(perception.force_aid)
+				assert.is_false(self._behavior_component.revive_with_urgent_target)
+				-- Not urgent: beacon guards stay targeted and no priority-aid registration.
+				assert.equals("priority_enemy", perception.priority_target_enemy)
+				assert.equals("urgent_enemy", perception.urgent_target_enemy)
+				assert.is_nil(registered())
+				assert.is_true(self._follow_component.needs_destination_refresh)
+				assert.same({ target = human, interaction_type = "rescue" }, can_interact_calls[1])
+				assert.equals(human, self._behavior_component.interaction_unit)
+				assert.equals(_G.POSITION_LOOKUP[bot], aid_destination.value)
+				assert.truthy(
+					string.find(
+						_debug_logs[#_debug_logs].message,
+						"need_type=hogtied mode=non_urgent_interaction target_kind=human",
+						1,
+						true
+					)
+				)
+				assert.truthy(string.find(_debug_logs[#_debug_logs].message, "cap=30", 1, true))
+			end)
+
+			it("rescues a hogtied bot ally", function()
+				local bot = make_rescuer("bot_rescuer")
+				local hogtied_bot = make_hogtied_ally("bot_hogtied", false, vec(6))
+				local self = make_rescuer_self(bot, {
+					valid_human_units = {},
+					valid_player_units = { bot },
+					player_units = { bot, hogtied_bot },
+				}, {
+					[bot] = {},
+					[hogtied_bot] = {},
+				})
+
+				assert.is_true(ReviveAbility.apply_human_revive_priority(self, bot))
+
+				assert.equals(hogtied_bot, self._perception_component.target_ally)
+				assert.equals("hogtied", self._perception_component.target_ally_need_type)
+				assert.is_nil(self._behavior_component.interaction_unit)
+				assert.truthy(string.find(_debug_logs[#_debug_logs].message, "target_kind=bot", 1, true))
+			end)
+
+			it("skips a hogtied ally beyond the distance cap", function()
+				local bot = make_rescuer("bot_rescuer")
+				local human = make_hogtied_ally("human_hogtied", true, vec(31))
+				local self = make_rescuer_self(bot, {
+					valid_human_units = {},
+					valid_player_units = { bot },
+					player_units = { bot, human },
+				})
+
+				assert.is_false(ReviveAbility.apply_human_revive_priority(self, bot))
+
+				assert.is_nil(self._perception_component.target_ally)
+				assert.matches("hogtied rescue skipped", _debug_logs[#_debug_logs].message)
+				assert.matches("reason=distance", _debug_logs[#_debug_logs].message)
+			end)
+
+			it("does not rescue hogtied allies when the distance cap is 0", function()
+				init_module({ hogtied_rescue_distance = 0 })
+				_debug_on = true
+				local bot = make_rescuer("bot_rescuer")
+				local human = make_hogtied_ally("human_hogtied", true, vec(2))
+				local self = make_rescuer_self(bot, {
+					valid_human_units = {},
+					valid_player_units = { bot },
+					player_units = { bot, human },
+				})
+
+				assert.is_false(ReviveAbility.apply_human_revive_priority(self, bot))
+				assert.is_nil(self._perception_component.target_ally)
+			end)
+
+			it("prefers a hogtied human over a closer downed bot", function()
+				local bot = make_rescuer("bot_rescuer")
+				local downed_bot = make_unit("bot_downed")
+				setup_human_unit(downed_bot, "knocked_down")
+				_G.POSITION_LOOKUP[downed_bot] = vec(2)
+				local human = make_hogtied_ally("human_hogtied", true, vec(12))
+				local self = make_rescuer_self(bot, {
+					valid_human_units = {},
+					valid_player_units = { bot, downed_bot },
+					player_units = { bot, downed_bot, human },
+				}, {
+					[bot] = {},
+					[downed_bot] = {},
+				})
+
+				assert.is_true(ReviveAbility.apply_human_revive_priority(self, bot))
+				assert.equals(human, self._perception_component.target_ally)
+				assert.equals("hogtied", self._perception_component.target_ally_need_type)
+			end)
+
+			it("prefers a downed human over a closer hogtied human", function()
+				local bot = make_rescuer("bot_rescuer")
+				local downed_human = make_unit("human_downed")
+				setup_human_unit(downed_human, "knocked_down")
+				_G.POSITION_LOOKUP[downed_human] = vec(12)
+				local hogtied_human = make_hogtied_ally("human_hogtied", true, vec(2))
+				local self = make_rescuer_self(bot, {
+					valid_human_units = { downed_human },
+					valid_player_units = { bot, downed_human },
+					player_units = { bot, downed_human, hogtied_human },
+				})
+
+				assert.is_true(ReviveAbility.apply_human_revive_priority(self, bot))
+				assert.equals(downed_human, self._perception_component.target_ally)
+				assert.equals("knocked_down", self._perception_component.target_ally_need_type)
+			end)
+
+			it("prefers a downed bot over a closer hogtied bot", function()
+				local bot = make_rescuer("bot_rescuer")
+				local downed_bot = make_unit("bot_downed")
+				setup_human_unit(downed_bot, "knocked_down")
+				_G.POSITION_LOOKUP[downed_bot] = vec(12)
+				local hogtied_bot = make_hogtied_ally("bot_hogtied", false, vec(2))
+				local self = make_rescuer_self(bot, {
+					valid_human_units = {},
+					valid_player_units = { bot, downed_bot },
+					player_units = { bot, downed_bot, hogtied_bot },
+				}, {
+					[bot] = {},
+					[downed_bot] = {},
+					[hogtied_bot] = {},
+				})
+
+				assert.is_true(ReviveAbility.apply_human_revive_priority(self, bot))
+				assert.equals(downed_bot, self._perception_component.target_ally)
+			end)
+
+			it("waits out the vanilla retry window after a failed path to the hogtied ally", function()
+				local bot = make_rescuer("bot_rescuer")
+				local human = make_hogtied_ally("human_hogtied", true, vec(4))
+				-- Within 5 m the retry window is 3 s (bot_perception_extension.lua:615-630).
+				path_status_by_ally[human] = { failed = true, ignore_ally_from = 48 }
+				local self = make_rescuer_self(bot, {
+					valid_human_units = {},
+					valid_player_units = { bot },
+					player_units = { bot, human },
+				})
+
+				assert.is_false(ReviveAbility.apply_human_revive_priority(self, bot))
+				assert.matches("reason=path_failed", _debug_logs[#_debug_logs].message)
+
+				gameplay_t = 51.5
+				assert.is_true(ReviveAbility.apply_human_revive_priority(self, bot))
+				assert.equals(human, self._perception_component.target_ally)
+			end)
+
+			it("skips a hogtied ally the bot cannot interact with", function()
+				local bot = make_rescuer("bot_rescuer", false)
+				local human = make_hogtied_ally("human_hogtied", true, vec(4))
+				local self = make_rescuer_self(bot, {
+					valid_human_units = {},
+					valid_player_units = { bot },
+					player_units = { bot, human },
+				})
+
+				assert.is_false(ReviveAbility.apply_human_revive_priority(self, bot))
+				assert.matches("reason=interaction_unavailable", _debug_logs[#_debug_logs].message)
+			end)
+
+			it("skips a hogtied ally inside a liquid area that forbids bot assistance", function()
+				liquid_allows_assist = false
+				local bot = make_rescuer("bot_rescuer")
+				local human = make_hogtied_ally("human_hogtied", true, vec(4))
+				local self = make_rescuer_self(bot, {
+					valid_human_units = {},
+					valid_player_units = { bot },
+					player_units = { bot, human },
+				})
+
+				assert.is_false(ReviveAbility.apply_human_revive_priority(self, bot))
+				assert.matches("reason=liquid", _debug_logs[#_debug_logs].message)
+			end)
+
+			it("leaves a hogtied ally to a nearer bot", function()
+				local far_bot = make_rescuer("bot_far")
+				local near_bot = make_unit("bot_near")
+				_G.POSITION_LOOKUP[near_bot] = vec(9)
+				local human = make_hogtied_ally("human_hogtied", true, vec(10))
+				local self = make_rescuer_self(far_bot, {
+					valid_human_units = {},
+					valid_player_units = { far_bot, near_bot },
+					player_units = { far_bot, near_bot, human },
+				}, {
+					[far_bot] = {},
+					[near_bot] = {},
+				})
+
+				assert.is_false(ReviveAbility.apply_human_revive_priority(self, far_bot))
+				assert.is_nil(self._perception_component.target_ally)
+			end)
 		end)
 
 		it("prioritizes the disabler for pounced allies instead of forcing an unsupported interaction", function()

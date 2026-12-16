@@ -480,6 +480,10 @@ action_inputs = {
 
 Simple: queues `"reload"` to `"weapon_action"` every frame until consumed.
 
+BetterBots translates the hard-coded input in its `bot_queue_action_input` hook (`scripts/mods/BetterBots/weapon_action.lua:967-1019`):
+- Warp weapons (`warp_charge_template_name ~= "none"`) have `vent`, not `reload`: `reload` becomes `vent` before the peril guard, so venting is not blocked at critical peril (log `translated reload -> vent (warp weapon, bot=, peril=)`).
+- A template that takes `reload_pressed` but not `reload` (`shotpistol_shield_p1_m1`, `action_reload` start input) gets `reload_pressed`. Before, the parser dropped the request every frame (`action_input_parser.lua:740-743`) and the bot never reloaded. Unconditional; log `translated reload -> reload_pressed (template=, bot=)`.
+
 ### BtBotInventorySwitchAction
 
 **Source:** `scripts/extension_systems/behavior/nodes/actions/bot/bt_bot_inventory_switch_action.lua`
@@ -675,7 +679,31 @@ Vanilla bots do step 1 but not step 2, so full-auto / stream weapons degrade int
 3. injecting the required raw hold inputs during `BotUnitInput._update_actions`
 4. clearing the state on explicit stop inputs, template changes, or staleness
 
-This is intentionally narrower than `#41`: it does not decide whether the bot should ADS, brace, or hipfire. It only keeps the already-chosen sustained path alive.
+This is intentionally narrower than `#41`: it does not decide whether the bot should ADS, brace, or hipfire. It only keeps the already-chosen sustained path alive. The ADS / hipfire choice is the ranged ADS policy (`docs/bot/combat-actions.md`).
+
+### BetterBots Voidblast Charge Cycle (#43)
+
+`scripts/mods/BetterBots/weapon_action_voidblast.lua`, setting `enable_voidblast_charged_fire` (default on) with `voidblast_min_charge` (0-100, default 75 = charge level 0.75). Only for the Voidblast staff (`forcestaff_p1_m1`).
+
+Vanilla `BtBotShootAction` queues `charge` only from `_start_aiming` on a target change. After the first `trigger_explosion`, `aiming_shot` stays true with no `action_charge` running, and `trigger_explosion` only chains from `action_charge` (`forcestaff_p1_m1.lua:376-379`), so the forced charged shot was never valid again. BetterBots re-queues `charge` whenever the staff can take it (`update_charge_cycle`):
+
+1. A pending `charge` request waits for consumption; a running `action_charge` is left alone.
+2. Blockers (the idle staff hands back to the primary bolt): no target, an ally needing aid (mirrors vanilla `_should_aim`), a target beyond the ballistic solution (15 m/s, gravity 9.82, at most 1.5 s flight), or peril + 0.45 worst-case cycle cost at or above the warp-weapon peril threshold (default 0.99).
+3. Otherwise `charge` is queued if `action_input_is_currently_valid` passes, as `forced_start` or `rearm` (log `voidblast charge queued (start=, bot=, peril=)`).
+
+`should_hold_charge` holds `trigger_explosion` until `action_module_charge.charge_level` reaches the minimum (log `voidblast charge ready (level=, min=, bot=)`); the blast reads and resets the level, and `action_charge` fills it over 0.5-3 s. A minimum of 0 fires at once.
+
+### BetterBots Melee and Ranged Weapon Specials (#33)
+
+Melee specials go through `scripts/mods/BetterBots/melee_attack_choice.lua` (`SPECIAL_WEAPON_POLICIES`); the extended families need `enable_extended_weapon_specials` (default on). Each family names its `special_action` / `special_action_hold` start input and any follow-up input (for example the shield maul's `special_action_release` after 0.4 s).
+
+Defense specials replace the vanilla block while an elite, special, monster, captain or boss in proximity is mid-attack on the bot (setting `enable_parry_specials`, default on). Hooks on `BtBotMeleeAction._update_start_defend` and `_stop_defend` start and stop them instead of the vanilla block; `_choose_attack` runs first and settles the window.
+- `parry`: `special_action` into a `parry_block` action (1.5 s) that ripostes through the `parry` input once it blocks.
+- `slab_brace`: `special_action_hold` into a held `block_goes_brrr` block, released by its stop input (`special_action_release`), at zero stamina cost.
+
+Logs: `defense special started (family=, input=, attacker=, bot=)`, `defense special ended (family=, action=, bot=)`.
+
+Ranged specials (`scripts/mods/BetterBots/ranged_special_action.lua:97-113`) queue one direct input (`special_action` for the galvanic stock bash and the meltagun shove, `bash` for the Thumper `p1_m2`/`m3`, `special_action_pistol_whip` for the phosphor pistol) or `special_action_hold` into a bash/stab/slash start action, then the follow-up (`special_action_light`; `special_action_heavy` for `lasgun_p2_m3`). They fire against priority targets (elites, specials, monsters, captains, bosses, armor) inside the ranged-bash distance (default 3 m); the meltagun shove takes any close target except monsters and bosses.
 
 ---
 

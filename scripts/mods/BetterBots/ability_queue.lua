@@ -45,6 +45,31 @@ local TOGGLE_OFF_WHEN_ACTIVE_TEMPLATES = {
 	cryptic_precision_stance = true,
 }
 
+-- Precision Stance drains 10% of a charge per second while active
+-- (cryptic_buff_templates.lua:499-514; talent_settings_cryptic.lua:100) and only ends
+-- when the charge is empty or the bot leaves slot_secondary (:516-521). A re-press
+-- while active only clears the stance and returns before ActionAbilityBase.start, so
+-- it costs nothing (action_cryptic_precision_stance_toggle.lua:35-45;
+-- action_ability_base.lua:33-36). After this many seconds with no target, nothing
+-- within 5 m and no aggroed ranged enemy within 30 m, the fight is treated as over:
+-- 3 s spends 0.3 charge, short enough to save most of the charge while riding out
+-- brief target-reselection gaps.
+local PRECISION_STANCE_IDLE_TOGGLE_OFF_S = 3
+local PRECISION_STANCE_RANGED_SCAN_DISTANCE = 30
+
+local function _precision_stance_fight_over(unit, blackboard)
+	local build_context = _Heuristics and _Heuristics.build_context
+	if not build_context then
+		return false
+	end
+	local context = build_context(unit, blackboard)
+	if not context or context.target_enemy ~= nil or (context.num_nearby or 0) > 0 then
+		return false
+	end
+	local count_ranged_enemies = context.count_ranged_enemies
+	return not count_ranged_enemies or count_ranged_enemies(PRECISION_STANCE_RANGED_SCAN_DISTANCE) == 0
+end
+
 local _action_input_is_bot_queueable
 
 local function _clear_pending_jitter(state)
@@ -308,6 +333,46 @@ local function _fallback_try_queue_combat_ability(unit, blackboard)
 	if TOGGLE_OFF_WHEN_ACTIVE_TEMPLATES[ability_template_name] then
 		local combat_ability_component = unit_data_extension:read_component("combat_ability")
 		if combat_ability_component and combat_ability_component.active then
+			-- #38: toggle Precision Stance off once the fight is over so the rest of the
+			-- charge stops draining.
+			if ability_template_name == "cryptic_precision_stance" then
+				if _precision_stance_fight_over(unit, blackboard) then
+					state.stance_idle_since = state.stance_idle_since or fixed_t
+					local action_input_extension = state.action_input_extension
+						or ScriptUnit.has_extension(unit, "action_input_system")
+					if
+						fixed_t - state.stance_idle_since >= PRECISION_STANCE_IDLE_TOGGLE_OFF_S
+						and action_input_extension
+						and _action_input_is_bot_queueable(
+							action_input_extension,
+							ability_extension,
+							ability_component_name,
+							ability_template_name,
+							action_input,
+							activation_data.used_input,
+							fixed_t
+						)
+					then
+						action_input_extension:bot_queue_action_input(ability_component_name, action_input, nil)
+						if _debug_enabled() then
+							_debug_log(
+								"stance_toggle_off_idle:" .. _unit_label(unit),
+								fixed_t,
+								string.format(
+									"precision stance toggled off after %.1fs idle (no target, no enemies within 30m)",
+									fixed_t - state.stance_idle_since
+								)
+							)
+						end
+						state.stance_idle_since = nil
+						-- A second press inside the retry window would toggle it straight back on.
+						state.next_try_t = fixed_t + 1.5
+						return
+					end
+				else
+					state.stance_idle_since = nil
+				end
+			end
 			if _debug_enabled() then
 				_debug_log(
 					"stance_active:" .. ability_template_name .. ":" .. _unit_label(unit),
@@ -317,6 +382,7 @@ local function _fallback_try_queue_combat_ability(unit, blackboard)
 			end
 			return
 		end
+		state.stance_idle_since = nil
 	end
 
 	-- Guards: only block NEW activations (after state machine cleanup above)
@@ -422,6 +488,9 @@ local function _fallback_try_queue_combat_ability(unit, blackboard)
 
 	if not can_activate then
 		_clear_pending_jitter(state)
+		if _bot_performance then
+			_bot_performance.record_blocked(unit, "combat", rule)
+		end
 		if context.num_nearby > 0 and _debug_enabled() then
 			_debug_log(
 				"fallback_decision_block:" .. ability_template_name .. ":" .. _unit_label(unit),

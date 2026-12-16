@@ -161,8 +161,9 @@ local function _log_resolve_decision_cache_hit(unit, ability_template_name, fixe
 	)
 end
 
+-- The cached result carries the context, whose positions die with the render frame.
 local function _resolve_cache_matches_perception(cache_entry, fixed_t, perception_component)
-	if not cache_entry or cache_entry.fixed_t ~= fixed_t then
+	if not cache_entry or cache_entry.fixed_t ~= fixed_t or cache_entry.render_t ~= _context_module.render_time() then
 		return false
 	end
 
@@ -180,6 +181,7 @@ end
 local function _new_resolve_cache_entry(fixed_t, perception_component)
 	local entry = {
 		fixed_t = fixed_t,
+		render_t = _context_module.render_time(),
 		results = {},
 	}
 
@@ -441,6 +443,8 @@ return {
 			deps.psyker_module.init({
 				debug_log = deps.debug_log,
 				debug_enabled = deps.debug_enabled,
+				fixed_time = deps.fixed_time,
+				is_talent_aware_enabled = deps.is_talent_aware_enabled,
 			})
 		end
 
@@ -448,6 +452,8 @@ return {
 			deps.ogryn_module.init({
 				debug_log = deps.debug_log,
 				debug_enabled = deps.debug_enabled,
+				fixed_time = deps.fixed_time,
+				is_talent_aware_enabled = deps.is_talent_aware_enabled,
 			})
 		end
 
@@ -455,30 +461,55 @@ return {
 			deps.zealot_module.init({
 				debug_log = deps.debug_log,
 				debug_enabled = deps.debug_enabled,
+				fixed_time = deps.fixed_time,
+				is_talent_aware_enabled = deps.is_talent_aware_enabled,
+			})
+		end
+
+		if deps.hive_scum_module.init then
+			deps.hive_scum_module.init({
+				debug_log = deps.debug_log,
+				debug_enabled = deps.debug_enabled,
+				fixed_time = deps.fixed_time,
+				is_talent_aware_enabled = deps.is_talent_aware_enabled,
 			})
 		end
 
 		deps.skitarii_module.init({
 			debug_log = deps.debug_log,
 			debug_enabled = deps.debug_enabled,
+			fixed_time = deps.fixed_time,
+			is_talent_aware_enabled = deps.is_talent_aware_enabled,
 		})
 
 		_veteran_module.init({
 			combat_ability_identity = deps.combat_ability_identity,
+			debug_log = deps.debug_log,
+			debug_enabled = deps.debug_enabled,
+			fixed_time = deps.fixed_time,
+			is_talent_aware_enabled = deps.is_talent_aware_enabled,
 		})
 
 		deps.arbites_module.init({
 			is_monster_signal_allowed = _context_module.is_monster_signal_allowed,
+			debug_log = deps.debug_log,
+			debug_enabled = deps.debug_enabled,
+			fixed_time = deps.fixed_time,
+			is_talent_aware_enabled = deps.is_talent_aware_enabled,
 		})
 
 		deps.sisters_module.init({
 			is_monster_signal_allowed = _context_module.is_monster_signal_allowed,
+			shared_rules = deps.shared_rules,
+			-- The Sisters grenade table overrides this entry to add the faith reserve (#123).
+			holy_grenade_rule = deps.grenade_module.grenade_heuristics.dauntless_holy_grenade,
 		})
 
 		deps.grenade_module.init({
 			is_monster_signal_allowed = _context_module.is_monster_signal_allowed,
 			is_daemonhost_avoidance_enabled = deps.is_daemonhost_avoidance_enabled,
 			warp_weapon_peril_threshold = deps.warp_weapon_peril_threshold,
+			is_talent_aware_enabled = deps.is_talent_aware_enabled,
 		})
 
 		_template_heuristics = {}

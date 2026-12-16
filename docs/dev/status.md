@@ -1,6 +1,42 @@
-# Status Snapshot (December 12, 2026)
+# Status Snapshot (December 16, 2026)
 
 ## Current work
+
+### December 2026: v2.0 (branch `dev/v2.0`, unreleased)
+
+- All v2.0 slices are implemented with unit specs, and seven tower autopilot runs on
+  2026-12-16 showed them in game (`validation-tracker.md`, Run 2026-12-16-tower-autopilot-v2.0).
+  Not seen: #114 servo-skull hacking, the relic channel abort, the opt-in spare healing pickup,
+  the shotpistol shield reload translation, the Sisters faith reserve and a chosen cover spot.
+  `MOD_VERSION` is `"2.0.0"` (`BetterBots.lua`; `scripts/release.sh` refuses a tag that
+  does not match it). Patch target: Darktide 1.14.3 (`darktide-source.json` 185d23f04).
+- Rescue and support: hogtied ally rescue (#112, `hogtied_rescue_distance`), team-aware
+  area placement and revive cover (#119, #86, `area_placement.lua`), pocketable ally use,
+  com-wheel hand-over and spare healing (#24, #97), Skitarii servo-skull hacking (#114,
+  `servo_skull_hack.lua`) and the servo-skull tag (off by default).
+- Movement: friendly-zone move overrides (#120, `friendly_zones.lua`, zone seeking off by
+  default), wider formation spacing (#117, `formation_spread_m`), cover seeking
+  (`cover_seeking.lua`, off by default; vanilla cover is dead in 1.14.3).
+- Combat: talent-aware ability rules, the Precision Stance idle toggle-off, the relic channel
+  abort and the peril talent vent window (#38); grenade tactics (#80,
+  `grenade_tactics.lua`); per-family ADS policy and burst fire (#41); the ranged engagement
+  floor (#115, `ranged_engagement.lua`, off at the default 0 m); the 15-breed weakspot map
+  with a static Crusher pin (#92); extended melee and ranged specials, parry and slab brace,
+  Voidblast charged fire and the shotpistol shield reload translation (#33, #43).
+- Sisters (#123): Syringe and Whip from either slot, the two-slot faith reserve, holy grenade
+  range and crowd blocks, and the bot faith HUD sound fix (`sisters_abilities.lua`).
+- Profiles: 17 new templates in `bot_profile_templates.lua` (33 keys in all) and
+  user-authored profiles from `betterbots_profiles.json` (#84, `user_profiles.lua`,
+  `/bb_profiles`).
+- Diagnostics: `bot_performance` record v3 with `decision_blocks` and version stamps,
+  `bb-log perf` / `scripts/bot_perf_report.py`, `bb-log warnings` (#125 follow-ups); 18
+  new scenarios and `scripts/autopilot.sh --mission` / `--mission-end`.
+- Not built: #22 utility scoring (converting the validated heuristics to spline utilities
+  changes nothing a player sees and would void every in-game validation) and #28 Tertium
+  replacement (per-slot profile selection already ships, Tertium4Or5 26.10.12 is patched
+  upstream, and #84 covers custom builds).
+- Next: release v2.0.0. Open limits are item 10 under Medium severity in
+  `docs/dev/known-issues.md`.
 
 ### December 2026: bot performance records (v1.7.0)
 
@@ -110,7 +146,7 @@
 - Not yet seen in game: the inject-ally skull order (no ally went down), Arc Grenade
   and Force Field (in no template). Stimm Supply and Precision Stance have fired only
   through testing-preset overrides, so their balanced-preset rules are unconfirmed.
-- Not supported: #114 servo-skull objective hacking.
+- #114 servo-skull objective hacking was not supported in v1.4.0; v2.0 adds it (see above).
 - Base-class templates rebased on Games Lantern builds for patch 1.13 (08820ff):
   `veteran`, `zealot`, `psyker`, `psyker_dome`, `ogryn` and `adamant_charge` follow
   a published build, and the new `zealot_chorus`, `psyker_shriek`, `ogryn_gunlugger`
@@ -262,6 +298,7 @@ In-game validation: 2026-03-11, commit 8cce4bd.
 ## Known Blockers
 
 1. **Hive Scum and Skitarii gaps**: see the December 2026 section above. The DLC no longer blocks validation.
+2. **v2.0 gaps**: the parts the 2026-12-16 runs did not show are listed in the v2.0 section above.
 
 ## v0.7.0 (2026-03-12)
 
@@ -360,11 +397,11 @@ All post-v1.0 validation items are closed with live evidence:
 
 ## Open post-1.0 issues
 
-- **Post-1.0 "Intelligence Architecture" (milestone `Architecture backlog`)**: #22 (utility scoring), #28 (profile management), #80 (grenade tactical evaluator), #84 (user-authored profiles), #86 (Tier 3 revive cover).
-- **Broad-scope cuts** (scope-exited under parent issues): broad #24, remaining broad #33, remaining broad #41, Crusher rig verification (#92), deeper keystone/build extensions.
+- **Post-1.0 "Intelligence Architecture" (milestone `Architecture backlog`)**: #80, #84 and #86 are implemented in v2.0 and validated in the 2026-12-16 runs; #22 and #28 were decided against (see the v2.0 section).
+- **Broad-scope cuts** (scope-exited under parent issues): v2.0 covers the ally pocketable part of #24, the extended specials of #33, ADS and burst fire of #41 and the static Crusher pin of #92; the dropped specials (flashlights, forcestaff stab, `ogryn_gauntlet`, transonic sword stance, stub pistol twirl, needle pistol chem cycle) stay out.
 - **Validation open**: #8 (Hive Scum) and #113 (Skitarii): core abilities validated 2026-12-03; open for the gaps listed under Current work.
 - **`needs-testing`**: #8, #13, #43 (p1 voidblast), #92, #97, #101 — implemented but awaiting further in-game proof.
 - **`#97` partial evidence**: May 2-3 logs validate tiny ammo top-off, world grenade pickups, and practical medicae use; keep open for med-crate / health-deployable use completion and clearer ammo-driven grenade refill evidence.
 - **Closed from focused non-game evidence**: #98 sparse metadata hardening, because the acceptance criteria are boundary guards plus sparse-shape regressions rather than a naturally reproducible gameplay trigger.
 
-See `docs/dev/roadmap.md` for the milestone plan (v1.8.0, Validation, Architecture backlog) and batch details.
+See `docs/dev/roadmap.md` for the milestone plan (v2.0, Validation, Architecture backlog) and batch details.

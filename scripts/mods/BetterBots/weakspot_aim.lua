@@ -6,8 +6,8 @@
 -- post-processes the chosen node and pins the scratchpad to the safer weakspot.
 --
 -- Per-target cost: one breed lookup on acquisition for static breeds, plus a
--- live re-check for the two stateful breeds (Bulwark/Crusher) while the target
--- stays locked so shield/facing changes do not go stale mid-burst.
+-- live re-check for the Bulwark while the target stays locked so shield/facing
+-- changes do not go stale mid-burst.
 
 local _mod -- luacheck: ignore 231
 local _debug_log
@@ -19,11 +19,13 @@ local M = {}
 
 local BULWARK_BREED_NAME = "chaos_ogryn_bulwark"
 local BULWARK_WEAKSPOT_NODE = "j_head"
+-- chaos_ogryn_bulwark_shield_template.lua:13. Ranged hits are only absorbed when
+-- they land on the c_shield actor while blocking (minion_shield_extension.lua:
+-- can_block_from_position, :142-154; shield damage multiplier 0 in
+-- chaos_ogryn_bulwark_breed.lua ~:433-435), so the head is only reachable from
+-- outside the front arc or while the shield is open.
 local BULWARK_BLOCKING_ANGLE = math.rad(70)
 local BLOCK_ANGLE_DISTANCE_SQUARED_EPSILON = 0.01
-local CRUSHER_BREED_NAME = "chaos_ogryn_executor"
-local CRUSHER_PROVISIONAL_WEAKSPOT_NODE = "j_head"
-local CRUSHER_REAR_ARC_MIN_ANGLE = math.pi / 2
 local _missing_override_node_logged_by_breed = {}
 local _missing_shield_api_logged_by_unit = setmetatable({}, { __mode = "k" })
 
@@ -35,16 +37,46 @@ function M.init(deps)
 	_is_enabled = deps.is_enabled
 end
 
--- Static breed → override node map. Entries live here only when:
---  * MVP 50/50 head/spine meaningfully loses shots, AND
---  * a single safe fallback node is verifiable on the breed rig.
+-- Static breed → override node map (#92). Vanilla weakspot-capable weapons pick
+-- j_head or j_spine at random per target (ranged_meta_data WEAKSPOT_AIM_NODES).
+-- An entry pins the node when the breed's hitzone armor makes one of them a
+-- trap. Armor citations are scripts/settings/breed/breeds/<faction>/<breed>_breed.lua
+-- `armor_type` and `hitzone_armor_override`. Breeds with uniform armor keep the
+-- random pick (head is the headshot weakspot there). A node missing on the rig
+-- falls back to vanilla aim through Unit.has_node.
+-- The issue's "override_bot_target_node" pins for Plague Ogryn, Beast of Nurgle
+-- and Pox Hound do not exist in 1.14.3: no breed file sets that field.
 -- Angle-aware weakspots (Bulwark shield exposure) are handled separately.
--- Crusher's claimed back-of-head weakspot is still unverified at the rig-node
--- level, so the code below only uses a documented provisional rear-arc proxy.
 local BREED_WEAKSPOT_OVERRIDE = {
-	-- Scab Mauler: helmet is super_armor, torso is armored. Head shots glance
-	-- off; spine is the reliable finesse node.
+	-- Helmet is super_armor over a softer body: aim at the torso.
+	-- Scab Mauler: armored body (renegade_executor_breed.lua:72), head super_armor (:386).
 	renegade_executor = "j_spine",
+	-- Scab plasma gunner: armored body (:78), head super_armor (:482).
+	renegade_plasma_gunner = "j_spine",
+	-- Twin captains: head super_armor, center_mass unarmored
+	-- (renegade_twin_captain_breed.lua:82, :467, :475; _two :82, :325, :334).
+	renegade_twin_captain = "j_spine",
+	renegade_twin_captain_two = "j_spine",
+	-- Ogryn houndmaster: resistant body (:82), head super_armor (:442).
+	chaos_ogryn_houndmaster = "j_spine",
+	-- Armored hound: armored body (:71), head super_armor (:478).
+	chaos_armored_hound = "j_spine",
+
+	-- Body armored or super_armor, head softer or the only weakspot: aim at the head.
+	-- Crusher: uniform super_armor (chaos_ogryn_executor_breed.lua:81), no hitzone
+	-- override, head (c_head/c_neck, :160-166) is the only weakspot (:410-411).
+	-- There is no back-of-head hit zone; the head itself is the weakspot.
+	chaos_ogryn_executor = "j_head",
+	-- Rager: armored (:72), center_mass/torso super_armor (:454-455).
+	renegade_berzerker = "j_head",
+	-- Reaper: resistant (:83), torso armored (:450).
+	chaos_ogryn_gunner = "j_head",
+	-- Armored body, unarmored head.
+	cultist_gunner = "j_head", -- :79, :508
+	cultist_shocktrooper = "j_head", -- :78, :466
+	renegade_grenadier = "j_head", -- :77, :440
+	renegade_radio_operator = "j_head", -- :74, :489
+	renegade_melee = "j_head", -- :67, :421
 }
 
 M._BREED_WEAKSPOT_OVERRIDE = BREED_WEAKSPOT_OVERRIDE
@@ -57,7 +89,7 @@ function M._breed_override_for(breed_name)
 end
 
 local function requires_live_refresh(breed_name)
-	return breed_name == BULWARK_BREED_NAME or breed_name == CRUSHER_BREED_NAME
+	return breed_name == BULWARK_BREED_NAME
 end
 
 local function flat_normalized_xy(x, y)
@@ -249,26 +281,9 @@ local function resolve_bulwark_override(target_unit, scratchpad)
 	return nil
 end
 
-local function resolve_crusher_override(target_unit, scratchpad)
-	local angle = target_forward_angle_to_bot(target_unit, scratchpad)
-
-	-- Provisional proxy: the issue claims Crusher's weakspot is the back of the
-	-- head, but the decompiled rig does not expose a verified back-head node. We
-	-- therefore only route to `j_head` from the rear arc, where head aim is at
-	-- least directionally consistent with that claim.
-	if angle and angle >= CRUSHER_REAR_ARC_MIN_ANGLE then
-		return CRUSHER_PROVISIONAL_WEAKSPOT_NODE
-	end
-
-	return nil
-end
-
 local function resolve_override(target_unit, scratchpad, breed_name)
 	if breed_name == BULWARK_BREED_NAME then
 		return resolve_bulwark_override(target_unit, scratchpad)
-	end
-	if breed_name == CRUSHER_BREED_NAME then
-		return resolve_crusher_override(target_unit, scratchpad)
 	end
 
 	return breed_name and BREED_WEAKSPOT_OVERRIDE[breed_name] or nil

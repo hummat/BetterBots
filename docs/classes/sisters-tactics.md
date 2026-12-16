@@ -60,19 +60,28 @@ ELSE hold                                                             (dauntless
 Driving: wield only, with the raw input of the slot that holds the prayer. The template chains `channel` → `action_pray` → `wield_previous` by itself (`dauntless_prayer.lua:51-114`).
 
 ### CURRENT BETTERBOTS RULES
-`scripts/mods/BetterBots/heuristics_sisters.lua:69-97`, `:140-161`, the same rule in both slots. Balanced thresholds:
+`scripts/mods/BetterBots/heuristics_sisters.lua:80-120`, `:229-262`, the same rule in both slots, wrapped by the faith reserve (below). Balanced thresholds:
 ```
+BLOCK IF prayer buff active on self                                   (dauntless_prayer_block_active)
 BLOCK IF num_nearby == 0                                              (dauntless_prayer_block_no_enemies)
-IF toughness_pct < 0.25 AND melee_count >= 2       THEN activate      (dauntless_prayer_self_emergency)
-IF health_pct < 0.35                               THEN activate      (dauntless_prayer_low_health)
+IF toughness_pct < 0.35 AND melee_count >= 2       THEN activate      (dauntless_prayer_self_emergency)
+IF health_pct < 0.4                                THEN activate      (dauntless_prayer_low_health)
+IF revive_cover_target AND num_nearby >= 1         THEN activate      (dauntless_prayer_revive_cover)
 IF ally revives, rescues, pulls up or cuts a net
-   AND num_nearby >= 2                             THEN activate      (dauntless_prayer_protect_interactor)
-IF avg_ally_toughness_pct < 0.3 AND num_nearby >= 4
+   AND num_nearby >= 1                             THEN activate      (dauntless_prayer_protect_interactor)
+IF avg_ally_toughness_pct < 0.4 AND num_nearby >= 3
                                                    THEN activate      (dauntless_prayer_team_emergency)
-IF monster signal AND toughness_pct < 0.6          THEN activate      (dauntless_prayer_monster)
+IF monster signal AND toughness_pct < 0.7          THEN activate      (dauntless_prayer_monster)
+IF num_nearby >= 6 AND toughness_pct < 0.5         THEN activate      (dauntless_prayer_crowd_pressure)
 ELSE hold                                                             (dauntless_prayer_hold)
 ```
-Aggressive: 0.4 / 1 melee, health 0.5, rescue with 1 enemy, team 0.4 with 3, monster below 0.75. Conservative: 0.15 / 3 melee, health 0.25, rescue with 3, team 0.2 with 5, monster below 0.4. Left out of the proposal: the active-buff block, the free-ally rule, and the ally-facing test, which the average ally toughness stands in for. No rule targets an ally held by a hound, mutant or Beast of Nurgle. Category `enable_shouts` in the combat slot, `enable_grenades` in the blitz slot.
+Aggressive: 0.45 / 1 melee, health 0.5, revive cover with 1, rescue with 1 enemy, team 0.45 with 2, monster below 0.8, crowd 5 below 0.6. Conservative: 0.2 / 3 melee, health 0.3, revive cover with 2, rescue with 2, team 0.25 with 4, monster below 0.5, crowd 8 below 0.35. The balanced values were loosened in v2.0 (#123): the old 0.25 / 2 melee and team 0.3 with 4 never fired in the 2026-12 Solo Play runs, because `enemies_in_proximity` counts only 5 m (`bot_perception_extension.lua:8`).
+
+**Added in v2.0** (not in the proposed rules): `dauntless_prayer_revive_cover` (`revive_cover_target`, #86: the bot is heading to a knocked-down, netted, ledge or hogtied ally within 8 m and has not started the interaction; `enable_revive_cover`; the `_revive_cover` suffix makes area placement hold the revive until the cast lands) and `dauntless_prayer_crowd_pressure`.
+
+`dauntless_prayer_block_active` (`heuristics_sisters.lua:233-235`) reads `current_stacks("dauntless_prayer")`. The prayer has no ability template (`dauntless_abilities.lua:25`; only the syringe has one, `:111`), so `ability_queue` never queues it; the item fallback re-evaluates every frame and could re-cast within the 5 s buff once the pool holds 65 again, which the +50 max faith nodes make possible (`talent_settings_dauntless.lua:231-232`, `:338-339`). A re-cast only refreshes the buff (`dauntless_buff_templates.lua:259-270`, `max_stacks = 1`, `refresh_duration_on_stack`). Another Sister's prayer gives the same buff and blocks too.
+
+Left out of the proposal: the free-ally rule, and the ally-facing test, which the average ally toughness stands in for. No rule targets an ally held by a hound, mutant or Beast of Nurgle. Category `enable_shouts` in the combat slot, `enable_grenades` in the blitz slot.
 
 Confidence: MEDIUM (strong defensive effect, clear triggers; ally facing test untested)
 
@@ -113,16 +122,31 @@ ELSE hold                                                             (dauntless
 Driving: wield, wait until `action_place_aim` runs (it is auto-queued after the 1.1 s wield), queue `place_aim_end`. Pitch the aim down at nearby floor. The action unwields by itself. Category defensive, team cooldown: none needed (one banner per Sister).
 
 ### CURRENT BETTERBOTS RULES
-`heuristics_sisters.lua:20-39`, `:103-121`, the same rule in both slots. Balanced thresholds:
+`heuristics_sisters.lua:28-50`, `:170-210`, the same rule in both slots, wrapped by the faith reserve (below). Balanced thresholds:
 ```
+BLOCK IF own banner alive                                             (dauntless_banner_block_active)
 BLOCK IF num_nearby == 0                                              (dauntless_banner_block_no_enemies)
-IF monster signal                                  THEN activate      (dauntless_banner_monster)
+BLOCK IF bot moving AND an ally within 3 m moving
+   AND target_enemy_distance > 8                                      (dauntless_banner_block_moving)
+IF monster signal AND target_enemy_distance <= 10
+   AND has banner_vs_monsters                      THEN activate      (dauntless_banner_monster)
 IF num_nearby >= 6 AND allies_in_coherency >= 2    THEN activate      (dauntless_banner_horde)
 IF avg_ally_toughness_pct < 0.6 AND num_nearby >= 3
                                                    THEN activate      (dauntless_banner_team_toughness)
+IF revive_cover_target AND num_nearby >= 3         THEN activate      (dauntless_banner_revive_cover)
 ELSE hold                                                             (dauntless_banner_hold)
 ```
-Aggressive: horde 4 with 1 ally, team toughness 0.7 with 2. Conservative: horde 8 with 2 allies, team toughness 0.5 with 4. Left out: the own-banner block, the moving block and the holdout rule. The monster rule does not check for `banner_vs_monsters`; both templates take it. The bot places the banner at its first-person position without pitching at the floor. Category `enable_deployables` in the combat slot, `enable_grenades` in the blitz slot.
+Aggressive: horde 4 with 1 ally, team toughness 0.7 with 2, revive cover with 2. Conservative: horde 8 with 2 allies, team toughness 0.5 with 4, revive cover with 4.
+
+**Added in v2.0** (not in the proposed rules): `dauntless_banner_revive_cover` (#86, `enable_revive_cover`): plant the banner (toughness regen, suppression immunity) before the bot starts the revive; the `_revive_cover` suffix makes area placement hold the interaction until the banner lands.
+
+Block and monster rules (`heuristics_sisters.lua:173-193`):
+- `dauntless_banner_block_active` reads `context.own_banner_alive`. `sisters_abilities.own_banner_alive` (`sisters_abilities.lua:194-215`) looks for the bot's player among the owners in `DauntlessBannerSystem._banner_owner_players_by_banner_unit`, which `on_remove_extension` clears when the banner goes (`dauntless_banner_system.lua:9`, `:20-29`). The system has no public owner query.
+- `dauntless_banner_block_moving` uses `context.sisters_self_moving`: the bot's flat speed is at least 3 m/s (`PlayerUnitLocomotionExtension.current_velocity`, the same threshold as `allies_within_3m_moving`), and at least one ally within 3 m is moving. "No enemies within 8 m" reads `target_enemy_distance`, because `enemies_in_proximity` stops at 5 m (`bot_perception_extension.lua:8`).
+- `dauntless_banner_monster` needs `dauntless_ability_banner_vs_monsters` (`dauntless_tree.lua:2264`). Without the talent, a monster fight places the banner only through the horde or team-toughness rules.
+- None of the block names carries `_hold`, so the testing preset cannot flip them.
+
+Left out: the holdout rule. The bot context has no holdout or defense-event signal, and nothing in BetterBots reads mission objective state. The horde and team-toughness rules cover the fights such events bring. The bot places the banner at its first-person position without pitching at the floor. Category `enable_deployables` in the combat slot, `enable_grenades` in the blitz slot.
 
 Confidence: MEDIUM (effect is simple; placement on bots unverified)
 
@@ -158,7 +182,7 @@ ELSE hold                                                             (dauntless
 `enemies_in_front_lane` counts enemies within 12.5 m ahead and ±3 m sideways of the bot's facing. Driving: wield, then queue `place_aim_end` once `action_place_aim` runs, with the aim on the enemy group. Category `enable_shouts`-like crowd control.
 
 ### CURRENT BETTERBOTS RULES
-`heuristics_sisters.lua:44-63`, `:123-138`, the same rule in both slots. Balanced thresholds:
+`heuristics_sisters.lua:55-74`, `:212-227`, the same rule in both slots, wrapped by the faith reserve (below). Balanced thresholds:
 ```
 BLOCK IF num_nearby < 3                                               (dauntless_buff_drone_block_few_enemies)
 IF num_nearby >= 5                                 THEN activate      (dauntless_buff_drone_horde)
@@ -166,7 +190,7 @@ IF ally revives, rescues, pulls up or cuts a net   THEN activate      (dauntless
 IF toughness_pct < 0.35 AND melee_count >= 3       THEN activate      (dauntless_buff_drone_peel)
 ELSE hold                                                             (dauntless_buff_drone_hold)
 ```
-Aggressive: at least 2 enemies, horde 4, peel below 0.5 with 2 melee. Conservative: at least 4, horde 7, peel below 0.25 with 4 melee. Left out: the front-lane count and the same-lane block; the drone flies along the bot's facing. Category `enable_deployables` in the combat slot, `enable_grenades` in the blitz slot.
+Aggressive: at least 2 enemies, horde 4, peel below 0.5 with 2 melee. Conservative: at least 4, horde 7, peel below 0.25 with 4 melee. `dauntless_buff_drone_peel` and `dauntless_buff_drone_protect_interactor` bypass the faith reserve as emergencies. Left out: the front-lane count and the same-lane block. Lane data does not exist: the bot context counts enemies only in the 5 m proximity sphere (`bot_perception_extension.lua:8`), with no lane geometry, and nothing tracks where the bot's own drones fly or face. The drone flies along the bot's facing. Category `enable_deployables` in the combat slot, `enable_grenades` in the blitz slot.
 
 Confidence: LOW (lane geometry from source; thrown landing point and armored-enemy behavior unverified)
 
@@ -207,14 +231,19 @@ ELSE hold                                                             (dauntless
 Driving: wield, `aim_hold`, release with `aim_released` after the 0.3 s minimum hold (`grenade_weapon_template_generator.lua:298-364`). The 0.8 s wield-to-aim chain is shorter than the frag default (`holy_grenade.lua:10-17`).
 
 ### CURRENT BETTERBOTS RULES
-Blitz slot only (`scripts/mods/BetterBots/heuristics_grenade.lua:674-686`):
+Blitz slot only (`scripts/mods/BetterBots/heuristics_grenade.lua:776-802`, wrapped by `heuristics_sisters.lua:407-417` `_holy_grenade_rule_with_reserve`):
 ```
+BLOCK IF target_enemy_distance > 20                                   (grenade_holy_block_out_of_range)
+BLOCK IF num_nearby == 0                                              (grenade_holy_block_no_crowd)
 BLOCK IF target_enemy_distance < 4                                    (grenade_holy_block_melee_range)
 IF num_nearby >= 5 AND challenge_rating_sum >= 2.5 THEN activate      (grenade_holy_horde)
+ELSE IF has holy_grenade_smoke AND ranged_count >= 3
+                                                   THEN activate      (grenade_holy_smoke)
   BLOCK IF seconds_since_last_grenade_charge < 15                     (grenade_holy_block_cloud_active)
+  BLOCK IF faith reserve (below)                                      (dauntless_holy_grenade_block_faith_reserve)
 ELSE hold                                                             (grenade_holy_hold)
 ```
-Aggressive: horde 4, challenge 2.0. Conservative: horde 6, challenge 3.0. One enemy fewer while an ally interacts. The 15 s block keeps a second grenade out of a cloud that is still burning. Left out: the faith reserve and the elite, smoke and extinguish triggers. Category `enable_grenades`.
+Aggressive: horde 4, challenge 2.0. Conservative: horde 6, challenge 3.0. One enemy fewer while an ally interacts. The 15 s block keeps a second grenade out of a cloud that is still burning. The 20 m and no-crowd blocks fix a testing-preset stall: a lone special 23-30 m away flipped `grenade_holy_hold` into a throw every ~5.5 s, the moving bot never released the aim (`allowed_during_sprint = false`) and each attempt ended in the 3 s unwield timeout. Their names carry no `_hold`, so the testing override cannot flip them. The holy grenade flies on arc distance 20 at speed 20 (`grenade_weapon_template_generator.lua:300-306`). The proposed `dauntless_holy_grenade_block_reserve` is implemented as the tiered faith reserve (below). **Added in v2.0** (not in the proposed rules): `grenade_holy_block_out_of_range`, `grenade_holy_block_no_crowd`. `grenade_holy_smoke` (`heuristics_grenade.lua:779-789`) needs `dauntless_ability_holy_grenade_smoke` (`dauntless_tree.lua:2118`): with it the cloud is a smoke fog that blocks line of sight (`player_projectile_templates.lua:1333-1337`). It fires only where the horde rule would hold, so the melee-range block still applies. Left out: the elite trigger, the extinguish trigger and the holy grenade in the combat slot. The explosion does clear fire liquids (`player_grenade_explosion_templates.lua:617-639`, `clear_liquid`, `liquids_to_clear_or_nil = fire`), but the bot context only knows whether the bot itself stands in a hostile liquid (`heuristics_context.lua` `in_hazard`, fire and gas alike), and the throw aims at the target enemy, not at a fire patch near an ally. An extinguish throw would usually land somewhere else. Category `enable_grenades`.
 
 Confidence: MEDIUM (throw path is the same as frag; cluster thresholds untested)
 
@@ -246,7 +275,26 @@ ELSE hold                                                             (dauntless
 Driving: seed the ally as smart target, wield, wait for `action_aim_close` or `action_aim_lunge`, queue `select_lunge_or_use` (`dauntless_syringe.lua:502-750`).
 
 ### CURRENT BETTERBOTS RULES
-None yet (#123).
+`heuristics_sisters.lua:268-291` `_can_activate_dauntless_syringe`, thresholds `:126-130`, either slot (item profile `syringe_use`; blitz profile `dauntless_syringe` with `no_enemy_aim`). Setting `enable_dauntless_syringe` (default on).
+```
+BLOCK IF no ally candidate in reach                                   (dauntless_syringe_block_no_ally)
+IF candidate needs help (knocked down, netted, ledge, hogtied)
+                                                   THEN activate      (dauntless_syringe_revive)
+IF candidate health_pct < heal_health (+0.10 with syringe_group_heal)
+                                                   THEN activate      (dauntless_syringe_heal)
+IF has syringe_cleanse AND candidate corruption_pct >= cleanse_corruption
+                                                   THEN activate      (dauntless_syringe_cleanse)
+ELSE hold                                                             (dauntless_syringe_hold)
+```
+| Preset | heal_health | cleanse_corruption |
+|---|---|---|
+| aggressive | 0.40 | 0.20 |
+| balanced | 0.25 | 0.30 |
+| conservative | 0.15 | 0.40 |
+
+The candidate comes from `sisters_abilities.select_syringe_ally`: the nearest ally that needs an assist, else the lowest-health ally, within 3 m, or 21 m with the `allow_dash` rule from `syringe_dash`. The use itself has no range check (`action_use_syringe.lua:255-266`), so reach is enforced here. `syringe_seed_target` seeds that ally into `ActionTargetAlly` through `PocketablePickup.register_ally_seed` while the bot holds the syringe; selection re-runs every frame. `_block_no_ally` is a block, not a hold, so the testing preset cannot inject a syringe that would sit in `select_aim` with no target. `dauntless_syringe_revive` bypasses the faith reserve. Logs: `sisters syringe seeded ally <ally> (needs_help=..., dist=..., action=...)`.
+
+Implemented as proposed: revive, heal (balanced 0.25) and the no-target block (named `dauntless_syringe_block_no_ally`). **Added in v2.0** (not in the proposed rules): `dauntless_syringe_cleanse` (talent `dauntless_ability_syringe_cleanse`), the +0.10 heal bar with `dauntless_ability_syringe_group_heal` (it also heals allies within 5 m of the target, `talent_settings_dauntless.lua:162-165`), and the aggressive / conservative presets.
 
 Confidence: LOW (precision targeting needs new seeding; lunge behavior on bots unverified)
 
@@ -283,7 +331,27 @@ ELSE hold                                                             (dauntless
 `enemies_in_front_cone` uses dot > 0.55 and 6.25 m (`talent_settings_dauntless.lua:105-153`).
 
 ### CURRENT BETTERBOTS RULES
-None yet (#123).
+`heuristics_sisters.lua:293-317` `_can_activate_dauntless_whip`, thresholds `:141-145`, either slot (item profile `whip_lash`; blitz profile `dauntless_whip`). Setting `enable_dauntless_whip` (default on).
+```
+BLOCK IF whip_front_count == 0                                        (dauntless_whip_block_no_front)
+IF whip_front_count >= crowd                       THEN activate      (dauntless_whip_crowd)
+IF target elite/special or monster AND target_enemy_distance <= 6.25
+                                                   THEN activate      (dauntless_whip_stagger_priority)
+IF toughness_pct < peel_toughness AND melee_count >= 2
+                                                   THEN activate      (dauntless_whip_peel)
+IF has whip_replenish_toughness AND toughness_pct < 0.6 AND whip_front_count >= 2
+                                                   THEN activate      (dauntless_whip_replenish_toughness)
+ELSE hold                                                             (dauntless_whip_hold)
+```
+| Preset | crowd | peel_toughness | second_lash_front |
+|---|---|---|---|
+| aggressive | 2 | 0.50 | 2 |
+| balanced | 3 | 0.35 | 3 |
+| conservative | 4 | 0.25 | 4 |
+
+`whip_front_count` (`sisters_abilities.whip_front_count`) counts proximity enemies with flat dot > 0.55 (0.95 with `whip_focused_attacks`) against the first-person forward within 6.25 m; proximity stops at 5 m, so the last 1.25 m is not seen. Second lash (`whip_second_lash`): the press after `action_whip_left` is allowed only with `whip_front_count >= second_lash_front` (else `dauntless_whip_block_second_lash_few`) and the faith reserve (else `dauntless_whip_block_faith_reserve`); the first lash is never gated. The weapon-switch lock holds during the whip's aim and lash actions, never during `action_unwield_to_previous`. Logs: `sisters whip second lash queued (rule=..., front=N, faith=F)`, `blocked foreign weapon action ability_pressed while keeping dauntless_whip second_lash:<rule>`. Second-lash timing (press about 0.9 s after the wield, inside the 0.36-0.75 s chain window plus 0.4 s buffer) is not confirmed in game.
+
+Implemented as proposed: the no-front block, crowd (balanced 3) and peel (balanced 0.35 with 2 melee). The proposed `dauntless_whip_elite` became `dauntless_whip_stagger_priority`. **Added in v2.0** (not in the proposed rules): `dauntless_whip_replenish_toughness` (talent `dauntless_ability_whip_replenish_toughness`: each hit restores 5% toughness, up to 25% per lash, `talent_settings_dauntless.lua:150-153`) and the second-lash gate (`heuristics_sisters.lua:386-397`).
 
 Confidence: MEDIUM (wield-only path; cone thresholds untested)
 
@@ -323,12 +391,26 @@ Bots aim poorly at small targets, dodge rarely and do not weakspot. The best pai
 | Banner (combat) + drone (grenade) | Floor; rough direction | 150 total; works best with +50 max faith (Sainted Reliquae `extra_ability_resource`) | Second choice: sustain plus crowd control |
 | Prayer + holy grenade | Facing; standard throw | 100 total | Simple and cheap, no placement risk |
 | Drone + prayer | Rough direction; facing | 115 total | Good peel kit |
-| Syringe in any pair | 0.1° on an ally | 75 | Avoid until seeding exists |
+| Syringe in any pair | None: BetterBots seeds the ally into the syringe's targeting | 75 | Viable revive and heal kit; pair with the banner ("The Immortality Provider") |
 | Whip in any pair | Facing | 20 per lash | Viable filler; low value per wield |
 
 Faith reserve rule for all pairs: when the other slot holds prayer, keep 65 faith unless the trigger is an emergency.
 
-BetterBots ships two published builds instead: `dauntless_banner` is Wolfnacht's "SISTER FLAMEBEARER" (banner, holy grenade, God-Emperor's Beacon) and `dauntless_prayer` is epiccole's "Pray on the Weak" (prayer alone with Auto-Chastise, blitz slot empty), both in `scripts/mods/BetterBots/bot_profile_templates.lua`. None of the Sister builds in hadrons-blessing pairs the banner with the prayer or uses the drone. Nothing reserves faith between the two Acts of Faith yet, so holy grenades can delay the banner; only weapon blesses keep a reserve.
+### Faith reserve between the two slots (BetterBots)
+
+Implements the proposed faith reserve as value tiers instead of a flat 65-faith prayer reserve. Every Sister rule is wrapped in `_with_faith_reserve` (`heuristics_sisters.lua:322-381`); setting `enable_dauntless_faith_reserve` (default on). `shared_rules.FAITH_ABILITY_TIER` ranks the Acts of Faith:
+
+| Tier | Abilities | Costs |
+|---|---|---|
+| 3 | banner, prayer | 100, 65 |
+| 2 | buff drone, syringe | 50, 75 |
+| 1 | holy grenade, whip | 35, 20 |
+
+(`shared_rules.lua:103-156`)
+
+`faith_slot_reserve` lets a cast through when its tier is equal to or above the other slot's, when the pool is full (a full pool regenerates nothing, so holding would starve the cheap slot forever), or when faith after the cost still covers the other slot's cost. Otherwise the rule returns `<ability>_block_faith_reserve`; the name carries no `_hold`, so the testing preset cannot flip it. Emergency rules bypass the reserve (`shared_rules.is_faith_emergency_rule`, `shared_rules.lua:112-132`): `dauntless_prayer_self_emergency`, `dauntless_prayer_low_health`, `dauntless_prayer_team_emergency`, `dauntless_prayer_protect_interactor`, `dauntless_buff_drone_protect_interactor`, `dauntless_buff_drone_peel`, `dauntless_syringe_revive`, `dauntless_whip_peel`, and every rule ending in `_revive_cover`. Log `sisters faith reserve held <ability> (faith=F, cost=C, reserved for <other>=C2)`.
+
+BetterBots ships four published builds: `dauntless_banner` is Wolfnacht's "SISTER FLAMEBEARER" (banner, holy grenade, God-Emperor's Beacon), `dauntless_prayer` is epiccole's "Pray on the Weak" (prayer alone with Auto-Chastise, blitz slot empty), `dauntless_syringe` is Randomkils666's "The Immortality Provider" (syringe, banner, Sainted Reliquae) and `dauntless_whip` is jeficus's "Sister Exactor" (holy grenade, whip, Sainted Reliquae), all in `scripts/mods/BetterBots/bot_profile_templates.lua`. None of the Sister builds in hadrons-blessing pairs the banner with the prayer or uses the drone.
 
 ## Sources
 

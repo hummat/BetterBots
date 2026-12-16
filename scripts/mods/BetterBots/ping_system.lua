@@ -12,6 +12,7 @@ local _bot_targeting
 local _is_daemonhost_avoidance_enabled
 local _has_recent_companion_target
 local _commands_companion
+local _tagger_faces_target
 local _daemonhost_breed_names
 local _is_non_aggroed_daemonhost
 
@@ -42,6 +43,7 @@ function M.init(deps)
 	_is_daemonhost_avoidance_enabled = deps.is_daemonhost_avoidance_enabled
 	_has_recent_companion_target = deps.has_recent_companion_target
 	_commands_companion = deps.commands_companion
+	_tagger_faces_target = deps.tagger_faces_target
 	local shared_rules = deps.shared_rules
 	_daemonhost_breed_names = shared_rules and shared_rules.DAEMONHOST_BREED_NAMES or DAEMONHOST_BREED_NAMES
 	_is_non_aggroed_daemonhost = shared_rules and shared_rules.is_non_aggroed_daemonhost or nil
@@ -265,7 +267,12 @@ function M.update(unit, blackboard)
 					end
 				end
 
-				if has_los then
+				-- The server drops a breed tag whose tagger does not face it (flat dot < 0.75 at
+				-- >= 3 m, smart_tag_system.lua:62-104, :271-273) without raising, which used to
+				-- cost the bot a PING_FAILURE_BACKOFF_S lockout per miss. Try the next slot instead.
+				if has_los and _tagger_faces_target and not _tagger_faces_target(unit, candidate) then
+					_log_skip_once(unit, fixed_t, "not_facing", candidate)
+				elseif has_los then
 					target_unit = candidate
 					reason = focus_target_override and (slot_name .. "_focus_target_override") or slot_name
 					target_distance_sq = _distance_sq_between_units(unit, candidate)

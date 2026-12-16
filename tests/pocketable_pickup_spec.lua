@@ -29,6 +29,9 @@ describe("pocketable_pickup", function()
 	local archetype
 	local aim_calls
 	local saved_globals
+	local allied_units
+	local spare_healing_enabled
+	local mod_stub
 
 	local function find_log(fragment)
 		for i = 1, #debug_logs do
@@ -45,7 +48,7 @@ describe("pocketable_pickup", function()
 		assert.is_true(ok, tostring(PocketablePickup))
 
 		PocketablePickup.init({
-			mod = {},
+			mod = mod_stub,
 			unit_label = tostring,
 			debug_log = function(key, _t, message)
 				debug_logs[#debug_logs + 1] = {
@@ -106,6 +109,15 @@ describe("pocketable_pickup", function()
 				return target_unit and target_unit[key]
 			end,
 			com_wheel = com_wheel,
+			allied_units = function()
+				return allied_units
+			end,
+			is_spare_healing_enabled = function()
+				return spare_healing_enabled
+			end,
+			ally_range = function()
+				return 3
+			end,
 		})
 	end
 
@@ -118,6 +130,9 @@ describe("pocketable_pickup", function()
 			Vector3 = rawget(_G, "Vector3"),
 		}
 		aim_calls = {}
+		allied_units = nil
+		spare_healing_enabled = false
+		mod_stub = {}
 		debug_logs = {}
 		queued_inputs = {}
 		fixed_t = 10
@@ -181,6 +196,15 @@ describe("pocketable_pickup", function()
 			[unit] = {
 				action_input_system = test_helper.make_player_action_input_extension({
 					bot_queue_action_input = function(_self, component, input_name, raw_input)
+						-- Same guard as the bot_queue_action_input hook (weapon_action.lua).
+						if
+							component == "weapon_action"
+							and input_name == "wield"
+							and PocketablePickup.should_block_wield_input
+							and PocketablePickup.should_block_wield_input(unit, raw_input)
+						then
+							return
+						end
 						queued_inputs[#queued_inputs + 1] = {
 							component = component,
 							input = input_name,
@@ -1158,5 +1182,391 @@ describe("pocketable_pickup", function()
 			"pocketable_pickup.lua has cooldown resets without a terminating return:\n  "
 				.. table.concat(violations, "\n  ")
 		)
+	end)
+
+	describe("ally syringe use and hand-over (#24)", function()
+		local target_finder
+
+		-- syringe_corruption_pocketable.lua:8-25: a player who is not disabled and below full health.
+		local function validate_player_not_full(target_unit)
+			return target_unit.disabled ~= true and (target_unit.health_pct or 1) < 1
+		end
+
+		-- pockatables_utils.lua:6-29: a human-controlled player with the slot empty.
+		local function validate_slot_empty(slot_name)
+			return function(target_unit)
+				return target_unit.is_human == true and target_unit.inventory[slot_name] == "not_equipped"
+			end
+		end
+
+		local function carry_corruption_syringe()
+			carried_templates.slot_pocketable_small = {
+				swap_pickup_name = "syringe_corruption_pocketable",
+				give_pickup_name = "syringe_corruption_pocketable",
+				action_inputs = {
+					use_self = {},
+					aim = {},
+					use_ally = {},
+					aim_release = {},
+					aim_give = {},
+					aim_give_release = {},
+				},
+				actions = {
+					action_aim = { validate_target_func = validate_player_not_full },
+					action_aim_give = { validate_target_func = validate_slot_empty("slot_pocketable_small") },
+				},
+			}
+			-- Empty big slot: only the syringe decides.
+			inventory_component.slot_pocketable = "not_equipped"
+		end
+
+		local function place(target_unit, x)
+			POSITION_LOOKUP[target_unit] = { x = x, y = 20, z = 3 }
+		end
+
+		before_each(function()
+			target_finder = {}
+			extension_map[unit].unit_data_system = test_helper.make_player_unit_data_extension({
+				inventory = inventory_component,
+				action_module_target_finder = target_finder,
+			}, {
+				archetype_name = function()
+					return archetype
+				end,
+			})
+		end)
+
+		it("injects the most wounded ally in reach, humans first, and confirms the use", function()
+			carry_corruption_syringe()
+			local wounded_bot = { health_pct = 0.45 }
+			local human = { health_pct = 0.55, is_human = true }
+			human_units = { human }
+			allied_units = { unit, wounded_bot, human }
+			place(wounded_bot, 11)
+			place(human, 12)
+			init_module()
+
+			PocketablePickup.try_queue(unit, {})
+			assert.same({ component = "weapon_action", input = "wield", raw_input = "wield_4" }, queued_inputs[1])
+			assert.is_truthy(find_log("(reason=ally_heal)"))
+
+			inventory_component.wielded_slot = "slot_pocketable_small"
+			fixed_t = fixed_t + 0.1
+			PocketablePickup.try_queue(unit, {})
+			assert.same({ component = "weapon_action", input = "aim" }, queued_inputs[2])
+			assert.equals(human, PocketablePickup.ally_seed_target(unit))
+
+			-- ActionTargetAlly._find_target copied the seed into target_unit_1.
+			target_finder.target_unit_1 = human
+			fixed_t = fixed_t + 0.35
+			PocketablePickup.try_queue(unit, {})
+			assert.same({ component = "weapon_action", input = "use_ally" }, queued_inputs[3])
+			assert.equals(human, PocketablePickup.ally_seed_target(unit))
+
+			inventory_component.slot_pocketable_small = "not_equipped"
+			inventory_component.wielded_slot = "slot_primary"
+			fixed_t = fixed_t + 0.5
+			PocketablePickup.try_queue(unit, {})
+			assert.is_truthy(find_log("pocketable ally use completed: syringe_corruption_pocketable"))
+			assert.is_nil(PocketablePickup.ally_seed_target(unit))
+		end)
+
+		it("holds the syringe when no ally in reach needs healing", function()
+			carry_corruption_syringe()
+			local healthy_human = { health_pct = 0.95, is_human = true }
+			local far_wounded = { health_pct = 0.2 }
+			human_units = { healthy_human }
+			allied_units = { unit, healthy_human, far_wounded }
+			place(healthy_human, 11)
+			place(far_wounded, 30)
+			init_module()
+
+			PocketablePickup.try_queue(unit, {})
+
+			assert.equals(0, #queued_inputs)
+		end)
+
+		it("keeps the syringe for a more wounded bot itself", function()
+			carry_corruption_syringe()
+			bot_health_pct = 0.3
+			local ally = { health_pct = 0.5 }
+			allied_units = { unit, ally }
+			place(ally, 11)
+			init_module()
+
+			PocketablePickup.try_queue(unit, {})
+
+			assert.is_nil(find_log("(reason=ally_heal)"))
+		end)
+
+		it("injects only a critically wounded ally while enemies are near", function()
+			carry_corruption_syringe()
+			build_context_result = test_helper.make_context({ num_nearby = 3 })
+			local human = { health_pct = 0.5, is_human = true }
+			human_units = { human }
+			allied_units = { unit, human }
+			place(human, 11)
+			init_module()
+
+			PocketablePickup.try_queue(unit, {})
+			assert.equals(0, #queued_inputs)
+
+			human.health_pct = 0.2
+			PocketablePickup.try_queue(unit, {})
+			assert.is_truthy(find_log("(reason=ally_heal)"))
+		end)
+
+		it("cancels the aim by wielding the primary when the target never registers", function()
+			carry_corruption_syringe()
+			inventory_component.wielded_slot = "slot_pocketable_small"
+			local human = { health_pct = 0.4, is_human = true }
+			human_units = { human }
+			allied_units = { unit, human }
+			place(human, 11)
+			init_module()
+
+			PocketablePickup.try_queue(unit, {})
+			assert.same({ component = "weapon_action", input = "aim" }, queued_inputs[1])
+
+			fixed_t = fixed_t + 2
+			PocketablePickup.try_queue(unit, {})
+
+			assert.same({ component = "weapon_action", input = "wield", raw_input = "wield_1" }, queued_inputs[2])
+			assert.is_truthy(find_log("(target_timeout)"))
+			assert.is_nil(PocketablePickup.ally_seed_target(unit))
+		end)
+
+		it("injects a hurt human who asked for health even above the need threshold", function()
+			carry_corruption_syringe()
+			inventory_component.wielded_slot = "slot_pocketable_small"
+			local human = { health_pct = 0.9, is_human = true, inventory = { slot_pocketable_small = "stim_item" } }
+			human_units = { human }
+			place(human, 12)
+			com_wheel = {
+				has_recent_health_request = function(units)
+					return units[1] == human
+				end,
+			}
+			init_module()
+
+			PocketablePickup.try_queue(unit, {})
+
+			assert.same({ component = "weapon_action", input = "aim" }, queued_inputs[1])
+			assert.is_truthy(find_log("(reason=health_request_ally)"))
+		end)
+
+		it("hands a medical crate to a nearby human who asked for health", function()
+			carried_templates.slot_pocketable.action_inputs = { place = {}, aim_give = {}, aim_give_release = {} }
+			carried_templates.slot_pocketable.actions = {
+				action_aim_give = { validate_target_func = validate_slot_empty("slot_pocketable") },
+			}
+			inventory_component.slot_pocketable_small = "not_equipped"
+			inventory_component.wielded_slot = "slot_pocketable"
+			local human = { is_human = true, inventory = { slot_pocketable = "not_equipped" } }
+			human_units = { human }
+			place(human, 12)
+			com_wheel = {
+				has_recent_health_request = function(units)
+					return units[1] == human
+				end,
+			}
+			init_module()
+
+			PocketablePickup.try_queue(unit, {})
+			assert.same({ component = "weapon_action", input = "aim_give" }, queued_inputs[1])
+
+			target_finder.target_unit_1 = human
+			fixed_t = fixed_t + 0.35
+			PocketablePickup.try_queue(unit, {})
+			assert.same({ component = "weapon_action", input = "aim_give_release" }, queued_inputs[2])
+
+			-- action_give moves the item into the human's slot (action_give_pocketable.lua:56-70).
+			human.inventory.slot_pocketable = "medical_item"
+			inventory_component.slot_pocketable = "not_equipped"
+			inventory_component.wielded_slot = "slot_primary"
+			fixed_t = fixed_t + 0.5
+			PocketablePickup.try_queue(unit, {})
+
+			assert.is_truthy(find_log("pocketable handed over: medical_crate_pocketable"))
+			assert.is_truthy(find_log("target slot_pocketable=medical_item"))
+		end)
+
+		it("holds the BT's weapon switch while a hand-over runs", function()
+			carried_templates.slot_pocketable.action_inputs = { place = {}, aim_give = {}, aim_give_release = {} }
+			carried_templates.slot_pocketable.actions = {
+				action_aim_give = { validate_target_func = validate_slot_empty("slot_pocketable") },
+			}
+			inventory_component.slot_pocketable_small = "not_equipped"
+			inventory_component.wielded_slot = "slot_pocketable"
+			local human = { is_human = true, inventory = { slot_pocketable = "not_equipped" } }
+			human_units = { human }
+			place(human, 12)
+			com_wheel = {
+				has_recent_health_request = function(units)
+					return units[1] == human
+				end,
+			}
+			init_module()
+			local action_input_extension = extension_map[unit].action_input_system
+			local function bt_switch_to_ranged()
+				-- BtBotInventorySwitchAction.run (bt_bot_inventory_switch_action.lua:41-53).
+				action_input_extension:bot_queue_action_input("weapon_action", "wield", "wield_2")
+				return queued_inputs[#queued_inputs].raw_input == "wield_2"
+			end
+
+			PocketablePickup.try_queue(unit, {})
+			assert.same({ component = "weapon_action", input = "aim_give" }, queued_inputs[1])
+			assert.is_false(bt_switch_to_ranged(), "the BT must not switch away mid hand-over")
+
+			fixed_t = fixed_t + 2
+			assert.is_true(bt_switch_to_ranged(), "the hold ends at the sequence deadline")
+		end)
+
+		it("places the crate instead when the requesting human is out of reach", function()
+			carried_templates.slot_pocketable.action_inputs = { place = {}, aim_give = {}, aim_give_release = {} }
+			carried_templates.slot_pocketable.actions = {
+				action_aim_give = { validate_target_func = validate_slot_empty("slot_pocketable") },
+			}
+			inventory_component.slot_pocketable_small = "not_equipped"
+			local human = { is_human = true, inventory = { slot_pocketable = "not_equipped" } }
+			human_units = { human }
+			place(human, 40)
+			com_wheel = {
+				has_recent_health_request = function(units)
+					return units[1] == human
+				end,
+			}
+			init_module()
+
+			PocketablePickup.try_queue(unit, {})
+
+			assert.is_truthy(find_log("(reason=health_request)"))
+			assert.is_nil(find_log("health_request_give"))
+		end)
+
+		it("seeds a bot's ActionTargetAlly target only while an aim runs and leaves humans alone", function()
+			local hooked
+			local hook_count = 0
+			mod_stub = {
+				hook = function(_, _target, method_name, handler)
+					assert.equals("_find_target", method_name)
+					hook_count = hook_count + 1
+					hooked = handler
+				end,
+			}
+			init_module()
+			local ActionTargetAlly = {
+				_find_target = function() end,
+			}
+			PocketablePickup.install_target_ally_hooks(ActionTargetAlly)
+			PocketablePickup.install_target_ally_hooks(ActionTargetAlly)
+			assert.equals(1, hook_count)
+
+			local targeting_data = { unit = "stale" }
+			local smart_targeting_extension = {
+				targeting_data = function()
+					return targeting_data
+				end,
+			}
+			local seen
+			local function find_target(action)
+				seen = action._smart_targeting_extension:targeting_data().unit
+			end
+			local bot_action = {
+				_player = {
+					is_human_controlled = function()
+						return false
+					end,
+				},
+				_player_unit = unit,
+				_smart_targeting_extension = smart_targeting_extension,
+			}
+
+			local ally = { health_pct = 0.4 }
+			state_by_unit[unit] = { stage = "waiting_target", target_unit = ally }
+			hooked(find_target, bot_action, 0.1)
+			assert.equals(ally, seen)
+			assert.equals("stale", targeting_data.unit)
+
+			-- No own aim: another module's provider seeds (e.g. the Sisters syringe).
+			state_by_unit[unit] = { stage = "waiting_wield", target_unit = ally }
+			local other = {}
+			PocketablePickup.register_ally_seed(function(bot_unit)
+				return bot_unit == unit and other or nil
+			end)
+			hooked(find_target, bot_action, 0.1)
+			assert.equals(other, seen)
+
+			local human_action = {
+				_player = {
+					is_human_controlled = function()
+						return true
+					end,
+				},
+				_player_unit = "human_unit",
+				_smart_targeting_extension = smart_targeting_extension,
+			}
+			hooked(find_target, human_action, 0.1)
+			assert.equals("stale", seen)
+		end)
+	end)
+
+	describe("healing pickup yield (#24)", function()
+		it("leaves a healing pickup to a wounded human with an empty slot even with spares on", function()
+			spare_healing_enabled = true
+			init_module()
+			inventory_component.slot_pocketable_small = "not_equipped"
+			human_units = {
+				{ health_pct = 0.4, inventory = { slot_pocketable_small = "not_equipped" } },
+			}
+
+			local allowed, reason = PocketablePickup.should_allow_mule_pickup(
+				unit,
+				{ pickup_type = "syringe_corruption_pocketable" },
+				nil,
+				nil
+			)
+
+			assert.is_false(allowed)
+			assert.equals("human_needs_healing", reason)
+		end)
+
+		it("carries a spare healing pickup that healthy humans left only when opted in", function()
+			init_module()
+			inventory_component.slot_pocketable = "not_equipped"
+			human_units = {
+				{ health_pct = 1, inventory = { slot_pocketable = "not_equipped" } },
+			}
+			local pickup_unit = { pickup_type = "medical_crate_pocketable" }
+
+			local allowed, reason = PocketablePickup.should_allow_mule_pickup(unit, pickup_unit, nil, nil)
+			assert.is_false(allowed)
+			assert.equals("human_slot_open", reason)
+
+			spare_healing_enabled = true
+			allowed, reason = PocketablePickup.should_allow_mule_pickup(unit, pickup_unit, nil, nil)
+			assert.is_true(allowed)
+			assert.is_nil(reason)
+			assert.is_truthy(find_log("allowing spare healing pickup medical_crate_pocketable"))
+		end)
+
+		it("still leaves a combat stim to any human with an empty slot", function()
+			spare_healing_enabled = true
+			init_module()
+			inventory_component.slot_pocketable_small = "not_equipped"
+			human_units = {
+				{ health_pct = 1, inventory = { slot_pocketable_small = "not_equipped" } },
+			}
+
+			local allowed, reason = PocketablePickup.should_allow_mule_pickup(
+				unit,
+				{ pickup_type = "syringe_power_boost_pocketable" },
+				nil,
+				nil
+			)
+
+			assert.is_false(allowed)
+			assert.equals("human_slot_open", reason)
+		end)
 	end)
 end)

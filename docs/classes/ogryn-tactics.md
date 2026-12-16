@@ -5,7 +5,8 @@
 **Shipped bot templates** (`scripts/mods/BetterBots/bot_profile_templates.lua`; build sources and bot swaps are in the comment above each entry's `talents`):
 - `ogryn`: Loyal Protector with No Pain! and Go Again!, Demolition Frag (`ogryn_grenade_frag`), Heavy Hitter, Branx pickaxe and Ripper Gun Mk V. Based on the Games Lantern build "BONKtide Havoc 40 by NRGaa"; bot swap No Pushover → Batter.
 - `ogryn_gunlugger`: Point-Blank Barrage (`ogryn_special_ammo` with `ogryn_special_ammo_fire_shots` and `ogryn_ranged_stance_toughness_regen`), Bombs Away! cluster box (`ogryn_box_explodes`), Leadbelcher, Bully Club and Twin-Linked Heavy Stubber. Based on "UNIVERSAL SCREEN MULCH - DotD" by Vittsul, as published.
-- Indomitable (Bull Rush) has no template.
+- `ogryn_indomitable` (v2.0): Indomitable (`ogryn_longer_charge`), Big Friendly Rock (`ogryn_grenade_friend_rock`), Heavy Hitter. Based on "Speedy Stabby Rippy" by Negis.
+- `ogryn_carapace` (v2.0): Loyal Protector (`ogryn_taunt_shout`), Demolition Frag, Heavy Plating (`ogryn_carapace_armor`). Based on "Hamdol's Shield Ogryn for New Havoc 40" by Hamdolsun. It keeps a pick flagged as bad for bots, because it is the only published build with that pick.
 
 ## Bull Rush / Indomitable (`ogryn_charge`)
 
@@ -37,7 +38,28 @@ BLOCK IF num_nearby == 0 AND priority_target == nil
 ```
 **Confidence:** HIGH — "don't charge trash" is universal.
 
-Shipped BetterBots rules (`scripts/mods/BetterBots/heuristics_ogryn.lua`) differ from the proposal: the opportunity-target window and the escape gate come from the bot preset (aggressive / balanced / conservative: opportunity 4-28m / 6-20m / 8-15m; escape at `num_nearby >= 2/3/4` with `toughness_pct < 0.45/0.30/0.20`), and the charge is also blocked while an ally within 12m is interacting.
+Shipped BetterBots rules (`scripts/mods/BetterBots/heuristics_ogryn.lua:91-150`) differ from the proposal: the opportunity-target window and the escape gate come from the bot preset (aggressive / balanced / conservative: opportunity 4-28m / 6-20m / 8-15m; escape at `num_nearby >= 2/3/4` with `toughness_pct < 0.45/0.30/0.20`), and the charge is also blocked while an ally within 12m is interacting. Order:
+```
+BLOCK IF target_dist < 4   -- ogryn_charge_block_target_too_close
+BLOCK IF ally_interacting within 12m   -- ogryn_charge_block_protecting_interactor
+IF priority_target_enemy AND target_dist > 4 THEN activate   -- ogryn_charge_priority_target
+IF hard ally aid (knocked_down/ledge/netted/hogtied) AND ally_dist > 6 THEN activate   -- ogryn_charge_ally_aid
+IF opportunity_target AND opportunity_min_dist <= target_dist <= opportunity_max_dist THEN activate   -- ogryn_charge_opportunity_target
+IF talent ogryn_longer_charge AND opportunity_target
+   AND opportunity_max_dist < target_dist <= 24 THEN activate   -- ogryn_charge_longer_opportunity
+IF num_nearby >= escape_nearby AND toughness_pct < escape_toughness THEN activate   -- ogryn_charge_escape
+IF talent ogryn_charge_toughness AND num_nearby >= escape_nearby
+   AND toughness_pct < escape_toughness + 0.20 THEN activate   -- ogryn_charge_toughness_crowd
+IF talent ogryn_carapace_armor AND ogryn_carapace_armor_child stacks <= 3
+   AND num_nearby >= max(escape_nearby - 1, 1)
+   AND toughness_pct < escape_toughness + 0.15 THEN activate   -- ogryn_charge_carapace_stripped_escape
+BLOCK IF num_nearby == 0 AND no priority target AND no ally needs aid   -- ogryn_charge_block_no_pressure
+BLOCK IF no target_enemy AND no priority target   -- ogryn_charge_block_no_target
+ELSE hold   -- ogryn_charge_hold
+```
+Talent rules (#38) run only while `enable_talent_aware_abilities` is on (default on) and log `talent rule <rule> (talent=, activate=)` at debug level. The super-armor stop and Augmented Indomitable's monster-only stop are not modelled.
+
+**Added in v2.0** (not in the proposed rules): `ogryn_charge_longer_opportunity` (closest to the proposal's talent range note), `ogryn_charge_toughness_crowd`, `ogryn_charge_carapace_stripped_escape`.
 
 Notes:
 - Backwards movement input stops the charge early; players use this as a short crowd-control stagger ([NRGaa guide](https://darktide.gameslantern.com/user/nrgaa/guide/complete-post-rework-ogryn-guide), community, unverified). Direct hits only stagger; the end-of-charge `ogryn_charge_impact` explosion staggers and does no damage according to the [kuli guide](https://steamcommunity.com/sharedfiles/filedetails/?id=3094034467) (community, unverified)
@@ -78,7 +100,30 @@ BLOCK IF toughness_pct < 0.20 AND health_pct < 0.30
 ```
 **Confidence:** HIGH. At 50s Taunt is still an opportunity-gated tool, not an emergency-only one: holding it for a panic moment wastes most of its uses. Community top play uses it as a +20% team damage amp combo (Valuable Distraction; the [Ogrynomicon](https://ogrynomicon.wiki.gg/wiki/BULLGRYN) says +25%, source says 1.2), and No Pain! adds toughness on the shout. Go Again! (`ogryn_taunt_staggers_reduce_cooldown`, in the shipped `ogryn` template) restores 1.5% of one charge's cost (0.75 of 50) per melee or push stagger hit (`ogryn_buff_templates.lua:425-457`), so a bot landing staggering heavies gets the next cast sooner.
 
-Shipped BetterBots rules (`scripts/mods/BetterBots/heuristics_ogryn.lua`): block when `toughness_pct < 0.20 AND health_pct < 0.30`; fire to protect an interacting ally (`num_nearby >= 1`, toughness > 0.30), for ally aid (`num_nearby >= 2`, toughness > 0.30), for horde control at `num_nearby >= 2/3/4` with toughness > 0.20/0.35/0.50 and health > 0.15/0.25/0.35 (aggressive / balanced / conservative), and on high threat at `challenge_rating_sum >= 3/4/5` with `num_nearby >= 2` and toughness > 0.30.
+Shipped BetterBots rules (`scripts/mods/BetterBots/heuristics_ogryn.lua:172-246`; presets aggressive / balanced / conservative):
+```
+BLOCK IF toughness_pct < 0.20 AND health_pct < 0.30   -- ogryn_taunt_block_too_fragile
+IF talent ogryn_taunt_restore_toughness (No Pain!) AND num_nearby >= 2
+   AND toughness_pct <= 0.40 AND health_pct >= 0.30 THEN activate   -- ogryn_taunt_no_pain_toughness
+BLOCK IF talent ogryn_carapace_armor AND ogryn_carapace_armor_child stacks <= 3
+   AND toughness_pct < 0.50 AND no interacting ally AND no hard ally aid   -- ogryn_taunt_block_carapace_stripped
+IF ally_interacting AND num_nearby >= 1 AND toughness_pct > 0.30 THEN activate   -- ogryn_taunt_protect_interactor
+IF target_ally_needs_aid AND num_nearby >= 2 AND toughness_pct > 0.30 THEN activate   -- ogryn_taunt_ally_aid
+IF talent ogryn_taunt_damage_taken_increase (Valuable Distraction) AND elite_count >= 2
+   AND blitz is ogryn_grenade_box or ogryn_grenade_box_cluster with a charge THEN activate   -- ogryn_taunt_big_box_combo
+IF num_nearby >= 2/3/4 AND toughness_pct > 0.20/0.35/0.50
+   AND health_pct > 0.15/0.25/0.35 THEN activate   -- ogryn_taunt_horde_control
+IF talent ogryn_taunt_damage_taken_increase (Valuable Distraction)
+   AND elite_count + monster_count >= 1 AND num_nearby >= 1
+   AND toughness_pct > 0.30 THEN activate   -- ogryn_taunt_distraction_priority
+IF talent ogryn_taunt_staggers_reduce_cooldown (Go Again!) AND num_nearby >= horde_nearby - 1
+   AND toughness and health above the horde gates THEN activate   -- ogryn_taunt_go_again_horde
+IF talent ogryn_carapace_armor AND ogryn_carapace_armor_child stacks >= 8
+   AND num_nearby >= horde_nearby - 1 AND toughness_pct > 0.20 THEN activate   -- ogryn_taunt_carapace_full_plates
+IF challenge_rating_sum >= 3/4/5 AND num_nearby >= 2 AND toughness_pct > 0.30 THEN activate   -- ogryn_taunt_high_threat
+ELSE hold   -- ogryn_taunt_hold
+```
+**Added in v2.0** (not in the proposed rules): `ogryn_taunt_no_pain_toughness` (closest to the proposed self-defense rule), `ogryn_taunt_block_carapace_stripped`, `ogryn_taunt_distraction_priority`, `ogryn_taunt_go_again_horde`, `ogryn_taunt_carapace_full_plates`. Talent rules (#38) need `enable_talent_aware_abilities` (default on). Heavy Plating starts at 10 child stacks and a non-blocked hit strips one, so the Ogryn taunts while its plates are intact and holds once they are stripped. The proposed `count_elites >= 2 AND big_box_of_hurt_ready` combo is implemented as `ogryn_taunt_big_box_combo` (`heuristics_ogryn.lua:211-218`). It needs Valuable Distraction, because only that talent makes the taunt apply the +20% debuff (`shout_ability.lua:150-167`, `shout_target_templates.lua:76`). The throw half: the Big Box and cluster box heuristics fire on an elite target that carries `ogryn_taunt_increased_damage_taken_buff` (`grenade_box_taunt_combo`, `grenade_box_cluster_taunt_combo`, `heuristics_grenade.lua:471-487`), still behind the 4m melee block. The blitz name and charges come from `context.grenade_ability_name` / `grenade_ability_charges` (`heuristics_context.lua:745-752`).
 
 **Mechanics:**
 - With Valuable Distraction, the taunted enemy gets `damage_taken_multiplier = 1.2` (+20% incoming damage) for 15s (`ogryn_buff_templates.lua:465-474`, applied through `special_rule_buff_enemy` in `shout_target_templates.lua:76`): applies to *all* damage sources, not just the Ogryn's
@@ -147,7 +192,7 @@ Every Barrage build has the no-movement-penalty rule from the base talent (`ogry
 
 ## Grenades (implemented)
 
-BetterBots holds every Ogryn grenade when the target is closer than 4m (`scripts/mods/BetterBots/heuristics_grenade.lua:96-109`).
+BetterBots holds every Ogryn grenade when the target is closer than 4m (`scripts/mods/BetterBots/heuristics_grenade.lua:138-152`). Grenade tactics (#80, `enable_grenade_tactics`, see `docs/classes/grenade-inventory.md`): Rock and Big Box are `direct_impact` (the Big Box has no explosion, only impact damage); the cluster box and Demolition Frag are `aoe_lethal` (densest cluster anchor, 5m / 6m scoring radius, skipped when another bot has claimed it, one charge kept in reserve on the conservative preset when the bot has more than one).
 
 | Grenade | USE WHEN | Key constraint | Confidence |
 |---------|----------|----------------|------------|
@@ -164,15 +209,19 @@ BetterBots now covers the shipped Ogryn default special actions that matter most
 
 - `ogryn_club_p1_m1`: queues the uppercut special before a melee attack only against high-health or armored targets.
 - `ogryn_club_p1_m2/m3`: folds the latrine shovel before high-health or armored targets, with heavy follow-up bias for the hardest targets.
+- `ogryn_hammer_2h_*` (`special_heavy_moveset`, #33): queues `start_attack_special` and releases the special heavy through `heavy_attack_special` after 0.8s, against bosses, monsters, captains, super armor and armored elites (`melee_attack_choice.lua:487-500`).
 - `ogryn_club_p2_m1/m2/m3`: queues the fist/slap special before high-health or armored targets, then paces repeat use so the bot does not replace every club swing with a hand attack.
 - `ogryn_pickaxe_2h_p1_m1/m2/m3`: queues the pickaxe special before high-health or armored targets.
 - `ogryn_combatblade_p1_m1/m2/m3`: queues the uppercut special before high-health or armored targets.
 - `ogryn_powermaul_p1_m1/m2/m3`: activates the power maul special before high-health or armored targets.
 - `ogryn_rippergun_p1_m1/m2/m3`: rewrites close-range fire into the bayonet `stab` input when the current target is inside the configured bayonet distance and worth a melee special, but target-type correction no longer keeps the bot in ranged mode against point-blank hard-armored elites just to bayonet them.
+- `ogryn_thumper_p1_m2/m3` (`stock_bash`, #33): the `bash` input against elites, specials, monsters, captains, bosses and armored targets inside the ranged-bash distance (default 3m) (`ranged_special_action.lua:97-113,282-297`, log `ranged special <windup|queued|released>`).
+- Slab shield (`ogryn_powermaul_slabshield_p1_*`, `slab_brace`, #33): when an elite, special, monster, captain or boss is mid-attack on the bot, it holds `special_action_hold` into the zero-stamina brace instead of a normal block and releases it with the template's stop input (`melee_attack_choice.lua:1345-1484`, logs `defense special started|ended (family=slab_brace, ...)`).
 - `ogryn_heavystubber_p1_m1/m2/m3` and `ogryn_thumper_p1_m1`: rewrite close-range fire into the melee special input (`stab` for the heavy stubber, `bash` for the thumper) when the current target is inside the configured ranged-bash distance and worth a melee special; heavy stubbers can still swap back to melee when hard-armored targets are below the anti-armor ranged policy distance. Thumper-style `shotgun_grenade` weapons use the same close-range hipfire policy as shotguns, so bots stop bracing them into nearby targets.
-- `ogryn_heavystubber_p2_m1/m2/m3`: deliberately ignored; the special is a flashlight toggle, not a combat action.
+- `ogryn_heavystubber_p2_m1/m2/m3`: deliberately ignored; the special is a flashlight toggle, not a combat action. Bot perception has no light term (only a daemonhost reacts to light), so flashlights stay off for every class.
+- `ogryn_gauntlet_*`: no special support; dropped from #33.
 
-These are all gated by the existing `enable_melee_improvements` or `enable_ranged_improvements` settings, not by new Ogryn-only toggles.
+The original families are gated by `enable_melee_improvements` or `enable_ranged_improvements`. The #33 families additionally need `enable_extended_weapon_specials` (default on), and the slab brace needs `enable_parry_specials` (default on).
 
 ---
 

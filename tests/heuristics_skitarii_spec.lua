@@ -256,6 +256,29 @@ describe("heuristics_skitarii", function()
 			assert.equals("cryptic_chordclaw_chain", rule)
 		end)
 
+		it("does not chain when talent-aware abilities are off", function()
+			local disabled = helper.load_split_heuristics({
+				combat_ability_identity = CombatAbilityIdentity,
+				is_talent_aware_enabled = function()
+					return false
+				end,
+			})
+
+			local ok, rule = disabled.evaluate_item_heuristic(
+				T,
+				claw_ctx({
+					melee_count = 2,
+					talents = { cryptic_chordclaw_consecutive_bonus = 1 },
+					current_stacks = function(buff_name)
+						return buff_name == "cryptic_chordclaw_consecutive_bonus" and 1 or 0
+					end,
+				})
+			)
+
+			assert.is_false(ok)
+			assert.equals("cryptic_chordclaw_hold", rule)
+		end)
+
 		it("does not chain without the consecutive-bonus talent", function()
 			local ok, rule = evaluate_item(
 				T,
@@ -273,6 +296,295 @@ describe("heuristics_skitarii", function()
 
 		it("holds on trash in reach", function()
 			local ok, rule = evaluate_item(T, claw_ctx({ melee_count = 2 }))
+
+			assert.is_false(ok)
+			assert.equals("cryptic_chordclaw_hold", rule)
+		end)
+	end)
+
+	-- #38: gunners stand beyond the 5 m proximity radius that fills num_nearby and
+	-- ranged_count, so the stance must read the wider aggroed-ranged count.
+	describe("cryptic_precision_stance at range", function()
+		local T = "cryptic_precision_stance"
+
+		local function ranged_scan(count)
+			return function(max_distance)
+				return max_distance >= 30 and count or 0
+			end
+		end
+
+		it("activates on a distant gunner line with nothing within 5 m", function()
+			local ok, rule = evaluate(
+				T,
+				ctx({
+					num_nearby = 0,
+					target_enemy = "gunner",
+					target_enemy_type = "ranged",
+					target_enemy_distance = 20,
+					count_ranged_enemies = ranged_scan(3),
+				})
+			)
+
+			assert.is_true(ok)
+			assert.equals("cryptic_precision_stance_ranged_priority", rule)
+		end)
+
+		it("activates on distant ranged density while a melee enemy is targeted", function()
+			local ok, rule = evaluate(
+				T,
+				ctx({
+					num_nearby = 1,
+					melee_count = 1,
+					target_enemy = "poxwalker",
+					target_enemy_type = "melee",
+					count_ranged_enemies = ranged_scan(4),
+				})
+			)
+
+			assert.is_true(ok)
+			assert.equals("cryptic_precision_stance_ranged_density", rule)
+		end)
+
+		it("holds on a single distant trash gunner", function()
+			local ok, rule = evaluate(
+				T,
+				ctx({
+					num_nearby = 0,
+					target_enemy = "gunner",
+					target_enemy_type = "ranged",
+					target_enemy_distance = 20,
+					count_ranged_enemies = ranged_scan(1),
+				})
+			)
+
+			assert.is_false(ok)
+			assert.equals("cryptic_precision_stance_hold", rule)
+		end)
+	end)
+
+	describe("keystones", function()
+		local function stacks_fn(stacks)
+			return function(buff_name)
+				return stacks[buff_name] or 0
+			end
+		end
+
+		local function with(values, extra)
+			for key, value in pairs(extra or {}) do
+				values[key] = value
+			end
+			return ctx(values)
+		end
+
+		-- stepped keystone buffs report one base stack (stack_offset = -1)
+		local overload_15 = stacks_fn({ cryptic_overload_keystone_stack = 16 })
+		local overload_10 = stacks_fn({ cryptic_overload_keystone_stack = 11 })
+
+		it("Discharge completes Overload when 3 charges reach 30 stacks", function()
+			local ok, rule = evaluate(
+				"cryptic_discharge_base",
+				with({
+					num_nearby = 2,
+					combat_ability_charges = 3,
+					allies_in_coherency = 1,
+					talents = { cryptic_overload_keystone_abilities = {} },
+					current_stacks = overload_15,
+				})
+			)
+
+			assert.is_true(ok)
+			assert.equals("cryptic_discharge_overload_trigger", rule)
+		end)
+
+		it("Discharge keeps banking when the spend falls short of the Overload trigger", function()
+			local ok, rule = evaluate(
+				"cryptic_discharge_base",
+				with({
+					num_nearby = 2,
+					combat_ability_charges = 3,
+					allies_in_coherency = 1,
+					talents = { cryptic_overload_keystone_abilities = {} },
+					current_stacks = overload_10,
+				})
+			)
+
+			assert.is_false(ok)
+			assert.equals("cryptic_discharge_hold", rule)
+		end)
+
+		it("Discharge ignores Overload stacks without the ability-stacks talent", function()
+			local ok, rule = evaluate(
+				"cryptic_discharge_base",
+				with({
+					num_nearby = 2,
+					combat_ability_charges = 3,
+					allies_in_coherency = 1,
+					talents = { cryptic_overload_keystone = {} },
+					current_stacks = overload_15,
+				})
+			)
+
+			assert.is_false(ok)
+			assert.equals("cryptic_discharge_hold", rule)
+		end)
+
+		it("Discharge refills low Dissector stacks at 2 charges", function()
+			local ok, rule = evaluate(
+				"cryptic_discharge_base",
+				with({
+					num_nearby = 2,
+					combat_ability_charges = 2,
+					talents = { cryptic_dissector_ability_stacks = {} },
+					current_stacks = stacks_fn({ cryptic_dissector_stack = 3 }),
+				})
+			)
+
+			assert.is_true(ok)
+			assert.equals("cryptic_discharge_dissector_restore", rule)
+		end)
+
+		it("Discharge keeps banking while Dissector stacks are high", function()
+			local ok, rule = evaluate(
+				"cryptic_discharge_base",
+				with({
+					num_nearby = 2,
+					combat_ability_charges = 2,
+					talents = { cryptic_dissector_ability_stacks = {} },
+					current_stacks = stacks_fn({ cryptic_dissector_stack = 7 }),
+				})
+			)
+
+			assert.is_false(ok)
+			assert.equals("cryptic_discharge_hold", rule)
+		end)
+
+		it("Discharge spends at the Redline charge cap", function()
+			local ok, rule = evaluate(
+				"cryptic_discharge_base",
+				with({
+					num_nearby = 2,
+					combat_ability_charges = 4,
+					combat_ability_max_charges = 4,
+					talents = { cryptic_redline = {} },
+				})
+			)
+
+			assert.is_true(ok)
+			assert.equals("cryptic_discharge_redline_capped", rule)
+		end)
+
+		it("Discharge keeps banking below the Redline cap", function()
+			local ok, rule = evaluate(
+				"cryptic_discharge_base",
+				with({
+					num_nearby = 2,
+					combat_ability_charges = 3,
+					combat_ability_max_charges = 4,
+					talents = { cryptic_redline = {} },
+				})
+			)
+
+			assert.is_false(ok)
+			assert.equals("cryptic_discharge_hold", rule)
+		end)
+
+		it("Precision Stance refills low Dissector stacks on a ranged target", function()
+			local ok, rule = evaluate(
+				"cryptic_precision_stance",
+				with({
+					num_nearby = 0,
+					target_enemy = "gunner",
+					target_enemy_type = "ranged",
+					target_enemy_distance = 20,
+					talents = { cryptic_dissector_ability_stacks = {} },
+					current_stacks = stacks_fn({ cryptic_dissector_stack = 2 }),
+				})
+			)
+
+			assert.is_true(ok)
+			assert.equals("cryptic_precision_stance_dissector_restore", rule)
+		end)
+
+		local function claw(extra)
+			return with({
+				num_nearby = 3,
+				melee_count = 1,
+				target_enemy = "target_unit",
+				target_enemy_distance = 2,
+			}, extra)
+		end
+
+		it("Chordclaw completes Overload with the last 5 stacks", function()
+			local ok, rule = evaluate_item(
+				"cryptic_chordclaw",
+				claw({
+					allies_in_coherency = 1,
+					talents = { cryptic_overload_keystone_abilities = {} },
+					current_stacks = stacks_fn({ cryptic_overload_keystone_stack = 26 }),
+				})
+			)
+
+			assert.is_true(ok)
+			assert.equals("cryptic_chordclaw_overload_trigger", rule)
+		end)
+
+		it("Chordclaw does not trigger Overload with no ally in coherency", function()
+			local ok, rule = evaluate_item(
+				"cryptic_chordclaw",
+				claw({
+					allies_in_coherency = 0,
+					talents = { cryptic_overload_keystone_abilities = {} },
+					current_stacks = stacks_fn({ cryptic_overload_keystone_stack = 26 }),
+				})
+			)
+
+			assert.is_false(ok)
+			assert.equals("cryptic_chordclaw_hold", rule)
+		end)
+
+		it("Chordclaw refills low Dissector stacks in melee", function()
+			local ok, rule = evaluate_item(
+				"cryptic_chordclaw",
+				claw({
+					talents = { cryptic_dissector_ability_stacks = {} },
+					current_stacks = stacks_fn({ cryptic_dissector_stack = 1 }),
+				})
+			)
+
+			assert.is_true(ok)
+			assert.equals("cryptic_chordclaw_dissector_restore", rule)
+		end)
+
+		it("Chordclaw spends at the Redline charge cap", function()
+			local ok, rule = evaluate_item(
+				"cryptic_chordclaw",
+				claw({
+					combat_ability_charges = 4,
+					combat_ability_max_charges = 4,
+					talents = { cryptic_redline = {} },
+				})
+			)
+
+			assert.is_true(ok)
+			assert.equals("cryptic_chordclaw_redline_capped", rule)
+		end)
+
+		it("ignores keystones when talent-aware abilities are off", function()
+			local disabled = helper.load_split_heuristics({
+				combat_ability_identity = CombatAbilityIdentity,
+				is_talent_aware_enabled = function()
+					return false
+				end,
+			})
+
+			local ok, rule = disabled.evaluate_item_heuristic(
+				"cryptic_chordclaw",
+				claw({
+					combat_ability_charges = 4,
+					combat_ability_max_charges = 4,
+					talents = { cryptic_redline = {} },
+				})
+			)
 
 			assert.is_false(ok)
 			assert.equals("cryptic_chordclaw_hold", rule)

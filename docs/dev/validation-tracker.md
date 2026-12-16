@@ -38,6 +38,34 @@ Expected v1.2.3 coordination markers when the collision paths occur:
 - a holy grenade stall on the testing preset: a banner bot ran wield, `aim_hold` and `aim_released` 35 times at one grenadier 25 to 29 m away without a throw, and the stuck sequence blocked the banner for four minutes. The timeout line now names the weapon action (`grenade forced unwield_to_previous on timeout (component=weapon_action, template=holy_grenade, action=<action>)`), so the next stall shows whether the aim never started or the engine refused the release
 - a faith UI sound on the human's side when a bot spends faith and can still cast: `ActionBase._consume_ability_usage_cost` plays it on any non-dedicated host for a `dauntless` caster (`action_base.lua:166-175`)
 
+10. v2.0 batch (`dev/v2.0`). Four autopilot runs cover the 17 new templates and one custom profile. Pass `--bb-set enable_adapt_player_level=false --bb-set enable_adapt_player_gear=false --bb-set enable_bot_performance_tracking=true` so the builds keep their talents and gear and the run records bot stats. Each run must log `BetterBots loaded`, show zero `[ERROR]`, `lua error`, `CRASH` or rehook lines, and leave `bb-log warnings` empty.
+
+| Run | Command flags | Bots | Scenarios (interval 60 s) |
+|---|---|---|---|
+| A | `--load-order first --preset balanced` (mortal host) | veteran_infiltrate, adamant_nuncio, broker_adrenaline, psyker_assail, dauntless_syringe | down_ally, hogtie_ally, net_ally, wounded_ally_stim, medcrate_deployed, medical_crate_carry, request_health, grenade_cluster, fight_then_calm |
+| B | `--load-order last --preset testing --invulnerable` | veteran_executioner, zealot_shroudfield, ogryn_carapace, cryptic_precision, dauntless_whip | close_horde, crusher_close, monster_alive, bulwark_pack, ranged_mix, distant_grenadier, fight_then_calm |
+| C | `--preset balanced --invulnerable --bb-set enable_zone_seeking=true --bb-set enable_cover_seeking=true --bb-set formation_spread_m=5 --bb-set ranged_engagement_distance=40` | veteran_smoke, psyker_voidblast, adamant_grenade, broker_vulture, psyker_dome | zone_idle, down_ally, ranged_mix, distant_grenadier, grenade_cluster, monster_alive, crusher_close, close_horde |
+| D | `--preset balanced --invulnerable`, `betterbots_profiles.json` from the hadrons-blessing exporter (`05-zealot-meta-havoc40`) | user_zealot_meta_havoc40, psyker_smite, ogryn_indomitable, broker_desperado, dauntless_banner | ammo_refill_knives, close_horde, bulwark_pack, crusher_close, monster_alive, ranged_mix, grenade_cluster, distant_grenadier, request_health |
+
+Expected markers (each needs at least one hit in the run that covers it):
+
+- Templates: every bot spawns with its template weapons, and the profile parse produces no `profile parse failed` line. Run D logs `loaded 1 custom bot profiles` and `bot slot 1 uses custom profile`.
+- #112 hogtied rescue (A): `rescue priority assigned ... need_type=hogtied`, then `rescue interaction started`.
+- #119/#86 placement (A, C): `area placement <ability> mode=`, `revive cover: ... cast` around a revive in `down_ally`.
+- #97 knife refill (D): `grenade refill from ammo pickup` after `ammo_refill_knives`.
+- #24/#97 healing (A, D): `pocketable ally use completed` in `wounded_ally_stim`, `medical crate permitted` or `medical crate reached` in `medcrate_deployed`, and `pocketable handed over` after `request_health`. `request_health` drops its own crate beside the player: in run A the crate from `medical_crate_carry` was already placed when the request came, so nothing was handed over.
+- #38 talent rules (all): `talent rule <rule> (talent=..., activate=...)` lines for the class keystones; Precision Stance toggles off after `fight_then_calm` (B).
+- #41/#115/#92 ranged (B, C, D): ADS policy and burst lines from `logging.md` in `ranged_mix` and `distant_grenadier`; no burst fire at a monster.
+- #33/#43 weapon specials (B, D): `ranged special <windup|queued|released>`, a parry or defense special against crushers, and a Voidblast charged shot (C).
+- #80 grenade tactics (A, C, D): `grenade tactics commit` in `grenade_cluster`; `held ... team overlap` when two bots aim at one pack.
+- #120/#117 zones and spacing (C): `friendly zone detected:`, then `zone follow entered dome` in `zone_idle`; `formation spread` only with `formation_spread_m` above 3.
+- Cover seeking (C): `cover fallback chosen` or `cover kept vanilla spawn point` in `ranged_mix` or `distant_grenadier`; zero cover lines in runs without the setting.
+- #123 Sisters (A, B, D): the syringe bot injects an ally (`dauntless` syringe lines), the whip bot whips a crowd, the banner bot keeps its faith reserve, and no holy grenade stall (no repeated `aim_hold`/`aim_released` without a throw).
+- Records: `bb-log perf` reads the run's record (version 3, `decision_blocks` present).
+- Cold boot: A with BetterBots first and B with BetterBots last cover the release check for this release's hook changes.
+
+Not reachable by autopilot: #114 objective hacking needs `cryptic_servo_skull_order`, which no published build takes and so no template carries, and the devkit's `run_through` solves decoders itself. Hacking stays unvalidated in game unless a human plays a decoder mission with a custom Skitarii profile.
+
 **v1.2.4 #118 candidate (2026-10-11)**: branch `fix/118-slot-wield-input`, commit
 `78a6fda4a864a4f588699f7bcdbb8ed9d2c5060e`; `BetterBots.zip` SHA-256
 `9c9b3db0928da3a3d0330338d31615407bac33778ee8e8c13870fe42844bfc31`.
@@ -224,6 +252,141 @@ Conclusion:
 ```
 
 ## Recorded Runs
+
+### Run 2026-12-16-tower-autopilot-v2.0
+
+Tower, `dm_rise`, the v2.0 batch from Active Scope item 10, each with
+`enable_adapt_player_level=false`, `enable_adapt_player_gear=false` and
+`enable_bot_performance_tracking=true`, debug logs on. `betterbots_profiles.json` held the
+exported `05-zealot-meta-havoc40` build for every run, and each run logged `loaded 1 custom bot
+profiles (0 skipped)`. Load order without FullSolo.
+
+- Run A, `bd1c6ab`, `--load-order first --preset balanced`, mortal host. Log:
+  `console-2026-12-16-16.22.22-21495001-0fb5-4bc3-9777-72dc24d458aa.log`.
+  - Rescue (#112): a revive, and a hogtied ally freed after `rescue priority assigned ...
+    need_type=hogtied`.
+  - Syringe (#123): the revive seed injected the downed ally, and a corruption syringe went to an
+    ally. While bot2 was hogtied the syringe went to a healthy player instead: the side system
+    drops hogtied players from `valid_player_units` (`side_system.lua:404-427`). Fixed in
+    `1d3c964`, which reads `player_units`.
+  - Medical crate (#24/#97): permit, reach, carry and placement all logged, but the permit line
+    repeated every time perception alternated between two crates. `533a4fd` logs each crate once
+    per bot. No `pocketable handed over`: the `medical_crate_carry` crate was already placed when
+    `request_health` came. `1b09bd5` gives `request_health` its own crate beside the player.
+  - Drone (#119): `area placement adamant_area_buff_drone mode=human_team`. Grenade tactics
+    (#80): `grenade tactics commit` in `grenade_cluster`.
+  - Three `[ERROR] (logging) string.format: invalid option '% h'` lines: DMF formats a lone
+    message argument, so a computed message with `%` broke it. `225b4ed` passes such messages
+    as `("%s", message)`.
+  - No `talent rule` line: the Broker rules need Frenzy or Adrenaline stacks, which the light
+    fights never built.
+- Run B, `bd1c6ab`, `--load-order last --preset testing --invulnerable`, bots
+  veteran_executioner, zealot_shroudfield, ogryn_carapace, cryptic_precision, dauntless_whip. Log:
+  `console-2026-12-16-16.35.30-5c6fc48c-da65-41ee-ab88-466a434d4f89.log`.
+  - Precision Stance toggled off twice after 3.0 s without a target, and
+    `veteran_stance_ogryn_outlines_monster` fired once (#38).
+  - Ranged (#41): `hipfire instead of ADS` and `ADS re-evaluated` lines. Melee specials: `melee
+    special prelude queued` on the power sword, Rip chainsword and thunder hammer.
+  - Whip (#123): 21 whip rule hits and one `sisters whip second lash queued`. The holy grenade
+    threw once with no stall. `grenade tactics held ... cluster already claimed by bot<N>` shows
+    the team overlap check.
+  - Two of nine Veteran frag sequences queued `aim_released`, consumed no charge and ended on
+    `grenade forced unwield_to_previous on timeout (... action=none)`. Starting a sprint stops
+    a throw that disallows sprinting (`interrupt.lua:41-46`), and a catch-up sprint could start
+    once the release left the input queue. Fixed in `c3921a5`: the sprint waits while a grenade
+    or item sequence runs (`sprint held for active ability sequence`).
+  - A frag blocked by line of sight re-planned every frame: about 2,500 `blocked no_los` events in
+    55 s against a sniper behind a wall. `bd6038b` keeps the 0.15 s idle cadence for that case
+    and logs committed-aim failures, which had aborted one holy grenade silently after a
+    re-anchor.
+  - Not covered: no burst weapon in the lineup, and no `ranged special` or `defense special`
+    line.
+- Run C, `c3921a5`, `--preset balanced --invulnerable` with zone seeking, cover seeking,
+  `formation_spread_m=5` and `ranged_engagement_distance=40`, bots veteran_smoke,
+  psyker_voidblast, adamant_grenade, broker_vulture, psyker_dome. Log:
+  `console-2026-12-16-16.55.11-41d6af91-7be7-48eb-9cb8-c401b218ecbd.log`.
+  - Zones (#120): `friendly zone detected: dome`, then `zone follow entered dome` for four bots in
+    `zone_idle`; they released on `revive` and `zone_ended`.
+  - Formation (#117): `found 5/5 destination points`, but 1,860 identical lines in 11 minutes.
+    `39744b6` logs the fan and coherency only when they change.
+  - Revive cover (#86/#119): in `down_ally` the dome bot placed its shield over the downed bot2
+    (`area placement psyker_force_field_dome mode=revive_cover ... covered=6/6`) while another
+    bot revived it.
+  - Voidblast (#43): 9 `voidblast charge queued`, 4 `charge ready`, 1 `anchor locked`. Grenade
+    tactics: 9 commits. Ranged: 5 `hipfire instead of ADS`.
+  - The sprint hold fired twice (`wanted=traversal`, `wanted=catch_up`), and no grenade sequence
+    ended on the unwield timeout.
+  - Cover seeking ran (18 fallback searches in `bb-perf`), but the five logged outcomes in
+    `ranged_mix` were all `cover found no line-of-sight-breaking spot (reason=vanilla_too_far)`,
+    so there is no `cover fallback chosen` line.
+  - The Veteran never threw smoke (`grenade_smoke_hold` and `grenade_smoke_block_melee_range`)
+    and never used Infiltrate (`veteran_stealth_block_no_enemies`).
+- Run D, `39744b6`, `--preset balanced --invulnerable`, bots user_zealot_meta_havoc40,
+  psyker_smite, ogryn_indomitable, broker_desperado, dauntless_banner. Log:
+  `console-2026-12-16-17.08.04-b564f48d-40ce-4120-a1a8-20e3435d7aee.log`.
+  - Custom profile (#29): `bot slot 1 uses custom profile "SPICY'S META HAVOC 40 ZEALOT"`, and
+    its relic queued and spent a charge.
+  - Knife refill (#97): `grenade refill from ammo pickup: small_clip (... charges=0->2/12)` in
+    `ammo_refill_knives`.
+  - Banner (#123): two placements (`dauntless_banner_horde`, `dauntless_banner_monster`), each
+    confirmed by its charge. Talent rule: `broker_focus_kill_refund_elite`.
+  - 21 grenade tactics commits, 23 `hipfire instead of ADS` on the Ripper gun, 13 melee special
+    preludes, 5 sprint holds, no grenade unwield timeout.
+  - 788 `[ERROR] (safe_hook) ...:341: bad argument #1 to '__index' (Vector3 or Vector4 expected,
+    got userdata)` from the relic rule's monster-distance closure: the decision context cache
+    was keyed on the latest fixed time, which spans several render frames, so a reused context
+    held stale `POSITION_LOOKUP` positions. `ea7361e` keys both decision caches on the main
+    timer as well.
+  - No `pocketable handed over`: all five medical crate gives ended `cancelled ... (target_lost)`,
+    and 48 Cartel Special uses timed out against 5 spent. A distant sniper kept the BT on its
+    ranged target, so the BT switch node queued `wield_2` in the frame the pocketable came out.
+    `705eb44` holds BT `wield_1`/`wield_2` inputs while a pocketable sequence runs.
+  - Not covered: no `burst pause started` (the autopistol and the Ripper gun shot past 15 m only
+    three times), no `ranged special` or `defense special` line, and the banner faith reserve
+    never engaged.
+- Run E, `705eb44`, `--preset balanced --invulnerable`, bots user_zealot_meta_havoc40,
+  dauntless_syringe, broker_desperado, ogryn_indomitable, psyker_smite. Log:
+  `console-2026-12-16-17.25.32-8929fe52-ba3e-41df-9e92-8e3fbaf7155b.log`. Confirms both fixes.
+  - Zero `[ERROR]` lines.
+  - Hand-over (#24): `pocketable handed over: medical_crate_pocketable -> player1
+    (reason=health_request_give, ...)` on the second request. On the first, player1 was past the
+    3 m give range 0.2 s in (`cancelled ... (target_lost)`), and the bot placed the crate instead.
+  - Cartel Special: 5 spent, no timeout. `blocked weapon switch while keeping <pocketable>
+    sequence` held the BT switch four times (medical crate, Cartel Special twice, corruption stim).
+  - Ranged special (#33): `ranged special windup` then `released` (stock_bash, shotgun_p2_m1)
+    against the `monster_alive` Plague Ogryn.
+  - `ranged_mix` spawned all nine enemies against the wall at the `dm_rise` start, so no
+    target stood past 15 m and bursts did not come up.
+- Run F, `705eb44`, `--preset balanced --invulnerable --mission-end run_through`, bots
+  ogryn_gunlugger, dauntless_syringe, psyker_assail, ogryn_carapace, veteran_executioner, scenarios
+  `hogtie_ally`, `ranged_mix`, `crusher_pack`, `distant_grenadier`, `mauler_weakspot`, then 12 min
+  running through the mission until the timeout. Log:
+  `console-2026-12-16-17.34.52-7c610648-1a90-434b-9ca4-72316f3c27cb.log`. Zero `[ERROR]` lines.
+  - Syringe on a tied-up ally (`1d3c964`): `sisters syringe seeded ally bot2 (needs_help=true)`
+    with `rule=dauntless_syringe_revive`, then `charge consumed`. A second attempt 2 s later seeded
+    player1 while bot2 was still tied up, and spent no charge.
+  - Defense specials (#33): five `defense special started (family=slab_brace)` from the Ogryn
+    slab shield against Crushers, a Bulwark and a flamer, and one `family=parry` from the Psyker's
+    sword against a shock trooper. No `defense special ended`; that line marks only a broken brace or
+    a timed-out parry.
+  - No `burst pause started` in 85 heavystubber shots at 15 m or more. Aimed fire took the #43
+    input swap in `_may_fire`, which skipped the burst gate; `97f9b8c` runs the gate on both paths.
+- Run G, `97f9b8c`, the release cold boot: `--load-order first --preset balanced --invulnerable
+  --mission-end run_through`, bots ogryn_gunlugger, psyker_smite, ogryn_indomitable, veteran_smoke,
+  dauntless_prayer, no scenarios, 14 min running through the mission until the timeout. Log:
+  `console-2026-12-16-17.57.22-e0c2b4fd-0446-49c1-9087-77381097e8a0.log`. Zero `[ERROR]` lines.
+  No hook registration changed since Run A (first) and Run B (last), so one ordering covers the
+  release check.
+  - Burst fire (#41): five `burst pause started (family=heavystubber, ...)` at 20 to 46 m.
+  - Shield of Aversion on the balanced preset: three `charge consumed for dauntless_prayer`.
+  - Smoke and Infiltrate again never fired (378 `grenade_smoke_hold`, 136
+    `veteran_stealth_hold`). Both rules wait for low toughness or an ally who needs help;
+    invulnerable bots keep their toughness, and the autopilot frees a disabled player in the same
+    frame. Neither rule changed in v2.0.
+
+All seven runs logged `[Log end]` and zero `rehook active`, `lua error`, `CRASH` or BetterBots
+warning lines; the `[ERROR]` lines are the ones listed above. `bb-log perf` reads the records with
+hold episodes per rule.
 
 ### Run 2026-12-12-tower-autopilot-release-fixes
 

@@ -11,6 +11,8 @@ BetterBots logs with `mod:echo(...)`. DMF controls where those lines go:
 
 Use DMF `Logging Mode = Custom` and set `Echo` to `Log` or `Log & Chat`.
 
+**A computed message containing `%` vanished and the log showed `[ERROR] (logging) string.format: invalid option`.** DMF runs every `echo`, `warning`, `error`, `info` and `notify` message through `string.format` (`dmf/scripts/mods/dmf/modules/core/logging.lua`, `safe_format`). `BetterBots.lua` wraps those five methods so a call with a single message passes it as `("%s", message)`; build messages by concatenation and never escape `%` by hand.
+
 ## Log file locations
 
 ### Windows
@@ -137,7 +139,7 @@ tail -f "$LOG_DIR/$LATEST" | rg --line-buffered "BetterBots|\\[MOD\\]\\[BetterBo
 - `state_fail_retry ...` (combat ability state transition failed; fast retry scheduled)
 - `relic channel ended for bot <slot> (reason=<reason>, time_in_action=<s>, new_action_kind=<kind>)` (every bot relic channel end. `action_complete` near 3.67 s is the full channel; an earlier `new_interrupting_action` names the action kind that cut it short, e.g. `spawn_projectile` for a knife throw, and other reasons such as `stunned` come from character-state interrupts)
 - `kept <ability> action on bot node exit (<lock_reason> lock)` (a BT melee/shoot node exit tried to stop the running weapon action while an item ability held the weapon switch lock; BetterBots kept it. Pair with `relic channel ended` lines: none should show `reason=bot_left_node`)
-- `blocked weapon switch while keeping ...` (bot `wield` request suppressed during protected relic/force-field stages)
+- `blocked weapon switch while keeping ...` (bot `wield` request suppressed during protected relic/force-field stages, grenade and item sequences, and pocketable sequences: `keeping <pocketable> sequence` drops the BT's `wield_1`/`wield_2` while a hand-over, placement or stim use runs)
 - `blocked foreign weapon action <input> while keeping <grenade> <stage>` (grenade/blitz sequence suppressed a stray `weapon_action` input from another behavior path)
 - `blocked foreign weapon action <input> while keeping daemonhost_avoidance target=<breed> stage=<N> aggro_state=<state> dormant=true` (central `weapon_action` queue guard suppressed direct ranged/melee/grenade inputs against a non-aggroed daemonhost target; validation signal for `#17`)
 - `_may_fire swap: fire=<input> -> aim_fire=<input>` (`#43` validation; `_may_fire()` swapped fire input for ADS/charge weapon — one-shot per scratchpad)
@@ -151,9 +153,11 @@ tail -f "$LOG_DIR/$LATEST" | rg --line-buffered "BetterBots|\\[MOD\\]\\[BetterBo
 - `type flip <old> -> <new>` (`#90` math-layer validation; perception hysteresis allowed a real melee/ranged type transition after the opposite mode cleared the margin)
 - `close-range ranged family kept ranged target type (family=<family>, distance=<d>, melee=<score>, ranged=<score>)` (`#41` narrow Sprint 3 override; a supported close-range ranged family kept the bot in ranged mode under point-blank pressure instead of flipping to melee)
 - `close-range ranged target skipped (reason=immediate_melee_pressure, bot=<slot>, family=<family>, weapon=<template>, secondary_status=<status>, breed=<breed>, distance=<d>, chosen=<melee|ranged>, melee=<score>, ranged=<score>)` (`#41` close-pressure validation; a supported close-range ranged family was available but BetterBots let the bot return to melee because the target was inside the immediate-pressure cutoff)
-- `close-range hipfire suppressed ADS (family=<family>, distance=<d>)` (`#41` narrow Sprint 3 ADS suppression; a supported close-range ranged family stayed in hipfire inside the family policy window)
+- `hipfire instead of ADS (reason=<hipfire_distance_sq|horde_hipfire_distance_sq>, family=<family>, target=<breed>, distance=<d>)` (`#41` per-family ADS policy, `weapon_action.lua`; the bot stayed in hipfire inside the family's hipfire or horde window; key `ads_hipfire:<reason>:<unit label>`, once per target per scratchpad)
+- `ADS re-evaluated on the same target (now=<ads|hipfire>, target=<breed|?>, distance=<d|?>)` (`#41`; the periodic ADS re-check flipped while the bot was neither charging nor holding queued fire; key `ads_reevaluated:<mode>:<unit label>`)
+- `burst pause started (family=<family>, target=<breed>, distance=<d>)` (`#41` burst fire at 15 m and beyond, never on monsters; key `burst_pause:<unit label>`)
 - `melee special prelude queued before <attack> (family=<family>)` (`#33`/`#103` melee-special identity; BetterBots prepended `special_action` before the chosen melee attack, with the family marker distinguishing powered weapons, chain weapons, direct combat axe/sword/knife specials, power mauls, Ogryn latrine shovels, clubs, pickaxes, and combat blades)
-- `skipped special_action prelude for <bot> (peril=<N>%, cost=<N>%, stop=<N>%)` (force-sword peril gate; BetterBots left the chosen melee attack unwrapped because the special's basic-stat activation cost would carry peril to the warp stop line, where a payment at 100% overloads)
+- `skipped <special input> prelude for <bot> (peril=<N>%, cost=<N>%, stop=<N>%)` (force-sword peril gate; BetterBots left the chosen melee attack unwrapped because the special's basic-stat activation cost would carry peril to the warp stop line, where a payment at 100% overloads)
 - `melee direct special paced (family=<family>, elapsed=<N>, cooldown=<N>)` (`#33` direct-special pacing; BetterBots left the chosen melee attack unwrapped because a direct sweep-style `special_action` was already queued inside the per-bot reuse window)
 - `supported special family missing action metadata (weapon=<template>, family=<family>)` (one-shot debug diagnostic that a supported melee-special template matched BetterBots' family policy but did not expose a resolvable `special_action` action for that family; catches future Fatshark action-kind renames and partial policy additions without silently dropping the feature)
 - `queued rippergun bayonet for <template> target=<breed> (bot=<slot>, fire_input=<input>)` (`#33` ranged-special identity; BetterBots rewrote close-range rippergun fire into the bayonet `stab` input for a valuable target)
@@ -187,6 +191,7 @@ tail -f "$LOG_DIR/$LATEST" | rg --line-buffered "BetterBots|\\[MOD\\]\\[BetterBo
 - `target near daemonhost scan target=<breed> target_unit=<unit> daemonhost=<unit> bucket=<inner|alert|keepout|near|far> target_dh_dist=<N> bot_target_dist=<N|unknown>` (debug-only diagnostic emitted once per bot+target+daemonhost+bucket when BetterBots sees any non-aggroed daemonhost while a bot has a current target; use it to distinguish detector misses from suppression policy misses)
 - `ability allowed against daemonhost: <ability> (rule=<rule>, target=<breed> stage=<N> aggro_state=<state> dormant=<bool>)` (ability activation was allowed against a daemonhost; use the first such line in a daemonhost encounter to distinguish normal aggroed combat from dormant misclassification)
 - `sprint STOP (daemonhost_nearby)` (bot dropped sprint because it entered daemonhost safety radius; movement-side validation signal for `#17`)
+- `sprint held for active ability sequence (wanted=<reason>)` (bot wanted to sprint while a BetterBots grenade or item sequence ran; a sprint start would stop the throw or unwield the item, `interrupt.lua:41-46`, so the sprint waits for the sequence to end)
 - `patched visual loadout is_local_unit=false for bot (pre-init)` (spawn-time loadout VFX suppression applied before slot scripts initialized; direct validation signal for `#53`)
 - `patched ability effect context is_local_unit=false for bot` (ability effect VFX suppression applied for bot-owned ability contexts; VFX validation signal)
 - `patched CharacterStateMachine _is_local_unit=false for bot` (state-machine local-unit suppression applied for bot units; VFX/SFX validation signal)
@@ -209,7 +214,11 @@ tail -f "$LOG_DIR/$LATEST" | rg --line-buffered "BetterBots|\\[MOD\\]\\[BetterBo
 - `rescue interaction succeeded: target=<unit> need_type=<type> interaction=<type>` (source-backed completion marker from the direct rescue interaction `stop(...)` hooks; emitted only for server-side `result == "success"` on `revive`, `remove_net`, `pull_up`, or `rescue`)
 - `rescue disabled state cleared: target=<unit> need_type=<type>` (completion marker for disabler-target rescue assignments where no direct interaction exists; emitted when the tracked `pounced` / `mutant_charged` / `grabbed` / `consumed` / `warp_grabbed` ally leaves the disabled state)
 - `revive ability queued: <ability> (interaction=<type>, enemies=<N>)` (bot fired a defensive ability before starting a rescue interaction; for shared veteran template this logs the equipped ability name, e.g. `veteran_combat_ability_shout`)
-- `[Bot <slot>] revive ability skipped (...)` with reasons such as `no enemies nearby`, `suppressed: <reason>`, `no unit_data_system extension`, `no ability_system extension`, `missing ability_meta_data.activation`, `activation has no action_input`, `no action_input_system extension`, or `<template> action_input <input> not bot-queueable` (the throttle key encodes the reason, but the emitted text is always the human-readable skip message)
+- `[bot=<slot>] revive ability skipped (...)` (`[unit=<label>]` when no slot is known) with reasons `no enemies nearby`, `suppressed: <reason>`, `grenade sequence active: <name>`, `combat ability activation already in progress`, `no unit_data_system extension`, `no ability_system extension`, `ability <template>, equipped=<name> not in defensive whitelist`, `<template> disabled by setting`, `<template> can_use_ability=false`, `<template> charges=0`, `<template> missing ability_meta_data.activation`, `<template> activation has no action_input`, `no action_input_system extension`, or `<template> action_input <input> not bot-queueable` (key `revive_ability_skip:<reason tag>:<unit label>`; the emitted text is the human-readable skip message)
+- `[bot=<slot>] rescue priority assigned: target=<unit> reason=<ally_rescue|mission_critical> need_type=<type> mode=<disabler|non_urgent_interaction|interaction> target_kind=<human|bot> distance=<d>[ disabler=<breed>][ cap=<m>]` (`revive_ability.lua`; `cap=` only for `need_type=hogtied`, which always uses `mode=non_urgent_interaction`; order is disabled humans, hogtied humans, disabled bots, hogtied bots; key `human_revive_priority:<bot>:<target>`; #112)
+- `[bot=<slot>] hogtied rescue skipped: target=<unit> reason=<distance|liquid|path_failed|interaction_unavailable> distance=<d> cap=<m>` (#112; the hogtied ally is beyond `hogtied_rescue_distance`, in a liquid area bots may not assist in, behind a failed ally path, or `can_interact(ally, "rescue")` is false; key `hogtied_rescue_skip:<reason>:<target>:<bot>`, 5 s throttle)
+- `[bot=<slot>] rescue interaction started: target=<unit> need_type=<type> interaction=<type>` (the bot began the rescue interaction; key `rescue_interaction_start:<interaction>:<target>:<bot>`)
+- `[bot=<slot>] rescue candidate left to another bot: target=<unit> need_type=<type>` (another bot already covers this rescue; key `rescue_candidate_covered:<target>:<bot>`)
 - `combat_ability_identity: unknown template_name '<template>' — returning passthrough identity ...` (`combat_ability_identity.resolve` encountered a template not present in any of the category/cooldown/revive tables; one-shot per unique template per load, gated on debug — fires on Fatshark renames or unclassified abilities)
 - `BetterBots: veteran combat ability could not be resolved to shout/stance (class_tag=<tag>, ability_name=<name>). Defaulting to stance gating.` (one-shot `mod:warning` when the Veteran shared template can't disambiguate via class_tag or ability name — operator-visible signal of a new Veteran variant the mod hasn't classified)
 - `psyker heuristic context missing talents table; build-aware checks falling back to untuned defaults` / `ogryn heuristic context missing talents table; build-aware checks falling back to untuned defaults` (one-shot debug diagnostics that a build-aware heuristic received a malformed context without `talents`; BetterBots still falls back safely, but the build-specific branches are disabled until the caller/context seed is fixed)
@@ -240,9 +249,10 @@ tail -f "$LOG_DIR/$LATEST" | rg --line-buffered "BetterBots|\\[MOD\\]\\[BetterBo
 - `skill tracking record: <mission> <challenge> <result>, <N>s, mode <m>, score <s>-><e> (mean ..., min ..., max ...), kills <n> (elite <n>, special <n>, monster <n>) of <team>, downs <n>, deaths <n>, revives <n>, dmg taken <n>, dmg dealt <n>` (info level at `GameplayStateRun` exit when the mission ran at least 30 s of tracked time; `result` is `won`/`lost`/`unknown`; key `skill_tracking:record`)
 - `skill tracking combat: shots <n> (hit <r>, weakspot <r>, kills <n>), swings <n> (hit <r>, weakspot <r>, heavy <n>, enemies hit <n>), dodges <n> (melee <n>, ranged <n>), blocks <n>, toughness breaks <n>, dmg taken melee <n> ranged <n> other <n>, special clear <s> s (n <n>)` (info level, logged with each `skill tracking record` line; rates print `-` below 10 samples, special clear below 3 specials; key `skill_tracking:record_combat`)
 - `skill tracking damage taken: first <attack_type> hit (<attacker breed or none>, <damage>)` (info level, once per attack type per mission; key `skill_tracking:damage_type:<attack_type>`)
-- `bot performance tracking on: preset <preset>, <n> changed settings, autopilot <bool>` (info level, `bot_performance.lua`; once per real mission this client hosts, with `enable_bot_performance_tracking` on; key `bot_performance:start`; #125)
+- `bot performance tracking on: preset <preset>, <n> changed settings, autopilot <bool>, BetterBots <version>, game <game version> (content <revision>)` (info level, `bot_performance.lua`; once per real mission this client hosts, with `enable_bot_performance_tracking` on; key `bot_performance:start`; #125)
 - `bot performance tracking bot<slot>: <template or source> (<archetype> level <L>, <n> talents, combat <ability>, blitz <ability>, weapons <primary> / <secondary>)` (info level, once per bot per mission, on the first 1 s tick after its combat ability is equipped; key `bot_performance:bot:<unit label>`)
 - `bot performance record bot<slot> <template or source>: kills <n> (elite <n>, special <n>, monster <n>), dmg dealt <n>, dmg taken <n>, downs <n>, deaths <n>, revives <n>; combat <ability> spent <n> of <n> queued (ready <s> s), blitz <ability> spent <n> of <n> queued (ready <s> s)` and `bot performance rules bot<slot> (spent/queued): combat <rule> <spent>/<queued>, ...; blitz ...` (info level, per bot at `GameplayStateRun` exit, also for missions too short for a saved record; `none` counts charges spent before the slot's first queue; a blitz without charges (Smite, Chain Lightning) shows `ready n/a` and counts confirmed casts as spent; keys `bot_performance:record:<slot>` and `bot_performance:record:<slot>:rules`)
+- `bot performance blocks bot<slot> (hold episodes/held s): combat <rule> <n>/<s> s, ...; blitz ...` (info level, same exit point; `-` when the slot recorded no block; key `bot_performance:record:<slot>:blocks`; record v3)
 - `skill history loaded (<n> records) from <path>` (debug level, key `skill_history:loaded`), `skill history saved (<n> records) to <path>` (info, `skill_history:saved`), `skill history moved unreadable <path> to <path>.bak` (info, `skill_history:backup`); failures are `mod:warning` lines starting `BetterBots: skill history`
 - `skill report written (<n> records) to <path>` (info, `skill_report:write`), `skill report sent to the system browser: <path>` (info, `skill_report:open`; `start "" "<path>"` exited 0), `skill report not written (no report path or io)` (warning, `skill_report:unavailable`); write/open failures are `mod:warning` lines starting `BetterBots: skill report`
 - `skill dashboard opened (<n> records, live=<bool>)` / `skill dashboard closed` (info, keys `skill_dashboard:open` / `skill_dashboard:close`) and `skill dashboard unavailable (<reason>)` (info, once per reason per load: `ui_manager_missing`, `view_not_registered`, `open_rejected`; key `skill_dashboard:unavailable:<reason>`)
@@ -252,8 +262,83 @@ tail -f "$LOG_DIR/$LATEST" | rg --line-buffered "BetterBots|\\[MOD\\]\\[BetterBo
 - `<slot> quality=<setting> power=<N> stat_value=<v> baseItemLevel=<N> stats=<N> (<stat names>) traits=<N> perks=<N>` (debug line per resolved bot weapon; with `enable_adapt_player_gear`, `power` is the player's same-slot value, else the dropdown value for an empty slot, and `traits`/`perks` are counted after the player caps; key `bot_profiles:weapon:<class>:<slot>`)
 - `queued pocketable wield <input> for <pickup> (reason=<reason>)` / `queued pocketable input <input> for <pickup> (reason=<reason>)` (`pocketable_pickup.lua` advanced the carried-item state machine into wield/use; `reason` is `stim_threat`, `corruption`, `health_request`, `ammo_request`, `team_health` or `team_ammo`, the team checks including the bot itself)
 - `aiming at the floor before placing <pickup>` (a crate bot hard-aims at the floor 1.5 m ahead for 0.2 s before `place`; key `pocketable_pickup_aim:<unit label>`)
-- `pocketable use completed for <pickup>` / `pocketable ended without confirmation for <pickup>` / `pocketable timed out waiting for consume` / `pocketable timed out waiting for wield` (carried pocketable follow-through succeeded, ended ambiguously, or stalled)
+- `pocketable use completed for <pickup>` / `pocketable ended without confirmation for <pickup>` / `pocketable use timed out for <pickup>` / `pocketable wield timed out for <pickup>` (carried pocketable follow-through succeeded, ended ambiguously, or stalled)
 - `fallback item blocked <ability> (slot locked by <ability> <reason>)` (item fallback hit the shared BetterBots slot-lock fast retry instead of waiting out the normal wield timeout)
+
+v2.0 lines (all debug level with the default 2 s throttle unless noted; `<U>` is the bot's unit label in the key):
+
+- Pocketable support (#24, #97, `pocketable_pickup.lua`):
+  - `pocketable ally use completed: <pickup> -> <target> (reason=<r>, target_health=<N>%)` (`enable_pocketable_ally_use`; corruption syringe used on an ally within `pocketable_ally_range`; key `pocketable_ally_success:<U>`)
+  - `pocketable handed over: <pickup> -> <target> (reason=<r>, target <slot>=<v>)` (`enable_pocketable_handover`; give to a player who asked on the com wheel; key `pocketable_handover_success:<U>`)
+  - `cancelled pocketable <mode> of <pickup> at <target> (<reason>)` (ally use or hand-over aborted; key `pocketable_pickup_target_cancel:<U>`)
+  - `queued pocketable input <input> at <target> for <pickup> (reason=<r>)` (targeted ally or give input; `reason` adds `ally_heal`, `<health|ammo>_request_ally` and `<health|ammo>_request_give`; key `pocketable_pickup_target:<U>`)
+  - `allowing spare healing pickup <pickup>: humans with an empty <slot> are healthy` (`enable_pocketable_spare_healing`; once per bot and pickup; key `pocketable_pickup_spare:<U>`)
+  - `Cartel Special to refresh Chemical Dependency (stacks=<s>/<max>)` (#38 Hive Scum; key `broker_syringe:chemical_dependency:<U>`)
+- Healing deferral (#97, `healing_deferral.lua`):
+  - `medical crate permitted: bot=<U> health=<pct> needs_non_permanent_health=<bool> human_needs_healing=<bool>` (once per bot and crate; key `healing_deployable_permit:<U>`)
+  - `medical crate reached: bot=<U> distance=<d>m health=<pct>` (once per crate, inside the crate's heal radius; key `healing_deployable_reached:<U>`)
+  - `health station interaction skipped: ally needs aid (<need_type>)` (key `healing_station_interact_ally_aid:<U>`)
+- Ammo (#97, `ammo_policy.lua`): `grenade refill from ammo pickup: <pickup> (bot=<slot>, ability=<name|unknown>, charges=<a>-><b>/<max>)` (a throwing-knife style blitz refilled from an ammo pickup; key `grenade_ammo_refill:<U>:<pickup>`)
+- Team placement and revive cover (#119, #86, `area_placement.lua`):
+  - `area placement <ability> mode=<mode> point=<x,y,z|engine_aim> covered=<n>/<members|n/a> human_dist=<d|none> rule=<rule>` (plan chosen; key `area_place:<ability>:<U>`)
+  - `area placement steering <ability> aim to <point> (flat=<d>[, launch=<angle>][, clamp=<reason>], profile=<p>)` / `area placement <ability> keeps engine aim (profile=<p>)` (once per plan; the second for casts BetterBots cannot steer)
+  - `revive cover: <ability> cast for <target> (need=<need_type>, dist=<d>, rule=<rule>)`, `revive cover: holding interaction with <target> until <ability> lands` (once per plan; key `revive_cover_hold:<U>`), `revive cover: released interaction with <target> after <ability> (outcome=<placed|hold_timeout|...>, held=<s>s)`
+- Friendly zones and formation (#120, #117):
+  - `friendly zone detected: <kind> seek_radius=<r>m` (info, once per zone unit; key `zone_detect:<kind>:<U>`)
+  - `zone follow entered <kind> (zone_dist=<d>m, from_follow=<d>m)` / `zone follow released <kind> (reason=<r>)` (info, interval 0; reasons `no_leader`, `follow_inside`, `unreachable`, `switch`, `disabled`, `zone_ended`, or the busy reason `hold_position`, `revive`, `combat`, `pickup`; key `zone_follow:<kind>:<U>`)
+  - `formation spread <m>m: found <f>/<needed> destination points` (key `formation_spread:points:<m>:<f>:<needed>`) and `formation spread <m>m: <U> coherency members=<N>` (key `formation_spread:coherency:<N>:<U>`); each logs only when the count changes
+- Cover seeking (`cover_seeking.lua`, `enable_cover_seeking`; keys `cover_seeking:<kind>:<U>`):
+  - `cover fallback chosen (reason=<vanilla_too_far|vanilla_out_of_coherency|vanilla_all_failed|no_vanilla_candidate>, blocked=<b>/<shooters>, bot_dist=<d>, leader_dist=<d>, candidates=<N>)` (info)
+  - `cover kept vanilla spawn point (bot_dist=<d>, leader_dist=<d>, candidates=<N>)`
+  - `cover found no line-of-sight-breaking spot (reason=<r>, shooters=<N>, candidates=<N>)`
+  - `cover threats withheld (reason=<reason>)` (only when threats were set; ally aid, priority target, interaction or melee pressure)
+- Ranged (#115, #92):
+  - `combat utility floored for ranged target (distance=<d>, vanilla=<u>, floor=<f>, max=<m>)` (`ranged_engagement.lua`; only with `ranged_engagement_distance` > 0; key `ranged_engagement:<U>`)
+  - `weakspot override applied (breed=<breed>, node=<node>)` (interval 0; key `weakspot_aim:<target>:<U>`), `weakspot shield API missing; leaving Bulwark on vanilla aim`, `weakspot override node missing; leaving vanilla aim (breed=<breed>, node=<node>)` (one-shot)
+  - `translated reload -> reload_pressed (template=<template>, bot=<U>)` (shotpistol_shield vanilla bug: the bot BT queues `reload`, the template only accepts `reload_pressed`; key `reload_translate:<template>:<U>`)
+- Peril and vent (#38):
+  - `vent held for peril talent <talent> (peril=<p>, vent_start=<p>, vent_stop=<p>)` (`enable_peril_talent_vent_window`; key `peril_talent_vent_hold:<U>`)
+  - `grenade deferred during active vent (weapon=<template>, action=<action_vent|action_force_vent>, peril=<p>)` (`grenade_fallback.lua`; key `grenade_defer_vent:<U>`)
+- Abilities (#38):
+  - `talent rule <rule> (talent=<talent>, activate=<bool>)` (Veteran, Zealot, Ogryn, Hive Scum heuristics; global key `talent_rule:<rule>`)
+  - `precision stance toggled off after <s>s idle (no target, no enemies within 30m)` (`ability_queue.lua`; key `stance_toggle_off_idle:<U>`)
+  - `relic channel aborted (health=<h>, nearby=<N>, coherency=0)` (`item_fallback.lua`, `enable_relic_channel_abort`; queues `cancel_channeling` once per channel; key `relic_channel_abort:<U>`)
+  - `hive scum heuristic context missing talents table; talent-aware rules stay off` and the zealot and skitarii equivalents (one-shot, key `missing_talents_context:<class>`)
+- Sisters (#123, `heuristics_sisters.lua` / `sisters_abilities.lua`):
+  - `sisters faith reserve held <ability> (faith=<f>, cost=<c>, reserved for <other>=<c2>)` (`enable_dauntless_faith_reserve`; key `sisters_faith_reserve:<ability>:<U>`); the decision logs carry rule `<ability>_block_faith_reserve`
+  - `sisters syringe seeded ally <ally> (needs_help=<bool>, dist=<d>, action=<action>)` (interval 0, logged when the seeded ally changes; key `sisters_syringe_seed:<U>`)
+  - `sisters whip second lash queued (rule=<r>, front=<N>, faith=<f>)` (interval 0; key `sisters_whip_second_lash:<U>`); a dropped second lash shows as `blocked foreign weapon action ability_pressed while keeping dauntless_whip second_lash:<rule>` under the existing `lock_weapon_action:` key
+  - `sisters suppressed bot faith HUD sound` (30 s interval; key `sisters_faith_sound`)
+  - rule names in the decision and queue logs: syringe `dauntless_syringe_revive`, `_heal`, `_cleanse`, `_block_no_ally`; whip `dauntless_whip_crowd`, `_stagger_priority`, `_peel`, `_replenish_toughness`; `dauntless_prayer_revive_cover`, `dauntless_prayer_crowd_pressure`, `dauntless_banner_revive_cover`; holy grenade `grenade_holy_block_out_of_range`, `grenade_holy_block_no_crowd`
+- Grenade tactics (#80, `grenade_fallback.lua` / `grenade_tactics.lua`):
+  - `grenade tactics commit <template> (family=<f>, opportunity=<o>, placement=<pm>, target=<unit|none>, pos=<x,y,z>, cluster=<count>/<score>, claimed_skipped=<N>, commit_policy=<cp>, confidence=<c>, rule=<r>)` (key `grenade_tactics_commit:<template>:<U>`)
+  - `grenade tactics held <template>: <detail>` with details `cluster already claimed by <U> (...)` (`grenade_tactics_block_team_overlap`), `live mine within <r>m of <pos>` (`grenade_tactics_block_mine_overlap`) and `reserve charge kept (charges=<c>/<max>, preset=<p>, opportunity=<o>)` (`grenade_tactics_block_reserve`)
+  - `grenade tactics whistle retask: dog left on companion tag (#49) toward <unit|none>, whistle charge held`
+  - `grenade aim aborted after revalidation (rule=<r>, reason=<rr>, ...)` / `grenade soft-hold ignored after commit (rule=<r>, reason=<rr>, ...)`; reasons `gate_passed`, `soft_hold`, `gate_blocked`, `safety_block`, `intent_target_alive`, `cluster_holds`, `cluster_dispersed`, `zone_placement`, `companion_assumption_lost`, `pressure_remains`, `pressure_gone`
+- Weapon specials (#33, #43):
+  - `ranged special <windup|queued|released> (family=<stock_bash|shove|pistol_whip|bayonet|shield_bash>, weapon=<template>, target=<breed|unknown>, bot=<slot>, fire_input=<input>)` (`enable_extended_weapon_specials`; key `ranged_special:<family>:<stage>:<U>`)
+  - `defense special started (family=<parry|slab_brace>, input=<input>, attacker=<breed>, bot=<U>)` / `defense special ended (family=<f>, action=<action>, bot=<U>)` (`enable_parry_specials`)
+  - `voidblast charge queued (start=<forced_start|rearm>, bot=<U>, peril=<N>%)`, `voidblast charge ready (level=<l>, min=<m>, bot=<U>)` (once per charge), `voidblast anchor locked (lead=<l>, bot=<U>, target=<unit>, pos=<x,y,z>)` (`enable_voidblast_charged_fire`, `voidblast_min_charge`)
+- Skitarii servo-skull (#114, keys `servo_skull_hack:<kind>:<U>`):
+  - `servo-skull hack ordered on <device> (source=<human_tag|autonomous>, dist=<d>)`, `servo-skull hack started on <device> (source=<s>)`, `servo-skull hack ended on <device> (<device_gone|decode_finished|decode_resumed|device_still_stalled>)`, `servo-skull hack tag on <device> never started`
+  - `servo-skull hack held on <device> (<claimed_tag|claimed_skull|human_decoding|engine_rejects>)` (deduped per bot and device)
+  - `bot <slot> servo-skull-tagged <target> (reason: <r>, skull_on_target=<bool>, improved_tagging=<bool>)` (`enable_servo_skull_tag`, needs `enable_pinging`; key `companion_tag:servo_skull:<U>`) and `bot <slot> skipped companion tag for <target> (reason: servo_skull_rejects)`
+- Pinging: `bot <slot> skipped ping for <target> (reason: not_facing)` (`ping_system.lua`; the engine rejects a tag the tagger does not face; check shared with `companion_tag.lua`) and `bot <slot> deferred companion tag on <target> (not facing target; engine would reject)`
+- User profiles (#84):
+  - `loaded <N> custom bot profiles from <path> (<S> skipped[, checks pending: <a, b>])` (info, interval 0; key `user_profiles:loaded`)
+  - `mod:warning` lines `BetterBots: custom bot profiles: <file error> ...`, `BetterBots: skipped custom bot profile <label>: <error>[ (+N more, see /bb_profiles)]`, `BetterBots: custom profile <class> not used: <message>` and `BetterBots: bot slot <N>: custom profile <key> is not loaded or failed its checks; the slot keeps the base-game bot (see /bb_profiles)`
+
+### Version stamps and `bot_performance` record v3
+
+Each mission record in `betterbots_skill_history.json` (`skill_adaptation.lua`, record `v=1`) carries `betterbots_version`, `game_version` and `game_content_revision`. `bootstrap.lua` `record_versions()` builds them from `MOD_VERSION` (`BetterBots.lua`, currently `"2.0.0"`; `scripts/release.sh` refuses a tag that does not match it), `APPLICATION_SETTINGS.game_version` and `APPLICATION_SETTINGS.content_revision` (else `LOCAL_CONTENT_REVISION`). Older records lack them; `bb-log perf --version unknown` selects those.
+
+The `bot_performance` table (`bot_performance.lua`, `RECORD_VERSION = 3`) holds the same three stamps next to `v`, `window_s`, `preset`, `autopilot`, `settings` and `bots`. v2 added free-blitz cast counting; v3 added the stamps and `decision_blocks` on each ability record:
+
+```text
+decision_blocks = { <rule> = { n = <hold episodes>, s = <held seconds, rounded> } }
+```
+
+A rule that blocks again within 1 s (`BLOCK_EPISODE_GAP_S`) extends the current episode; otherwise `n` grows. Each slot keeps at most 24 rules (`MAX_BLOCK_RULES`): the 24th place is `other`, which collects every later rule; a non-string rule counts as `none`. The field is not called `blocks` because the bot record already has a `blocks` counter for blocked melee hits.
 
 ## Intentionally suppressed (noise reduction)
 
@@ -385,6 +470,12 @@ Parallel to debug text logging. Enable via mod setting `Enable event log (JSONL)
 | `consumed` | Charge spent | charges, attempt_id |
 | `blocked` | Item sequence failure | reason, stage, profile, attempt_id |
 | `snapshot` | Every 30s per bot | cooldown_ready, charges, ctx, item_stage |
+| `grenade_stage`, `complete` (grenade) | Grenade/blitz sequence stage and end | bot, ability, stage, attempt_id, source=`grenade`, reason, input, plus the #80 tactics fields below |
+| `revive_ability` | Defensive ability before a rescue | bot, ability, template, equipped_ability_name, interaction, enemies |
+| `scenario_start`, `scenario_spawn`, `scenario_spawn_failed`, `scenario_result`, `scenario_clear` | `/bb_scenario` runs | scenario, run_id, expect[], requested/resolved distance and count, breed, placement, status |
+| `scenario_wound`, `scenario_ally_state`, `scenario_deployable` | v2.0 scenario setup | unit, health; unit, state (`knocked_down`/`hogtied`); deployable, anchor, placement |
+
+Grenade events (`grenade_stage`, `complete`, `blocked` with `source="grenade"`) carry the grenade tactics fields from `grenade_tactics.event_fields` when a decision exists: `opportunity` (`companion_retask`, `companion_detonate`, `defensive_breathing_room`, `boss_or_elite_punish`, `interrupt_special`, `hold_point_denial`, `priority_pick`, `horde_clear`), `placement_mode` (`target`, `direct`, `cluster`, `ally_zone`, `ally_defense`, `self_feet`, `choke_path`, `self`), `commit_policy` (`track_target`, `cluster`, `pressure`, `zone`, `companion`, `legacy`), `family` (`direct_impact`, `aoe_lethal`, `aoe_control`, `placeable`, `companion`, `self_cast`), `cluster_count`, `cluster_score` and `confidence` (cluster or ally zone: `min(1, count/6)`; direct: `min(1, score/4)`; a placement point: 0.75; else 0.5). `blocked` with `reason="revalidation"` also carries `rule` and `revalidation_reason`.
 
 For daemonhost investigations, `decision.ctx` now preserves
 `target_is_dormant_daemonhost`, `target_daemonhost_aggro_state`, and

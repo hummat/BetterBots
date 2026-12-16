@@ -95,4 +95,64 @@ function M.faith_after_cost_keeps_reserve(ability_extension, cost)
 	return remaining - consumption >= reserve, remaining, reserve, consumption
 end
 
+-- Act of Faith value tiers for the two-slot faith reserve (#123). Both slots draw from the
+-- one `combat_ability` pool (dauntless_abilities.lua resource_pool_override), so a cheap cast
+-- delays the other slot: costs whip 20, holy grenade 35, drone 50, prayer 65, syringe 75,
+-- banner 100 against a base pool of 100 at 1 faith/s (talent_settings_dauntless.lua:14-212).
+-- Banner and prayer are the team-saving casts, drone and syringe the targeted support.
+M.FAITH_ABILITY_TIER = {
+	dauntless_banner = 3,
+	dauntless_prayer = 3,
+	dauntless_buff_drone = 2,
+	dauntless_syringe = 2,
+	dauntless_holy_grenade = 1,
+	dauntless_whip = 1,
+}
+
+-- Emergency rules bypass the reserve (sisters-tactics.md, faith reserve): self or team
+-- emergencies, rescues and revive cover. Banner and prayer sit in the top tier, so their
+-- entries only matter if the tiers change.
+M.FAITH_RESERVE_EMERGENCY_RULES = {
+	dauntless_prayer_self_emergency = true,
+	dauntless_prayer_low_health = true,
+	dauntless_prayer_team_emergency = true,
+	dauntless_prayer_protect_interactor = true,
+	dauntless_buff_drone_protect_interactor = true,
+	dauntless_buff_drone_peel = true,
+	dauntless_syringe_revive = true,
+	dauntless_whip_peel = true,
+}
+
+function M.is_faith_emergency_rule(rule)
+	if rule == nil then
+		return false
+	end
+	-- Revive cover (#86): any rule named "<ability>_revive_cover".
+	return M.FAITH_RESERVE_EMERGENCY_RULES[rule] == true or string.sub(rule, -13) == "_revive_cover"
+end
+
+-- May an Act of Faith of own_name spend own_cost while other_name (the other slot, other_cost)
+-- is worth more? A lower tier may spend only what leaves the other slot's cost in the pool,
+-- or from a full pool: a full pool regenerates nothing, so holding it would starve the cheap
+-- slot forever while the dear one waits for its trigger.
+-- Returns allowed, reason ("no_reserve", "full_pool", "above_reserve" or "reserve").
+function M.faith_slot_reserve(own_name, own_cost, other_name, other_cost, remaining, max)
+	local own_tier = M.FAITH_ABILITY_TIER[own_name]
+	local other_tier = M.FAITH_ABILITY_TIER[other_name]
+	if not own_tier or not other_tier or own_tier >= other_tier then
+		return true, "no_reserve"
+	end
+	if remaining == nil or own_cost == nil or other_cost == nil then
+		return true, "no_reserve"
+	end
+	if max and remaining >= max then
+		return true, "full_pool"
+	end
+	if remaining - own_cost >= other_cost then
+		return true, "above_reserve"
+	end
+
+	return false, "reserve"
+end
+
 return M

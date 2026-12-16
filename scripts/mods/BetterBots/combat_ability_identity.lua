@@ -77,6 +77,9 @@ local TEAM_COOLDOWN_CATEGORY_BY_SEMANTIC_KEY = {
 -- through the item fallback under its own enable_chordclaw toggle (settings.lua).
 local ITEM_DRIVEN_TEMPLATES = {
 	cryptic_chordclaw = true,
+	-- Sisters syringe: its template action spends nothing (dauntless_syringe_ability.lua:51-62);
+	-- the item's action_use_syringe does (dauntless_syringe.lua:790-866). #123.
+	dauntless_syringe_ability = true,
 }
 
 local function _combat_ability(ability_extension)

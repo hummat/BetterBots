@@ -2,6 +2,12 @@
 
 > Sources: decompiled source v1.14.2 (`Darktide-Source-Code` `7c1725139`). Engine paths are relative to `scripts/` in that repo; BetterBots paths start with `scripts/mods/BetterBots/`. Mechanics, inputs and coverage per ability: `docs/classes/skitarii.md`. See bottom for links.
 
+**Shipped bot templates** (`scripts/mods/BetterBots/bot_profile_templates.lua`; build sources and bot swaps in the comment above each entry's `talents`):
+- `cryptic_discharge`: Discharge, improved servo skull, Overload (`cryptic_overload_keystone`). Based on "META Voltaic Mauler" by Wolfnacht.
+- `cryptic_chordclaw`: Chordclaw, improved servo skull, Redline (`cryptic_redline`). Based on "The Alpha Primus (v5)" by Reginald.
+- `cryptic_precision` (v2.0): Precision Stance, Force Field (`cryptic_grenade_ability_force_field`), Dissector (`cryptic_dissector`). Based on "The Sunfire Fusilier - Plasma Build" by Migstar117.
+- No published build takes Arc Grenade or the base servo-skull order (`cryptic_servo_skull_order`): every scraped Skitarii build takes a tactical node.
+
 ## Key Class Traits: Charge Banking, Companion Skull
 
 All four combat abilities share a 3-charge pool. Each charge costs 50 resource and the resource regenerates at 1 per second, so one charge takes 50 s (`settings/talent/talent_settings_cryptic.lua:3-4`; `settings/ability/player_abilities/abilities/cryptic_abilities.lua:67-157`). Kills refill 0.02 charge, and elite or special kills refill 0.04 (`talent_settings_cryptic.lua:19-22`).
@@ -52,7 +58,21 @@ ELSE hold                                                               (cryptic
 Radius checks use the base 1-charge radius of 6 m (`player_explosion_templates.lua:255-269`) for the elite trigger. Category `enable_shouts`, team-cooldown class `aoe_shout`, revive-defensive: yes.
 
 ### CURRENT BETTERBOTS RULES
-Implemented as above in `scripts/mods/BetterBots/heuristics_skitarii.lua:95-138` (shared `_discharge`, `upgraded` only for `cryptic_discharge`). `context.combat_ability_charges` comes from `remaining_ability_charges("combat_ability")` (`heuristics_context.lua:625-630`). Balanced thresholds: emergency toughness < 0.30 with ≥2 melee, full crowd ≥4 nearby at 3 charges, elite/monster within 6 m at 3 charges, malfunction at ≥2 charges with ≥3 ranged. Testing fires the banking rules at 1 charge; conservative raises every bar except `full_charges`, which stays 3, and also needs 3 charges for the malfunction (`heuristics_skitarii.lua:15-52`). Category `enable_shouts`, team cooldown `aoe_shout`, revive-defensive (`combat_ability_identity.lua`, `team_cooldown.lua`).
+Implemented as above in `scripts/mods/BetterBots/heuristics_skitarii.lua:166-218` (shared `_discharge`, `upgraded` only for `cryptic_discharge`), plus three keystone rules after the malfunction rule:
+```
+IF num_nearby >= 2 AND overload completes with min(charges, 3) spent        (cryptic_discharge_overload_trigger)
+IF charges >= 2 AND num_nearby >= 2 AND dissector stacks <= max / 2        (cryptic_discharge_dissector_restore)
+IF num_nearby >= 2 AND redline charges at max                              (cryptic_discharge_redline_capped)
+```
+`context.combat_ability_charges` comes from `remaining_ability_charges("combat_ability")` (`heuristics_context.lua:625-630`). Balanced thresholds: emergency toughness < 0.30 with ≥2 melee, full crowd ≥4 nearby at 3 charges, elite/monster within 6 m at 3 charges, malfunction at ≥2 charges with ≥3 ranged. Testing fires the banking rules at 1 charge; conservative raises every bar except `full_charges`, which stays 3, and also needs 3 charges for the malfunction (`heuristics_skitarii.lua:16-55`). Category `enable_shouts`, team cooldown `aoe_shout`, revive-defensive (`combat_ability_identity.lua`, `team_cooldown.lua`).
+
+**Added in v2.0** (not in the proposed rules): the three keystone rules above.
+
+**Keystone rules (#38, `heuristics_skitarii.lua:84-164`, shared by Discharge, Precision Stance and Chordclaw; all need `enable_talent_aware_abilities`):**
+- Overload (`cryptic_overload_keystone_abilities`): every combat charge spent adds 5 stacks, and 30 stacks fire the keystone's coherency buff and explosion. The rule fires when `cryptic_overload_keystone_stack` + 5 × charges spent reaches 30 with 1+ ally in coherency.
+- Dissector (`cryptic_dissector_ability_stacks`): any combat ability use refills the stacks, which drop on damage taken. The rule fires at half the max or lower (`cryptic_dissector_stack`, max 6, 8 with `cryptic_dissector_max_stacks`).
+- Redline (`cryptic_redline`): it adds a combat charge, and at the cap the ability stops regenerating, so the rule spends a charge when `combat_ability_charges` is at max.
+- Stepped keystone buffs carry `stack_offset = -1`, so stacks are read as `current_stacks - 1`, as the engine does.
 
 **Confidence:** MEDIUM (banking rule derived from charge scaling; thresholds untested)
 
@@ -75,7 +95,7 @@ Toggle semantics: a second press cancels it (`extension_systems/ability/actions/
 - Secondary weapon out of ammo [INFERENCE: no ammo check in the buff; reloading pauses drain, `cryptic_buff_templates.lua:499-513`]
 - No enemies nearby
 
-Players switch the stance off once the ranged pack is down to stop the 0.1 charge/s drain (Steam discussion, community). BetterBots never presses it while active, so the stance runs until the bot switches to melee or the resource reaches 0.
+Players switch the stance off once the ranged pack is down to stop the 0.1 charge/s drain (Steam discussion, community). BetterBots does the same with an idle toggle-off (below).
 
 ### PROPOSED BOT RULES
 ```
@@ -91,8 +111,9 @@ WHILE ACTIVE: prefer slot_secondary in target-type choice unless melee_count >= 
 Category `enable_stances`; team cooldown: none.
 
 ### CURRENT BETTERBOTS RULES
-- **Active guard (bug fix, unconditional):** `ability_queue.lua:304-320` skips the queue while `combat_ability.active`, logged `stance_active:<template>:<unit>`. The heuristic blocks it too (`cryptic_precision_stance_block_active`, fed by `heuristics_context.lua:619-623`).
-- **Heuristic:** `heuristics_skitarii.lua:140-162`. Balanced thresholds: block at ≥3 melee, priority at ≥2 ranged (or an elite/special) with a ranged target, density at ≥4 ranged (`:56-61`).
+- **Active guard (bug fix, unconditional):** `ability_queue.lua:330-385` skips the queue while `combat_ability.active`, logged `stance_active:<template>:<unit>`. The heuristic blocks it too (`cryptic_precision_stance_block_active`, fed by `heuristics_context.lua:619-623`).
+- **Idle toggle-off (added in v2.0, not in the proposed rules; #38, unconditional, no setting):** while the stance is active and the fight is over (no `target_enemy`, `num_nearby == 0` and no aggroed ranged enemy within 30m, `ability_queue.lua:57-71`) for 3s, the queue re-presses `stance_pressed` once. The re-press only clears the stance and returns before `ActionAbilityBase.start`, so it costs nothing; 3s idle spends 0.3 charge. The next try is pushed back 1.5s so a second press does not toggle it straight back on. Log `stance_toggle_off_idle:<bot>` "precision stance toggled off after N.Ns idle (no target, no enemies within 30m)".
+- **Heuristic:** `heuristics_skitarii.lua:220-251`. The no-enemies block passes with a live `target_enemy`, since gunners shoot from beyond the 5m proximity radius. The ranged count is the larger of `ranged_count` (aggroed within 5m) and `count_ranged_enemies(30)` (aggroed ranged minions within 30m). Balanced thresholds: block at ≥3 melee, priority at ≥2 ranged (or an elite/special) with a ranged target, density at ≥4 ranged (`:57-62`). **Added in v2.0** (not in the proposed rules): a ranged target with Dissector at half stacks or lower fires `cryptic_precision_stance_dissector_restore`.
 - **Slot retention:** `target_type_hysteresis.lua:867-924` holds `target_enemy_type = "ranged"` while the stance runs, unless the target is inside the immediate-melee-pressure distance (2.5 m by default). The check uses that distance rather than `melee_count >= 3`. It runs even with hysteresis off, gated on `enable_stances`.
 
 **Confidence:** MEDIUM
@@ -135,7 +156,7 @@ Path: item sequence `wield` (raw `combat_ability_pressed`) → `instant_ability_
 - **Routing:** `combat_ability_identity.lua:76-80` lists `cryptic_chordclaw` in `ITEM_DRIVEN_TEMPLATES`. `ability_queue.lua:113-118` and `item_fallback.lua:494` send it down the item path despite its template.
 - **Profiles:** `item_profiles.lua:90-111`, `:152`. `chordclaw_instant` queues `instant_ability_use` straight after the wield. `chordclaw_charge` queues `lunge_aim_end` 0.25 s later; the rotation switches to it after a 1.5 s charge-confirm timeout. Both queue `unwield_to_previous` only if the claw is still out after 2 s, which covers a claw stuck in `action_lunge_aim`.
 - **Weapon-switch lock:** the sequence lock (`item_profiles.lua:19-23`) holds until the charge event confirms the strike. There is no active-ability lock: `combat_ability.active` stays set until the claw leaves its slot (`cryptic_buff_templates.lua:923-937`), so that lock would block the claw's own unwield. The claw attack actions are `uninterruptible`.
-- **Heuristic:** `heuristics_skitarii.lua:164-185` with a 3 m reach (`:65-70`).
+- **Heuristic:** `heuristics_skitarii.lua:253-284` with a 3 m reach (`:66-71`). The chain rule (`:264-272`) also needs `enable_talent_aware_abilities` (default on), like the keystone rules. **Added in v2.0** (not in the proposed rules): after the chain rule come `cryptic_chordclaw_overload_trigger` (one charge completes Overload), `cryptic_chordclaw_dissector_restore` and `cryptic_chordclaw_redline_capped` (both need 1+ melee enemy); see the Discharge keystone rules.
 
 **Confidence:** LOW (claw reach unmeasured; the input path was validated in game on 2026-12-03)
 
@@ -163,7 +184,7 @@ ELSE hold                                                               (cryptic
 Grenade component profile `aim_pressed` (no release). Setting `enable_servo_skull_order` (default `true`), nested under `enable_grenades`.
 
 ### CURRENT BETTERBOTS RULES
-Implemented as proposed in `_grenade_cryptic_servo_skull_order` (`scripts/mods/BetterBots/heuristics_grenade.lua:811-825`). The monster signal goes through `_is_monster_signal_allowed`, so a dormant daemonhost target does not count. Profile `grenade_profiles.lua:79-82`; the fallback queues one `aim_pressed` on `grenade_ability_action` and completes on the charge event. `context.companion_unit` is the live hacking skull: a base-order build spawns only that skull (`spawn_companions_from_talent.lua:14-19`). Known limit: the shared pre-flight still needs an aim target with line of sight before queuing.
+Implemented as proposed in `_grenade_cryptic_servo_skull_order` (`scripts/mods/BetterBots/heuristics_grenade.lua:919-942`). The monster signal goes through `_is_monster_signal_allowed`, so a dormant daemonhost target does not count. **Added in v2.0** (not in the proposed rules): `BLOCK IF companion_hacking (cryptic_servo_skull_order_block_hacking)`, after the no-skull block. While the skull hacks a device, its behavior tree runs `hack_decode` ahead of the shoot branch, so the fire-rate buff would be wasted and the order holds. Profile `grenade_profiles.lua:79-82`; the fallback queues one `aim_pressed` on `grenade_ability_action` and completes on the charge event. `context.companion_unit` is the live hacking skull: a base-order build spawns only that skull (`spawn_companions_from_talent.lua:14-19`). Known limit: the shared pre-flight still needs an aim target with line of sight before queuing.
 
 **Confidence:** MEDIUM
 
@@ -189,7 +210,7 @@ ELSE FLAMER (cryptic_flamethrower only)
   HOLD IF target flat distance < 3 m or > 11 m, or no LOS                 (too_close / out_of_reach / no_los)
 ELSE hold                                                                 (low_value / no_disabled_ally)
 ```
-Driven by `servo_skull_order.lua`, not the grenade fallback, which holds this template with `cryptic_servo_skull_order_dedicated_path` (`heuristics_grenade.lua:827-832`). The module queues `aim_pressed` on `grenade_ability_action`. For an inject, the smart-targeting hook seeds the ally into `targeting_data.unit`; for the flamer, the module sets the bot's aim rotation to the pitch whose stepped cast lands on the enemy's feet. `aim_released` goes out only once the engine confirms the target (`action_module_ability_target_finder.target_unit_1` is the ally, or `action_module_position_finder.position` lands within 2.5 m of the enemy) and the hold has lasted 0.15 s (engine minimum 0.1 s); otherwise `block_cancel` after 1 s. Completion waits for the `consume_ability_usage_cost` charge event. Setting: `enable_servo_skull_order`, which also gates the base order.
+Driven by `servo_skull_order.lua`, not the grenade fallback, which holds this template with `cryptic_servo_skull_order_dedicated_path` (`heuristics_grenade.lua:944-946`). The module queues `aim_pressed` on `grenade_ability_action`. For an inject, the smart-targeting hook seeds the ally into `targeting_data.unit`; for the flamer, the module sets the bot's aim rotation to the pitch whose stepped cast lands on the enemy's feet. `aim_released` goes out only once the engine confirms the target (`action_module_ability_target_finder.target_unit_1` is the ally, or `action_module_position_finder.position` lands within 2.5 m of the enemy) and the hold has lasted 0.15 s (engine minimum 0.1 s); otherwise `block_cancel` after 1 s. Completion waits for the `consume_ability_usage_cost` charge event. Setting: `enable_servo_skull_order`, which also gates the base order.
 
 **Confidence:** MEDIUM. The flamer order ran in game on 2026-12-03 (1 and 4 orders consumed); the inject order has not been seen in game yet. The flamer triggers mirror the arc grenade's horde and elite triggers.
 
@@ -197,11 +218,24 @@ Driven by `servo_skull_order.lua`, not the grenade fallback, which holds this te
 
 ## Servo-skull order, inactive (`cryptic_servo_skull_order_base_inactive`)
 
-A passive: 0 charges, no template (`cryptic_abilities.lua:196-198`). `can_use_ability` still passes at 0 max charges (`player_unit_ability_extension.lua:650-652`), so BetterBots holds it explicitly: `HOLD always (cryptic_servo_skull_order_inactive_passive)` (`heuristics_grenade.lua:838-840`).
+A passive: 0 charges, no template (`cryptic_abilities.lua:196-198`). `can_use_ability` still passes at 0 max charges (`player_unit_ability_extension.lua:650-652`), so BetterBots holds it explicitly: `HOLD always (cryptic_servo_skull_order_inactive_passive)` (`heuristics_grenade.lua:952-954`).
+
+---
+
+## Servo-skull hacking (#114, `servo_skull_hack.lua`)
+
+The base servo-skull talent spawns the hacking skull (special rule `cryptic_servo_skull_hack`). A double tag by the skull's owner on a `decoding` device resolves to `hacking_over_here_companion`, which sends the skull to run the decode minigame automatically. Bots place that tag themselves: `set_contextual_unit_tag` on the device, or, when a human has single-tagged it (`hacking_over_here`), `trigger_tag_interaction` on that tag, which replaces it (a device holds one tag). Hacking costs 0 charges, so it never competes with the base order.
+
+- **Device choice:** every 0.5s, among devices placed, stalled and with no minigame running, a human-tagged device first, else the nearest within 25m. The engine validator (charges, skull alive and following, device interactable) must pass.
+- **Holds** (log `servo-skull hack held on <device> (<reason>)`): `claimed_tag` (a companion hack tag already sits on it), `claimed_skull` (another player's skull targets it), `human_decoding` (a human is at it), `engine_rejects`.
+- **Lifecycle logs:** `servo-skull hack ordered on <device> (source=human_tag|autonomous, dist=)`, `servo-skull hack started on <device>`, `servo-skull hack tag on <device> never started` (after the 10s tag lifetime; retry after 2s), `servo-skull hack ended on <device> (decode_finished|decode_resumed|device_still_stalled|device_gone)`.
+- **Gating:** `enable_servo_skull_hack` (default on), host single-player only, and a live hacking skull (needs the base talent `cryptic_servo_skull_order`).
 
 ---
 
 ## Force Field (`cryptic_force_field`)
+
+Grenade tactics family `self_cast` (#80): the shield casts on the bot, no aim point.
 
 **Cooldown:** 3 charges (+1 with talent), 75 resource per charge at 1 per second, so 75 s per charge; grenade pickups do not refill it, since the talent lacks `hack_to_allow_grenades` (`cryptic_abilities.lua:158-181`; `talent_settings_cryptic.lua:164-184`; `settings/ability/archetype_talents/talents/cryptic_talents.lua:819-826`) | **Duration:** 8 s, 12 s with talent | **Effect:** personal shield, suppression immunity, counts as dodge vs ranged; radius-5 explosion on start and end (`cryptic_buff_templates.lua:1244-1294`; `extension_systems/ability/actions/action_activate_force_shield.lua:49-141`) | **Role:** defensive vs ranged fire and suppression
 
@@ -226,7 +260,7 @@ ELSE hold                                                               (cryptic
 Grenade component profile `aim_pressed`; setting `enable_grenades`.
 
 ### CURRENT BETTERBOTS RULES
-Implemented as proposed in `_grenade_cryptic_force_field` (`heuristics_grenade.lua:778-803`). The charge is spent when the shield starts, so "shield already up" is the time since the last grenade charge against the 8 s duration (12 s with `cryptic_force_field_duration_increase`), not a buff read. Profile `grenade_profiles.lua:75-78`, one `aim_pressed` on `grenade_ability_action`. The shared pre-flight still needs an aim target with line of sight before queuing.
+Implemented as proposed in `_grenade_cryptic_force_field` (`heuristics_grenade.lua:886-917`). The charge is spent when the shield starts, so "shield already up" is the time since the last grenade charge against the 8 s duration (12 s with `cryptic_force_field_duration_increase`), not a buff read. Profile `grenade_profiles.lua:75-78`, one `aim_pressed` on `grenade_ability_action`. The shared pre-flight still needs an aim target with line of sight before queuing.
 
 **Confidence:** MEDIUM
 
@@ -251,10 +285,10 @@ IF num_nearby >= 6                                    THEN throw        (arc_gre
 IF elite_count >= 2                                   THEN throw        (arc_grenade_elites)
 ELSE hold                                                               (arc_grenade_hold)
 ```
-`_grenade_horde` (`scripts/mods/BetterBots/heuristics_grenade.lua:111-126`) via `GRENADE_HEURISTICS`. Profile `DEFAULT_THROW_DELAY_S`; setting `enable_grenades`.
+`_grenade_horde` (`scripts/mods/BetterBots/heuristics_grenade.lua:154-169`) via `GRENADE_HEURISTICS`. Profile `DEFAULT_THROW_DELAY_S`; setting `enable_grenades`.
 
 ### CURRENT BETTERBOTS RULES
-Implemented in `_grenade_arc` (`heuristics_grenade.lua:755-776`). The horde rule follows the grenade preset offsets and is blocked when the target is under 4 m (`arc_grenade_block_melee_range`), and so is the elite rule. `elite_count` counts aggroed elites within 5 m of the bot, not near the target. Profile `grenade_profiles.lua:70`, standard `aim_hold` → `aim_released` throw.
+Implemented in `_grenade_arc` (`heuristics_grenade.lua:863-884`). The horde rule follows the grenade preset offsets and is blocked when the target is under 4 m (`arc_grenade_block_melee_range`), and so is the elite rule. `elite_count` counts aggroed elites within 5 m of the bot, not near the target. Profile `grenade_profiles.lua:70`, standard `aim_hold` → `aim_released` throw. Grenade tactics family `aoe_lethal` (#80): aims at the densest cluster anchor (5m scoring radius), skips a cluster another bot has claimed, and keeps one charge in reserve on the conservative preset.
 
 **Confidence:** HIGH (standard generator grenade)
 
@@ -262,7 +296,7 @@ Implemented in `_grenade_arc` (`heuristics_grenade.lua:755-776`). The horde rule
 
 ## Companion tag
 
-`companion_tag.lua` places the Arbites `enemy_companion_target` order only for archetype `adamant` (`scripts/mods/BetterBots/companion_tag.lua:25`, `:106-125`; unconditional bug fix). A Skitarii bot with a live skull skips it with the debug key `companion_tag:wrong_archetype:<unit>`, and `ping_system.lua` asks the same `commands_companion` check, so that bot normal-pings instead of deferring to a tag that never fires. A Skitarii skull tag (`servo_skull_enemy_companion_target`, `settings/smart_tag/double_tag/cryptic_double_tag_settings.lua:4-38`) costs 0.25 combat charge with improved tagging (`companion_servo_skull_ability.lua:492-571`; `talent_settings_cryptic.lua:60-65`). It is a separate opt-in feature and is not part of #113.
+`companion_tag.lua` places the Arbites `enemy_companion_target` order only for archetype `adamant` (`scripts/mods/BetterBots/companion_tag.lua:25`, `:106-125`; unconditional bug fix). A Skitarii bot with a live skull skips it with the debug key `companion_tag:wrong_archetype:<unit>`, and `ping_system.lua` asks the same `commands_companion` check, so that bot normal-pings instead of deferring to a tag that never fires. A Skitarii skull tag (`servo_skull_enemy_companion_target`, `settings/smart_tag/double_tag/cryptic_double_tag_settings.lua:4-38`) costs 0.25 combat charge with improved tagging (`companion_servo_skull_ability.lua:492-571`; `talent_settings_cryptic.lua:60-65`). Opt-in `enable_servo_skull_tag` (default off, needs `enable_pinging`): a Skitarii bot with a live hacking skull double-tags elites, specials and monsters so the skull shoots them. The shooting validator refuses the tag below 0.25 combat charge. Log `bot <bot> servo-skull-tagged <enemy> (reason:, skull_on_target=, improved_tagging=)`.
 
 ## Proposed settings
 
@@ -272,6 +306,8 @@ Implemented in `_grenade_arc` (`heuristics_grenade.lua:755-776`). The horde rule
 | `enable_stances` (existing) | checkbox | true | `cryptic_precision_stance` |
 | `enable_chordclaw` (new) | checkbox | true | Chordclaw item path |
 | `enable_servo_skull_order` (new) | checkbox | true | Base servo-skull order (also needs `enable_grenades`) |
+| `enable_servo_skull_hack` | checkbox | true | Servo-skull hacking of decoding devices |
+| `enable_servo_skull_tag` | checkbox | false | Skull enemy tags (needs `enable_pinging`) |
 | `enable_grenades` (existing) | checkbox | true | `cryptic_force_field`, `arc_grenade` |
 
 ## Sources

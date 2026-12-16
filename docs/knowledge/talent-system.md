@@ -1,15 +1,47 @@
 # Talent System Internals
 
 Source: decompiled `player_talents.lua`, `local_profile_backend_parser.lua`, `base_talents.lua`,
-`ability_templates/`, and class-specific `*_talents.lua` files. Verified 2026-03-16.
+`ability_templates/`, and class-specific `*_talents.lua` files. Game sections verified against
+Darktide 1.14.3 (`Darktide-Source-Code` commit `185d23f04`). Paths are relative to `scripts/`.
 
-## Profile talent format (1.14)
+## Profile talent format (1.13+, unchanged in 1.14.3)
 
 `profile.talents` maps talent names to `{ tier, target_slot, node_name }` records.
 `profile.selected_nodes` maps layout widget names to `{ tier, choice }` records.
-`TalentLayoutParser.selected_talents_from_selected_nodes` converts node selections
-into talents. The Cartel Special also reads Stimm Lab node tiers directly for
+`TalentLayoutParser.selected_talents_from_selected_nodes`
+(`ui/views/talent_builder_view/utilities/talent_layout_parser.lua:115-150`) converts node
+selections into talents:
+- `tier` accumulates across nodes that grant the same talent.
+- `target_slot` comes from the node, or from `node.choices[selection.choice].target_slot`
+  on choice nodes (`:134-143`). Sisters `ability_choice` nodes use this to put one ability
+  in either `slot_combat_ability` or `slot_grenade_ability` (`dauntless_tree.lua:47-63`).
+- `node_name` is the node's `widget_name` (`:147`).
+
+`ProfileUtils._fill_talents_and_selected_nodes` (`utilities/profile_utils.lua:39-67`) runs the
+main tree (`character.vocation.talents`), then the specialization tree
+(`character.vocation.expertise`), then `add_archetype_base_talents`, then
+`validate_talent_layouts`. Only Hive Scum has a specialization tree: the Stimm Lab,
+`specialization_talent_layout_file_path` = `broker_stimm_tree` (`broker_archetype.lua:45`,
+v12, 30 nodes). The Cartel Special also reads Stimm Lab node tiers directly for
 recharge, so BetterBots fills both tables for its built-in profiles.
+
+### Tree layouts (1.14.3)
+
+`ui/views/talent_builder_view/layouts/<archetype>_tree.lua`; 30 points each.
+
+| Archetype | Version | Nodes | Base crit (`archetypes/<a>_archetype.lua`) |
+|---|---|---|---|
+| veteran | 35 | 77 | 0.10 (:23) |
+| zealot | 29 | 83 | 0.05 (:23) |
+| psyker | 26 | 82 | 0.10 (:23) |
+| ogryn | 25 | 87 | 0.025 (:23) |
+| adamant | 19 | 87 | 0.075 (:25) |
+| broker | 15 | 80 | 0.10 (:25) |
+| cryptic | 18 | 98 | 0.075 (:26) |
+| dauntless | 9 | 102 | 0.05 (:27) |
+
+Node count = `widget_name` entries, start node included. Talents defined in `*_talents.lua`
+without a tree node are dormant (Sisters: 67 of them; see `buff-templates.md`).
 
 ## Talent name types
 
@@ -29,7 +61,7 @@ Defined in `archetype_talents/talents/base_talents.lua`. Shared across all class
 Pattern: `base_{stat}_node_buff_{tier}_{N}` where tier is `low`/`medium`/`high` and N is 1-5 (tree position slot).
 
 All slots of the same type+tier give **identical effects** — the N suffix is just a tree position.
-141 total stat node entries across 26 stat families.
+141 total stat node entries across 23 stat families (1.14.3).
 
 | Stat family | Engine pattern | Available tiers |
 |---|---|---|
@@ -48,6 +80,14 @@ All slots of the same type+tier give **identical effects** — the N suffix is j
 | `suppression` | `base_suppression_node_buff_low_{N}` | low only |
 | `armor_pen` | `base_armor_pen_node_buff_low_{N}` | low only |
 | `warp_charge` | `base_warp_charge_node_buff_{tier}_{N}` | low, medium |
+| `melee_toughness_damage_reduction` | `base_melee_toughness_damage_reduction_node_buff_medium_{N}` | medium (+ `_old`) |
+| `ranged_toughness_damage_reduction` | `base_ranged_toughness_damage_reduction_node_buff_medium_{N}` | medium |
+| `impact` / `cleave` | `base_impact_node_buff_medium_1`, `base_cleave_node_buff_medium_1` | medium, 1 slot each |
+| `toxin_power` | `base_toxin_power_boost_1` | 1 slot |
+| `max_warp_charge` / `dodge_count` / `max_ammo` | `base_{family}_node_buff_{N}` | no tiers, 2 slots each |
+
+Source: `settings/ability/archetype_talents/talents/base_talents.lua` (e.g. impact :989,
+cleave :1013, toxin :1757, max_warp_charge :3270, dodge_count :3288, max_ammo :3306).
 
 ## add_archetype_base_talents behavior
 
@@ -58,7 +98,14 @@ calls `PlayerTalents.add_archetype_base_talents(profile, talents)` itself.
 The merge records the `target_slot` of each selected talent, then skips base
 talents for claimed slots. Otherwise it adds the base talent's tier to the
 existing tier, or starts at zero. Conditional base talents are resolved from the
-profile and selected talents. See `player_talents.lua:20-110`.
+archetype (`conditional_base_talents`) and from the character's lore backstory
+options. See `utilities/player_talents/player_talents.lua:20` (`base_talents`) and
+`:79-110` (`add_archetype_base_talents`).
+
+Slot-claiming example: Sisters' base talents include `dauntless_dummy_combat_ability_pool`
+(`target_slot = "slot_combat_ability"`) and `dauntless_dummy_grenade_ability_pool`
+(`slot_grenade_ability`) (`dauntless_archetype.lua:65-83`). A selected ability that claims a
+slot drops the matching dummy; a Sister with one ability pick keeps the dummy in the other slot.
 
 Use valid talent names for the selected archetype. `make patch-check` verifies
 BetterBots' built-in profiles against the game's trees.
@@ -72,23 +119,45 @@ Semantic routing uses `combat_ability_identity.lua`, which resolves a tuple of
 `template_name`, equipped `ability_name`, and `semantic_key` for heuristics, settings,
 revive rules, and team cooldown categories.
 
-Multiple talent choices can map to the same ability template:
+Multiple talent choices can map to the same ability template. Talent → player ability from
+`settings/ability/archetype_talents/talents/{class}_talents.lua` (`player_ability.ability`);
+player ability → template from `settings/ability/player_abilities/abilities/{class}_abilities.lua`
+(`ability_template`, line cited). "item" = no `ability_template`; the ability equips an
+`inventory_item_name` and BetterBots drives it as an item, keyed by player ability name.
 
-| Talent(s) | Ability template | BetterBots heuristic |
-|---|---|---|
-| `veteran_combat_ability_stance` (Volley Fire), `veteran_combat_ability_elite_and_special_outlines` (Exec Stance), `veteran_combat_ability_shout` (Voice of Command) | `veteran_combat_ability` | `combat_ability_identity.lua` resolves `veteran_combat_ability_stance` vs `veteran_combat_ability_shout`, then `_can_activate_veteran_combat_ability` applies the matching stance/shout rule |
-| `veteran_stealth_combat_ability` (Infiltrate) | `veteran_stealth_combat_ability` | `TEMPLATE_HEURISTICS` |
-| `zealot_dash` and its improved variants (player abilities `zealot_targeted_dash*`) | `zealot_dash` for every variant | `TEMPLATE_HEURISTICS` |
-| `zealot_invisibility` (Shroudfield) | `zealot_invisibility` | `TEMPLATE_HEURISTICS` |
-| `zealot_bolstering_prayer` (Chorus) | `zealot_relic` | `ITEM_HEURISTICS` |
-| `psyker_shout` (Venting Shriek) | `psyker_shout` | `TEMPLATE_HEURISTICS` |
-| `psyker_combat_ability_stance` (Scrier's Gaze) | `psyker_overcharge_stance` | `TEMPLATE_HEURISTICS` |
-| `ogryn_charge*` (Bull Rush variants) | `ogryn_charge*` | `TEMPLATE_HEURISTICS` |
-| `ogryn_taunt_shout` (Loyal Protector) | `ogryn_taunt_shout` | `TEMPLATE_HEURISTICS` |
+| Talent(s) | Player ability | Ability template | BetterBots heuristic |
+|---|---|---|---|
+| `veteran_combat_ability_stance` (Volley Fire), `veteran_combat_ability_elite_and_special_outlines` (Exec Stance), `veteran_combat_ability_stagger_nearby_enemies` (Voice of Command) | `veteran_combat_ability_stance(_improved)`, `veteran_combat_ability_shout` | `veteran_combat_ability` (:9) | `combat_ability_identity.lua` resolves stance vs shout, then `_can_activate_veteran_combat_ability` applies the matching rule |
+| `veteran_invisibility_on_combat_ability` (Infiltrate) | `veteran_combat_ability_stealth` | `veteran_stealth_combat_ability` (:67) | template heuristic |
+| `zealot_dash`, `zealot_attack_speed_post_ability`, `zealot_additional_charge_of_ability` | `zealot_targeted_dash(_improved, _improved_double)` | `zealot_dash` (:9) | template heuristic |
+| `zealot_stealth`, `zealot_increased_duration` (Shroudfield) | `zealot_invisibility(_improved)` | `zealot_invisibility` (:58, :73) | template heuristic |
+| `zealot_bolstering_prayer` (Chorus) | `zealot_relic` | item | item heuristic |
+| `psyker_combat_ability_shout`, `psyker_shout_vent_warp_charge` (Venting Shriek) | `psyker_discharge_shout(_improved)` | `psyker_shout` (:8) | template heuristic |
+| `psyker_combat_ability_stance` (Scrier's Gaze) | `psyker_overcharge_stance` | `psyker_overcharge_stance` (:72) | template heuristic |
+| `psyker_combat_ability_force_field`, `psyker_shield_extra_charge`, `psyker_sphere_shield` | `psyker_force_field(_improved, _dome)` | item | item heuristic |
+| `ogryn_charge`, `ogryn_longer_charge` + charge modifiers (Bull Rush) | `ogryn_charge*` (5 entries) | `ogryn_charge` (:10-70) | template heuristic |
+| `ogryn_special_ammo` (Point-Blank Barrage) | `ogryn_ranged_stance` | `ogryn_gunlugger_stance` (:85) | template heuristic |
+| `ogryn_taunt_shout` (Loyal Protector) | `ogryn_taunt_shout` | `ogryn_taunt_shout` (:101) | template heuristic |
+| `adamant_shout`, `adamant_shout_improved` | same | `adamant_shout` (:9, :25) | template heuristic |
+| `adamant_charge` / `adamant_stance` | same | `adamant_charge` (:41) / `adamant_stance` (:56) | template heuristic |
+| `adamant_area_buff_drone` (Nuncio-Aquila) | same | item | item heuristic |
+| `adamant_whistle` (blitz) | same | `adamant_whistle` (:105) | grenade heuristic |
+| `broker_ability_focus(_improved)` (Desperado) | same | `broker_focus` (:9, :37) | template heuristic |
+| `broker_ability_punk_rage` (Rampage) | same | `broker_punk_rage` (:65) | template heuristic |
+| `broker_ability_stimm_field` | same | item | item heuristic |
+| `cryptic_discharge_base`, `cryptic_discharge` | same | same names (:69, :90) | template heuristic |
+| `cryptic_precision_stance` | same | `cryptic_precision_stance` (:111) | template heuristic |
+| `cryptic_chordclaw` | same | `cryptic_chordclaw` (:136), also equips `transonic_claw_p1_m1` | item heuristic |
+| `cryptic_grenade_ability_force_field` (blitz) | `cryptic_force_field` | `cryptic_force_field` (:160) | grenade heuristic |
+| `cryptic_servo_skull_improved` / `cryptic_flamethrower`, `cryptic_servo_skull_inject_ally` | `cryptic_servo_skull_order_base(_inactive)` / `cryptic_servo_skull_order` | `cryptic_servo_skull_order_base` (:35) / `cryptic_servo_skull_order` (:17); `_inactive` has none (:198) | grenade heuristic |
+| `dauntless_ability_prayer` / `_banner` / `_buff_drone` | `dauntless_prayer` / `_banner` / `_buff_drone` | item, either slot | item heuristic (combat slot), grenade heuristic (grenade slot) |
+| `dauntless_ability_syringe` | `dauntless_syringe` | `dauntless_syringe_ability` (:111); the item's `action_use_syringe` spends the faith | `enable_dauntless_syringe` toggle; see `combat_ability_identity.lua` |
+| `dauntless_ability_holy_grenade` | `dauntless_holy_grenade` | item | grenade heuristic |
+| `dauntless_ability_whip(_upgraded)` | `dauntless_whip` | item | `enable_dauntless_whip` toggle |
 
-The talent → template mapping is defined in `{class}_talents.lua` via the
-`player_ability.ability` field, which references a `PlayerAbilities.*` entry.
-The ability template file lives at `ability_templates/{template_name}.lua`.
+All Sisters abilities cost faith from the shared `combat_ability` resource (`usage_cost_type = "resource"`,
+`dauntless_abilities.lua:18-144`); every other class uses `"charges"`.
+The ability template file lives at `settings/ability/ability_templates/{template_name}.lua`.
 For shared templates, the equipped combat-ability `name` from the ability extension
 disambiguates the semantic ability; Veteran `class_tag` remains a compatibility fallback
 only when the equipped ability name is absent or agrees with it.

@@ -32,6 +32,9 @@ local _cached_settings_fixed_t
 local _missing_health_warned
 local _last_health_station_log_state_by_unit = setmetatable({}, { __mode = "k" })
 local _reserved_health_station_by_unit = setmetatable({}, { __mode = "k" })
+-- unit -> { crate = deployable unit, reached = bool }: one permit line and one
+-- reach line per bot per med-crate.
+local _medical_crate_log_by_unit = setmetatable({}, { __mode = "k" })
 local _bot_group_units_scratch = {}
 local BOT_GROUP_PATCH_SENTINEL = "__bb_healing_deferral_bot_group_installed"
 local INTERACTION_PATCH_SENTINEL = "__bb_healing_deferral_health_station_interaction_installed"
@@ -45,6 +48,9 @@ local DEFERRAL_THRESHOLD = 0.9
 local EMERGENCY_THRESHOLD = 0.25
 local BOT_HEALTH_STATION_PRIORITY_MARGIN = 0.15
 local DEFAULT_MAX_INTERACTION_DISTANCE = 2.5
+-- A placed med-crate heals players inside its proximity radius
+-- (settings/deployables/templates/medical_crate.lua:9), so standing within it is the use.
+local MEDICAL_CRATE_PROXIMITY_RADIUS_SQ = 3 * 3
 local VALID_MODES = {
 	off = true,
 	stations_only = true,
@@ -612,6 +618,57 @@ local function _apply_health_deployable_deferral(pickup_component)
 	pickup_component.health_deployable_valid_until = -math.huge
 end
 
+-- Permitted bots walk to the crate only while they have healable damage and no
+-- target enemy (bot_behavior_extension.lua:288-299, :734-742), so the permit line
+-- carries needs_non_permanent_health and the reach line proves the walk. Perception
+-- can alternate between two crates on the ground, so each bot logs each crate once.
+local function _log_medical_crate_permit(unit, pickup_component, bot_health_pct, human_needs_healing)
+	if not (_debug_enabled and _debug_enabled()) then
+		return
+	end
+
+	local crate_unit = pickup_component.health_deployable
+	local entries = _medical_crate_log_by_unit[unit]
+	if not entries then
+		entries = setmetatable({}, { __mode = "k" })
+		_medical_crate_log_by_unit[unit] = entries
+	end
+	local entry = entries[crate_unit]
+	if not entry then
+		entry = { reached = false }
+		entries[crate_unit] = entry
+		_log(
+			"healing_deployable_permit:" .. _unit_label(unit),
+			"medical crate permitted: bot="
+				.. _unit_label(unit)
+				.. " health="
+				.. _format_percent(bot_health_pct)
+				.. " needs_non_permanent_health="
+				.. tostring(pickup_component.needs_non_permanent_health == true)
+				.. " human_needs_healing="
+				.. tostring(human_needs_healing == true)
+		)
+	end
+
+	if entry.reached then
+		return
+	end
+
+	local distance_sq = _distance_squared_between_units(unit, crate_unit)
+	if distance_sq and distance_sq <= MEDICAL_CRATE_PROXIMITY_RADIUS_SQ then
+		entry.reached = true
+		_log(
+			"healing_deployable_reached:" .. _unit_label(unit),
+			"medical crate reached: bot="
+				.. _unit_label(unit)
+				.. " distance="
+				.. string.format("%.1fm", math.sqrt(distance_sq))
+				.. " health="
+				.. _format_percent(bot_health_pct)
+		)
+	end
+end
+
 function M.init(deps)
 	_mod = deps.mod
 	_debug_log = deps.debug_log
@@ -623,6 +680,7 @@ function M.init(deps)
 	_missing_health_warned = false
 	_last_health_station_log_state_by_unit = setmetatable({}, { __mode = "k" })
 	_reserved_health_station_by_unit = setmetatable({}, { __mode = "k" })
+	_medical_crate_log_by_unit = setmetatable({}, { __mode = "k" })
 	if deps.health_module then
 		_health = deps.health_module
 	else
@@ -1076,6 +1134,8 @@ function M.install_bot_group_hooks(BotGroup)
 					else
 						_log("healing_deployable:" .. _unit_label(unit), "deferred medical crate to human player")
 					end
+				else
+					_log_medical_crate_permit(unit, pickup_component, bot_health_pct, human_needs_healing)
 				end
 			end
 		end

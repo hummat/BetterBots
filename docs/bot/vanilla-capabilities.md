@@ -33,7 +33,7 @@ What Darktide bots can and cannot do out of the box (v1.11.6, May 2026). Source-
 | Weapon switching | Full | Auto-switches melee/ranged based on target type |
 | Sprinting | **No** | `BotUnitInput` never sets sprint input — bots walk everywhere |
 | Navigation / following | Full | GwNav A* pathfinding, fan formation, teleport at 40m |
-| Cover seeking | Partial | Seeks cover from ranged enemies within 40m LoS |
+| Cover seeking | **No** (dead in 1.14.3) | `_update_cover` waits on `cover_data.threats`, which nothing writes; BetterBots `enable_cover_seeking` fills it |
 | Tagging / pinging | **No** | No BT logic; responds to player tags for targeting only |
 | Bot orders | Minimal | `pickup` and `drop` only — no "attack", "hold", "follow" |
 | Coherency aura | Full | Provides Veteran Survivalist aura (ammo on elite kill) |
@@ -237,7 +237,7 @@ The full activation infrastructure exists:
 
 **Source:** `scripts/extension_systems/behavior/utilities/conditions/bt_bot_conditions.lua:59-100`
 
-**With mods:** BetterBots removes the whitelist, injects missing `ability_meta_data`, adds 18 per-template heuristic functions, and implements a Tier 3 item-based fallback system. See CLAUDE.md tier table for full status.
+**With mods:** BetterBots removes the whitelist, injects missing `ability_meta_data`, adds 27 per-template heuristic functions, and implements a Tier 3 item-based fallback system. See CLAUDE.md tier table for full status.
 
 ---
 
@@ -251,7 +251,7 @@ The one exception is `adamant_whistle` (Ogryn rock throw), which has an `ability
 
 **Source:** `docs/classes/grenade-inventory.md` for full template inventory
 
-**With mods:** BetterBots issue #4 tracks grenade support. Requires item-based fallback similar to Tier 3 abilities.
+**With mods:** BetterBots ships grenade/blitz support (#4): `grenade_fallback.lua` drives the wield/aim/release sequence through `bot_queue_action_input` like the Tier 3 item fallback, with per-grenade heuristics in `heuristics_grenade.lua` and placement, team claims and reserve in `grenade_tactics.lua` (#80).
 
 ---
 
@@ -330,7 +330,7 @@ collection for allies needing aid.
 | Stuck on terrain | Ledges, elevators, shuttles, cramped areas | Steam forums (Dec 2022) |
 | Stuck in crouch | Crouch state not cleared | Steam forums (Dec 2022) |
 | Stand in fire/AoE | AoE dodge is for discrete threats, not persistent ground effects | Steam forums (Jul 2025) |
-| Stand in open during gunfire | Cover seeking limited to nav spawn points | Fatshark forums (Nov 2025) |
+| Stand in open during gunfire | Cover seeking never runs: `cover_data.threats` is never written in 1.14.3 | Fatshark forums (Nov 2025) |
 
 **Patch history:**
 - Patch #4 (Jun 2023): Fixed multiple stuck spots across maps
@@ -483,7 +483,9 @@ Bots count toward the coherency system, providing toughness regeneration. Since 
 
 #### Cover seeking
 
-When in line of fire from ranged enemies (40m range check), bots seek cover at nav spawn points. Tracks `in_cover` per bot to avoid stacking at the same cover point. Limited by available spawn points — open areas have no cover.
+The code is there but dead in 1.14.3. `BotBehaviorExtension._update_cover` only acts on shooters in `cover_data.threats` (40 m range check), and nothing writes that table: it is created at `bot_behavior_extension.lua:31` and only read at `:506-507`. When it did run, bots sought cover at nav spawn points and tracked `in_cover` per bot to avoid stacking; open areas have no spawn points.
+
+**With mods:** `cover_seeking.lua` (`enable_cover_seeking`, default off) fills the threats with aggroed shooting minions within 40 m and adds a fallback search scored by static line-of-sight breaks when no spawn point fits.
 
 #### Hold position / stay near
 
@@ -604,7 +606,7 @@ For context, here is what BetterBots modifies relative to vanilla:
 | Area | Vanilla | BetterBots |
 |---|---|---|
 | Combat abilities | 0 working (whitelist blocks all) | 15+ abilities across 5 classes |
-| Decision logic | `enemies_in_proximity > 0` | 18 per-template heuristic functions |
+| Decision logic | `enemies_in_proximity > 0` | 27 per-template heuristic functions |
 | Item abilities | Not possible | Tier 3 wield/use/unwield state machine |
 | Revive protection | Abilities can interrupt revives | Blocked during interactions (#20) |
 | Ability suppression | N/A | Blocked during dodge/fall/lunge/jump (#11) |
@@ -640,7 +642,7 @@ What a DMF mod can and cannot fix. DMF hooks can replace/wrap any Lua function a
 | 9 | **Bot class variety** | **Yes** | High | Hook bot profile selection to inject non-Veteran profiles. Already done by Tertium 5/6 mods — proven approach. | Profiles need valid archetype/weapon/talent data; crash risk with incomplete profiles (Tertium 5 crash on Arbites/Hive Scum archetypes documented) |
 | 10 | **Player weapon `attack_meta_data`** | **Yes** | High | Inject `attack_meta_data` into player weapon templates via `require()` mutation (same pattern as `ability_meta_data`). Maps correct action input names per weapon family. Fixes silent fire failure for non-standard weapons (plasma, etc.) and enables heavy melee attacks for player weapons. | Need to map correct input names per weapon family (~15 families); some weapons have unique fire paths (plasma: charge-then-auto-fire) |
 | 11 | **Sprinting** | **Yes** | High | `BotUnitInput` never sets `input.sprint`. Hook `_update_movement` to set `input.sprint = true` under appropriate conditions. `Sprint.check()` handles all validation (cooldowns, weapon blocks, `prevent_sprint` flags, forward movement). | Decision logic needed (when to sprint vs walk); must suppress near Daemonhosts (`sprint_flat_bonus` anger in `chaos_daemonhost_passive_action.lua`) |
-| 12 | **Cover seeking improvement** | **Partial** | Medium | Cover candidate selection uses `SpawnPointQueries` (Lua wrapper around GwNav). Could hook to add position scoring or fallback positions when no spawn points exist. | GwNav queries are C++ — can call existing Lua wrappers but can't add new query types; navmesh geometry is fixed |
+| 12 | **Cover seeking improvement** | **Done (v2.0)** | Medium | Vanilla cover is dead (`cover_data.threats` never written). `cover_seeking.lua` hooks `_update_cover` to fill the threats and `_find_cover` to add scored fallback positions when no spawn point fits. | GwNav queries are C++ — can call existing Lua wrappers but can't add new query types; navmesh geometry is fixed |
 | 13 | **Block during revive** | **No** | High | Interaction and weapon action are exclusive state machines in the character state system. Cannot queue weapon inputs (`block`) during active interaction (`revive`). | Architectural incompatibility — ECS state components enforce exclusivity. Would need C++ changes to allow parallel states. |
 | 14 | **New bot animations** | **No** | High | N/A — animation state machines are compiled assets loaded by C++ engine. | Cannot add new `anim_event` strings or state machine transitions via Lua |
 | 15 | **New ECS components** | **No** | High | N/A — component schemas are defined in C++ and registered at engine init. | Cannot extend `unit_data_extension` with new component types |

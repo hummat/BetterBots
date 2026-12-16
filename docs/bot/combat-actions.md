@@ -392,7 +392,7 @@ Per-frame loop:
 
 ### Aiming System
 
-**Target node** (`_aim_position` lines 276-286): Aim point resolves through `target_breed.override_bot_target_node` → `scratchpad.aim_at_node` (from `attack_meta_data.aim_at_node`) → hardcoded `"j_spine"`. Charged shots use the parallel `aim_at_node_charged` chain. The `aim_at_node` field can be a table → randomized per target acquisition. **Vanilla has only one head-aim exception**: `high_bot_lasgun_killshot.lua:738` sets `aim_at_node = { "j_head", "j_spine" }`. Every other vanilla bot weapon — and every player weapon — falls back to `j_spine` (center of mass), so vanilla bots never weakspot-target. BetterBots `#91` now reuses that same head/spine table for an allowlist in `ranged_meta_data.lua` (lasguns, autoguns, bolters/bolt pistols, stub revolvers, plasma guns, and both twin-linked `ogryn_heavystubber_p1_*` and single `ogryn_heavystubber_p2_*` heavy stubbers) when the template leaves `aim_at_node` unset. BetterBots `#92` then post-processes `_set_new_aim_target`: Scab Mauler is pinned to `j_spine`, Bulwark is pinned to `j_head` only when its shield is open or the bot is outside the 70° blocking cone, and Crusher is **provisionally** pinned to `j_head` only from the rear arc as a proxy for the issue's back-of-head claim. That Crusher route is assumption, not rig-verified fact; the decompiled source still does not expose a confirmed back-head node name. Breed `override_bot_target_node` still only redirects aim toward bodies on oddly-shaped enemies (dogs, monstrosities), never toward heads.
+**Target node** (`_aim_position` lines 276-286): Aim point resolves through `target_breed.override_bot_target_node` → `scratchpad.aim_at_node` (from `attack_meta_data.aim_at_node`) → hardcoded `"j_spine"`. Charged shots use the parallel `aim_at_node_charged` chain. The `aim_at_node` field can be a table → randomized per target acquisition. **Vanilla has only one head-aim exception**: `high_bot_lasgun_killshot.lua:738` sets `aim_at_node = { "j_head", "j_spine" }`. Every other vanilla bot weapon — and every player weapon — falls back to `j_spine` (center of mass), so vanilla bots never weakspot-target. BetterBots `#91` now reuses that same head/spine table for an allowlist in `ranged_meta_data.lua` (lasguns, autoguns, bolters/bolt pistols, stub revolvers, plasma guns, and both twin-linked `ogryn_heavystubber_p1_*` and single `ogryn_heavystubber_p2_*` heavy stubbers) when the template leaves `aim_at_node` unset. BetterBots `#92` then post-processes `_set_new_aim_target` (`weakspot_aim.lua`) with a 15-breed map: 14 static pins plus the Bulwark. `j_spine` where the helmet is super armor over a softer body: Scab Mauler (`renegade_executor`), Scab plasma gunner, both twin captains, Ogryn houndmaster, armored hound. `j_head` where the body is armored and the head softer or the only weakspot: Crusher (`chaos_ogryn_executor`, uniform super armor; there is no back-of-head hit zone, so the old rear-arc proxy is gone), Rager, Reaper, cultist gunner, shocktrooper, grenadier, radio operator, Scab bruiser (`renegade_melee`). Breeds with uniform armor keep the random pick. The Bulwark is dynamic: `j_head` only while its shield is open or the bot is outside the 70° blocking cone, re-checked while the target stays locked. A pinned node missing on the rig falls back to vanilla aim (log `weakspot override node missing; leaving vanilla aim`). No 1.14.3 breed file sets `override_bot_target_node`, so the issue's pins for Plague Ogryn, Beast of Nurgle and Pox Hound do not apply.
 
 **Aim speed**: Controlled by `action_data.aim_speed` table indexed by difficulty (challenge level 1-5). Default values: `{10, 10, 12, 20, 20}`. Higher = faster tracking.
 
@@ -447,6 +447,21 @@ The shoot action supports aim-down-sights via gestalt behaviors (from `action_da
 
 The ranged gestalt is read from `behavior_component.ranged_gestalt`.
 
+### BetterBots ADS Policy and Burst Fire (#41)
+
+Vanilla aims whenever the gestalt wants it and the bot is within 8 m of its follow target; aiming delays the first shot by `AIM_TIME` 0.2 s and slows movement. `RANGED_ADS_POLICIES` (`ranged_meta_data.lua:469-536`) sets per family:
+- `hipfire_distance_sq`: hip-fire every target inside it (reason `family_range`). Flamers 12 m, heavy stubber 11 m, autopistol 10 m, shotguns / shotpistol and shield / melta 8 m, bolter / plasma / arc rifle / ripper / dual stubpistols 6 m, bolt pistol 5 m, phosphor pistol 4 m.
+- `horde_hipfire_distance_sq`: hip-fire non-priority targets inside it (reason `close_horde`); elites, specials, monsters and captains keep the aimed shot. 6-15 m by family (lasguns, laspistol, stub revolver, needle pistol, galvanic, crossbow 6 m).
+- Force staffs and the grenadier gauntlet have no entry: their aim input is a charged attack or the grenade.
+- While hip-firing, the windows stretch by 20% so a target at the edge does not flip ADS on and off.
+- Setting `enable_ranged_ads_policy` (default on). Logs `hipfire instead of ADS (reason=...)`, `ADS re-evaluated on the same target`.
+
+Burst fire (`weapon_action_shoot.lua:449-530`, setting `enable_ranged_burst_fire`, default on) applies to full-auto families (`burst = true`: heavy stubber, autopistol, ripper, auto bolter, autogun p1/p2, lasgun p3). Beyond 15 m, and never against monsters, the bot fires 0.6 s then pauses 0.6 s so shooting spread decays (grace 0.3 s); the pause also releases the sustained-fire hold. A retarget ends the pause. Log `burst pause started (family=...)`.
+
+### BetterBots Ranged Engagement Distance (#115)
+
+`ranged_engagement.lua`, setting `ranged_engagement_distance` (0-50 m, default 0 = vanilla). The `in_combat` `BtRandomUtilityNode` rolls between `combat` and `follow`; vanilla combat utility falls from 0.25 at 10 m to 0 at 30 m, so a lasgun bot stopped shooting a gunner at 25-30 m and walked after the player. While that node evaluates (hooks on `BtRandomUtilityNode.evaluate` and `Utility.get_action_utility`), BetterBots floors the combat utility at 0.25 for ranged targets up to the configured distance, except for bots whose ranged weapon is a close-range family. Follow keeps its own curve, and the ranged branch keeps its vanilla ammo / overheat / obstruction condition. Log `combat utility floored for ranged target (distance=, ...)`.
+
 ### Evaluation
 
 Re-evaluation triggers:
@@ -478,6 +493,7 @@ Sets `is_reloading = false`, clears pending requests.
 ### Notes
 
 - Also used for venting overheat (same reload input, different BT context under `"vent_overheat"` sub-tree).
+- BetterBots translates the queued `reload` to `vent` on warp weapons and to `reload_pressed` on templates that only take that input (`shotpistol_shield_p1_m1`); see `docs/bot/input-system.md`.
 - The BT arranges weapon switch before reload if not already wielding the ranged weapon.
 
 ---
@@ -711,7 +727,7 @@ The lock is intentionally disabled once the unit has a live interaction target. 
 
 1. **Per-career trigger heuristics**: The generic `enemies_in_proximity() > 0` trigger could be replaced with per-ability logic similar to the existing `_can_activate_zealot_relic` (challenge rating) and `_can_activate_veteran_ranger_ability` (elite/special check). Charge abilities should consider enemy positioning; buff abilities could factor in group health.
 
-2. **Grenade ability support**: The BT has an `activate_grenade_ability` node (priority 9) pointing to `grenade_ability_action`. Currently blocked by the same condition gate. Grenade abilities are item-based (Tier 3) and would need an item sequence similar to the combat ability fallback.
+2. **Grenade ability support**: Done. The BT `activate_grenade_ability` node (priority 9) stays blocked by the condition gate; `grenade_fallback.lua` drives every blitz with per-template profiles and `heuristics_grenade.lua` rules, with grenade tactics (#80) choosing the placement (`docs/classes/grenade-inventory.md`).
 
 3. **Aim position during ability activation**: `BtBotActivateAbilityAction` does not set aim direction on its own. BetterBots now patches this for rescue charges by setting explicit ally aim before validation/launch, while zealot dash remains target-driven through `targeted_dash_aim` and smart targeting. Directional charges without an explicit aim point still fall back to the current navigation destination.
 

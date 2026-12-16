@@ -72,6 +72,9 @@ local function reset(opts)
 		rippergun_bayonet_distance = opts.rippergun_bayonet_distance,
 		ranged_bash_distance = opts.ranged_bash_distance,
 		shared_rules = dofile("scripts/mods/BetterBots/shared_rules.lua"),
+		is_extended_specials_enabled = opts.extended and function()
+			return true
+		end or nil,
 	})
 end
 
@@ -471,7 +474,7 @@ describe("ranged_special_action", function()
 		end
 	end)
 
-	it("keeps hold-release ranged bash families unsupported", function()
+	it("keeps hold-release ranged bash families on fire while extended specials are off", function()
 		local bot_unit = "bot_1"
 		local target_unit = "crusher_1"
 
@@ -561,6 +564,174 @@ describe("ranged_special_action", function()
 		set_target(bot_unit, second_target)
 		RangedSpecialAction.observe_queued_weapon_action(bot_unit, "shoot_pressed", "shoot_pressed")
 		assert.is_truthy(find_debug_log("spent shotgun special for shotgun_p1_m1 target=chaos_poxwalker"))
+	end)
+
+	describe("extended ranged specials", function()
+		local bot_unit = "bot_1"
+		local target_unit = "target_1"
+
+		-- Bot with a live weapon action and the engine's verdict on which inputs
+		-- are valid right now (action_handler.lua:1110-1144).
+		local function mount_extended_bot(template_name, current_action_name, valid_inputs)
+			_extensions[bot_unit] = {
+				unit_data_system = test_helper.make_player_unit_data_extension({
+					inventory = { wielded_slot = "slot_secondary" },
+					slot_secondary = { special_active = false },
+					weapon_action = {
+						template_name = template_name,
+						current_action_name = current_action_name or "none",
+					},
+				}),
+				weapon_system = {
+					action_input_is_currently_valid = function(_, component_name, action_input)
+						return component_name == "weapon_action" and valid_inputs[action_input] == true
+					end,
+				},
+			}
+		end
+
+		before_each(function()
+			reset({ extended = true })
+			rawset(_G, "Armor", {
+				armor_type = function()
+					return 1
+				end,
+			})
+		end)
+
+		it("bashes with single-input stock bashes and whips against a close elite", function()
+			local cases = {
+				{ template = "galvanic_rifle_p1_m1", fire = "shoot_pressed", input = "special_action" },
+				{ template = "ogryn_thumper_p1_m2", fire = "shoot", input = "bash" },
+				{ template = "ogryn_thumper_p1_m3", fire = "zoom_shoot", input = "bash" },
+				{ template = "phosphor_pistol_p1_m1", fire = "shoot_pressed", input = "special_action_pistol_whip" },
+			}
+			mount_target(target_unit, { name = "renegade_executor", tags = { elite = true } })
+
+			for i = 1, #cases do
+				local case = cases[i]
+				_debug_logs = {}
+				mount_extended_bot(case.template, "action_shoot_hip", { [case.input] = true })
+				set_target(bot_unit, target_unit, 2)
+
+				local action_input = RangedSpecialAction.rewrite_weapon_action_input(bot_unit, case.fire, nil)
+				RangedSpecialAction.observe_queued_weapon_action(bot_unit, action_input, case.fire)
+
+				assert.equals(case.input, action_input, case.template)
+				assert.is_truthy(find_debug_log("ranged special queued (family="), case.template)
+			end
+		end)
+
+		it("keeps firing at trash with priority bashes and when the engine rejects the bash", function()
+			mount_target(target_unit, { name = "chaos_poxwalker", tags = {} })
+			mount_extended_bot("galvanic_rifle_p1_m1", "action_shoot_hip", { special_action = true })
+			set_target(bot_unit, target_unit, 2)
+			assert.equals(
+				"shoot_pressed",
+				RangedSpecialAction.rewrite_weapon_action_input(bot_unit, "shoot_pressed", nil)
+			)
+
+			mount_target(target_unit, { name = "renegade_executor", tags = { elite = true } })
+			mount_extended_bot("galvanic_rifle_p1_m1", "action_shoot_hip", {})
+			set_target(bot_unit, target_unit, 2)
+			assert.equals(
+				"shoot_pressed",
+				RangedSpecialAction.rewrite_weapon_action_input(bot_unit, "shoot_pressed", nil)
+			)
+		end)
+
+		it("shoves any close non-monster target with the meltagun push", function()
+			mount_extended_bot("meltagun_p1_m1", "none", { special_action = true })
+
+			mount_target(target_unit, { name = "chaos_poxwalker", tags = {} })
+			set_target(bot_unit, target_unit, 1.5)
+			assert.equals(
+				"special_action",
+				RangedSpecialAction.rewrite_weapon_action_input(bot_unit, "shoot_braced", nil)
+			)
+
+			mount_target(target_unit, { name = "chaos_spawn", tags = { monster = true } })
+			assert.equals(
+				"shoot_braced",
+				RangedSpecialAction.rewrite_weapon_action_input(bot_unit, "shoot_braced", nil)
+			)
+
+			mount_target(target_unit, { name = "chaos_poxwalker", tags = {} })
+			set_target(bot_unit, target_unit, 4)
+			assert.equals(
+				"shoot_braced",
+				RangedSpecialAction.rewrite_weapon_action_input(bot_unit, "shoot_braced", nil)
+			)
+		end)
+
+		it("winds up the lasgun bayonet and releases it on the next fire request", function()
+			mount_target(target_unit, { name = "renegade_berzerker", tags = { elite = true } })
+			mount_extended_bot("lasgun_p2_m1", "action_shoot_hip_charged", { special_action_hold = true })
+			set_target(bot_unit, target_unit, 2)
+
+			local windup = RangedSpecialAction.rewrite_weapon_action_input(bot_unit, "shoot_pressed", nil)
+			RangedSpecialAction.observe_queued_weapon_action(bot_unit, windup, "shoot_pressed")
+			assert.equals("special_action_hold", windup)
+			assert.is_truthy(find_debug_log("ranged special windup (family=bayonet, weapon=lasgun_p2_m1"))
+
+			-- The windup is running; the release goes out even if the target is no
+			-- longer a priority, because nothing else ends a math.huge windup.
+			mount_target(target_unit, { name = "chaos_poxwalker", tags = {} })
+			mount_extended_bot(
+				"lasgun_p2_m1",
+				"action_stab_start",
+				{ special_action_light = true, shoot_pressed = true }
+			)
+			local release = RangedSpecialAction.rewrite_weapon_action_input(bot_unit, "zoom_shoot", nil)
+			RangedSpecialAction.observe_queued_weapon_action(bot_unit, release, "zoom_shoot")
+			assert.equals("special_action_light", release)
+			assert.is_truthy(find_debug_log("ranged special released (family=bayonet"))
+		end)
+
+		it("releases the helbore slash with the heavy input and waits until it is valid", function()
+			mount_target(target_unit, { name = "renegade_berzerker", tags = { elite = true } })
+			set_target(bot_unit, target_unit, 2)
+
+			mount_extended_bot("lasgun_p2_m3", "action_slash_start", { shoot_pressed = true })
+			assert.equals(
+				"shoot_pressed",
+				RangedSpecialAction.rewrite_weapon_action_input(bot_unit, "shoot_pressed", nil)
+			)
+
+			mount_extended_bot("lasgun_p2_m3", "action_slash_start", { special_action_heavy = true })
+			assert.equals(
+				"special_action_heavy",
+				RangedSpecialAction.rewrite_weapon_action_input(bot_unit, "shoot_pressed", nil)
+			)
+		end)
+
+		it("winds up stock bashes on the shotgun, autogun, shield pistol and arc rifle families", function()
+			local cases = {
+				{ template = "autogun_p3_m2", fire = "shoot", windup = "action_bash_start" },
+				{ template = "shotgun_p2_m3", fire = "shoot_pressed", windup = "action_bash_start" },
+				{ template = "shotpistol_shield_p1_m1", fire = "shoot_pressed", windup = "action_bash_start" },
+				{ template = "arc_rifle_p1_m1", fire = "shoot", windup = "action_bash_start" },
+			}
+			mount_target(target_unit, { name = "renegade_executor", tags = { elite = true } })
+
+			for i = 1, #cases do
+				local case = cases[i]
+				mount_extended_bot(case.template, "action_shoot_hip", { special_action_hold = true })
+				set_target(bot_unit, target_unit, 2)
+				assert.equals(
+					"special_action_hold",
+					RangedSpecialAction.rewrite_weapon_action_input(bot_unit, case.fire, nil),
+					case.template
+				)
+
+				mount_extended_bot(case.template, case.windup, { special_action_light = true })
+				assert.equals(
+					"special_action_light",
+					RangedSpecialAction.rewrite_weapon_action_input(bot_unit, case.fire, nil),
+					case.template
+				)
+			end
+		end)
 	end)
 
 	describe("Stakethrower bless", function()

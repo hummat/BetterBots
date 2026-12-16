@@ -13,7 +13,6 @@ local _resolve_decision
 local _enemy_breed
 local _can_use_item_fallback
 local _combat_utility_logged_by_unit = setmetatable({}, { __mode = "k" })
-local COMBAT_UTILITY_DIAGNOSTIC_SENTINEL = "__bb_combat_utility_diagnostics_installed"
 
 local function fmt_percent(value)
 	if value == nil then
@@ -569,84 +568,6 @@ local function register_commands()
 	end)
 end
 
-local function install_combat_utility_diagnostics(BtRandomUtilityNode)
-	if not (_mod and _mod.hook and BtRandomUtilityNode) then
-		return
-	end
-
-	if rawget(BtRandomUtilityNode, COMBAT_UTILITY_DIAGNOSTIC_SENTINEL) == M then
-		return
-	end
-	BtRandomUtilityNode[COMBAT_UTILITY_DIAGNOSTIC_SENTINEL] = M
-
-	_mod:hook(
-		BtRandomUtilityNode,
-		"evaluate",
-		function(
-			func,
-			self,
-			unit,
-			blackboard,
-			scratchpad,
-			dt,
-			t,
-			evaluate_utility,
-			node_data,
-			old_running_child_nodes,
-			new_running_child_nodes,
-			last_leaf_node_running
-		)
-			local tree_node = self and self.tree_node
-			if not (_debug_enabled and _debug_enabled()) or not tree_node or tree_node.name ~= "in_combat" then
-				return func(
-					self,
-					unit,
-					blackboard,
-					scratchpad,
-					dt,
-					t,
-					evaluate_utility,
-					node_data,
-					old_running_child_nodes,
-					new_running_child_nodes,
-					last_leaf_node_running
-				)
-			end
-
-			local ok, leaf_node = pcall(
-				func,
-				self,
-				unit,
-				blackboard,
-				scratchpad,
-				dt,
-				t,
-				evaluate_utility,
-				node_data,
-				old_running_child_nodes,
-				new_running_child_nodes,
-				last_leaf_node_running
-			)
-
-			if not ok then
-				error(leaf_node, 0)
-			end
-
-			_log_combat_utility(
-				unit,
-				blackboard,
-				t or _fixed_time(),
-				self,
-				leaf_node,
-				evaluate_utility,
-				new_running_child_nodes
-			)
-
-			return leaf_node
-		end
-	)
-end
-
 M = {
 	init = function(deps)
 		_mod = deps.mod
@@ -664,7 +585,9 @@ M = {
 		_can_use_item_fallback = refs.can_use_item_fallback
 	end,
 	register_commands = register_commands,
-	install_combat_utility_diagnostics = install_combat_utility_diagnostics,
+	-- Post-evaluate handler for the in_combat BtRandomUtilityNode; BetterBots.lua
+	-- owns the single evaluate hook and calls it after vanilla evaluate.
+	log_combat_utility = _log_combat_utility,
 	context_snapshot = context_snapshot,
 	fallback_state_snapshot = fallback_state_snapshot,
 	fmt_percent = fmt_percent,

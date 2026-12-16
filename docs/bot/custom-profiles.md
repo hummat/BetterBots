@@ -1,8 +1,16 @@
 # Custom Bot Profiles
 
-BetterBots does not have an in-game profile editor. The manual route is to edit
-`scripts/mods/BetterBots/bot_profile_templates.lua`, reload the mod, and let the existing profile resolver do the
-same checks it uses for the built-in bot templates.
+To keep your builds across mod updates, put `betterbots_profiles.json` in `%APPDATA%/Fatshark/Darktide/`,
+restart Darktide and pick `Custom: <name>` for a bot slot. Type `/bb_profiles` in chat to see which
+profiles loaded and why BetterBots skipped any. Tertium characters take priority, so leave that slot
+empty in Tertium.
+
+You can [export a build from hadrons-blessing](https://github.com/hummat/hadrons-blessing#maintainer-commands)
+or write the JSON yourself. The [file format](../../scripts/mods/BetterBots/user_profiles.lua)
+requires `"version": 1` and a `profiles` array. Give each profile a unique ID, class, melee and ranged
+weapons and a talent list. Omit `curios` to keep the base build's curios.
+
+The rest of this guide covers editing the built-in profiles in `scripts/mods/BetterBots/bot_profile_templates.lua`.
 
 This is still source editing, so it is easy to break with a typo. A bad weapon path usually falls back to the vanilla
 bot profile with a warning. A bad perk or blessing path costs only that perk or blessing, with a `dropped ... (not in
@@ -37,27 +45,46 @@ python3 scripts/profile-authoring-reference.py --item-catalog <catalog.json>
 Every built-in template follows a published [Games Lantern](https://darktide.gameslantern.com/) build from the ones
 [`hadrons-blessing`](https://github.com/hummat/hadrons-blessing) collects in `data/builds/`. Each entry names its
 source build and lists every talent the bot swaps out, in the comment above its `talents` table. Most swaps replace
-talents that pay off on dodges, backstabs or block timing, which bots rarely trigger.
+talents that pay off on dodges, backstabs, weakspot hits or block timing, which bots rarely trigger.
 
 | Key | Ability, blitz, keystone | Weapons | Source build |
 | --- | --- | --- | --- |
 | `veteran` | Voice of Command, Focus Target, Shredder Frag | Power Sword, Plasma Gun | "Veteran: Squad Leader" by seventhcodex |
+| `veteran_infiltrate` | Infiltrate, Krak Grenade, Weapons Specialist | Power Sword, Combat Shotgun | "havoc stealth" by metro |
+| `veteran_executioner` | Executioner's Stance, Shredder Frag Grenade, Marksman's Focus | Devil's Claw Sword, Infantry Lasgun | "Veteran Sharpshooter in 2026" by Alexandria38 |
+| `veteran_smoke` | Infiltrate, Smoke Grenade, Marksman's Focus | Combat Blade, Helbore Lasgun | "Expedition Smoke/Stealth Vet" by Dizzy |
 | `zealot` | Fury of the Faithful (Redoubled Zeal), Martyrdom, Stunstorm Grenade | Heavy Eviscerator, Bolt Pistol | "Holy Gains - Havoc 40" by charname |
 | `zealot_chorus` | Chorus of Spiritual Fortitude, Blazing Piety, Blades of Faith | Relic Blade, Purgation Flamer | "SPICY'S META HAVOC 40 ZEALOT" by randomspicy |
+| `zealot_shroudfield` | Shroudfield, Immolation Grenade, Martyrdom, Until Death | Thunder Hammer, Boltgun | "Go Go Gadget Daemonhost Impregnator" by Harelike abhuman |
 | `psyker` | Scrier's Gaze (Warp Unbound), Empowered Psionics, Smite | Force Greatsword, Electrokinetic Staff | "[Newcomer friendly] Unlimited Power" by IVCrusader |
 | `psyker_dome` | Telekine Dome, Warp Siphon, Brain Rupture | Force Sword, Inferno Staff | "Novice's Havoc 40 build: All-rounder" by krjpnovice |
 | `psyker_shriek` | Venting Shriek, Warp Siphon, Brain Rupture | Force Greatsword, Electrokinetic Staff | "Electro Shriek! Big Damage!" by Mizumelon |
+| `psyker_assail` | Venting Shriek, Warp Siphon, Assail | Duelling Sword, Voidstrike Force Staff | "Karen Mode Psyker Havoc 40" by ScottZi115, no swaps |
+| `psyker_voidblast` | Telekine Shield, Warp Siphon, Brain Rupture | Blaze Force Sword, Voidblast Force Staff | "Meta Trauma/Voidblast Havoc 40" by casualfield, no swaps |
+| `psyker_smite` | Scrier's Gaze, Empowered Psionics, Brain Rupture | Heavy Sword, Shredder Autopistol | "EP Brain Burst Gun Psyker" by dopeslinker |
 | `ogryn` | Loyal Protector, Heavy Hitter | Delver's Pickaxe, Ripper Gun | "BONKtide Havoc 40 by NRGaa" by Nrgaa |
 | `ogryn_gunlugger` | Point-Blank Barrage, Burst Limiter Override | Bully Club, Twin-Linked Heavy Stubber | "UNIVERSAL SCREEN MULCH - DotD" by Vittsul, no swaps |
+| `ogryn_indomitable` | Indomitable, Heavy Hitter, Big Friendly Rock | Cleaver, Ripper Gun | "Speedy Stabby Rippy" by Negis, no swaps |
+| `ogryn_carapace` | Loyal Protector, Feel No Pain, Frag Bomb | Battle Maul & Slab Shield, Grenadier Gauntlet | "Hamdol's Shield Ogryn for New Havoc 40" by Hamdolsun, no swaps |
 | `adamant_charge` | Break the Line, Forceful, Lone Wolf (no Cyber-Mastiff), Voltaic Shock Mine | Arbites Shock Maul, Exterminator Shotgun | "Arby's OP Melee Meta Havoc-40" by B-To-The-Ryan |
 | `adamant_stance` | Castigator's Stance, Execution Order, Whistle, Cyber-Mastiff | Arbites Shock Maul, Exterminator Shotgun | "BUSTED - Havoc 40" by charname |
+| `adamant_nuncio` | Nuncio-Aquila, Execution Order, Unleashed Brutality, Voltaic Shock Mine, Cyber-Mastiff | Shock Maul and Suppression Shield, Subductor Shotpistol and Riot Shield | "[EXECUTION ORDER] Nuncio-Aquila Arbites" by fatherlyfigure, no swaps |
+| `adamant_grenade` | Break the Line, Forceful, Lone Wolf (no Cyber-Mastiff), Arbites Grenade | Crusher, Bolt Pistol | "H40 - Crusher BTL + Forceful" by Arthiio0 |
+| `broker_desperado` | Desperado, Chemical Dependency, Blinder | Assault Chainaxe, Double-Barrelled Shotgun | "Doom Slayer (Double Barrel Build) [Beyond the Hive Updated]" by jayalriik |
+| `broker_adrenaline` | Rampage, Adrenaline Frenzy, Chem Grenade | Devil's Claw Sword, Needle Pistol | "Stim Melee" by merphistopheles |
+| `broker_vulture` | Desperado, Vulture's Mark, Boom Bringer | Shivs, Dual Stub Pistols | "Crackhead John Wick build" by Sanloms |
+| `cryptic_precision` | Precision Stance, Dissector, Force Field | Power Falchion, Plasma Gun | "The Sunfire Fusilier - Plasma Build" by Migstar117 |
+| `dauntless_syringe` | Syringe (combat slot), Banner (blitz slot), Sainted Reliquae | Mace of the Righteous, Stakethrower | "The Immortality Provider" by Randomkils666 |
+| `dauntless_whip` | Whip (combat slot), Holy Grenade (blitz slot), Sainted Reliquae | Penitent Eviscerator, Stakethrower | "Sister Exactor" by jeficus, no swaps |
 
-The Hive Scum, Skitarii and Sisters Novitiate templates (`broker_rage`, `broker_stimm`, `cryptic_discharge`,
+The pre-v2.0 Hive Scum, Skitarii and Sisters Novitiate templates (`broker_rage`, `broker_stimm`, `cryptic_discharge`,
 `cryptic_chordclaw`, `dauntless_banner`, `dauntless_prayer`) cite their Games Lantern sources the same way.
+No published build carries the Arc Grenade, `cryptic_servo_skull_order`, the Sisters buff drone or the plain
+(unimproved) Nuncio drone, so no template carries them.
 
-`adamant_drone` (Nuncio-Aquila) is retired. A slot saved with that value loads `adamant_stance` through
-`RETIRED_PROFILE_CHOICES` in `bot_profiles.lua`, but the mod settings menu shows the saved value as "Unavailable" until
-you pick a profile again.
+`adamant_drone` (the old Nuncio-Aquila build; v2.0's `adamant_nuncio` is a separate key) is retired. A slot saved with
+that value loads `adamant_stance` through `RETIRED_PROFILE_CHOICES` in `bot_profiles.lua`, but the mod settings menu
+shows the saved value as "Unavailable" until you pick a profile again.
 
 ## Editing A Profile
 
@@ -65,8 +92,8 @@ you pick a profile again.
 2. Pick an entry under `M.DEFAULT_PROFILE_TEMPLATES`. Entries are keyed by their slot dropdown value (`veteran`,
    `zealot`, `zealot_chorus`, `psyker`, `psyker_dome`, `psyker_shriek`, `ogryn`, `ogryn_gunlugger`, `adamant_charge`,
    `adamant_stance`, `broker_rage`, `broker_stimm`, `cryptic_discharge`, `cryptic_chordclaw`, `dauntless_banner`,
-   `dauntless_prayer`); `archetype` names the class. A new entry also needs an option in `BetterBots_data.lua` and a
-   label in `BetterBots_localization.lua`.
+   `dauntless_prayer`, and the v2.0 keys in the table above); `archetype` names the class. A new entry also needs an
+   option in `BetterBots_data.lua` and a label in `BetterBots_localization.lua`.
 3. Change only one part at a time: weapons, weapon overrides, or talents.
 4. Copy exact paths and keys from `docs/bot/profile-authoring-reference.md`.
 5. If you are editing from a source checkout, run the local checks before launching. `make patch-check` fails when a

@@ -993,6 +993,43 @@ describe("sprint", function()
 			assert.is_true(input.hold_to_sprint)
 		end)
 
+		it("holds a wanted sprint while a grenade or item sequence is running", function()
+			local sequence_active = true
+			Sprint.init({
+				mod = { echo = function() end },
+				unit_label = tostring,
+				debug_log = function() end,
+				debug_enabled = function()
+					return false
+				end,
+				fixed_time = function()
+					return _mock_time
+				end,
+				sprint_follow_distance = function()
+					return 5
+				end,
+				daemonhost_keepout_distance = function()
+					return 14
+				end,
+				is_daemonhost_avoidance_enabled = function()
+					return true
+				end,
+				shared_rules = dofile("scripts/mods/BetterBots/shared_rules.lua"),
+				is_ability_sequence_active = function(unit)
+					return sequence_active and unit == "unit_stub"
+				end,
+			})
+			next_should = true
+			next_reason = "catch_up"
+
+			call()
+			assert.is_false(input.sprinting, "a sprint start would stop the throw (interrupt.lua:41-46)")
+
+			sequence_active = false
+			call()
+			assert.is_true(input.sprinting)
+		end)
+
 		it("sets input.sprinting to _should_sprint result", function()
 			next_should = true
 			call()

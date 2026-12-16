@@ -5,32 +5,74 @@ local DEFAULTS = Settings.DEFAULTS
 local BOT_PROFILE_OPTIONS = {
 	{ text = "bot_profile_none", value = "none" },
 	{ text = "bot_profile_veteran", value = "veteran" },
+	{ text = "bot_profile_veteran_infiltrate", value = "veteran_infiltrate" },
+	{ text = "bot_profile_veteran_executioner", value = "veteran_executioner" },
+	{ text = "bot_profile_veteran_smoke", value = "veteran_smoke" },
 	{ text = "bot_profile_zealot", value = "zealot" },
 	{ text = "bot_profile_zealot_chorus", value = "zealot_chorus" },
+	{ text = "bot_profile_zealot_shroudfield", value = "zealot_shroudfield" },
 	{ text = "bot_profile_psyker", value = "psyker" },
 	{ text = "bot_profile_psyker_dome", value = "psyker_dome" },
 	{ text = "bot_profile_psyker_shriek", value = "psyker_shriek" },
+	{ text = "bot_profile_psyker_assail", value = "psyker_assail" },
+	{ text = "bot_profile_psyker_voidblast", value = "psyker_voidblast" },
+	{ text = "bot_profile_psyker_smite", value = "psyker_smite" },
 	{ text = "bot_profile_ogryn", value = "ogryn" },
 	{ text = "bot_profile_ogryn_gunlugger", value = "ogryn_gunlugger" },
+	{ text = "bot_profile_ogryn_indomitable", value = "ogryn_indomitable" },
+	{ text = "bot_profile_ogryn_carapace", value = "ogryn_carapace" },
 	{ text = "bot_profile_adamant_charge", value = "adamant_charge" },
 	{ text = "bot_profile_adamant_stance", value = "adamant_stance" },
+	{ text = "bot_profile_adamant_nuncio", value = "adamant_nuncio" },
+	{ text = "bot_profile_adamant_grenade", value = "adamant_grenade" },
 	{ text = "bot_profile_broker_rage", value = "broker_rage" },
 	{ text = "bot_profile_broker_stimm", value = "broker_stimm" },
+	{ text = "bot_profile_broker_desperado", value = "broker_desperado" },
+	{ text = "bot_profile_broker_adrenaline", value = "broker_adrenaline" },
+	{ text = "bot_profile_broker_vulture", value = "broker_vulture" },
 	{ text = "bot_profile_cryptic_discharge", value = "cryptic_discharge" },
 	{ text = "bot_profile_cryptic_chordclaw", value = "cryptic_chordclaw" },
+	{ text = "bot_profile_cryptic_precision", value = "cryptic_precision" },
 	{ text = "bot_profile_dauntless_banner", value = "dauntless_banner" },
 	{ text = "bot_profile_dauntless_prayer", value = "dauntless_prayer" },
+	{ text = "bot_profile_dauntless_syringe", value = "dauntless_syringe" },
+	{ text = "bot_profile_dauntless_whip", value = "dauntless_whip" },
 }
 
--- DMF mutates option.text in place during localization. Sharing the options
--- array across multiple dropdowns causes compounding fallback wraps (the
--- already-localized string fails the second lookup and gets wrapped in <>).
--- Each dropdown needs its own option tables.
+-- Custom bot profiles (#84): user_profiles.lua reads and checks the profile file here, because
+-- DMF builds the settings widgets from this file before BetterBots.lua runs
+-- (dmf_mod_manager.lua new_mod: localization, then data, then script). This copy gets no `mod`,
+-- so it stays silent; bootstrap.lua loads the file again and warns about invalid profiles.
+local function user_profile_options()
+	local mods_lua = rawget(_G, "Mods")
+	local cjson = rawget(_G, "cjson")
+	local UserProfiles = mod:io_dofile("BetterBots/scripts/mods/BetterBots/user_profiles")
+	UserProfiles.init({
+		io = mods_lua and mods_lua.lua and mods_lua.lua.io,
+		os = mods_lua and mods_lua.lua and mods_lua.lua.os,
+		json_decode = cjson and cjson.decode,
+		profile_templates = mod:io_dofile("BetterBots/scripts/mods/BetterBots/bot_profile_templates"),
+	})
+	local ok, options = pcall(UserProfiles.dropdown_options)
+	return ok and options or {}
+end
+
+local USER_PROFILE_OPTIONS = user_profile_options()
+
+-- DMF localizes option.text in place, and only all of a dropdown's options or none
+-- (options.lua localize_dropdown_data). User profile names are not localization ids, so the
+-- slot dropdowns turn DMF's pass off and carry finished text; the localization table is
+-- loaded before this file. Each dropdown still gets its own option tables.
 local function make_slot_dropdown(slot, default_value)
-	local options = {}
+	local options = { localize = false }
 	for i = 1, #BOT_PROFILE_OPTIONS do
 		local src = BOT_PROFILE_OPTIONS[i]
-		options[i] = { text = src.text, value = src.value }
+		options[i] = { text = mod:localize(src.text), value = src.value }
+	end
+	local user_prefix = mod:localize("bot_profile_user")
+	for i = 1, #USER_PROFILE_OPTIONS do
+		local src = USER_PROFILE_OPTIONS[i]
+		options[#options + 1] = { text = user_prefix .. src.name, value = src.value }
 	end
 	return {
 		setting_id = "bot_slot_" .. tostring(slot) .. "_profile",
@@ -181,10 +223,20 @@ return {
 					make_checkbox("enable_shouts"),
 					make_checkbox("enable_stealth"),
 					make_checkbox("enable_deployables"),
+					make_checkbox("enable_team_area_placement"),
+					make_checkbox("enable_revive_cover"),
 					make_checkbox("enable_chordclaw"),
+					make_checkbox("enable_dauntless_syringe"),
+					make_checkbox("enable_dauntless_whip"),
+					make_checkbox("enable_dauntless_faith_reserve"),
 					make_checkbox("enable_broker_syringe"),
+					make_checkbox("enable_talent_aware_abilities"),
+					make_checkbox("enable_relic_channel_abort"),
 					make_checkbox("enable_grenades"),
+					make_checkbox("enable_grenade_tactics"),
+					make_checkbox("enable_grenade_team_stagger"),
 					make_checkbox("enable_servo_skull_order"),
+					make_checkbox("enable_servo_skull_hack"),
 					make_checkbox("enable_team_cooldown"),
 				},
 			},
@@ -199,6 +251,14 @@ return {
 						make_numeric("rippergun_bayonet_distance", { 0, 6 }, 0.5),
 						make_numeric("ranged_bash_distance", { 0, 6 }, 0.5),
 						make_numeric("warp_weapon_peril_threshold", { 0, 100 }, 1),
+					}),
+					make_checkbox("enable_extended_weapon_specials"),
+					make_checkbox("enable_parry_specials"),
+					make_checkbox("enable_voidblast_charged_fire", {
+						make_numeric("voidblast_min_charge", { 0, 100 }, 5),
+					}),
+					make_checkbox("enable_peril_talent_vent_window", {
+						make_numeric("peril_talent_vent_start", { 50, 95 }, 5),
 					}),
 					make_checkbox("enable_smart_targeting", {
 						make_numeric("special_chase_penalty_range", { 0, 30 }, 2),
@@ -241,7 +301,13 @@ return {
 					make_checkbox("enable_hazard_movement_avoidance", {
 						make_numeric("hazard_avoidance_buffer", { 0, 5 }, 0.5),
 					}),
+					make_checkbox("enable_zone_seeking"),
+					make_checkbox("enable_cover_seeking"),
+					make_numeric("formation_spread_m", { 3, 6 }, 0.5),
 					make_checkbox("enable_weakspot_aim"),
+					make_checkbox("enable_ranged_ads_policy"),
+					make_checkbox("enable_ranged_burst_fire"),
+					make_numeric("ranged_engagement_distance", { 0, 50 }, 5),
 				},
 			},
 			{
@@ -275,13 +341,20 @@ return {
 							},
 						},
 					},
-					make_checkbox("enable_human_revive_priority"),
+					make_checkbox("enable_human_revive_priority", {
+						make_numeric("hogtied_rescue_distance", { 0, 60 }, 5),
+					}),
 					make_checkbox("enable_ammo_policy", {
 						make_numeric("bot_ranged_ammo_threshold", { 0, 100 }, 5),
 						make_numeric("bot_human_ammo_reserve_threshold", { 50, 100 }, 5),
 						make_numeric("bot_human_grenade_reserve_threshold", { 0, 100 }, 5),
 					}),
 					make_checkbox("enable_pocketable_support"),
+					make_checkbox("enable_pocketable_ally_use", {
+						make_numeric("pocketable_ally_range", { 2, 6 }, 1),
+					}),
+					make_checkbox("enable_pocketable_handover"),
+					make_checkbox("enable_pocketable_spare_healing"),
 					make_checkbox("enable_bot_tome_pickup"),
 					make_checkbox("enable_bot_grimoire_pickup"),
 					make_checkbox("enable_material_pickup", {
@@ -289,6 +362,7 @@ return {
 					}),
 					make_checkbox("pickup_require_tag"),
 					make_checkbox("enable_pinging"),
+					make_checkbox("enable_servo_skull_tag"),
 					make_checkbox("enable_smart_tag_orders"),
 					make_checkbox("enable_com_wheel_responses"),
 				},

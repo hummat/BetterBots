@@ -457,26 +457,117 @@ function M.check_weapons(name, loadout, registry_source)
 	return errors
 end
 
--- The talent names a module keys behavior on: `_has_talent(ctx, "name")`, `_has_talent(ctx,
--- NAME)` through a `local NAME = "name"` constant of the same file, and `talents.name ~= nil`
--- or `talents["name"]` lookups. Returns { name, line } references and the `_has_talent`
--- arguments it cannot resolve to a name.
+local function split_arguments(text)
+	local arguments = {}
+	for argument in (text .. ","):gmatch("%s*([^,]-)%s*,") do
+		arguments[#arguments + 1] = argument
+	end
+	return arguments
+end
+
+-- `local function name(a, b)` or `function name(a, b)` -> name, { "a", "b" }.
+local function function_header(line)
+	local name, parameters = line:match("^%s*local%s+function%s+([%w_]+)%s*%(([^)]*)%)")
+	if not name then
+		name, parameters = line:match("^%s*function%s+([%w_]+)%s*%(([^)]*)%)")
+	end
+	if name then
+		return name, split_arguments(parameters)
+	end
+	return nil
+end
+
+-- Calls `helper(...)` on a line, as argument lists; `%f` keeps `x_has_talent(` from matching.
+local function helper_calls(line, helper)
+	local calls = {}
+	for argument_text in line:gmatch("%f[%w_]" .. helper .. "%(([^()]*)%)") do
+		calls[#calls + 1] = split_arguments(argument_text)
+	end
+	return calls
+end
+
+local function sorted_helpers(forwarders)
+	local helpers = {}
+	for helper in pairs(forwarders) do
+		helpers[#helpers + 1] = helper
+	end
+	table.sort(helpers)
+	return helpers
+end
+
+-- Helpers that pass one of their parameters on to a talent lookup (`talents[param]` or a
+-- call of another such helper), mapped to that parameter's position. `_has_talent` is the
+-- convention; modules also wrap it (`_talent_rule(context, talent_name)` adds a setting gate).
+local function talent_forwarders(lines)
+	local forwarders = { _has_talent = 2 }
+	local changed = true
+	while changed do
+		changed = false
+		local current_name, current_parameters
+		for _, line in ipairs(lines) do
+			local name, parameters = function_header(line)
+			if name then
+				current_name, current_parameters = name, parameters
+			elseif current_name and not forwarders[current_name] then
+				for index, parameter in ipairs(current_parameters) do
+					local forwards = line:find("talents%[%s*" .. parameter .. "%s*%]") ~= nil
+					for _, helper in ipairs(sorted_helpers(forwarders)) do
+						for _, arguments in ipairs(helper_calls(line, helper)) do
+							forwards = forwards or arguments[forwarders[helper]] == parameter
+						end
+					end
+					if forwards then
+						forwarders[current_name] = index
+						changed = true
+						break
+					end
+				end
+			end
+		end
+	end
+	return forwarders
+end
+
+-- The talent names a module keys behavior on: the talent argument of `_has_talent(ctx, ...)`
+-- and of every helper that forwards it to a lookup (`talent_forwarders`), as a string literal
+-- or a `local NAME = "name"` constant of the same file, plus `talents.name ~= nil` and
+-- `talents["name"]` lookups. Returns { name, line } references and the helper arguments it
+-- cannot resolve to a name; a helper's own parameter passed on inside it is not a reference.
 function M.talent_references(source)
-	local constants, references, unresolved = {}, {}, {}
-	local line_number = 0
+	local lines = {}
 	for line in (source .. "\n"):gmatch("([^\n]*)\n") do
-		line_number = line_number + 1
+		lines[#lines + 1] = line
+	end
+	local forwarders = talent_forwarders(lines)
+	local helpers = sorted_helpers(forwarders)
+	local constants, references, unresolved = {}, {}, {}
+	local current_name, current_parameters
+	for line_number, line in ipairs(lines) do
 		local constant, value = line:match('^local ([%w_]+) = "([%w_]+)"')
 		if constant then
 			constants[constant] = value
 		end
-		if not line:match("function _has_talent%(") then
-			for argument in line:gmatch("_has_talent%([^,()]+,%s*([^()]-)%)") do
-				local name = argument:match("^[\"']([%w_]+)[\"']$") or constants[argument]
-				if name then
-					references[#references + 1] = { name = name, line = line_number }
-				else
-					unresolved[#unresolved + 1] = { argument = argument, line = line_number }
+		local header_name, header_parameters = function_header(line)
+		if header_name then
+			current_name, current_parameters = header_name, header_parameters
+		else
+			local own_parameters = {}
+			if current_name and forwarders[current_name] then
+				for _, parameter in ipairs(current_parameters) do
+					own_parameters[parameter] = true
+				end
+			end
+			for _, helper in ipairs(helpers) do
+				for _, arguments in ipairs(helper_calls(line, helper)) do
+					local argument = arguments[forwarders[helper]]
+					if argument then
+						local talent = argument:match("^[\"']([%w_]+)[\"']$") or constants[argument]
+						if talent then
+							references[#references + 1] = { name = talent, line = line_number }
+						elseif not own_parameters[argument] then
+							unresolved[#unresolved + 1] = { argument = argument, line = line_number }
+						end
+					end
 				end
 			end
 		end

@@ -5,6 +5,7 @@
 
 local _debug_log
 local _debug_enabled
+local _is_talent_aware_enabled
 local _missing_talents_context_logged = false
 
 -- Discharge spends every available charge up to 3 in one press
@@ -71,6 +72,44 @@ local CHORDCLAW_THRESHOLDS = {
 
 local CHORDCLAW_CONSECUTIVE_BONUS_BUFF = "cryptic_chordclaw_consecutive_bonus"
 
+-- #38: ranged_count only covers aggroed enemies within 5 m
+-- (bot_perception_extension.lua:8,178), and gunners shoot from much further, so
+-- Precision Stance also counts aggroed ranged minions within this radius through
+-- context.count_ranged_enemies.
+local PRECISION_STANCE_RANGED_SCAN_DISTANCE = 30
+
+-- #38 Skitarii keystones (cryptic_talents.lua:1115-1530; talent_settings_cryptic.lua:251-345).
+-- Overload: kills in coherency add stacks; at 30 the keystone fires its coherency
+-- buff and explosion (cryptic_buff_templates.lua:1524-1607). With
+-- cryptic_overload_keystone_abilities every combat charge spent adds 5 stacks
+-- (:1614-1766, ability_cost = charges used, action_cryptic_discharge.lua:74-80,
+-- action_cryptic_chordclaw_activation.lua:53-60).
+local OVERLOAD_STACK_BUFF = "cryptic_overload_keystone_stack"
+local OVERLOAD_MAX_STACKS = 30
+local OVERLOAD_STACKS_PER_CHARGE = 5
+-- Dissector: stacks (6, 8 with cryptic_dissector_max_stacks) drop on damage taken;
+-- cryptic_dissector_ability_stacks refills them on any combat ability use
+-- (cryptic_buff_templates.lua:1359-1480).
+local DISSECTOR_STACK_BUFF = "cryptic_dissector_stack"
+local DISSECTOR_BASE_MAX_STACKS = 6
+local DISSECTOR_TALENT_MAX_STACKS = 8
+-- Discharge spends at most 3 charges per press (player_unit_ability_extension.lua:1574-1598).
+local DISCHARGE_MAX_SPEND = 3
+
+local function _talent_rules_enabled()
+	return not _is_talent_aware_enabled or _is_talent_aware_enabled() == true
+end
+
+-- Stepped keystone buffs carry stack_offset = -1, and the engine itself reads them
+-- as current_stacks - 1 (cryptic_buff_templates.lua:1428, :1594).
+local function _keystone_stacks(context, buff_name)
+	local current_stacks = context.current_stacks
+	if not current_stacks then
+		return 0
+	end
+	return math.max((current_stacks(buff_name) or 0) - 1, 0)
+end
+
 local function _has_talent(context, talent_name)
 	local talents = context and context.talents
 
@@ -90,6 +129,38 @@ local function _has_talent(context, talent_name)
 	end
 
 	return talents[talent_name] ~= nil
+end
+
+-- True when spending `charges_spent` combat charges completes the Overload keystone.
+local function _overload_triggers(context, charges_spent)
+	if not _talent_rules_enabled() or not _has_talent(context, "cryptic_overload_keystone_abilities") then
+		return false
+	end
+	if charges_spent < 1 or (context.allies_in_coherency or 0) < 1 then
+		return false
+	end
+	local stacks = _keystone_stacks(context, OVERLOAD_STACK_BUFF)
+	return stacks + charges_spent * OVERLOAD_STACKS_PER_CHARGE >= OVERLOAD_MAX_STACKS
+end
+
+-- True when Dissector is at half its stacks or lower and the ability would refill it.
+local function _dissector_low(context)
+	if not _talent_rules_enabled() or not _has_talent(context, "cryptic_dissector_ability_stacks") then
+		return false
+	end
+	local max_stacks = _has_talent(context, "cryptic_dissector_max_stacks") and DISSECTOR_TALENT_MAX_STACKS
+		or DISSECTOR_BASE_MAX_STACKS
+	return _keystone_stacks(context, DISSECTOR_STACK_BUFF) <= max_stacks / 2
+end
+
+-- Redline adds a combat charge (cryptic_buff_templates.lua:1862-1868); at the cap
+-- the ability stops regenerating, so the banked charge is wasted time.
+local function _redline_charges_capped(context)
+	if not _talent_rules_enabled() or not _has_talent(context, "cryptic_redline") then
+		return false
+	end
+	local max_charges = context.combat_ability_max_charges
+	return max_charges ~= nil and max_charges > 0 and (context.combat_ability_charges or 0) >= max_charges
 end
 
 local function _discharge(context, thresholds, upgraded)
@@ -125,6 +196,15 @@ local function _discharge(context, thresholds, upgraded)
 	then
 		return true, "cryptic_discharge_malfunction_ranged"
 	end
+	if context.num_nearby >= 2 and _overload_triggers(context, math.min(charges, DISCHARGE_MAX_SPEND)) then
+		return true, "cryptic_discharge_overload_trigger"
+	end
+	if charges >= 2 and context.num_nearby >= 2 and _dissector_low(context) then
+		return true, "cryptic_discharge_dissector_restore"
+	end
+	if context.num_nearby >= 2 and _redline_charges_capped(context) then
+		return true, "cryptic_discharge_redline_capped"
+	end
 
 	return false, "cryptic_discharge_hold"
 end
@@ -142,20 +222,29 @@ local function _can_activate_cryptic_precision_stance(context, thresholds)
 	if context.combat_ability_active then
 		return false, "cryptic_precision_stance_block_active"
 	end
-	if context.num_nearby == 0 then
+	-- #38: gunners shoot from beyond the 5 m proximity radius, so a live ranged
+	-- target counts as an enemy here; num_nearby alone blocked every ranged fight.
+	if context.num_nearby == 0 and not context.target_enemy then
 		return false, "cryptic_precision_stance_block_no_enemies"
 	end
 	if context.melee_count >= thresholds.melee_pressure then
 		return false, "cryptic_precision_stance_block_melee_pressure"
 	end
+	local ranged_count = context.ranged_count
+	if context.count_ranged_enemies then
+		ranged_count = math.max(ranged_count, context.count_ranged_enemies(PRECISION_STANCE_RANGED_SCAN_DISTANCE))
+	end
 	if
 		context.target_enemy_type == "ranged"
-		and (context.target_is_elite_special or context.ranged_count >= thresholds.priority_ranged)
+		and (context.target_is_elite_special or ranged_count >= thresholds.priority_ranged)
 	then
 		return true, "cryptic_precision_stance_ranged_priority"
 	end
-	if context.ranged_count >= thresholds.density_ranged then
+	if ranged_count >= thresholds.density_ranged then
 		return true, "cryptic_precision_stance_ranged_density"
+	end
+	if context.target_enemy and context.target_enemy_type == "ranged" and _dissector_low(context) then
+		return true, "cryptic_precision_stance_dissector_restore"
 	end
 
 	return false, "cryptic_precision_stance_hold"
@@ -173,12 +262,22 @@ local function _can_activate_cryptic_chordclaw(context, thresholds)
 		return true, "cryptic_chordclaw_emergency"
 	end
 	if
-		_has_talent(context, "cryptic_chordclaw_consecutive_bonus")
+		_talent_rules_enabled()
+		and _has_talent(context, "cryptic_chordclaw_consecutive_bonus")
 		and context.current_stacks
 		and context.current_stacks(CHORDCLAW_CONSECUTIVE_BONUS_BUFF) > 0
 		and context.melee_count >= thresholds.chain_melee
 	then
 		return true, "cryptic_chordclaw_chain"
+	end
+	if _overload_triggers(context, 1) then
+		return true, "cryptic_chordclaw_overload_trigger"
+	end
+	if context.melee_count >= 1 and _dissector_low(context) then
+		return true, "cryptic_chordclaw_dissector_restore"
+	end
+	if context.melee_count >= 1 and _redline_charges_capped(context) then
+		return true, "cryptic_chordclaw_redline_capped"
 	end
 
 	return false, "cryptic_chordclaw_hold"
@@ -188,6 +287,7 @@ return {
 	init = function(deps)
 		_debug_log = deps.debug_log
 		_debug_enabled = deps.debug_enabled
+		_is_talent_aware_enabled = deps.is_talent_aware_enabled
 		_missing_talents_context_logged = false
 	end,
 	template_heuristics = {

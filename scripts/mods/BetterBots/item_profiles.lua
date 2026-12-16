@@ -27,6 +27,24 @@ local LOCK_WEAPON_SWITCH_DURING_ITEM_SEQUENCE = {
 	dauntless_banner = true,
 	dauntless_buff_drone = true,
 	dauntless_prayer = true,
+	-- Syringe: a switch during aim or lunge ends the use unspent; the faith goes at the use
+	-- (dauntless_syringe.lua:704-866).
+	dauntless_syringe = true,
+	dauntless_whip = true,
+}
+
+-- Actions that keep the sequence lock after the charge is spent, because the cast is still
+-- running: a whip lash spends its faith at the start (consume_usage_cost_at_start) and
+-- "wield" chains to action_unwield from every lash state (dauntless_whip.lua:156-383).
+-- The weapon's own exit runs action_unwield_to_previous, which is not listed, so the lock
+-- never bounces it back.
+local LOCK_WEAPON_SWITCH_DURING_ACTION = {
+	dauntless_whip = {
+		action_aim_left = true,
+		action_whip_left = true,
+		action_aim_right = true,
+		action_whip_right = true,
+	},
 }
 
 local ITEM_SEQUENCE_PROFILES = {
@@ -131,6 +149,35 @@ local ITEM_SEQUENCE_PROFILES = {
 		unwield_delay = 0.6,
 		charge_confirm_timeout = 2.0,
 	},
+	-- Sisters syringe (dauntless_syringe.lua:487-866): action_wield chains select_aim, which
+	-- targets the seeded ally (sisters_abilities.syringe_seed_target); select_lunge_or_use then
+	-- injects in close range or lunges first with syringe_dash (up to 21 m at 6-24 m/s,
+	-- dauntless_lunge_templates.lua:8-47), and the use exits through unwield_to_previous.
+	-- With no target the syringe stays in its aim, so unwield_to_previous cleans up after the
+	-- longest lunge.
+	syringe_use = {
+		required_inputs = { "select_lunge_or_use", "unwield_to_previous" },
+		start_input = "select_lunge_or_use",
+		start_delay_after_wield = 0.4,
+		unwield_input = "unwield_to_previous",
+		unwield_delay = 3.0,
+		charge_confirm_timeout = 1.0,
+	},
+	-- Sisters whip (dauntless_whip.lua:156-383): action_wield (0.1 s) chains action_aim_left,
+	-- which auto-chains the first lash after 0.4 s; the start press only repeats that chain.
+	-- The followup press lands 0.36 s into action_whip_left and chains the second lash;
+	-- sisters_abilities.should_block_weapon_action_input drops it unless the crowd persists.
+	-- Each lash ends through unwield_to_previous.
+	whip_lash = {
+		required_inputs = { "ability_pressed", "unwield_to_previous" },
+		start_input = "ability_pressed",
+		start_delay_after_wield = 0.05,
+		followup_input = "ability_pressed",
+		followup_delay = 0.85,
+		unwield_input = nil,
+		unwield_delay = 1.2,
+		charge_confirm_timeout = 1.0,
+	},
 }
 
 local ITEM_DEFAULT_PROFILE_ORDER = {
@@ -155,6 +202,8 @@ local ITEM_PROFILE_ORDER_BY_ABILITY = {
 	dauntless_prayer = { "channel" },
 	dauntless_banner = { "place_banner" },
 	dauntless_buff_drone = { "place_drone" },
+	dauntless_syringe = { "syringe_use" },
+	dauntless_whip = { "whip_lash" },
 }
 
 local function ordered_profile_ids(ability_name)
@@ -277,6 +326,11 @@ end
 
 function M.should_lock_sequence(ability_name)
 	return LOCK_WEAPON_SWITCH_DURING_ITEM_SEQUENCE[ability_name] == true
+end
+
+function M.should_lock_during_action(ability_name, action_name)
+	local actions = LOCK_WEAPON_SWITCH_DURING_ACTION[ability_name]
+	return actions ~= nil and actions[action_name] == true
 end
 
 return M

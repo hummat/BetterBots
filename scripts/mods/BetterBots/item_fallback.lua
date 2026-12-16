@@ -20,8 +20,12 @@ local _is_grenade_sequence_active
 local _item_profiles
 local _combat_ability_identity
 local _bot_performance
+local _area_placement
+local _is_relic_channel_abort_enabled
 
 local ABILITY_STATE_FAIL_RETRY_S = 0.35
+-- #38: window after a relic channel abort in which the active lock stays off.
+local RELIC_ABORT_UNLOCK_S = 2
 -- Since 1.13.0 weapon templates switch slots through the shared `wield` action input
 -- with the slot's pressed input as raw input (PlayerCharacterConstants
 -- slot_configuration.slot_combat_ability.wield_inputs.pressed[1]), the same request
@@ -78,6 +82,11 @@ local function _reset_item_sequence_state(state, next_try_t)
 	state.item_unwield_delay = nil
 	state.item_charge_confirm_timeout = nil
 	state.item_rule = nil
+
+	if state.area_plan then
+		_area_placement.finish(state.area_plan, "sequence_reset", _fixed_time())
+		state.area_plan = nil
+	end
 
 	if next_try_t then
 		state.next_try_t = next_try_t
@@ -279,11 +288,17 @@ local function should_lock_weapon_switch(unit)
 	local combat_ability_component = unit_data_extension:read_component("combat_ability")
 	local combat_ability_active = combat_ability_component and combat_ability_component.active == true
 
+	local state = _fallback_state_by_unit[unit]
+	-- #38: an aborted relic channel exits through action_unwield_to_previous
+	-- (zealot_relic.lua:131-134); the active lock would wield the relic straight back.
+	if state and state.relic_abort_t and _fixed_time() - state.relic_abort_t < RELIC_ABORT_UNLOCK_S then
+		return false
+	end
+
 	if combat_ability_active and _item_profiles.should_lock_active_ability(ability_name) then
 		return true, ability_name, "active", "slot_combat_ability"
 	end
 
-	local state = _fallback_state_by_unit[unit]
 	local staged_ability_name = state and state.item_ability_name
 	if
 		state
@@ -298,6 +313,14 @@ local function should_lock_weapon_switch(unit)
 		-- redirects the exit back into the item, whose wield action re-queues its aim/channel
 		-- (relic re-channels on a remaining charge). The "active" lock above still covers the
 		-- relic channel.
+		-- #123: a whip lash spends its faith at its start; the lash itself still has to run.
+		local weapon_action = unit_data_extension:read_component("weapon_action")
+		if
+			weapon_action
+			and _item_profiles.should_lock_during_action(staged_ability_name, weapon_action.current_action_name)
+		then
+			return true, staged_ability_name, "sequence", "slot_combat_ability"
+		end
 		if _item_attempt_charge_confirmed(unit, state, staged_ability_name) then
 			return false
 		end
@@ -488,6 +511,63 @@ local function can_use_item_fallback(unit, ability_extension, ability_name, blac
 	return _evaluate_item_heuristic(ability_name, context)
 end
 
+-- #38: the relic channel takes `cancel_channeling` as its stop input, chainable
+-- after 0.5 s (zealot_relic.lua:43-51, :125, :131-134). Abort once per channel when the bot is
+-- near death in a crowd with nobody in coherency to receive the buffs.
+local RELIC_ABILITY_NAME = "zealot_relic"
+local RELIC_CHANNEL_ACTION = "action_zealot_channel"
+local RELIC_CANCEL_INPUT = "cancel_channeling"
+local RELIC_CANCEL_MIN_TIME_S = 0.5
+local RELIC_ABORT_HEALTH = 0.20
+local RELIC_ABORT_NEARBY = 3
+
+local function _maybe_abort_relic_channel(unit, unit_data_extension, state, fixed_t, ability_name, blackboard)
+	if ability_name ~= RELIC_ABILITY_NAME or not _build_context then
+		return
+	end
+	if _is_relic_channel_abort_enabled and not _is_relic_channel_abort_enabled() then
+		return
+	end
+
+	local weapon_action_component = unit_data_extension:read_component("weapon_action")
+	if not weapon_action_component or weapon_action_component.current_action_name ~= RELIC_CHANNEL_ACTION then
+		return
+	end
+
+	local start_t = weapon_action_component.start_t or fixed_t
+	if state.relic_abort_start_t == start_t or fixed_t - start_t < RELIC_CANCEL_MIN_TIME_S then
+		return
+	end
+
+	local context = _build_context(unit, blackboard)
+	if
+		not context
+		or context.health_pct >= RELIC_ABORT_HEALTH
+		or context.num_nearby < RELIC_ABORT_NEARBY
+		or context.allies_in_coherency > 0
+	then
+		return
+	end
+
+	state.relic_abort_start_t = start_t
+	state.relic_abort_t = fixed_t
+	state.action_input_extension = state.action_input_extension or ScriptUnit.extension(unit, "action_input_system")
+	_queue_weapon_action_input(state, RELIC_CANCEL_INPUT)
+	if _debug_enabled() then
+		_debug_log(
+			"relic_channel_abort:" .. _unit_label(unit),
+			fixed_t,
+			"relic channel aborted (health="
+				.. string.format("%.2f", context.health_pct)
+				.. ", nearby="
+				.. tostring(context.num_nearby)
+				.. ", coherency=0)",
+			nil,
+			"debug"
+		)
+	end
+end
+
 local function try_queue_item(unit, unit_data_extension, ability_extension, state, fixed_t, combat_ability, blackboard)
 	local ability_name = combat_ability and combat_ability.name or "unknown"
 	-- Template-bearing abilities qualify only when their item spends the charge (Chordclaw).
@@ -505,6 +585,8 @@ local function try_queue_item(unit, unit_data_extension, ability_extension, stat
 	if state.item_ability_name and state.item_ability_name ~= ability_name then
 		_reset_item_sequence_state(state, fixed_t + 0.5)
 	end
+
+	_maybe_abort_relic_channel(unit, unit_data_extension, state, fixed_t, ability_name, blackboard)
 
 	if state.next_try_t and fixed_t < state.next_try_t then
 		return
@@ -534,9 +616,18 @@ local function try_queue_item(unit, unit_data_extension, ability_extension, stat
 
 		local can_use, rule = can_use_item_fallback(unit, ability_extension, ability_name, blackboard)
 		if not can_use then
+			-- Only heuristic holds of a ready, enabled item count as decision blocks.
+			if _bot_performance and rule ~= "item_cooldown_not_ready" and rule ~= "item_disabled" then
+				_bot_performance.record_blocked(unit, "combat", rule)
+			end
 			return
 		end
 		state.item_rule = rule
+		if _area_placement then
+			-- build_context caches per fixed_t, so this reuses the context the rule just read.
+			state.area_plan =
+				_area_placement.plan_cast(unit, ability_name, _build_context(unit, blackboard), rule, fixed_t)
+		end
 	end
 
 	local inventory_component = unit_data_extension:read_component("inventory")
@@ -563,6 +654,16 @@ local function try_queue_item(unit, unit_data_extension, ability_extension, stat
 					.. tostring(state.item_rule)
 					.. ")"
 			)
+		end
+	end
+
+	local area_plan = state.area_plan
+	if area_plan then
+		if state.item_charge_confirmed then
+			_area_placement.finish(area_plan, "placed", fixed_t)
+			state.area_plan = nil
+		else
+			_area_placement.steer(area_plan, state.item_profile_name, fixed_t)
 		end
 	end
 
@@ -905,7 +1006,9 @@ local function try_queue_item(unit, unit_data_extension, ability_extension, stat
 			and current_weapon_template.action_inputs.wield
 		)
 	then
-		if _debug_enabled() then
+		-- #123: a dead, knocked-down, netted or hogtied bot holds slot_unarmed ("unarmed"
+		-- template), which has no wield input by design; only a real template gap is news.
+		if _debug_enabled() and wielded_slot ~= "slot_unarmed" then
 			_debug_log(
 				"fallback_item_no_wield_input:" .. ability_name .. ":" .. weapon_template_name,
 				fixed_t,
@@ -961,6 +1064,7 @@ M.init = function(deps)
 	_event_log = deps.event_log
 	_bot_slot_for_unit = deps.bot_slot_for_unit
 	_bot_performance = deps.bot_performance
+	_is_relic_channel_abort_enabled = deps.is_relic_channel_abort_enabled
 	_item_profiles = deps.item_profiles
 	assert(_item_profiles, "BetterBots: item_fallback requires item_profiles")
 	_combat_ability_identity = deps.combat_ability_identity
@@ -975,6 +1079,7 @@ M.wire = function(refs)
 	_is_item_ability_enabled = refs.is_item_ability_enabled
 	_query_weapon_switch_lock = refs.query_weapon_switch_lock
 	_is_grenade_sequence_active = refs.is_grenade_sequence_active
+	_area_placement = refs.area_placement
 end
 
 M.try_queue_item = try_queue_item

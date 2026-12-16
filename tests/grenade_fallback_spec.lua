@@ -276,6 +276,7 @@ local function reset()
 		grenade_runtime = GrenadeRuntime,
 		bot_performance = {
 			record_queued = function() end,
+			record_blocked = function() end,
 			record_cast = function(cast_unit, kind)
 				_recorded_casts[#_recorded_casts + 1] = { unit = cast_unit, kind = kind }
 			end,
@@ -438,6 +439,58 @@ describe("grenade_fallback", function()
 			assert.is_nil(_grenade_state_by_unit[unit].stage)
 			assert.equals(0, #_recorded_inputs)
 			assert.truthy(find_debug_log("grenade deferred during active weapon charge"))
+		end)
+
+		-- #38 vent cut: queueing the grenade wield during action_vent cancelled the
+		-- vent through its wield chain, and the BT re-queued reload every frame.
+		local function wire_chain_lightning_crowd()
+			GrenadeFallback.wire({
+				build_context = function()
+					return { target_enemy = "enemy_1", target_enemy_distance = 6, num_nearby = 4, peril_pct = 0.7 }
+				end,
+				evaluate_grenade_heuristic = function()
+					return true, "testing_profile_crowd"
+				end,
+				equipped_grenade_ability = function()
+					return mock_ability_extension, { name = "psyker_chain_lightning" }
+				end,
+				is_combat_ability_active = function()
+					return false
+				end,
+				is_grenade_enabled = function()
+					return true
+				end,
+			})
+		end
+
+		it("defers a blitz while the staff vent action runs", function()
+			_debug_enabled_result = true
+			_component_state_by_name.weapon_action = {
+				template_name = "forcestaff_p1_m1",
+				current_action_name = "action_vent",
+			}
+			_component_state_by_name.warp_charge = { current_percentage = 0.7 }
+			wire_chain_lightning_crowd()
+
+			GrenadeFallback.try_queue(unit, blackboard)
+
+			assert.is_nil(_grenade_state_by_unit[unit].stage)
+			assert.equals(0, #_recorded_inputs)
+			assert.truthy(find_debug_log("grenade deferred during active vent"))
+		end)
+
+		it("starts the blitz once the vent action has ended", function()
+			_debug_enabled_result = true
+			_component_state_by_name.weapon_action = {
+				template_name = "forcestaff_p1_m1",
+				current_action_name = "none",
+			}
+			wire_chain_lightning_crowd()
+
+			GrenadeFallback.try_queue(unit, blackboard)
+
+			assert.equals("wield", _grenade_state_by_unit[unit].stage)
+			assert.is_nil(find_debug_log("grenade deferred during active vent"))
 		end)
 	end)
 
@@ -1468,6 +1521,26 @@ describe("grenade_fallback", function()
 		assert.equals(0, #_recorded_inputs)
 		assert.is_nil(_grenade_state_by_unit[unit].stage)
 		assert.truthy(find_debug_log("grenade aim unavailable for zealot_throwing_knives (no_los)"))
+	end)
+
+	it("waits the idle decision interval before re-planning a throw blocked by line of sight", function()
+		_extensions.enemy_1 = {
+			perception_system = test_helper.make_minion_perception_extension({
+				has_line_of_sight_fn = function(_self, candidate_unit)
+					return candidate_unit ~= unit
+				end,
+			}),
+		}
+
+		GrenadeFallback.try_queue(unit, blackboard)
+		_mock_time = _mock_time + 0.05
+		GrenadeFallback.try_queue(unit, blackboard)
+		assert.equals(1, _heuristic_calls, "a throw blocked by line of sight must not re-plan every frame")
+
+		_mock_time = _mock_time + 0.15
+		GrenadeFallback.try_queue(unit, blackboard)
+		assert.equals(2, _heuristic_calls)
+		assert.equals(0, #_recorded_inputs)
 	end)
 
 	it("marks the grenade sequence active before queueing grenade_ability", function()

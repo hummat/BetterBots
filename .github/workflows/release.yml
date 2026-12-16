@@ -24,16 +24,12 @@ jobs:
       - name: Build mod package
         run: make package
 
-      - name: Generate changelog
-        uses: orhun/git-cliff-action@v4
-        id: changelog
-        with:
-          config: cliff.toml
-          args: --latest --strip header
+      - name: Check release notes
+        run: test -s "docs/release-notes/${{ github.ref_name }}.md"
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v3
         with:
-          body: ${{ steps.changelog.outputs.content }}
+          body_path: docs/release-notes/${{ github.ref_name }}.md
           files: BetterBots.zip
           token: ${{ secrets.GITHUB_TOKEN }}

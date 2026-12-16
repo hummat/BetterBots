@@ -16,6 +16,7 @@ local _equipped_grenade_ability
 local _normalize_grenade_context
 local _query_weapon_switch_lock
 local _bot_performance
+local _grenade_tactics
 local _grenade_charge_query_failure_logged = {}
 
 local DEFAULT_THROW_DELAY_S = 0.3
@@ -77,6 +78,10 @@ local function augment_grenade_context(unit, context, grenade_name)
 				end
 			end
 		end
+		-- Reserve policy (grenade_tactics.decide); player_unit_ability_extension.lua:768.
+		if ability_extension and ability_extension.max_ability_charges then
+			prepared.grenade_max_charges = ability_extension:max_ability_charges("grenade_ability")
+		end
 	end
 
 	local charge_event = _last_grenade_charge_event_by_unit and _last_grenade_charge_event_by_unit[unit]
@@ -87,12 +92,13 @@ local function augment_grenade_context(unit, context, grenade_name)
 	return prepared
 end
 
-function M.prepare_grenade_context(unit, context, grenade_name)
+-- aim_unit: the tactical decision's target or anchor; nil uses the shared resolver.
+function M.prepare_grenade_context(unit, context, grenade_name, aim_unit)
 	if not context then
 		return nil
 	end
 
-	local aim_unit = _grenade_aim.resolve_aim_unit(context, grenade_name)
+	aim_unit = aim_unit or _grenade_aim.resolve_aim_unit(context, grenade_name)
 	if _normalize_grenade_context then
 		context = _normalize_grenade_context(unit, context, aim_unit)
 	end
@@ -115,6 +121,12 @@ function M.reset_state(unit, state, next_try_t)
 			"grenade aim cleanup skipped (" .. tostring(clear_reason) .. ")"
 		)
 	end
+	-- An attempt that never spent a charge leaves its placement free for other bots.
+	if state.decision and _grenade_tactics and not M.has_confirmed_charge(state, unit) then
+		_grenade_tactics.release(unit, state.decision)
+	end
+	state.decision = nil
+	state.position_aim_logged = nil
 	state.stage = nil
 	state.deadline_t = nil
 	state.wait_t = nil
@@ -503,6 +515,10 @@ function M.emit_event(event_type, unit, grenade_name, state, fixed_t, extra)
 		end
 	end
 
+	if state.decision and _grenade_tactics then
+		_grenade_tactics.event_fields(state.decision, ev)
+	end
+
 	_event_log.emit(ev)
 end
 
@@ -729,6 +745,7 @@ function M.init(deps)
 	_last_grenade_charge_event_by_unit = deps.last_grenade_charge_event_by_unit
 	_grenade_aim = deps.grenade_aim
 	_bot_performance = deps.bot_performance
+	_grenade_tactics = deps.grenade_tactics
 	DEFAULT_THROW_DELAY_S = deps.default_throw_delay_s or DEFAULT_THROW_DELAY_S
 	RETRY_COOLDOWN_S = deps.retry_cooldown_s or RETRY_COOLDOWN_S
 	SLOT_LOCK_RETRY_S = deps.slot_lock_retry_s or SLOT_LOCK_RETRY_S

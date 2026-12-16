@@ -113,6 +113,226 @@ local SCENARIOS = {
 			"battle cry override applied: balanced -> aggressive",
 		},
 	},
+	-- Nothing hogties a living player in the game: a respawn spawns the unit hogtied
+	-- (respawn_beacon_extension.lua:120). This sets the hogtie input that state machine polls
+	-- instead (health_state_transitions.lua:25-28), the closest faithful state.
+	hogtie_ally = {
+		description = "hogtie a bot as a respawn does, for a rescue",
+		ally_state = { ally = "bot", state = "hogtied" },
+		expect = {
+			"need_type=hogtied",
+			"rescue interaction started",
+			"rescue interaction succeeded",
+		},
+	},
+	-- Melee pressure so revive cover and revive abilities have enemies to answer.
+	down_ally = {
+		description = "knock a bot down with four melee enemies 14m ahead",
+		ally_state = { ally = "bot", state = "knocked_down" },
+		spawns = {
+			{ breed = "renegade_melee", count = 4, forward = 14 },
+		},
+		expect = {
+			"need_type=knocked_down",
+			"revive cover:",
+			"revive ability queued",
+			"rescue interaction succeeded",
+		},
+	},
+	down_player = {
+		description = "knock the local player down for the bots to revive",
+		ally_state = { ally = "player", state = "knocked_down" },
+		expect = {
+			"need_type=knocked_down",
+			"rescue interaction succeeded",
+		},
+	},
+	-- The trapper nets from up to 14m (max_net_distance, renegade_netgunner_actions.lua:246).
+	net_ally = {
+		description = "spawn a trapper 9m ahead of a bot, aimed at it",
+		spawns = {
+			{ breed = "renegade_netgunner", forward = 9, anchor = "bot" },
+		},
+		expect = {
+			"need_type=netted",
+			"rescue interaction succeeded",
+		},
+	},
+	bulwark_pack = {
+		description = "spawn three bulwarks 12m ahead",
+		spawns = {
+			{ breed = "chaos_ogryn_bulwark", forward = 12, right = -2 },
+			{ breed = "chaos_ogryn_bulwark", forward = 13, right = 0 },
+			{ breed = "chaos_ogryn_bulwark", forward = 12, right = 2 },
+		},
+		expect = {
+			"anti-armor ranged",
+			"weakspot aim selected",
+		},
+	},
+	-- The holy grenade stall (#123): aim/release sequences at a grenadier 25-29m away.
+	distant_grenadier = {
+		description = "spawn one grenadier 27m ahead",
+		spawns = {
+			{ breed = "renegade_grenadier", forward = 27 },
+		},
+		expect = {
+			"grenade queued",
+			"grenade releasing toward",
+		},
+	},
+	-- Vanilla bots walk to a crate when hurt (bot_behavior_extension.lua:734-751).
+	medcrate_deployed = {
+		description = "wound a bot to half health and deploy a medical crate 3m ahead of it",
+		wound = { target = "bot", health = 0.5 },
+		deployable = { name = "medical_crate", anchor = "bot", forward = 3 },
+		expect = {
+			"medical crate permitted",
+			"medical crate reached",
+		},
+	},
+	-- A corruption stim only restores health locked by permanent damage, so the player gets both.
+	wounded_ally_stim = {
+		description = "wound the local player and hand a bot a corruption stim",
+		wound = { target = "player", health = 0.4, corruption = 0.25 },
+		pickup = { name = "syringe_corruption_pocketable", forward = 2 },
+		expect = {
+			"for syringe_corruption_pocketable",
+			"pocketable ally use completed",
+		},
+	},
+	-- No enemies and healthy bots: idle bots should walk into the void shell (60 s, radius 6).
+	-- Needs --bb-set enable_zone_seeking=true.
+	zone_idle = {
+		description = "deploy a void shell 9m right of the local player, no enemies",
+		deployable = { name = "deployable_force_field", anchor = "player", right = 9 },
+		expect = {
+			"friendly zone detected: dome",
+			"zone follow entered dome",
+			"zone follow released dome (reason=zone_ended)",
+		},
+	},
+	-- Spent knives refill from ammo pickups (ammunition_interaction.lua:74-83,103-121).
+	-- The bot gets no order: picking the clip up is its own decision.
+	ammo_refill_knives = {
+		description = "empty the knives bot's knives and drop a small clip 3m ahead of it",
+		pickup = {
+			name = "small_clip",
+			grenade_ability = "zealot_throwing_knives",
+			empty_grenades = true,
+			order = false,
+			forward = 3,
+		},
+		expect = {
+			"grenade pickup bound into ammo slot",
+			"grenade refill from ammo pickup",
+			"ammo pickup success: small_clip",
+		},
+	},
+	-- Mixed ranged and armoured targets 20-34m out; with --bb-set ranged_engagement_distance=40
+	-- also "combat utility floored for ranged target".
+	ranged_mix = {
+		description = "spawn crusher, bulwark, rager, reaper, plasma gunner and four shooters 20-34m ahead",
+		spawns = {
+			{ breed = "chaos_ogryn_executor", forward = 22, right = 0 },
+			{ breed = "chaos_ogryn_bulwark", forward = 22, right = 3 },
+			{ breed = "renegade_berzerker", forward = 20, right = -3 },
+			{ breed = "chaos_ogryn_gunner", forward = 30, right = 0 },
+			{ breed = "renegade_plasma_gunner", forward = 28, right = 5 },
+			{ breed = "renegade_gunner", count = 2, forward = 32, right = -5 },
+			{ breed = "renegade_rifleman", count = 2, forward = 34, right = 5 },
+		},
+		expect = {
+			"weakspot override applied",
+			"burst pause started",
+			"cryptic_precision_stance",
+			"combat utility floored for ranged target",
+		},
+	},
+	-- Three rows of four, so the sideways spread stays within 3m of the centre line.
+	close_horde = {
+		description = "spawn twelve poxwalkers 3-6m ahead",
+		spawns = {
+			{ breed = "chaos_poxwalker", count = 4, forward = 3 },
+			{ breed = "chaos_poxwalker", count = 4, forward = 4.5 },
+			{ breed = "chaos_poxwalker", count = 4, forward = 6 },
+		},
+		expect = {
+			"hipfire instead of ADS",
+		},
+	},
+	-- A lone poxwalker close and a tight pack of six further out, for cluster placement.
+	grenade_cluster = {
+		description = "spawn one poxwalker 6m ahead and a pack of six 15-16m ahead",
+		spawns = {
+			{ breed = "chaos_poxwalker", forward = 6 },
+			{ breed = "chaos_poxwalker", count = 3, forward = 15 },
+			{ breed = "chaos_poxwalker", count = 3, forward = 16 },
+		},
+		expect = {
+			"grenade tactics commit",
+			"placement=cluster",
+		},
+	},
+	-- The Plague Ogryn carries the monster tag (chaos_plague_ogryn_breed.lua:67) and only
+	-- melees and charges: no disable that could hold the player, unlike the Beast of Nurgle's
+	-- consume or the Chaos Spawn's grab.
+	monster_alive = {
+		description = "spawn one plague ogryn 25m ahead",
+		spawns = {
+			{ breed = "chaos_plague_ogryn", forward = 25 },
+		},
+		expect = {
+			"grenade_missile_block_reserve_monster",
+			"zealot_relic_monster",
+		},
+	},
+	-- crusher_pack at Boom Bringer range; /bb_scenario crusher_pack <distance> does the same
+	-- by hand, but the autopilot plan passes names only.
+	crusher_close = {
+		description = "spawn three crushers 6m ahead",
+		spawns = {
+			{ breed = "chaos_ogryn_executor", forward = 6, right = -2 },
+			{ breed = "chaos_ogryn_executor", forward = 6, right = 0 },
+			{ breed = "chaos_ogryn_executor", forward = 6, right = 2 },
+		},
+		expect = {
+			"grenade_missile_armored_pack",
+		},
+	},
+	-- A pack the bots kill in seconds; the calm after it is the scenario interval itself.
+	fight_then_calm = {
+		description = "spawn four scab melee 10m ahead, then nothing",
+		spawns = {
+			{ breed = "renegade_melee", count = 4, forward = 10 },
+		},
+		expect = {
+			"precision stance toggled off after",
+		},
+	},
+	-- A carried crate goes down for a hurt team (pocketable_pickup.lua team_health).
+	medical_crate_carry = {
+		description = "drop a medical crate 2m ahead of a bot and order it picked up",
+		pickup = { name = "medical_crate_pocketable", forward = 2 },
+		expect = {
+			"mule pickup success: medical_crate_pocketable",
+		},
+	},
+	-- The human's Need Health request: com_wheel_response.lua hooks Vo.on_demand_vo_event,
+	-- which the HUD calls with "com_need_health" (hud_element_smart_tagging.lua:368).
+	-- A bot fetches a crate dropped beside the player, so it carries one inside the
+	-- 10 s request window and within the 3 m hand-over reach (pocketable_pickup.lua
+	-- _ally_in_range); a crate carried from an earlier scenario is already placed.
+	request_health = {
+		description = "wound the local player, drop a medical crate beside them for a bot, send Need Health",
+		wound = { target = "player", health = 0.4 },
+		pickup = { name = "medical_crate_pocketable", forward = 1, near_player = true },
+		com_wheel = "com_need_health",
+		expect = {
+			"need health request noted",
+			"pocketable handed over",
+		},
+	},
 }
 
 local SCENARIO_ORDER = {
@@ -125,6 +345,24 @@ local SCENARIO_ORDER = {
 	"ogryn_ammo_crate",
 	"need_ammo",
 	"cheer",
+	"hogtie_ally",
+	"down_ally",
+	"down_player",
+	"net_ally",
+	"bulwark_pack",
+	"distant_grenadier",
+	"medcrate_deployed",
+	"wounded_ally_stim",
+	"zone_idle",
+	"ammo_refill_knives",
+	"ranged_mix",
+	"close_horde",
+	"grenade_cluster",
+	"monster_alive",
+	"crusher_close",
+	"fight_then_calm",
+	"medical_crate_carry",
+	"request_health",
 }
 
 local function _echo(message)
@@ -364,18 +602,201 @@ local function _alive_bot_of_archetype(archetype)
 	return nil
 end
 
--- Spawns the pickup ahead of a bot and orders that bot to take it, as a player's
--- smart-tag order does (BotOrder.pickup, bot_order.lua:64-106).
-local function _run_pickup_scenario(name, scenario, run_id, fixed_t)
+-- The first live bot whose grenade slot holds the named ability
+-- (ability_type_by_ability_name, player_unit_ability_extension.lua:391-399).
+local function _alive_bot_with_grenade(ability_name)
+	local bots = _debug and _debug.collect_alive_bots and _debug.collect_alive_bots() or {}
+	for i = 1, #bots do
+		local ability_extension = ScriptUnit.has_extension(bots[i].unit, "ability_system")
+		if ability_extension and ability_extension:ability_type_by_ability_name(ability_name) == "grenade_ability" then
+			return bots[i].unit
+		end
+	end
+
+	return nil
+end
+
+local function _pickup_bot(pickup)
+	if pickup.grenade_ability then
+		return _alive_bot_with_grenade(pickup.grenade_ability)
+	end
+	if pickup.archetype then
+		return _alive_bot_of_archetype(pickup.archetype)
+	end
+
+	return _alive_bot_unit()
+end
+
+local function _fail(name, run_id, fixed_t, reason)
+	_emit({
+		t = fixed_t,
+		event = "scenario_result",
+		scenario = name,
+		run_id = run_id,
+		status = "failed",
+		spawned = 0,
+		reason = reason,
+	})
+	_echo("BetterBots: scenario " .. name .. " failed (" .. reason .. ")")
+
+	return false
+end
+
+local function _ally_unit(ally, player_unit)
+	if ally == "player" then
+		return player_unit
+	end
+
+	return _alive_bot_unit()
+end
+
+-- Damage written straight into the health extension (PlayerUnitHealthExtension.add_damage,
+-- player_unit_health_extension.lua:289-304): no attack, so toughness, knock-down and
+-- invulnerability never apply. wound.health is the remaining fraction of max health,
+-- wound.corruption the fraction of max health added as permanent damage.
+local function _run_wound(name, wound, player_unit, run_id, fixed_t)
+	local unit = _ally_unit(wound.target, player_unit)
+	if not unit then
+		return _fail(name, run_id, fixed_t, "no " .. wound.target .. " to wound")
+	end
+
+	local health_extension = ScriptUnit.extension(unit, "health_system")
+	local max_health = health_extension:max_health()
+	local damage = math.max(health_extension:current_health() - max_health * wound.health, 0)
+	health_extension:add_damage(damage, max_health * (wound.corruption or 0))
+	local health_percent = health_extension:current_health_percent()
+
+	_emit({
+		t = fixed_t,
+		event = "scenario_wound",
+		scenario = name,
+		run_id = run_id,
+		unit = _debug.unit_label(unit),
+		health = health_percent,
+	})
+	_echo(
+		"BetterBots: scenario "
+			.. name
+			.. " wounded "
+			.. _debug.unit_label(unit)
+			.. " to "
+			.. string.format("%d", health_percent * 100)
+			.. "% health"
+	)
+
+	return true
+end
+
+-- knocked_down: as the training grounds down a bot (PlayerDeath.knock_down,
+-- player_death.lua:48-58; training_grounds_steps.lua:5194). hogtied: the hogtie input the
+-- character state machine polls (health_state_transitions.lua:25-28) and the rescue
+-- interaction clears (rescue_interaction.lua:28-30).
+local function _run_ally_state(name, ally_state, player_unit, run_id, fixed_t)
+	local unit = _ally_unit(ally_state.ally, player_unit)
+	if not unit then
+		return _fail(name, run_id, fixed_t, "no " .. ally_state.ally .. " ally")
+	end
+
+	if ally_state.state == "knocked_down" then
+		require("scripts/utilities/player_death").knock_down(unit)
+	else
+		local unit_data_extension = ScriptUnit.extension(unit, "unit_data_system")
+		unit_data_extension:write_component("hogtied_state_input").hogtie = true
+	end
+
+	_emit({
+		t = fixed_t,
+		event = "scenario_ally_state",
+		scenario = name,
+		run_id = run_id,
+		unit = _debug.unit_label(unit),
+		state = ally_state.state,
+	})
+	_echo("BetterBots: scenario " .. name .. " set " .. _debug.unit_label(unit) .. " " .. ally_state.state)
+
+	return true
+end
+
+-- Places the deployable as ActionPlaceDeployable._place_unit does
+-- (action_place_deployable.lua:11-26), with the local player as the placer. Not tracked
+-- for /bb_scenario_clear: the crate empties and the void shell expires (60 s) on their own.
+local function _run_deployable(name, deployable, player_unit, run_id, fixed_t)
+	local anchor_unit = _ally_unit(deployable.anchor, player_unit)
+	if not anchor_unit then
+		return _fail(name, run_id, fixed_t, "no " .. deployable.anchor .. " anchor")
+	end
+
+	local settings = require("scripts/settings/deployables/deployables")[deployable.name]
+	local origin = Unit.local_position(anchor_unit, 1)
+	local wanted_position =
+		_relative_position(origin, Unit.local_rotation(anchor_unit, 1), deployable.forward, deployable.right)
+	local position, placement = _place_on_nav_mesh(origin, wanted_position)
+	local rotation = Quaternion.identity()
+	local unit_spawner = Managers.state.unit_spawner
+	local unit
+	if settings.spawn_params then
+		unit = unit_spawner:spawn_network_unit(
+			settings.unit_name,
+			settings.unit_template,
+			position,
+			rotation,
+			nil,
+			settings.spawn_params(player_unit, settings)
+		)
+	else
+		local side_id = Managers.state.extension:system("side_system").side_by_unit[player_unit].side_id
+		unit = unit_spawner:spawn_network_unit(
+			settings.unit_name,
+			settings.unit_template,
+			position,
+			rotation,
+			nil,
+			side_id,
+			settings,
+			nil,
+			player_unit
+		)
+	end
+	if not unit then
+		return _fail(name, run_id, fixed_t, deployable.name .. " spawn returned nil")
+	end
+
+	_emit({
+		t = fixed_t,
+		event = "scenario_deployable",
+		scenario = name,
+		run_id = run_id,
+		deployable = deployable.name,
+		anchor = _debug.unit_label(anchor_unit),
+		placement = placement,
+	})
+	_echo(
+		"BetterBots: scenario " .. name .. " placed " .. deployable.name .. " near " .. _debug.unit_label(anchor_unit)
+	)
+
+	return true
+end
+
+-- Spawns the pickup ahead of a bot (ahead of the player with near_player) and, unless
+-- pickup.order is false, orders that bot to take it, as a player's smart-tag order does
+-- (BotOrder.pickup, bot_order.lua:64-106). empty_grenades spends the bot's grenade
+-- charges first (set_ability_charges, player_unit_ability_extension.lua:941-953).
+local function _run_pickup_scenario(name, scenario, player_unit, run_id, fixed_t)
 	local pickup = scenario.pickup
-	local bot_unit = _alive_bot_of_archetype(pickup.archetype)
+	local bot_unit = _pickup_bot(pickup)
 	if bot_unit then
-		local origin = Unit.local_position(bot_unit, 1)
-		local wanted_position = _relative_position(origin, Unit.local_rotation(bot_unit, 1), pickup.forward, 0)
+		if pickup.empty_grenades then
+			ScriptUnit.extension(bot_unit, "ability_system"):set_ability_charges("grenade_ability", 0)
+		end
+		local anchor_unit = pickup.near_player and player_unit or bot_unit
+		local origin = Unit.local_position(anchor_unit, 1)
+		local wanted_position = _relative_position(origin, Unit.local_rotation(anchor_unit, 1), pickup.forward, 0)
 		local position = _place_on_nav_mesh(origin, wanted_position)
 		local pickup_system = Managers.state.extension:system("pickup_system")
 		local pickup_unit = pickup_system:spawn_pickup(pickup.name, position, Quaternion.identity())
-		require("scripts/utilities/bot_order").pickup(bot_unit, pickup_unit, Managers.player:local_player(1))
+		if pickup.order ~= false then
+			require("scripts/utilities/bot_order").pickup(bot_unit, pickup_unit, Managers.player:local_player(1))
+		end
 	end
 
 	_emit({
@@ -388,7 +809,9 @@ local function _run_pickup_scenario(name, scenario, run_id, fixed_t)
 		pickup = pickup.name,
 		bot = bot_unit and _debug.unit_label(bot_unit) or nil,
 	})
-	if bot_unit then
+	if bot_unit and pickup.order == false then
+		_echo("BetterBots: scenario " .. name .. " dropped " .. pickup.name .. " near " .. _debug.unit_label(bot_unit))
+	elseif bot_unit then
 		_echo(
 			"BetterBots: scenario "
 				.. name
@@ -398,7 +821,13 @@ local function _run_pickup_scenario(name, scenario, run_id, fixed_t)
 				.. pickup.name
 		)
 	else
-		_echo("BetterBots: scenario " .. name .. " found no " .. pickup.archetype .. " bot")
+		_echo(
+			"BetterBots: scenario "
+				.. name
+				.. " found no "
+				.. (pickup.grenade_ability or pickup.archetype or "live")
+				.. " bot"
+		)
 	end
 
 	return bot_unit ~= nil
@@ -463,11 +892,34 @@ local function _run_scenario(name, options)
 		repeat_count = repeat_count,
 	})
 
+	if scenario.wound and not _run_wound(name, scenario.wound, player_unit, run_id, fixed_t) then
+		return false
+	end
 	if scenario.pickup then
-		return _run_pickup_scenario(name, scenario, run_id, fixed_t)
+		local picked_up = _run_pickup_scenario(name, scenario, player_unit, run_id, fixed_t)
+		if not (picked_up and scenario.com_wheel) then
+			return picked_up
+		end
 	end
 	if scenario.com_wheel then
 		return _run_com_wheel_scenario(name, scenario, player_unit, run_id, fixed_t)
+	end
+	if scenario.ally_state and not _run_ally_state(name, scenario.ally_state, player_unit, run_id, fixed_t) then
+		return false
+	end
+	if scenario.deployable and not _run_deployable(name, scenario.deployable, player_unit, run_id, fixed_t) then
+		return false
+	end
+	if not scenario.spawns then
+		_emit({
+			t = fixed_t,
+			event = "scenario_result",
+			scenario = name,
+			run_id = run_id,
+			status = "staged",
+			spawned = 0,
+		})
+		return true
 	end
 
 	for i = 1, #scenario.spawns do

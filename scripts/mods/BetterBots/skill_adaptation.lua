@@ -52,6 +52,7 @@ local _breeds
 local _os
 local _bot_performance
 local _is_host_singleplay
+local _versions
 
 local STATS_MANAGER_PATH = "scripts/managers/stats/stats_manager"
 local BREEDS_PATH = "scripts/settings/breed/breeds"
@@ -311,6 +312,7 @@ function M.init(deps)
 	_is_tracking_enabled = deps.is_tracking_enabled
 	_bot_performance = deps.bot_performance
 	_is_host_singleplay = deps.is_host_singleplay
+	_versions = deps.versions
 	_breeds = deps.breeds
 	local mods_lua = rawget(_G, "Mods")
 	_os = deps.os or (mods_lua and mods_lua.lua and mods_lua.lua.os) or rawget(_G, "os")
@@ -1087,6 +1089,13 @@ function M.end_mission()
 		end
 		record.samples = _samples
 		record.bot_performance = bot_performance
+		-- Optional in v1: records saved before these stamps have none.
+		local versions = _versions and _versions()
+		if versions then
+			record.betterbots_version = versions.betterbots_version
+			record.game_version = versions.game_version
+			record.game_content_revision = versions.game_content_revision
+		end
 		_log_record(record)
 	end
 

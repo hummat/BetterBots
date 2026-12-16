@@ -2,6 +2,8 @@
 -- Arbites Cyber-Mastiff companion-command smart tag (#49).
 -- Places "enemy_companion_target" tags on high-priority enemies so the
 -- dog uses them as its override target (unit_threat_adamant marker).
+-- Opt-in (enable_servo_skull_tag): Skitarii bots place servo_skull_enemy_companion_target
+-- the same way, so the hacking skull focuses the target.
 local M = {}
 
 local _mod
@@ -12,17 +14,31 @@ local _fixed_time
 local _bot_slot_for_unit
 local _bot_targeting
 local _is_daemonhost_avoidance_enabled
+local _is_servo_skull_tag_enabled
 local _daemonhost_breed_names
 local _is_non_aggroed_daemonhost
+local _servo_skull_ability
 
 local TAG_FAILURE_BACKOFF_S = 2.0
 local MIN_TAG_HOLD_S = 2.0
-local TAG_TEMPLATE = "enemy_companion_target"
 -- enemy_companion_target is the Arbites dog order
 -- (settings/smart_tag/double_tag/adamant_double_tag_templates.lua:20-79). A Skitarii
 -- servo-skull is also a live companion, but its order is
 -- servo_skull_enemy_companion_target (cryptic_double_tag_settings.lua:4-38).
 local TAG_ARCHETYPE = "adamant"
+local TAG_TEMPLATE = "enemy_companion_target"
+-- The Skitarii template's start sends the skull found by spawned_unit_lookup(cryptic_servo_skull_hack)
+-- (cryptic_double_tag_templates.lua:74-152), which only the base servo-skull talent spawns
+-- (spawn_companions_from_talent.lua:14-41).
+local SKULL_TAG_ARCHETYPE = "cryptic"
+local SKULL_TAG_TEMPLATE = "servo_skull_enemy_companion_target"
+local SKULL_RULE_HACK = "cryptic_servo_skull_hack"
+local SKULL_RULE_IMPROVED_TAGGING = "cryptic_servo_skull_improved_tagging"
+-- servo_skull_shooting_tagging.minimum_capacitance (talent_settings_cryptic.lua:60-65): the
+-- shooting validator refuses the tag below this combat-ability charge
+-- (companion_servo_skull_ability.lua:536-543), with or without improved tagging.
+local SKULL_TAG_MIN_COMBAT_CHARGE = 0.25
+local SERVO_SKULL_ABILITY_PATH = "scripts/utilities/companion/companion_servo_skull_ability"
 -- Engine view-check constants, extension_systems/smart_tag/smart_tag_system.lua:30-31.
 local VIEW_CHECK_MIN_DISTANCE = 3
 local VIEW_CHECK_MIN_DOT = 0.75
@@ -49,6 +65,8 @@ function M.init(deps)
 	_bot_slot_for_unit = deps.bot_slot_for_unit
 	_bot_targeting = deps.bot_targeting
 	_is_daemonhost_avoidance_enabled = deps.is_daemonhost_avoidance_enabled
+	_is_servo_skull_tag_enabled = deps.is_servo_skull_tag_enabled
+	_servo_skull_ability = nil
 	local shared_rules = deps.shared_rules
 	_daemonhost_breed_names = shared_rules and shared_rules.DAEMONHOST_BREED_NAMES or DAEMONHOST_BREED_NAMES
 	_is_non_aggroed_daemonhost = shared_rules and shared_rules.is_non_aggroed_daemonhost or nil
@@ -101,8 +119,38 @@ local function _has_live_companion(companion_ext)
 	return false
 end
 
--- True when the bot has a live companion that takes enemy_companion_target orders.
--- Second return: the archetype name when a live companion is rejected by archetype.
+local function _skull_ability()
+	if not _servo_skull_ability then
+		_servo_skull_ability = require(SERVO_SKULL_ABILITY_PATH)
+	end
+
+	return _servo_skull_ability
+end
+
+-- Skitarii: the hacking skull must be alive and the bot must hold the 0.25 combat charge the
+-- shooting validator demands (companion_servo_skull_ability.lua:520-543). Returns skull_unit or nil.
+local function _servo_skull_tag_skull(unit, companion_ext)
+	local skull_unit = companion_ext:spawned_unit_lookup(SKULL_RULE_HACK)
+	if not (skull_unit and Unit.alive(skull_unit)) then
+		return nil
+	end
+
+	local ability_extension = ScriptUnit.has_extension(unit, "ability_system")
+	if
+		not (
+			ability_extension
+			and ability_extension:has_enough_ability_charge_percentage("combat_ability", SKULL_TAG_MIN_COMBAT_CHARGE)
+		)
+	then
+		return nil
+	end
+
+	return skull_unit
+end
+
+-- True when the bot has a live companion that takes its archetype's companion tag.
+-- Further returns: the archetype name when a live companion is rejected by archetype, the
+-- tag template to place, and (Skitarii) the hacking skull unit.
 -- PlayerUnitDataExtension.archetype_name (player_unit_data_extension.lua:815-820).
 local function _companion_command_state(unit)
 	local companion_ext = ScriptUnit.has_extension(unit, "companion_spawner_system")
@@ -112,11 +160,19 @@ local function _companion_command_state(unit)
 
 	local unit_data_extension = ScriptUnit.has_extension(unit, "unit_data_system")
 	local archetype_name = unit_data_extension and unit_data_extension:archetype_name()
+	if archetype_name == SKULL_TAG_ARCHETYPE and _is_servo_skull_tag_enabled and _is_servo_skull_tag_enabled() then
+		local skull_unit = _servo_skull_tag_skull(unit, companion_ext)
+		if not skull_unit then
+			return false, nil
+		end
+
+		return true, nil, SKULL_TAG_TEMPLATE, skull_unit
+	end
 	if archetype_name ~= TAG_ARCHETYPE then
 		return false, archetype_name
 	end
 
-	return true, nil
+	return true, nil, TAG_TEMPLATE, nil
 end
 
 -- Ping system defers its normal ping to this module only for bots it commands.
@@ -200,13 +256,13 @@ local function _has_line_of_sight_to_candidate(unit, target_unit)
 	return true
 end
 
--- Check if target already has a companion-command tag from any Arbites bot.
+-- Check if target already has a companion-command tag of this template from any bot.
 -- Engine API: tag:template() returns a table with .name field.
-local function _has_companion_tag(smart_tag_system, target_unit)
+local function _has_companion_tag(smart_tag_system, target_unit, template_name)
 	local ids = smart_tag_system:unit_tag_ids(target_unit)
 	for i = 1, ids and #ids or 0 do
 		local tag = smart_tag_system:tag_by_id(ids[i])
-		if tag and tag:template().name == TAG_TEMPLATE then
+		if tag and tag:template().name == template_name then
 			return true
 		end
 	end
@@ -266,13 +322,13 @@ local function _slot_index_for_target(perception, target_unit)
 	return nil
 end
 
-local function _current_tag_hold_state(unit, perception, smart_tag_system)
+local function _current_tag_hold_state(unit, perception, smart_tag_system, template_name)
 	local last_tagged = _last_tagged_target_by_bot[unit]
 	if not (last_tagged and last_tagged.target and Unit.alive(last_tagged.target)) then
 		return nil
 	end
 
-	if not _has_companion_tag(smart_tag_system, last_tagged.target) then
+	if not _has_companion_tag(smart_tag_system, last_tagged.target, template_name) then
 		return nil
 	end
 
@@ -293,9 +349,10 @@ function M.update(unit, blackboard)
 		return
 	end
 
-	-- Guard: an Arbites bot with a live companion unit. Other companion owners
-	-- (Skitarii servo-skull) are skipped: the dog order would misfire for them.
-	local commands_companion, rejected_archetype = _companion_command_state(unit)
+	-- Guard: an Arbites bot with a live companion unit, or a Skitarii bot with a live hacking
+	-- skull and enable_servo_skull_tag on. Other companion owners are skipped: the dog order
+	-- would misfire for them.
+	local commands_companion, rejected_archetype, template_name, skull_unit = _companion_command_state(unit)
 	if not commands_companion then
 		if rejected_archetype ~= nil and _debug_enabled() then
 			_debug_log(
@@ -335,7 +392,7 @@ function M.update(unit, blackboard)
 		return
 	end
 
-	local current_tag = _current_tag_hold_state(unit, perception, smart_tag_system)
+	local current_tag = _current_tag_hold_state(unit, perception, smart_tag_system, template_name)
 	local hold_active = current_tag and fixed_t - current_tag.tagged_t < MIN_TAG_HOLD_S or false
 	local held_target = current_tag and current_tag.target or nil
 	local held_slot_index = current_tag and current_tag.slot_index or nil
@@ -368,7 +425,7 @@ function M.update(unit, blackboard)
 				break
 			end
 
-			if not _has_companion_tag(smart_tag_system, candidate) then
+			if not _has_companion_tag(smart_tag_system, candidate, template_name) then
 				if hold_active and held_slot_index and i >= held_slot_index then
 					goto continue
 				end
@@ -403,7 +460,11 @@ function M.update(unit, blackboard)
 
 	-- Don't re-tag if we already tagged this target and it's still alive
 	local last_tagged = _last_tagged_target_by_bot[unit]
-	if last_tagged and last_tagged.target == target_unit and _has_companion_tag(smart_tag_system, target_unit) then
+	if
+		last_tagged
+		and last_tagged.target == target_unit
+		and _has_companion_tag(smart_tag_system, target_unit, template_name)
+	then
 		if _debug_enabled() then
 			_debug_log(
 				"companion_tag_hold:" .. _unit_label(unit),
@@ -411,6 +472,18 @@ function M.update(unit, blackboard)
 				"holding existing companion tag on " .. _target_name(target_unit)
 			)
 		end
+		return
+	end
+
+	-- The Skitarii tag stays up even when its start refuses the target
+	-- (cryptic_double_tag_templates.lua:91-123), so check the engine validator first.
+	local ability_extension = skull_unit and ScriptUnit.has_extension(unit, "ability_system")
+	if
+		skull_unit
+		and not _skull_ability().validate_target_func_shooting_ability(target_unit, ability_extension, skull_unit)
+	then
+		_last_tag_failure_t_by_bot[unit] = fixed_t
+		_log_skip_once(unit, fixed_t, "servo_skull_rejects", target_unit)
 		return
 	end
 
@@ -438,7 +511,7 @@ function M.update(unit, blackboard)
 	-- (aim sweep, smart_tag_system.lua:37-60), and trigger_tag_interaction replies to or
 	-- cancels the tag instead of replacing it when the tag has no tagger or no overriding
 	-- template resolves (:341-377). The candidate had no companion tag before the call.
-	local rejected = success and not _has_companion_tag(smart_tag_system, target_unit)
+	local rejected = success and not _has_companion_tag(smart_tag_system, target_unit, template_name)
 
 	if success and not rejected then
 		_last_tagged_target_by_bot[unit] = {
@@ -460,7 +533,27 @@ function M.update(unit, blackboard)
 		local bot_slot = _bot_slot_for_unit and _bot_slot_for_unit(unit) or "unknown"
 		local target_name = _target_name(target_unit)
 
-		if success and not rejected then
+		if success and not rejected and skull_unit then
+			-- start_shooting_ability writes whistle.current_target and, with improved tagging,
+			-- spends combat charge (companion_servo_skull_ability.lua:492-518).
+			local skull_bb = BLACKBOARDS and BLACKBOARDS[skull_unit]
+			local skull_target = skull_bb and skull_bb.whistle and skull_bb.whistle.current_target
+			local talent_extension = ScriptUnit.has_extension(unit, "talent_system")
+			local improved_tagging = talent_extension ~= nil
+				and talent_extension:has_special_rule(SKULL_RULE_IMPROVED_TAGGING)
+			_debug_log(
+				"companion_tag:servo_skull:" .. _unit_label(unit),
+				fixed_t,
+				string.format(
+					"bot %s servo-skull-tagged %s (reason: %s, skull_on_target=%s, improved_tagging=%s)",
+					tostring(bot_slot),
+					target_name,
+					reason,
+					tostring(skull_target == target_unit),
+					tostring(improved_tagging)
+				)
+			)
+		elseif success and not rejected then
 			_debug_log(
 				"companion_tag:" .. _unit_label(unit),
 				fixed_t,
@@ -486,5 +579,8 @@ function M.update(unit, blackboard)
 		end
 	end
 end
+
+-- ping_system.lua runs the same facing gate before its own tags.
+M.tagger_faces_target = _tagger_faces_target
 
 return M

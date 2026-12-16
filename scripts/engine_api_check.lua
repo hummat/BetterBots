@@ -60,6 +60,7 @@ M.BUILDER_CLASSES = {
 	make_bot_perception_extension = "BotPerceptionExtension",
 	make_minion_perception_extension = "MinionPerceptionExtension",
 	make_bot_behavior_extension = "BotBehaviorExtension",
+	make_minion_behavior_extension = "MinionBehaviorExtension",
 	make_interactor_extension = "InteractorExtension",
 	make_smart_tag_extension = "SmartTagExtension",
 	make_coherency_extension = "UnitCoherencyExtension",
@@ -67,6 +68,7 @@ M.BUILDER_CLASSES = {
 	make_player_buff_extension = "PlayerUnitBuffExtension",
 	make_companion_spawner_extension = "CompanionSpawnerExtension",
 	make_side_system_double = "SideSystem",
+	make_smart_tag_system_double = "SmartTagSystem",
 	make_liquid_area_system_double = "LiquidAreaSystem",
 	make_group_system_double = "GroupSystem",
 }

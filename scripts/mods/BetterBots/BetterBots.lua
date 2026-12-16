@@ -1,4 +1,21 @@
 local mod = get_mod("BetterBots")
+-- DMF passes every log message through string.format and drops it with a
+-- "(logging) string.format" error when that fails (dmf logging.lua safe_format).
+-- BetterBots builds its messages by concatenation, so a lone message is text, not a
+-- format string. A hot reload that keeps the mod object wraps the wrapper, which passes
+-- the ("%s", message) pair straight through.
+for _, method_name in ipairs({ "echo", "warning", "error", "info", "notify" }) do
+	local dmf_method = mod[method_name]
+	if dmf_method then
+		mod[method_name] = function(self, message, ...)
+			if select("#", ...) == 0 then
+				return dmf_method(self, "%s", message)
+			end
+
+			return dmf_method(self, message, ...)
+		end
+	end
+end
 local FixedFrame = require("scripts/utilities/fixed_frame")
 local ArmorSettings = require("scripts/settings/damage/armor_settings")
 local LogLevels = mod:io_dofile("BetterBots/scripts/mods/BetterBots/log_levels")
@@ -11,6 +28,9 @@ local DEBUG_SETTING_ID = "enable_debug_logs"
 local DEBUG_LOG_INTERVAL_S = 2
 local DEBUG_SKIP_RELIC_LOG_INTERVAL_S = 20
 local EVENT_LOG_SETTING_ID = "enable_event_log"
+-- Release version, stamped on mission records. scripts/release.sh refuses a tag
+-- that does not match it.
+local MOD_VERSION = "2.0.0"
 local META_PATCH_VERSION = "2026-11-11-tier2-v4"
 local CONDITIONS_PATCH_VERSION = "2026-11-11-conditions-v5"
 local _last_debug_log_t_by_key = {}
@@ -218,7 +238,7 @@ local function _debug_log(key, fixed_t, message, min_interval_s, level)
 	end
 
 	_last_debug_log_t_by_key[key] = t
-	mod:echo("BetterBots DEBUG: " .. message:gsub("%%", "%%%%"))
+	mod:echo("BetterBots DEBUG: " .. message)
 end
 
 local function _fixed_time()
@@ -372,6 +392,7 @@ local Modules = Bootstrap.load_and_init({
 	ARMOR_TYPE_SUPER_ARMOR = ARMOR_TYPE_SUPER_ARMOR,
 	DEFAULT_RANGED_GESTALT = DEFAULT_RANGED_GESTALT,
 	DEFAULT_MELEE_GESTALT = DEFAULT_MELEE_GESTALT,
+	MOD_VERSION = MOD_VERSION,
 	META_PATCH_VERSION = META_PATCH_VERSION,
 	CONDITIONS_PATCH_VERSION = CONDITIONS_PATCH_VERSION,
 	DEBUG_SKIP_RELIC_LOG_INTERVAL_S = DEBUG_SKIP_RELIC_LOG_INTERVAL_S,
@@ -402,8 +423,11 @@ local BotCompensation, HumanLikeness = Modules.BotCompensation, Modules.HumanLik
 local TargetTypeHysteresis, SkillAdaptation = Modules.TargetTypeHysteresis, Modules.SkillAdaptation
 local SkillHistory = Modules.SkillHistory
 local WeakspotAim = Modules.WeakspotAim
+local RangedEngagement = Modules.RangedEngagement
 local EngagementLeash, ReviveAbility = Modules.EngagementLeash, Modules.ReviveAbility
+local SistersAbilities = Modules.SistersAbilities
 local SkillDashboard = Modules.SkillDashboard
+local AreaPlacement = Modules.AreaPlacement
 
 local function _patch_human_likeness_bot_settings(BotSettings)
 	_bot_settings = BotSettings
@@ -414,8 +438,86 @@ mod:hook_require_now("scripts/settings/bot/bot_settings", function(BotSettings)
 	_patch_human_likeness_bot_settings(BotSettings)
 end)
 
+-- Single BtRandomUtilityNode.evaluate hook. DMF keeps one hook per (mod, obj,
+-- method), so the ranged-engagement context capture and the combat utility
+-- diagnostics dispatch from here. Only the in_combat node is touched
+-- (bot_behavior_tree.lua); other utility nodes pass straight through.
+local BT_RANDOM_UTILITY_DISPATCHER_SENTINEL = "__bb_bt_random_utility_dispatcher_installed"
+local IN_COMBAT_UTILITY_NODE_NAME = "in_combat"
+
+-- bt_random_utility_node.lua:135 evaluate signature.
+local function _evaluate_utility_node(
+	func,
+	self,
+	unit,
+	blackboard,
+	scratchpad,
+	dt,
+	t,
+	evaluate_utility,
+	node_data,
+	old_running_child_nodes,
+	new_running_child_nodes,
+	last_leaf_node_running
+)
+	local tree_node = self and self.tree_node
+	local in_combat = tree_node ~= nil and tree_node.name == IN_COMBAT_UTILITY_NODE_NAME
+	local engagement = in_combat and RangedEngagement.is_active()
+	local diagnostics = in_combat and _debug_enabled()
+	if not engagement and not diagnostics then
+		return func(
+			self,
+			unit,
+			blackboard,
+			scratchpad,
+			dt,
+			t,
+			evaluate_utility,
+			node_data,
+			old_running_child_nodes,
+			new_running_child_nodes,
+			last_leaf_node_running
+		)
+	end
+
+	local previous_unit, previous_blackboard
+	if engagement then
+		previous_unit, previous_blackboard = RangedEngagement.set_evaluate_context(unit, blackboard)
+	end
+	local ok, leaf_node = pcall(
+		func,
+		self,
+		unit,
+		blackboard,
+		scratchpad,
+		dt,
+		t,
+		evaluate_utility,
+		node_data,
+		old_running_child_nodes,
+		new_running_child_nodes,
+		last_leaf_node_running
+	)
+	if engagement then
+		RangedEngagement.set_evaluate_context(previous_unit, previous_blackboard)
+	end
+	if not ok then
+		error(leaf_node, 0)
+	end
+	if diagnostics then
+		Debug.log_combat_utility(unit, blackboard, t, self, leaf_node, evaluate_utility, new_running_child_nodes)
+	end
+
+	return leaf_node
+end
+
 mod:hook_require("scripts/extension_systems/behavior/nodes/bt_random_utility_node", function(BtRandomUtilityNode)
-	Debug.install_combat_utility_diagnostics(BtRandomUtilityNode)
+	if not BtRandomUtilityNode or rawget(BtRandomUtilityNode, BT_RANDOM_UTILITY_DISPATCHER_SENTINEL) == LOAD_TOKEN then
+		return
+	end
+	BtRandomUtilityNode[BT_RANDOM_UTILITY_DISPATCHER_SENTINEL] = LOAD_TOKEN
+	mod:hook(BtRandomUtilityNode, "evaluate", _evaluate_utility_node)
+	RangedEngagement.install_utility_hook()
 end)
 
 do
@@ -484,6 +586,11 @@ local function _should_block_wield_input(unit, raw_input)
 	local should_lock, ability_name = ItemFallback.should_lock_weapon_switch(unit)
 	if should_lock then
 		return true, ability_name
+	end
+
+	local pocketable_block, pickup_name = PocketablePickup.should_block_wield_input(unit, raw_input)
+	if pocketable_block then
+		return true, pickup_name
 	end
 
 	return GrenadeFallback.should_block_wield_input(unit, raw_input)
@@ -565,6 +672,11 @@ local function _should_block_weapon_action_input(unit, action_input)
 		return should_block, ability_name, block_reason
 	end
 
+	should_block, ability_name, block_reason = SistersAbilities.should_block_weapon_action_input(unit, action_input)
+	if should_block then
+		return should_block, ability_name, block_reason
+	end
+
 	return GrenadeFallback.should_block_weapon_action_input(unit, action_input)
 end
 
@@ -600,12 +712,14 @@ ConditionPatch.register_hooks()
 HealingDeferral.register_hooks()
 AmmoPolicy.register_hooks()
 ComWheelResponse.register_hooks()
+PocketablePickup.register_hooks()
 MulePickup.register_hooks()
 MaterialPickup.register_hooks()
 SmartTagOrders.register_hooks()
 BotProfiles.register_hooks()
 EngagementLeash.register_hooks()
 ReviveAbility.register_hooks()
+SistersAbilities.register_hooks()
 
 -- Consolidated bot_perception_extension hook_require: two modules post-process
 -- _update_target_enemy. DMF dedupes hook registrations by (mod, obj, method)
@@ -788,6 +902,8 @@ mod:hook_require_now("scripts/extension_systems/group/bot_group", function(BotGr
 	MulePickup.install_bot_group_hooks(BotGroup)
 	MaterialPickup.install_bot_group_hooks(BotGroup)
 	Modules.HazardAvoidance.install_bot_group_hooks(BotGroup)
+	Modules.FriendlyZones.install_bot_group_hooks(BotGroup)
+	Modules.FormationSpacing.install_bot_group_hooks(BotGroup)
 end)
 
 -- DMF hook_require is keyed by (path, mod_name). Bot compensation (spawn-buff
@@ -843,6 +959,7 @@ mod:hook_require_now(
 			"consume_ability_usage_cost",
 			function(self, ability_type, optional_usage_cost_override)
 				ChargeTracker.handle(self, ability_type, optional_usage_cost_override)
+				SistersAbilities.note_ability_cost_consumed(self)
 			end
 		)
 	end
@@ -939,6 +1056,20 @@ mod:hook_require_now(
 	end
 )
 
+-- Revive cover (#86): hold a bot's revive while its cover item is still being placed;
+-- entering the interaction would interrupt the item's weapon action.
+local INTERACTOR_CAN_INTERACT_SENTINEL = "__bb_interactor_can_interact_installed"
+mod:hook_require_now("scripts/extension_systems/interaction/interactor_extension", function(InteractorExtension)
+	if not InteractorExtension or rawget(InteractorExtension, INTERACTOR_CAN_INTERACT_SENTINEL) == LOAD_TOKEN then
+		return
+	end
+
+	InteractorExtension[INTERACTOR_CAN_INTERACT_SENTINEL] = LOAD_TOKEN
+	mod:hook(InteractorExtension, "can_interact", function(func, self, target_unit, interaction_type)
+		return AreaPlacement.on_can_interact(func, self, target_unit, interaction_type)
+	end)
+end)
+
 -- BotBehaviorExtension: ADS gestalt injection (#35) + healing deferral (#39)
 -- + revive-candidate diagnostics (#7) + main update tick.
 -- Consolidated: multiple modules hook this path (#67).
@@ -956,6 +1087,10 @@ mod:hook_require_now("scripts/extension_systems/behavior/bot_behavior_extension"
 	ok, err = pcall(AmmoPolicy.install_behavior_ext_hooks, BotBehaviorExtension)
 	if not ok then
 		mod:warning("BetterBots: ammo_policy behavior hook install failed: " .. tostring(err))
+	end
+	ok, err = pcall(Modules.CoverSeeking.install_behavior_ext_hooks, BotBehaviorExtension)
+	if not ok then
+		mod:warning("BetterBots: cover_seeking behavior hook install failed: " .. tostring(err))
 	end
 	mod:hook_safe(BotBehaviorExtension, "_verify_target_ally_aid_destination", function(self, unit)
 		local h_ok, h_err = pcall(ReviveAbility.apply_human_revive_priority, self, unit)
@@ -1060,6 +1195,24 @@ mod:command("bb_skill_report", "Open the BetterBots skill report (HTML) in your 
 	SkillReport.open()
 end)
 
+-- Custom bot profiles (#84): lists loaded profiles and every validation error.
+-- `/bb_profiles reload` rereads the file; the settings dropdowns only change after a restart.
+mod:command(
+	"bb_profiles",
+	"List BetterBots custom bot profiles and their errors (reload: reread the file)",
+	function(arg)
+		local UserProfiles = Modules.UserProfiles
+		if arg == "reload" then
+			UserProfiles.load()
+			mod:echo("BetterBots: custom bot profiles reloaded; restart the game to update the bot slot lists")
+		end
+		local lines = UserProfiles.report_lines()
+		for i = 1, #lines do
+			mod:echo(lines[i])
+		end
+	end
+)
+
 mod:command("bb_perf", "Show and clear BetterBots timing stats for the current session", function()
 	Perf.sync_setting()
 
@@ -1139,6 +1292,7 @@ function mod.on_game_state_changed(status, state)
 		BotProfiles.reset()
 		ComWheelResponse.reset()
 		TeamCooldown.reset()
+		Modules.GrenadeTactics.reset()
 		-- The auto timing profile follows mission difficulty, which only exists once
 		-- the mission's managers are up, so the load-time patch can be stale.
 		SkillAdaptation.start_mission()

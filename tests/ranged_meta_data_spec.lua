@@ -126,7 +126,6 @@ describe("ranged_meta_data", function()
 
 			assert.equals("flamer", policy.family)
 			assert.equals(144, policy.hold_ranged_target_distance_sq)
-			assert.equals(144, policy.hipfire_distance_sq)
 		end)
 
 		it("treats autopistol-family weapons as close-range hipfire ranged weapons", function()
@@ -136,7 +135,6 @@ describe("ranged_meta_data", function()
 
 			assert.equals("autopistol", policy.family)
 			assert.equals(100, policy.hold_ranged_target_distance_sq)
-			assert.equals(100, policy.hipfire_distance_sq)
 		end)
 
 		it("covers dual autopistols through the same family policy", function()
@@ -147,7 +145,6 @@ describe("ranged_meta_data", function()
 
 			assert.equals("autopistol", policy.family)
 			assert.equals(100, policy.hold_ranged_target_distance_sq)
-			assert.equals(100, policy.hipfire_distance_sq)
 		end)
 
 		it("keeps ripperguns ranged at close range without forcing hipfire", function()
@@ -158,7 +155,6 @@ describe("ranged_meta_data", function()
 
 			assert.equals("rippergun", policy.family)
 			assert.equals(81, policy.hold_ranged_target_distance_sq)
-			assert.is_nil(policy.hipfire_distance_sq)
 		end)
 
 		it("keeps Purgatus ranged at a wider close-range window than the electrokinetic staff", function()
@@ -169,7 +165,6 @@ describe("ranged_meta_data", function()
 
 			assert.equals("forcestaff_p2_m1", policy.family)
 			assert.equals(144, policy.hold_ranged_target_distance_sq)
-			assert.is_nil(policy.hipfire_distance_sq)
 		end)
 
 		it("keeps forcestaff_p3_m1 ranged at close range without forcing hipfire", function()
@@ -180,7 +175,6 @@ describe("ranged_meta_data", function()
 
 			assert.equals("forcestaff_p3_m1", policy.family)
 			assert.equals(64, policy.hold_ranged_target_distance_sq)
-			assert.is_nil(policy.hipfire_distance_sq)
 		end)
 
 		it("keeps shotgun family resolution intact after the new keyword branches", function()
@@ -191,7 +185,6 @@ describe("ranged_meta_data", function()
 
 			assert.equals("shotgun", policy.family)
 			assert.equals(64, policy.hold_ranged_target_distance_sq)
-			assert.equals(64, policy.hipfire_distance_sq)
 		end)
 
 		it("treats shotgun-grenade thumpers as close-range hipfire weapons", function()
@@ -202,7 +195,6 @@ describe("ranged_meta_data", function()
 
 			assert.equals("shotgun_grenade", policy.family)
 			assert.equals(64, policy.hold_ranged_target_distance_sq)
-			assert.equals(64, policy.hipfire_distance_sq)
 		end)
 
 		it("keeps heavy stubbers between shotgun and flamer in the hipfire window", function()
@@ -213,7 +205,6 @@ describe("ranged_meta_data", function()
 
 			assert.equals("heavystubber", policy.family)
 			assert.equals(121, policy.hold_ranged_target_distance_sq)
-			assert.equals(121, policy.hipfire_distance_sq)
 		end)
 
 		it("returns nil for weapons outside the explicit close-range family set", function()
@@ -223,6 +214,67 @@ describe("ranged_meta_data", function()
 			})
 
 			assert.is_nil(policy)
+		end)
+
+		it("keeps the flamer pistol on its ranged plan at close range", function()
+			local policy = RangedMetaData.close_range_ranged_policy({
+				name = "flamer_pistol_p1_m1",
+				keywords = { "ranged", "flamer_pistol", "p1" },
+			})
+
+			assert.equals("flamer_pistol", policy.family)
+			assert.equals(144, policy.hold_ranged_target_distance_sq)
+		end)
+	end)
+
+	describe("ranged_ads_policy", function()
+		local function ads(name, keywords)
+			return RangedMetaData.ranged_ads_policy({ name = name, keywords = keywords })
+		end
+
+		it("hip-fires every close target with spread weapons", function()
+			local shotgun = ads("shotgun_p1_m1", { "ranged", "shotgun", "p1" })
+			local flamer_pistol = ads("flamer_pistol_p1_m1", { "ranged", "flamer_pistol", "p1" })
+
+			assert.equals(64, shotgun.hipfire_distance_sq)
+			assert.is_nil(shotgun.horde_hipfire_distance_sq)
+			assert.equals(144, flamer_pistol.hipfire_distance_sq)
+		end)
+
+		it("only hip-fires horde targets with precision long guns", function()
+			local lasgun = ads("lasgun_p1_m1", { "ranged", "lasgun", "p1", "lasweapon" })
+			local bot_lasgun = ads("bot_lasgun_killshot", { "ranged" })
+			local revolver = ads("stubrevolver_p1_m1", { "ranged", "stub_pistol", "p1" })
+
+			assert.is_nil(lasgun.hipfire_distance_sq)
+			assert.equals(36, lasgun.horde_hipfire_distance_sq)
+			assert.equals("lasgun_p1", bot_lasgun.family)
+			assert.equals("stubrevolver", revolver.family)
+			assert.is_nil(revolver.hipfire_distance_sq)
+		end)
+
+		it("splits stub pistol and bolter variants by template name", function()
+			local dual = ads("dual_stubpistols_p1_m1", { "ranged", "stub_pistol", "p1" })
+			local bolter = ads("bolter_p1_m1", { "ranged", "bolter", "p1" })
+			local bolter_auto = ads("bolter_p1_m2", { "ranged", "bolter", "p1" })
+
+			assert.equals("dual_stubpistols", dual.family)
+			assert.equals(36, dual.hipfire_distance_sq)
+			assert.is_nil(bolter.burst)
+			assert.is_true(bolter_auto.burst)
+		end)
+
+		it("marks only full-auto autogun and lasgun patterns for burst fire", function()
+			assert.is_true(ads("autogun_p1_m1", { "ranged", "autogun", "p1" }).burst)
+			assert.is_true(ads("autogun_p2_m1", { "ranged", "autogun", "p2" }).burst)
+			assert.is_nil(ads("autogun_p3_m1", { "ranged", "autogun", "p3" }).burst)
+			assert.is_true(ads("lasgun_p3_m1", { "ranged", "lasgun", "p3", "lasweapon" }).burst)
+			assert.is_nil(ads("lasgun_p2_m1", { "ranged", "lasgun", "p2", "lasweapon" }).burst)
+		end)
+
+		it("leaves force staffs and the grenadier gauntlet on vanilla aim", function()
+			assert.is_nil(ads("forcestaff_p1_m1", { "ranged", "force_staff", "p1" }))
+			assert.is_nil(ads("ogryn_gauntlet_p1_m1", { "ranged", "grenadier_gauntlet", "p1" }))
 		end)
 	end)
 

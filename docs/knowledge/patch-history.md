@@ -1,6 +1,6 @@
-# Darktide Balance Patch History (Mar 2025 — May 2026)
+# Darktide Balance Patch History (Mar 2025 — Dec 2026)
 
-Source: official patch notes + community analysis, compiled 2026-03-09, extended 2026-05-17 with 1.11.0–1.11.6 from the decompiled source.
+Source: official patch notes + community analysis, compiled 2026-03-09, extended 2026-05-17 with 1.11.0–1.11.6 and 2026-12-16 with 1.11.7–1.14.3 from the decompiled source (`git -C Darktide-Source-Code log` / `git diff` between version commits).
 
 ## Patch Timeline
 
@@ -22,6 +22,13 @@ Source: official patch notes + community analysis, compiled 2026-03-09, extended
 | Patch 1.11.4 | 1.11.4 | Apr 2026 | Adamant/Broker keystone tuning |
 | Patch 1.11.5 | 1.11.5 | Apr 2026 | Buff template refactor (proc_buff → server_only_proc_buff) |
 | Patch 1.11.6 | 1.11.6 | May 2026 | Skulls and Guns live event |
+| Patch 1.11.7 | 1.11.7 | May 2026 | Weapon extension fix + dev params only (`8262534fe`) |
+| Skitarii DLC | 1.12.0 | Jun 2026 | Cryptic (Skitarii) class, Vanguard enemies, new weapons, smart-tag settings rework (`dee7681bb`) |
+| Patches 1.12.1–1.12.5 | 1.12.x | Jun — Aug 2026 | Fixes; ability-extension and archetype tuning (`c49f2e0b5` … `0f0cb4599`) |
+| 1.13.0 | 1.13.0 | Sep 2026 | Ability resource model, talent format, toughness rebase, bot projectile targeting, Spillway wizard + torment daemonhost (`419fe18d4`) |
+| Patches 1.13.1–1.13.4 | 1.13.x | Oct 2026 | Fixes (`7e662fcda` … `e46b8926c`) |
+| Sisters DLC | 1.14.0 | Dec 2026 | Dauntless (Sisters Novitiate) class, smart-tag ID API, spewer enemy, golden health, damage brackets (`293af811c`) |
+| Patches 1.14.1–1.14.3 | 1.14.x | Dec 2026 | Fixes: Brain Burst charge, Sisters buffs, crossbow, health extension (`53cc427fa`, `7c1725139`, `185d23f04`) |
 
 ## Critical Changes Affecting Build Optimization
 
@@ -99,6 +106,7 @@ Many breakpoints broke with this patch:
 - Some undocumented/"stealth" changes reported by community but not verified with datamined values
 - Blessing tier-by-tier changes beyond Ceaseless Barrage not fully documented
 - 1.11.1–1.11.5 patch descriptions in the timeline table are inferred from script diffs, not official patch notes — only 1.11.0 (Warband) and 1.11.6 (Skulls and Guns event live) have firm public labels
+- 1.11.7–1.14.3 entries are script-diff only; "Skitarii DLC" / "Sisters DLC" are descriptive labels, not official patch names
 
 ## Warband and after (1.11.0 — 1.11.6, Mar — May 2026)
 
@@ -179,3 +187,44 @@ Max 5 stacks, smoothed by a 2.5s decay rate. Bots benefit from the buff if a pla
 ### Net effect on BetterBots heuristics
 
 None of the above breaks the mod at runtime. Heuristics read live ability state via `combat_ability:remaining_cooldown()` and similar, so the numeric drift above only matters for human-facing tuning thresholds. The only soft gotcha is the new Chaos Ogryn Houndmaster — bots engage it generically via `is_boss`, but there is no "kill the summoner first" tactic; reports of bots ignoring summoned hounds in favour of the boss are expected.
+
+## Skitarii, resource model, Sisters (1.11.7 — 1.14.3, May — Dec 2026)
+
+Commits: 1.11.7 `8262534fe`, 1.12.0 `dee7681bb`, 1.12.5 `0f0cb4599`, 1.13.0 `419fe18d4`, 1.13.4 `e46b8926c`, 1.14.0 `293af811c`, 1.14.2 `7c1725139`, 1.14.3 `185d23f04`.
+
+### 1.12.0 — Skitarii (`dee7681bb`)
+
+- New archetype `cryptic` (Skitarii): `scripts/settings/archetype/archetypes/cryptic_archetype.lua`, `cryptic_breed.lua`, `cryptic_abilities.lua` (servo-skull order, discharge, precision stance, chordclaw, force field, arc grenade), toughness 100, dodge/slide 0.5 (`archetype_toughness_templates.lua:110-129`). Companion `companion_servo_skull_breed.lua`.
+- New enemies: `cultist_vanguard` (350 → 1450 HP, unarmored, shield super_armor, hit-mass 8) and `renegade_vanguard` (450 → 1675 HP, armored, hit-mass 12) (`minion_difficulty_settings.lua:292-298,348-354`).
+- Renegade plasma gunner shot power `_step_dmg_ranged(550)` → `650` (`minion_difficulty_settings.lua:578`).
+- New weapon families (bespoke traits): arc rifle, galvanic rifle, phosphor pistol, power maul p3, power sword p3, transonic sword + knife (`scripts/settings/equipment/weapon_traits/weapon_traits_bespoke_*.lua`).
+- `smart_tag_settings.lua` +177 lines, `smart_tag_system.lua` / `smart_tag_extension.lua` reworked; `player_unit_ability_extension.lua` +230.
+
+### 1.13.0 (`419fe18d4`)
+
+- **Ability resource model.** Abilities gained `resource_cost_per_charge` / `resource_regen_per_second`; `PlayerUnitAbilityExtension.use_ability_charge` replaced by `consume_ability_usage_cost` (`player_unit_ability_extension.lua`, 1282-line diff). `ability_type` removed from ability definitions: the slot now comes from the talent node's `target_slot`. Curio/talent stats moved from `ability_cooldown_modifier` to `combat_ability_resource_regen_modifier` (curio perk itself only in 1.14.0).
+- **Talent format.** Profile talents are `{ tier, target_slot, node_name }` records built by `TalentLayoutParser.selected_talents_from_selected_nodes` (`scripts/ui/views/talent_builder_view/utilities/talent_layout_parser.lua:115-150`). Old `name = tier` profiles crash the parser (`player_talents.lua:42`); BetterBots fixed in v1.2.4 (#118). See `talent-system.md`.
+- **Toughness rebase** (`archetype_toughness_templates.lua`): veteran 100 → 120, zealot 100 → 125, ogryn 75 → 125.
+- **Damage taken:** `damage_taken_percentage_absorbed_by_<ability>_resource` absorption step after toughness (`damage_taken_calculation.lua:181-226`); breed `dot_damage_multiplier` (`damage_calculation.lua:889-901`).
+- **Bots:** `BotPerceptionExtension._update_incoming_projectile` lets bots target incoming enemy projectiles (`bot_group:incoming_projectile_for`, random 2–30 m target range, melee ≤ 2.5 m) (`bot_perception_extension.lua`, `scripts/extension_systems/group/bot_group.lua` +167). `bt_bot_shoot_action` / `bt_bot_melee_action` fall back to unit position when the aim node is missing. `bot_settings.lua` gains `bot_names` and the `incoming_projectile` blackboard fields.
+- New enemies: `renegade_wizard` (Spillway boss, 45 000 → 150 000 HP, armored + void-shield toughness) and `chaos_daemonhost_torment` (50 000 → 131 067 HP) (`minion_difficulty_settings.lua:249-255,270-276`).
+- New weapon families: ogryn 2h hammer, ogryn thumper p3, shotgun p3. Double-tag templates for adamant/cryptic (`scripts/settings/smart_tag/double_tag/`).
+
+### 1.14.0 — Sisters (`293af811c`)
+
+- New archetype `dauntless` (Sisters Novitiate): `dauntless_archetype.lua`, `dauntless_abilities.lua` (prayer, banner, buff drone, holy grenade, syringe, whip), toughness 125, dodge/slide 0.5 (`archetype_toughness_templates.lua:149-167`). Ability choice nodes use `target_slot` to put one ability in either slot (`dauntless_tree.lua:47-63`).
+- **Smart-tag ID API.** `SmartTagSystem.unit_tag` replaced by `unit_tag_ids(unit)` (array or nil) + `tag_by_id(id)`; a unit can carry several tags (`smart_tag_system.lua`, `smart_tag.lua` +37). Tag data can be nil. Broke BetterBots target scoring; fixed in v1.5.1.
+- `BotPerceptionExtension.set_perception_disabled` / `is_perception_disabled`: when set, target selection sees no enemies and no threats (`bot_perception_extension.lua`).
+- Damage pipeline: 18th rending source `rending_vs_burning_multiplier`; profile `armor_stat_buffs_damage`; `_apply_damage_brackets_to_damage` for `saints_grudge_boss_damage_brackets` targets; new attacker/target terms (ranged vs elites/ogryn/captains/monsters, damage vs psyker, captain / burning-attacker / hex-source taken multipliers, prop explosions, `first_target_heavy_melee_damage_modifier`, `close_range_*_damage_modifier`, `weapon_special_damage`) (`damage_calculation.lua`). Golden health layer between ability-resource absorption and health (`damage_taken_calculation.lua:114-121`). See `damage-system.md`.
+- New enemy `chaos_poxwalker_spewer` (800 special steps, DR, hit-mass 2.5, power 200–500).
+- Curio Combat Ability Regen perk now `combat_ability_resource_regen_modifier` +1–4% (`gadget_traits_common.lua:716-748`).
+- New weapon families: chainsword 2h p2, combat sword p4, sword + shield, crossbow, flamer pistol, 2h maul, meltagun.
+
+### 1.14.1 — 1.14.3
+
+- 1.14.2 (`7c1725139`): `action_smite_targeting.lua` passes `time_in_action` again, so Brain Burst waits out its charge (BetterBots `psyker.md`).
+- 1.14.3 (`185d23f04`): `dauntless_buff_templates.lua`, `player_unit_health_extension.lua` (+74), `crossbow_p1_m1.lua`, `combatsword_damage_profile_templates.lua`, Spillway wizard shockwave; no bot BT or damage-pipeline changes.
+
+### Net effect on BetterBots (1.12 — 1.14)
+
+Three changes broke the mod at runtime and are fixed: the 1.13 talent format (v1.2.4, #118), `use_ability_charge` → `consume_ability_usage_cost`, and the 1.14 smart-tag ID API (v1.5.1). Cryptic and dauntless need their own ability heuristics (#113, #123). Vanilla bots now shoot incoming projectiles on their own since 1.13.

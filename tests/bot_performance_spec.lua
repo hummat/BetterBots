@@ -26,6 +26,12 @@ local DEFAULTS = {
 	skill_dashboard_keybind = {},
 	enable_bot_performance_tracking = false,
 }
+-- Shape of bootstrap.lua record_versions(): MOD_VERSION, APPLICATION_SETTINGS.game_version
+-- and content_revision (telemetry_settings.lua:60-62).
+local VERSIONS = { betterbots_version = "2.0.0", game_version = "1.14.3", game_content_revision = "312345" }
+local function versions()
+	return VERSIONS
+end
 
 describe("bot_performance", function()
 	local saved_managers
@@ -247,6 +253,7 @@ describe("bot_performance", function()
 			autopilot_active = function()
 				return true
 			end,
+			versions = versions,
 		})
 		SkillAdaptation.init({
 			mod = {},
@@ -263,6 +270,7 @@ describe("bot_performance", function()
 				return host_singleplay
 			end,
 			bot_performance = BotPerformance,
+			versions = versions,
 			breeds = BREEDS,
 			os = {
 				time = function()
@@ -431,6 +439,7 @@ describe("bot_performance", function()
 			stat(bot_a, "hook_kill", { target_breed_name = "renegade_executor" })
 			BotPerformance.record_queued(BOT_A_UNIT, "combat", "zealot_dash_ally_aid")
 			BotPerformance.record_consumed(bot_a, "combat")
+			BotPerformance.record_blocked(BOT_A_UNIT, "combat", "zealot_dash_block_no_target")
 			run_ticks(34)
 
 			assert.is_nil(BotPerformance.counters_for(bot_a))
@@ -461,6 +470,8 @@ describe("bot_performance", function()
 					BotPerformance.record_consumed(player, "combat")
 					BotPerformance.record_queued(unit, "grenade", rule)
 					BotPerformance.record_consumed(player, "grenade")
+					BotPerformance.record_blocked(unit, "combat", rule .. "_block")
+					BotPerformance.record_blocked(unit, "grenade", rule .. "_block")
 				end
 				run_ticks(1)
 			end
@@ -476,5 +487,86 @@ describe("bot_performance", function()
 		assert.is_true(#long < 2500 * 2, "two bots encode to " .. #long .. " bytes")
 		-- 250 times the events adds digits only (a per-event list would grow 250-fold).
 		assert.is_true(#long < #short * 1.2, "grows only by digits: " .. #short .. " -> " .. #long)
+	end)
+
+	it("stamps the BetterBots and game versions on the mission record and its bot table", function()
+		SkillAdaptation.start_mission()
+		run_ticks(34)
+
+		local record = SkillAdaptation.end_mission()
+		for _, stamped in ipairs({ record, record.bot_performance }) do
+			assert.equals("2.0.0", stamped.betterbots_version)
+			assert.equals("1.14.3", stamped.game_version)
+			assert.equals("312345", stamped.game_content_revision)
+		end
+		assert.equals(3, record.bot_performance.v)
+
+		local start_log
+		for i = 1, #logs do
+			if logs[i].key == "bot_performance:start" then
+				start_log = logs[i].message
+			end
+		end
+		assert.is_truthy(start_log:find("BetterBots 2.0.0, game 1.14.3 (content 312345)", 1, true), start_log)
+	end)
+
+	it("counts block episodes and held seconds per rule and slot", function()
+		SkillAdaptation.start_mission()
+		run_ticks(1)
+
+		-- The combat fallback re-decides every frame: one continuous 2 s hold is one episode.
+		local start = now
+		for step = 0, 20 do
+			now = start + step * 0.1
+			BotPerformance.record_blocked(BOT_A_UNIT, "combat", "zealot_dash_block_no_target")
+		end
+		-- A 3 s gap ends the episode; the next hold of the same rule is a second one.
+		now = start + 5
+		BotPerformance.record_blocked(BOT_A_UNIT, "combat", "zealot_dash_block_no_target")
+		BotPerformance.record_blocked(BOT_A_UNIT, "grenade", "zealot_knife_block_low_value")
+		BotPerformance.record_blocked(BOT_A_UNIT, "combat", nil)
+		run_ticks(34)
+
+		local a = bot_by_slot(SkillAdaptation.end_mission().bot_performance.bots, 2)
+		assert.same({ n = 2, s = 2 }, a.combat.decision_blocks.zealot_dash_block_no_target)
+		assert.same({ n = 1, s = 0 }, a.combat.decision_blocks.none, "a hold without a rule counts under none")
+		assert.same({ n = 1, s = 0 }, a.grenade.decision_blocks.zealot_knife_block_low_value)
+		assert.is_nil(a.combat.decision_blocks.zealot_knife_block_low_value, "slots keep separate blocks")
+		assert.equals(0, a.combat.queued, "a block is not a queue")
+
+		local blocks_log
+		for i = 1, #logs do
+			if logs[i].key == "bot_performance:record:2:blocks" then
+				blocks_log = logs[i].message
+			end
+		end
+		local expected = "combat none 1/0 s, zealot_dash_block_no_target 2/2 s; "
+			.. "blitz zealot_knife_block_low_value 1/0 s"
+		assert.is_truthy(blocks_log:find(expected, 1, true), blocks_log)
+	end)
+
+	it("caps distinct block rules per slot and counts the rest under other", function()
+		SkillAdaptation.start_mission()
+		run_ticks(1)
+
+		-- 2 s apart, so every call is a new episode.
+		local cap = BotPerformance.MAX_BLOCK_RULES
+		for i = 1, cap + 10 do
+			now = now + 2
+			BotPerformance.record_blocked(BOT_A_UNIT, "combat", "rule_" .. i)
+		end
+		now = now + 2
+		BotPerformance.record_blocked(BOT_A_UNIT, "combat", "rule_1")
+		run_ticks(34)
+
+		local blocks = bot_by_slot(SkillAdaptation.end_mission().bot_performance.bots, 2).combat.decision_blocks
+		local keys = 0
+		for _ in pairs(blocks) do
+			keys = keys + 1
+		end
+		assert.equals(cap, keys)
+		assert.equals(11, blocks.other.n, "rules past the cap share one entry")
+		assert.same({ n = 2, s = 0 }, blocks.rule_1, "a rule seen before the cap keeps its own entry")
+		assert.is_nil(blocks["rule_" .. cap])
 	end)
 end)

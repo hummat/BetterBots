@@ -8,23 +8,31 @@ Make Darktide bots as capable as VT2's modded bots (Grimalackt's Bot Improvement
 
 Every open issue sits in one GitHub milestone. Version milestones ship in order; `Validation` and `Architecture backlog` carry no version.
 
-### v1.8.0: Sisters remainder, team positioning and support, class and weapon depth
+### v2.0: implemented on `dev/v2.0`, validated in game
 
-v1.7.0 shipped on 2026-12-12 with bot performance records (#125) and the crate, Smite and Stunstorm fixes; its other issues moved here.
+v1.7.0 shipped on 2026-12-12 with bot performance records (#125) and the crate, Smite and Stunstorm fixes. v2.0 (the former v1.8.0 scope plus the Architecture backlog's #80, #84 and #86) is implemented with unit specs. Each row names the scenario or evidence that closes it (`docs/dev/debugging.md` lists the expected lines). Seven tower autopilot runs on 2026-12-16 (`validation-tracker.md`, Run 2026-12-16-tower-autopilot-v2.0) showed every row except #114, which no built-in Skitarii build can reach. Not seen within the other rows: the relic channel abort (#38), the opt-in spare healing pickup (#24), the shotpistol shield reload translation (#43), the Sisters faith reserve (#123) and a chosen cover spot.
 
-| # | Issue | Next step |
-|---|-------|-----------|
-| 123 | Sisters Novitiate bot support | Banner, prayer, buff drone, holy grenade, weapon blesses and two published templates shipped in v1.6.0 and ran in game on 2026-12-11. Next: the syringe, whip and faith reservation across slots, and the holy grenade stall seen on the testing preset (`validation-tracker.md`, Active Scope 9). Testing a player-made Sister through Tertium 5 needs the DLC. |
-| 119 | Place area abilities where they cover the team | Not started. Include the Sisters' banner and buff drone (both place a unit). |
-| 120 | Bots move into friendly area effects | Not started; uses the same area data as #119. |
-| 117 | Formation spacing | Investigate before adding a spread setting. |
-| 115 | Short ranged engagements | Find the blocking selection, follow or firing decision before adding a distance setting. |
-| 112 | Rescue hogtied bots | Darktide drops respawned and hogtied allies from `valid_player_units` before the BetterBots rescue selector runs, so this needs its own path. |
-| 24 | Healing item management | Remaining scope: handing carried medicae and stims to allies (deferred from v1.0.0). |
-| 41 | Weapon- and enemy-aware ADS vs hip-fire | Family-scoped slices, no general fire-control rewrite. |
-| 33 | Weapon special actions | High-value families only: Ogryn specials, mauls, rippergun bayonet and bash. |
-| 38 | Talent-aware behavior | Keystones beyond the shipped batch: Chemical Dependency, Adrenaline Junkie, Carapace Armor, wider Veteran coverage. |
-| 114 | Skitarii servo-skull objective hacking | Test bot-owned command routing through the engine decoding/hacking path. |
+| # | Issue | Implemented | Validation evidence |
+|---|-------|-------------|---------------------|
+| 123 | Sisters Novitiate bot support | Syringe and Whip from either slot, two-slot faith reserve, holy grenade range and crowd blocks, faith HUD sound fix (`sisters_abilities.lua`); templates `dauntless_syringe`, `dauntless_whip` | Syringe on a downed or netted ally 5-15 m away (`dauntless_syringe_revive`, seed log), whip on a frontal crowd (`dauntless_whip_crowd`, second-lash log); `distant_grenadier` for the holy grenade stall |
+| 112 | Rescue hogtied bots | `side.player_units` scan, non-urgent rescue, `hogtied_rescue_distance` | `hogtie_ally` |
+| 119 | Place area abilities where they cover the team | `area_placement.lua` steers the dome, shield and regular drone | `area placement steering` on a dome or drone cast |
+| 86 | Tier 3 revive cover | Revive-cover rules and the 2.5 s revive hold | `down_ally` (`revive cover:`) |
+| 120 | Bots move into friendly area effects | `friendly_zones.lua` move overrides, `enable_zone_seeking` (off by default) | `zone_idle` with `--bb-set enable_zone_seeking=true` |
+| 117 | Formation spacing | `formation_spread_m` (3-6 m) | `formation spread` lines with the slider above 3 |
+| 115 | Short ranged engagements | `ranged_engagement.lua` combat utility floor (`ranged_engagement_distance`, default 0) | `ranged_mix` with `ranged_engagement_distance=40` |
+| 41 | Weapon- and enemy-aware ADS vs hip-fire | Per-family ADS policy, burst fire | `close_horde`, `ranged_mix` |
+| 92 | Per-breed weakspot aim | 15-breed static map, static Crusher `j_head` | `ranged_mix`, `bulwark_pack` |
+| 33 | Weapon special actions | 10 new melee families, extended ranged specials, parry and slab brace | `ranged special`, `melee defense special started` lines |
+| 43 | Force staff charged fire | Voidblast charge cycle with `voidblast_min_charge`, shotpistol shield reload translation | `voidblast charge ready` plus a charged release |
+| 38 | Talent-aware behavior | Keystone-aware rules for all classes, Precision Stance idle toggle-off, relic channel abort, peril talent vent window | `fight_then_calm`, `monster_alive`, `talent rule` lines |
+| 80 | Grenade/blitz tactical evaluator | `grenade_tactics.lua` | `grenade_cluster`, `crusher_close`, `monster_alive` |
+| 24 | Healing item management | Corruption syringe on allies, com-wheel hand-over, spare healing pickup (off by default) | `wounded_ally_stim`, `medical_crate_carry`, `request_health` |
+| 97 | Non-book resource arbitration | Medical crate and grenade refill markers | `medcrate_deployed`, `ammo_refill_knives` |
+| 114 | Skitarii servo-skull objective hacking | `servo_skull_hack.lua` | A decoder mission (`--mission km_station` or `dm_rise`) with a Skitarii bot that has `cryptic_servo_skull_order` |
+| 84 | User-authored bot profiles | `user_profiles.lua`, `/bb_profiles`, hadrons-blessing exporter | A `Custom:` slot spawning its build |
+
+Decided against in v2.0: #22 (utility scoring; converting the validated heuristics to spline utilities changes nothing a player sees and would void every in-game validation) and #28 (Tertium replacement; per-slot profile selection already ships, Tertium4Or5 26.10.12 is patched upstream, and #84 covers custom builds).
 
 ### Validation
 
@@ -35,14 +43,14 @@ Shipped code that still needs in-game evidence. Close an issue from a run log, o
 | 8 | Hive Scum ability support | Stimm Supply on the balanced preset. |
 | 113 | Skitarii ability support | Inject-ally skull order, Arc Grenade, Force Field, Precision Stance on the balanced preset. |
 | 13 | Navmesh validation for charge/dash | The Arbites charge reporter's log, build and settings. |
-| 43 | Force staff charged fire | Voidblast p1: `voidblast anchor locked` plus a charged-fire override or a real `trigger_explosion`. |
-| 92 | Per-breed weakspot aim | The Crusher rear-arc node is provisional; chase it only with a cheap scenario. |
-| 97 | Non-book resource arbitration | Med-crate or health-deployable use to completion, and a clean ammo-driven grenade refill marker. |
+| 43 | Force staff charged fire | Voidblast p1: `voidblast anchor locked` plus a charged-fire override or a real `trigger_explosion`; v2.0 reworks the charge cycle (see the v2.0 table). |
+| 92 | Per-breed weakspot aim | v2.0 replaces the Crusher rear-arc proxy with a static `j_head` pin; see the v2.0 table. |
+| 97 | Non-book resource arbitration | Med-crate use to completion and the ammo-driven grenade refill marker; v2.0 scenarios `medcrate_deployed` and `ammo_refill_knives`. |
 | 101 | Wield timeout on a BetterBots slot lock | A `slot_locked` fast retry in a run log. |
 
 ### Architecture backlog
 
-Unscheduled (formerly the `Post-1.0` milestone): #22, #28, #80, #84, #86. Details in the Post-1.0 section below.
+Empty: #80, #84 and #86 are implemented in v2.0, and #22 and #28 were decided against. Details in the Post-1.0 section below.
 
 ## What's shipped
 
@@ -296,11 +304,9 @@ Runway cuts are now mostly moot. The planned code/doc items for v1.0.0 are eithe
 
 | # | Issue | Notes |
 |---|-------|-------|
-| 22 | Utility-based ability scoring | Replace boolean heuristics with spline-interpolated utility curves. Darktide has native `utility.lua` + `bot_utility_considerations.lua` — framework exists, needs wiring. Architectural upgrade. |
-| 28 | Built-in bot profile management | Absorb Tertium4Or5 functionality. Profile selection + loadout preset support. Only pursue if upstream remains unpatched. |
-| 80 | Grenade/blitz tactical evaluator | Shared grenade/blitz decision object, family-specific targeting/placement, Arbites dog vs `Lone Wolf` split, and execution-time revalidation tied to original tactical intent. Planning docs: `docs/superpowers/specs/2026-04-08-grenade-blitz-tactical-evaluator-design.md`, `docs/superpowers/plans/2026-04-08-grenade-blitz-tactical-evaluator.md`. References `#49` and is intentionally narrower than `#22`. |
-| 84 | User-authored bot profiles | Integration with hadrons-blessing for user-defined bot builds. Design-heavy, no concrete scope yet. |
-| 86 | Tier 3 revive cover | Moved 2026-04-17 after Sprint 1 timing investigation confirmed `BtBotInteractAction.enter` is unusable (engine interrupt on interacting state entry). Viable architecture: approach-phase hook in `revive_ability.on_refresh_destination` + gate `bt_bot_conditions.can_revive` while item sequence mid-flight. Ships instant-variant shield + drone; relic stays excluded (5.6s unwield + slot lock). Full plan on the issue. |
+| 80 | Grenade/blitz tactical evaluator | Implemented in v2.0 (`grenade_tactics.lua`). Shared grenade/blitz decision object, family-specific targeting/placement, Arbites dog vs `Lone Wolf` split, and execution-time revalidation tied to original tactical intent. Planning docs: `docs/superpowers/specs/2026-04-08-grenade-blitz-tactical-evaluator-design.md`, `docs/superpowers/plans/2026-04-08-grenade-blitz-tactical-evaluator.md`. References `#49` and is intentionally narrower than `#22`. |
+| 84 | User-authored bot profiles | Implemented in v2.0 (`user_profiles.lua`, `betterbots_profiles.json` format v1, hadrons-blessing exporter). |
+| 86 | Tier 3 revive cover | Implemented in v2.0 (`area_placement.lua` revive-cover rules and a 2.5 s hold on `InteractorExtension.can_interact`). Moved 2026-04-17 after Sprint 1 timing investigation confirmed `BtBotInteractAction.enter` is unusable (engine interrupt on interacting state entry). Viable architecture: approach-phase hook in `revive_ability.on_refresh_destination` + gate `bt_bot_conditions.can_revive` while item sequence mid-flight. Ships instant-variant shield + drone; relic stays excluded (5.6s unwield + slot lock). Full plan on the issue. |
 
 #### Post-1.0 ROI triage (2026-04-28)
 
@@ -326,7 +332,7 @@ Lower ROI for now: `#80` and `#22` are architectural follow-ups; `#86` is cool b
 - Broad `#24`: complex healing-item ping negotiation beyond F2 primitive + medicae + basic distribution
 - Broad `#33`: ranged weapon specials (bayonet, pistol-whip, racking slide) and richer per-family target policy beyond the current powered-vs-chain split
 - Broad `#41`: full enemy-aware fire cadence, dynamic gestalt per target type, plus any autogun subgroup audit beyond the current family set
-- Broad `#92`: replace the provisional Crusher rear-arc proxy with a rig-verified node or stronger live evidence
+- ~~Broad `#92`: replace the provisional Crusher rear-arc proxy~~ Done in v2.0: static Crusher `j_head` (the head is its only weakspot)
 - Keystone/build extensions beyond the current shipped batch: deeper Scrier's Gaze vent logic, Broker Chemical Dependency / Adrenaline Junkie, Ogryn Carapace Armor stack mgmt, broader Veteran specialization coverage, and any future Brain Burst proc-cooldown-aware follow-up beyond the shipped `psyker_smite_on_hit` de-prioritization carve-out
 
 ### Validation open (milestone `Validation`)
@@ -345,9 +351,8 @@ not shipped behavior changes.
 |---|-------|---------------|
 | 13 | Arbites charge report | Fresh mission log, versions, Break the Line build and settings; distinguish heuristic holds from nav rejection and failed execution. |
 | 113 | Dedicated Skitarii support | Shipped in v1.4.0; remaining validation under "Validation open" above. |
-| 114 | Servo-skull objective hacking | Test bot-owned command routing through the engine decoding/hacking path, separately from combat support. |
-| 115 | Longer ranged engagements | Identify the blocking selection, follow, or firing decision before choosing a setting. |
-| 28 | Four-person team with DLC profiles | Archive question resolved: uncheck Tertium 7's **Enable 4 bots**; profile assignment remains active. Source/hook verification only; broader profile-management proposal stays open. |
+| 114 | Servo-skull objective hacking | Implemented in v2.0 (`servo_skull_hack.lua`); needs a decoder-mission run. |
+| 115 | Longer ranged engagements | Implemented in v2.0: the blocker was the `in_combat` utility roll (combat utility 0 at 30 m); `ranged_engagement_distance` floors it. |
 
 ## Design principles
 

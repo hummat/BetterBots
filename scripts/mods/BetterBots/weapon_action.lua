@@ -38,8 +38,12 @@ local _debug_enabled
 local _fixed_time
 local _perf
 local _is_enabled
-local _close_range_ranged_policy
+local _ranged_ads_policy
+local _is_ads_policy_enabled
+local _is_burst_fire_enabled
 local _warp_weapon_peril_threshold
+local _is_peril_talent_vent_enabled
+local _peril_talent_vent_start
 local _weapon_action_logging
 local _weapon_action_shoot
 local _weapon_action_voidblast
@@ -108,6 +112,63 @@ function M._normalize_bt_shoot_scratchpad(weapon_template, scratchpad)
 	return _weapon_action_shoot.normalize_bt_shoot_scratchpad(weapon_template, scratchpad)
 end
 
+local ADS_REEVALUATE_INTERVAL_S = 0.5
+
+-- #41: vanilla decides ADS only when the target changes (_update_aim calls
+-- _set_new_aim_target only on a new target_enemy, bt_bot_shoot_action.lua:118-134
+-- and :212-216). A horde enemy that walks into hip-fire range, or one the bot
+-- keeps while it backs off, would keep the stale choice, so re-run the
+-- (hooked) _should_aim on a short interval and switch through vanilla
+-- _start_aiming/_stop_aiming.
+function M._reevaluate_ads(self, unit, scratchpad, action_data, t)
+	if not scratchpad or not scratchpad.ranged_ads_policy or not action_data then
+		return
+	end
+	if _is_ads_policy_enabled and not _is_ads_policy_enabled() then
+		return
+	end
+
+	local next_t = scratchpad.__bb_ads_reevaluate_t
+	if next_t and t < next_t then
+		return
+	end
+	scratchpad.__bb_ads_reevaluate_t = t + ADS_REEVALUATE_INTERVAL_S
+
+	-- Never interrupt a charge or a queued shot; vanilla consumes them first.
+	if scratchpad.charging_shot or scratchpad.fire_input_request_id or not scratchpad.target_unit then
+		return
+	end
+
+	local wants_aim = self:_should_aim(t, scratchpad, action_data) and true or false
+	if wants_aim == (scratchpad.aiming_shot and true or false) then
+		return
+	end
+
+	if wants_aim then
+		self:_start_aiming(t, scratchpad)
+	else
+		self:_stop_aiming(scratchpad)
+	end
+
+	if _debug_enabled() then
+		local perception_component = scratchpad.perception_component
+		local distance = perception_component and perception_component.target_enemy_distance
+		local target_breed = scratchpad.target_breed
+		local state = wants_aim and "ads" or "hipfire"
+		_debug_log(
+			"ads_reevaluated:" .. state .. ":" .. _unit_label(unit),
+			t,
+			"ADS re-evaluated on the same target (now="
+				.. state
+				.. ", target="
+				.. tostring(target_breed and target_breed.name or "?")
+				.. ", distance="
+				.. (distance and string.format("%.2f", distance) or "?")
+				.. ")"
+		)
+	end
+end
+
 function M.init(deps)
 	_mod = deps.mod
 	_debug_log = deps.debug_log
@@ -117,11 +178,15 @@ function M.init(deps)
 	_perf = deps.perf
 	_wrap_engine_field = deps.wrap_engine_field
 	_is_enabled = deps.is_enabled
-	_close_range_ranged_policy = deps.close_range_ranged_policy
+	_ranged_ads_policy = deps.ranged_ads_policy
+	_is_ads_policy_enabled = deps.is_ads_policy_enabled
+	_is_burst_fire_enabled = deps.is_burst_fire_enabled
 	_warp_weapon_peril_threshold = deps.warp_weapon_peril_threshold
 		or function()
 			return DEFAULT_WARP_WEAPON_PERIL_THRESHOLD
 		end
+	_is_peril_talent_vent_enabled = deps.is_peril_talent_vent_enabled
+	_peril_talent_vent_start = deps.peril_talent_vent_start
 	_weapon_action_logging = deps.weapon_action_logging
 	assert(_weapon_action_logging, "BetterBots: weapon_action requires weapon_action_logging")
 	_weapon_action_logging.init({
@@ -151,12 +216,80 @@ function M.init(deps)
 		fixed_time = _fixed_time,
 		scratchpad_player_unit = _weapon_action_shoot.scratchpad_player_unit,
 		current_weapon_action_template_name = _weapon_action_shoot.current_weapon_action_template_name,
+		is_charged_fire_enabled = deps.is_voidblast_charged_fire_enabled,
+		min_charge = deps.voidblast_min_charge,
+		warp_weapon_peril_threshold = deps.warp_weapon_peril_threshold,
 	})
 	_missing_shoot_extension_warned = {}
 	_missing_bt_bot_shoot_action_warned = false
 	_shoot_action_hooks_installed = false
 	_voidblast_retarget_logged_scratchpads = setmetatable({}, { __mode = "k" })
 	_bt_shoot_scratchpad_context = setmetatable({}, { __mode = "k" })
+end
+
+-- #38: talents whose buffs lerp with warp_charge.current_percentage. Vanilla
+-- vents from 50% down to 10% (bot_behavior_tree.lua:158-176), which keeps these
+-- bonuses near their floor. psyker_talents.lua:1237 (damage), :1567 (toughness
+-- damage reduction), :2264 (cleave), :2368 (rending); the buffs read
+-- current_percentage each update (psyker_buff_templates.lua:1489-1508).
+local PERIL_SCALING_TALENTS = {
+	"psyker_damage_based_on_warp_charge",
+	"psyker_warp_charge_reduces_toughness_damage_taken",
+	"psyker_cleave_from_peril",
+	"psyker_warp_attacks_rending",
+}
+local PERIL_TALENT_VENT_STOP_GAP = 0.25
+local DEFAULT_PERIL_TALENT_VENT_START = 0.75
+
+local function _peril_scaling_talent(unit)
+	local talent_extension = ScriptUnit.has_extension(unit, "talent_system")
+	local talents = talent_extension and talent_extension.talents and talent_extension:talents()
+	if not talents then
+		return nil
+	end
+
+	for i = 1, #PERIL_SCALING_TALENTS do
+		local name = PERIL_SCALING_TALENTS[i]
+		if talents[name] ~= nil then
+			return name
+		end
+	end
+
+	return nil
+end
+
+-- Raises the vent node's start and stop thresholds for psykers with a
+-- peril-scaling talent. start_max (0.99) is untouched, so the overload guard
+-- and the vent-at-critical-peril path still work. Returns start_min, stop.
+function M.warp_vent_window(unit, start_min, stop, peril, is_running)
+	if not _is_peril_talent_vent_enabled or not _is_peril_talent_vent_enabled() then
+		return start_min, stop
+	end
+
+	local talent = _peril_scaling_talent(unit)
+	if not talent then
+		return start_min, stop
+	end
+
+	local vent_start = _peril_talent_vent_start and _peril_talent_vent_start() or DEFAULT_PERIL_TALENT_VENT_START
+	local new_start = math.max(start_min, vent_start)
+	local new_stop = math.max(stop, new_start - PERIL_TALENT_VENT_STOP_GAP)
+
+	if not is_running and peril >= start_min and peril < new_start and _debug_enabled and _debug_enabled() then
+		_debug_log(
+			"peril_talent_vent_hold:" .. _unit_label(unit),
+			_fixed_time(),
+			string.format(
+				"vent held for peril talent %s (peril=%.2f, vent_start=%.2f, vent_stop=%.2f)",
+				talent,
+				peril,
+				new_start,
+				new_stop
+			)
+		)
+	end
+
+	return new_start, new_stop
 end
 
 function M.dead_zone_ranged_fire_context(unit, action_input)
@@ -293,9 +426,8 @@ function M.register_hooks(deps)
 					)
 				end
 
-				scratchpad.close_range_ranged_policy = _close_range_ranged_policy
-						and _close_range_ranged_policy(weapon_template)
-					or nil
+				scratchpad.ranged_ads_policy = _ranged_ads_policy and _ranged_ads_policy(weapon_template) or nil
+				scratchpad.__bb_ads_reevaluate_t = nil
 				M.log_weakspot_aim_selection(unit, weapon_template, scratchpad)
 			end)
 
@@ -304,6 +436,7 @@ function M.register_hooks(deps)
 					return func(self, unit, scratchpad, action_data, dt, t)
 				end
 
+				_weapon_action_voidblast.update_charge_cycle(scratchpad, t)
 				local perception_component = scratchpad and scratchpad.perception_component or nil
 				local locked_target = scratchpad
 						and scratchpad.__bb_voidblast_anchor
@@ -355,6 +488,9 @@ function M.register_hooks(deps)
 				_bt_shoot_scratchpad_context[unit] = nil
 				if scratchpad then
 					scratchpad.__bb_voidblast_anchor_suppressed = nil
+				end
+				if ok and not done then
+					M._reevaluate_ads(self, unit, scratchpad, action_data, t)
 				end
 
 				if locked_perception_component and original_target ~= locked_target then
@@ -457,18 +593,23 @@ function M.register_hooks(deps)
 					return false
 				end
 
-				local policy = scratchpad and scratchpad.close_range_ranged_policy
+				local policy = scratchpad and scratchpad.ranged_ads_policy
 				local perception_component = scratchpad and scratchpad.perception_component or nil
 				local target_enemy_distance = perception_component and perception_component.target_enemy_distance or nil
 				local target_enemy_distance_sq = target_enemy_distance and target_enemy_distance * target_enemy_distance
 					or nil
+				local hipfire_reason = (not _is_ads_policy_enabled or _is_ads_policy_enabled())
+					and _weapon_action_shoot.ads_hipfire_reason(
+						policy,
+						scratchpad and scratchpad.target_breed,
+						target_enemy_distance_sq,
+						scratchpad and scratchpad.__bb_ads_hipfire
+					)
+				if scratchpad then
+					scratchpad.__bb_ads_hipfire = hipfire_reason and true or nil
+				end
 
-				if
-					not policy
-					or not policy.hipfire_distance_sq
-					or not target_enemy_distance_sq
-					or target_enemy_distance_sq > policy.hipfire_distance_sq
-				then
+				if not hipfire_reason then
 					local suppress, template_name = _weapon_action_shoot.should_suppress_stale_shoot_action(
 						scratchpad,
 						scratchpad and scratchpad.aim_action_input
@@ -485,17 +626,27 @@ function M.register_hooks(deps)
 					return should_aim
 				end
 
-				if not _close_range_ads_logged_scratchpads[scratchpad] and _debug_enabled() then
-					_close_range_ads_logged_scratchpads[scratchpad] = true
-					_debug_log(
-						"close_range_hipfire:" .. tostring(scratchpad),
-						_fixed_time(),
-						"close-range hipfire suppressed ADS (family="
-							.. tostring(policy.family or "?")
-							.. ", distance="
-							.. string.format("%.2f", target_enemy_distance)
-							.. ")"
-					)
+				if _debug_enabled() then
+					local target_unit = scratchpad.target_unit
+					local logged = _close_range_ads_logged_scratchpads[scratchpad]
+					if logged ~= target_unit then
+						_close_range_ads_logged_scratchpads[scratchpad] = target_unit
+						local bot_unit = _weapon_action_shoot.scratchpad_player_unit(scratchpad)
+						local target_breed = scratchpad.target_breed
+						_debug_log(
+							"ads_hipfire:" .. hipfire_reason .. ":" .. _unit_label(bot_unit),
+							_fixed_time(),
+							"hipfire instead of ADS (reason="
+								.. hipfire_reason
+								.. ", family="
+								.. tostring(policy.family or "?")
+								.. ", target="
+								.. tostring(target_breed and target_breed.name or "?")
+								.. ", distance="
+								.. string.format("%.2f", target_enemy_distance)
+								.. ")"
+						)
+					end
 				end
 
 				return false
@@ -571,44 +722,73 @@ function M.register_hooks(deps)
 				if _is_enabled and not _is_enabled() then
 					return func(self, unit, scratchpad, range_squared, t)
 				end
+				if _weapon_action_voidblast.should_hold_charge(scratchpad) then
+					return false
+				end
 				local perf_t0 = _perf and _perf.begin()
-				local forced_fire_action_input = _weapon_action_voidblast.forced_fire_input(scratchpad)
-				if not scratchpad or not forced_fire_action_input then
-					local result = func(self, unit, scratchpad, range_squared, t)
-					if not result then
-						_weapon_action_shoot.log_plasma_may_fire_block(scratchpad, range_squared, t)
-					end
+				-- #41 burst cadence covers hip and aimed fire: past the hip-fire
+				-- window the bot aims, so most long-range fire takes the swap below.
+				local burst_enabled = scratchpad
+					and scratchpad.ranged_ads_policy
+					and scratchpad.ranged_ads_policy.burst
+					and (not _is_burst_fire_enabled or _is_burst_fire_enabled())
+				if burst_enabled and _weapon_action_shoot.burst_paused(scratchpad, t) then
 					if perf_t0 then
 						_perf.finish("weapon_action.may_fire", perf_t0)
 					end
-					return result
+					return false
 				end
 
-				if not _may_fire_logged[scratchpad] and _debug_enabled() then
-					_may_fire_logged[scratchpad] = true
-					_debug_log(
-						"may_fire_swap:" .. tostring(forced_fire_action_input),
-						_fixed_time(),
-						"_may_fire swap: fire="
-							.. tostring(scratchpad.fire_action_input)
-							.. " -> aim_fire="
-							.. tostring(forced_fire_action_input)
-					)
+				local forced_fire_action_input = _weapon_action_voidblast.forced_fire_input(scratchpad)
+				local may_fire
+				if not scratchpad or not forced_fire_action_input then
+					may_fire = func(self, unit, scratchpad, range_squared, t)
+				else
+					if not _may_fire_logged[scratchpad] and _debug_enabled() then
+						_may_fire_logged[scratchpad] = true
+						_debug_log(
+							"may_fire_swap:" .. tostring(forced_fire_action_input),
+							_fixed_time(),
+							"_may_fire swap: fire="
+								.. tostring(scratchpad.fire_action_input)
+								.. " -> aim_fire="
+								.. tostring(forced_fire_action_input)
+						)
+					end
+
+					local fire_action_input = scratchpad.fire_action_input
+					scratchpad.fire_action_input = forced_fire_action_input
+
+					-- Restore the swap even when vanilla _may_fire raises; a
+					-- stranded forced input would corrupt every later fire.
+					local call_ok
+					call_ok, may_fire = pcall(func, self, unit, scratchpad, range_squared, t)
+
+					scratchpad.fire_action_input = fire_action_input
+					if not call_ok then
+						error(may_fire, 0)
+					end
 				end
 
-				local fire_action_input = scratchpad.fire_action_input
-				scratchpad.fire_action_input = forced_fire_action_input
-
-				-- Restore the swap even when vanilla _may_fire raises; a
-				-- stranded forced input would corrupt every later fire.
-				local call_ok, may_fire = pcall(func, self, unit, scratchpad, range_squared, t)
-
-				scratchpad.fire_action_input = fire_action_input
-				if not call_ok then
-					error(may_fire, 0)
-				end
 				if not may_fire then
 					_weapon_action_shoot.log_plasma_may_fire_block(scratchpad, range_squared, t)
+				elseif burst_enabled and _weapon_action_shoot.burst_should_pause(scratchpad, range_squared, t) then
+					may_fire = false
+					if _debug_enabled() then
+						local bot_unit = _weapon_action_shoot.scratchpad_player_unit(scratchpad) or unit
+						local target_breed = scratchpad.target_breed
+						_debug_log(
+							"burst_pause:" .. _unit_label(bot_unit),
+							t,
+							"burst pause started (family="
+								.. tostring(scratchpad.ranged_ads_policy.family)
+								.. ", target="
+								.. tostring(target_breed and target_breed.name or "?")
+								.. ", distance="
+								.. string.format("%.1f", math.sqrt(range_squared))
+								.. ")"
+						)
+					end
 				end
 				if perf_t0 then
 					_perf.finish("weapon_action.may_fire", perf_t0)
@@ -696,7 +876,7 @@ function M.register_hooks(deps)
 								local fixed_t = _fixed_time()
 								local _, _, lock_reason = should_lock_weapon_switch(unit)
 								_debug_log(
-									"lock_wield:" .. tostring(ability_name),
+									"lock_wield:" .. tostring(ability_name) .. ":" .. _unit_label(unit),
 									fixed_t,
 									"blocked weapon switch while keeping "
 										.. tostring(ability_name)
@@ -806,6 +986,34 @@ function M.register_hooks(deps)
 								end
 								action_input = "vent"
 							end
+						end
+					end
+
+					-- BtBotReloadAction.run re-queues the hard-coded "reload" input every
+					-- time the previous request is consumed (bt_bot_reload_action.lua:21-26).
+					-- shotpistol_shield_p1_m1 has no "reload" input, only reload_pressed
+					-- (shotpistol_shield_p1_m1.lua:111-120, action_reload start_input :921),
+					-- so the parser drops the request and logs every frame
+					-- (action_input_parser.lua:740-743) and the bot never reloads.
+					if unit and id == "weapon_action" and action_input == "reload" then
+						local template_name = _weapon_action_shoot.current_weapon_action_template_name(unit)
+						if
+							template_name
+							and not _weapon_action_shoot.accepts_weapon_action_input(self, template_name, "reload")
+							and _weapon_action_shoot.accepts_weapon_action_input(self, template_name, "reload_pressed")
+						then
+							if _debug_enabled() then
+								_debug_log(
+									"reload_translate:" .. tostring(template_name) .. ":" .. _unit_label(unit),
+									_fixed_time(),
+									"translated reload -> reload_pressed (template="
+										.. tostring(template_name)
+										.. ", bot="
+										.. _unit_label(unit)
+										.. ")"
+								)
+							end
+							action_input = "reload_pressed"
 						end
 					end
 

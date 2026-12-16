@@ -11,6 +11,30 @@ local _daemonhost_stage_aggroed
 local _is_daemonhost_avoidance_enabled
 local _daemonhost_state
 local _is_position_near_daemonhost
+-- #86/#119 (area_placement): set through wire() from bootstrap.
+local _is_revive_cover_enabled
+local _is_area_placement_enabled
+-- #123 (sisters_abilities): adds faith, syringe-ally and whip-front fields for Sisters.
+local _augment_sisters_context
+-- Revive cover: the ally needs one of these interactions (perception target_ally_need_type,
+-- bot_behavior_extension.lua:686-701), and the bot is at most this far away, inside the
+-- reach of a placed force field or drone (area_placement.lua max_reach).
+local REVIVE_COVER_NEED_TYPES = {
+	knocked_down = true,
+	netted = true,
+	ledge = true,
+	hogtied = true,
+}
+local REVIVE_COVER_RANGE = 8
+-- Stimm Supply field radius (talent_settings_broker.lua:183 proximity_radius = 3).
+local CLOSE_ALLY_RADIUS_SQ = 3 * 3
+-- An ally counts as moving at 3 m/s flat, 75 % of the base move_speed of 4
+-- (player_character_constants.lua:185).
+local ALLY_MOVING_SPEED_SQ = 3 * 3
+-- Nuncio-Aquila drone buffs allies within blitz_ability.drone.range = 7.5 m
+-- (talent_settings_adamant.lua:76, read as proximity_radius at
+-- player_projectile_templates.lua:1199).
+local DRONE_BUFF_RADIUS_SQ = 7.5 * 7.5
 local _overlapping_liquids = {}
 local _logged_target_daemonhost_ranges = {}
 local SHIELD_INTERACTION_TYPES = {
@@ -213,6 +237,13 @@ local function _enemy_breed(unit)
 	return unit_data_extension and unit_data_extension:breed() or nil
 end
 
+-- #38: buff stacks on an enemy, e.g. the Valuable Distraction debuff the
+-- Ogryn taunt applies (shout_ability.lua:150-167; buff_extension_base.lua:659-663).
+local function _enemy_buff_stacks(enemy_unit, buff_name)
+	local buff_extension = enemy_unit and ScriptUnit.has_extension(enemy_unit, "buff_system")
+	return buff_extension and buff_extension:current_stacks(buff_name) or 0
+end
+
 local function _live_enemy_unit(unit)
 	if not unit or not _unit_is_alive(unit) then
 		return nil
@@ -362,8 +393,20 @@ local function _log_target_daemonhost_range(unit, context, daemonhost_unit, targ
 	)
 end
 
+-- POSITION_LOOKUP holds Vector3 temporaries that go stale when the render frame ends,
+-- while the latest fixed time spans several render frames. A cached context keeps such
+-- positions and closures over them, so it must not outlive its render frame.
+local function _render_time()
+	local time_manager = Managers and Managers.time
+	if not (time_manager and time_manager:has_timer("main")) then
+		return nil
+	end
+
+	return time_manager:time("main")
+end
+
 local function _perception_cache_matches(entry, fixed_t, perception_component, current_weapon_template_name)
-	if not entry or entry.fixed_t ~= fixed_t then
+	if not entry or entry.fixed_t ~= fixed_t or entry.render_t ~= _render_time() then
 		return false
 	end
 
@@ -383,6 +426,7 @@ end
 local function _store_context_cache(unit, fixed_t, perception_component, current_weapon_template_name, context)
 	_decision_context_cache[unit] = {
 		fixed_t = fixed_t,
+		render_t = _render_time(),
 		context = context,
 		current_weapon_template_name = current_weapon_template_name,
 		target_enemy = perception_component and perception_component.target_enemy or nil,
@@ -503,6 +547,7 @@ local function build_context(unit, blackboard)
 		companion_nearby_challenge = 0,
 		companion_nearby_elite_special_count = 0,
 		companion_nearby_monster_count = 0,
+		companion_hacking = false,
 		target_ally_needs_aid = false,
 		target_ally_need_type = nil,
 		target_ally_distance = nil,
@@ -528,6 +573,17 @@ local function build_context(unit, blackboard)
 		ally_interaction_profile = nil,
 		talents = EMPTY_TALENTS,
 		current_stacks = _zero_stacks,
+		secondary_ammo_reserve_pct = nil,
+		grenade_ability_name = nil,
+		grenade_ability_charges = nil,
+		enemy_buff_stacks = _enemy_buff_stacks,
+		revive_cover_target = nil,
+		revive_cover_distance = nil,
+		allies_within_3m = 0,
+		allies_within_3m_moving = 0,
+		allies_within_drone_radius = 0,
+		broker_syringe_ready = false,
+		area_placement_enabled = false,
 	}
 
 	context.preset = _resolve_preset and _resolve_preset() or "balanced"
@@ -545,6 +601,12 @@ local function build_context(unit, blackboard)
 			if companion_unit and _companion_unit_is_alive(companion_unit) then
 				context.companion_unit = companion_unit
 				context.companion_position = POSITION_LOOKUP and POSITION_LOOKUP[companion_unit] or nil
+				-- Servo-skull on a decoding hack: whistle.current_hack_target is set from
+				-- start_hacking_ability until finish_hacking_ability
+				-- (companion_servo_skull_ability.lua:423-435, :479-490).
+				local companion_bb = BLACKBOARDS and BLACKBOARDS[companion_unit]
+				local whistle = companion_bb and companion_bb.whistle
+				context.companion_hacking = whistle ~= nil and whistle.current_hack_target ~= nil
 				break
 			end
 		end
@@ -580,6 +642,53 @@ local function build_context(unit, blackboard)
 					end
 				end
 			end
+		end
+	end
+
+	-- #38: enemies_in_proximity only covers 5 m (bot_perception_extension.lua:8,178),
+	-- so ranged_count misses gunners that shoot from range. Lazily count aggroed
+	-- ranged minions within max_distance from the side's aggroed-minion array
+	-- (side_system.lua:287-298; count field side.lua:49). Only rules that need it pay.
+	local aggroed_units = side and side.aggroed_minion_target_units
+	if side and aggroed_units and unit_position then
+		local enemy_side = side
+		context.count_ranged_enemies = function(max_distance)
+			local max_sq = max_distance * max_distance
+			local count = 0
+			for i = 1, enemy_side.num_aggroed_minion_target_units or 0 do
+				local enemy_unit = aggroed_units[i]
+				local dist_sq = _distance_sq(unit_position, POSITION_LOOKUP[enemy_unit])
+				if dist_sq and dist_sq <= max_sq and _unit_is_alive(enemy_unit) then
+					local enemy_breed = _enemy_breed(enemy_unit)
+					if enemy_breed and (enemy_breed.ranged or enemy_breed.game_object_type == "minion_ranged") then
+						count = count + 1
+					end
+				end
+			end
+			return count
+		end
+	end
+
+	-- #38: distance to the nearest aggroed monster within max_distance, or nil.
+	-- Same aggroed-minion array as above, so a dormant daemonhost never counts. Lazy: only the
+	-- relic rule calls it.
+	if side and aggroed_units and unit_position then
+		local monster_side = side
+		context.nearest_aggroed_monster_distance = function(max_distance)
+			local best_sq = max_distance * max_distance
+			local found = false
+			for i = 1, monster_side.num_aggroed_minion_target_units or 0 do
+				local enemy_unit = aggroed_units[i]
+				local dist_sq = _distance_sq(unit_position, POSITION_LOOKUP[enemy_unit])
+				if dist_sq and dist_sq < best_sq and _unit_is_alive(enemy_unit) then
+					local enemy_breed = _enemy_breed(enemy_unit)
+					if enemy_breed and _is_tagged(enemy_breed.tags, "monster") then
+						best_sq = dist_sq
+						found = true
+					end
+				end
+			end
+			return found and math.sqrt(best_sq) or nil
 		end
 	end
 
@@ -620,6 +729,14 @@ local function build_context(unit, blackboard)
 		-- (action_cryptic_precision_stance_toggle.lua:45-55).
 		local combat_ability_component = unit_data_extension:read_component("combat_ability")
 		context.combat_ability_active = combat_ability_component ~= nil and combat_ability_component.active == true
+
+		-- #38: ranged reserve fraction for Desperado's free reloads (utilities/ammo.lua:453-466
+		-- reads current/max_ammunition_reserve on the slot component). Nil without a ranged reserve.
+		local secondary_component = unit_data_extension:read_component("slot_secondary")
+		local max_reserve = secondary_component and secondary_component.max_ammunition_reserve
+		if max_reserve and max_reserve > 0 then
+			context.secondary_ammo_reserve_pct = (secondary_component.current_ammunition_reserve or 0) / max_reserve
+		end
 	end
 
 	-- Discharge spends every available charge up to 3 in one press
@@ -627,6 +744,25 @@ local function build_context(unit, blackboard)
 	local ability_extension = ScriptUnit.has_extension(unit, "ability_system")
 	if ability_extension then
 		context.combat_ability_charges = ability_extension:remaining_ability_charges("combat_ability")
+		-- #38: Skitarii keystones raise the charge cap (cryptic_redline +1,
+		-- cryptic_buff_templates.lua:1862-1868); player_unit_ability_extension.lua:768.
+		context.combat_ability_max_charges = ability_extension.max_ability_charges ~= nil
+				and ability_extension:max_ability_charges("combat_ability")
+			or nil
+		-- Stimm Lab: the Stimm Supply field spends a pocketable_ability charge to add the
+		-- broker syringe buffs (proximity_broker_stimm_field.lua:63-103;
+		-- player_unit_ability_extension.lua:697 has_ability_type, :746 remaining_ability_charges).
+		context.broker_syringe_ready = ability_extension.has_ability_type ~= nil
+			and ability_extension:has_ability_type("pocketable_ability")
+			and (ability_extension:remaining_ability_charges("pocketable_ability") or 0) >= 1
+		-- #38: equipped blitz for blitz combos, read like BetterBots.lua
+		-- _equipped_grenade_ability (player_unit_ability_extension.lua:746, :1635-1639).
+		local equipped_abilities = ability_extension._equipped_abilities
+		local grenade_ability = equipped_abilities and equipped_abilities.grenade_ability
+		if grenade_ability then
+			context.grenade_ability_name = grenade_ability.name
+			context.grenade_ability_charges = ability_extension:remaining_ability_charges("grenade_ability")
+		end
 	end
 
 	-- F1: expose talent + buff state for heuristics. Vanilla bot stubs lack
@@ -812,6 +948,64 @@ local function build_context(unit, blackboard)
 		end
 	end
 
+	context.area_placement_enabled = _is_area_placement_enabled ~= nil and _is_area_placement_enabled()
+
+	if side and unit_position then
+		local player_units = side.valid_player_units
+		for i = 1, (player_units and #player_units or 0) do
+			local ally_unit = player_units[i]
+			local ally_position = ally_unit ~= unit and POSITION_LOOKUP[ally_unit]
+			local dist_sq = ally_position and _distance_sq(unit_position, ally_position)
+			if dist_sq and dist_sq <= CLOSE_ALLY_RADIUS_SQ then
+				context.allies_within_3m = context.allies_within_3m + 1
+				local locomotion_extension = ScriptUnit.has_extension(ally_unit, "locomotion_system")
+				local velocity = locomotion_extension and locomotion_extension:current_velocity()
+				if velocity and velocity.x * velocity.x + velocity.y * velocity.y >= ALLY_MOVING_SPEED_SQ then
+					context.allies_within_3m_moving = context.allies_within_3m_moving + 1
+				end
+			end
+		end
+	end
+
+	if side and unit_position then
+		local player_units = side.valid_player_units
+		for i = 1, (player_units and #player_units or 0) do
+			local ally_unit = player_units[i]
+			local ally_position = ally_unit ~= unit and POSITION_LOOKUP[ally_unit]
+			local dist_sq = ally_position and _distance_sq(unit_position, ally_position)
+			if dist_sq and dist_sq <= DRONE_BUFF_RADIUS_SQ then
+				context.allies_within_drone_radius = context.allies_within_drone_radius + 1
+			end
+		end
+	end
+
+	-- #86 revive cover: the bot is heading to aid this ally (behavior.interaction_unit,
+	-- bot_behavior_extension.lua:686, :701) and has not entered the interaction yet
+	-- (current_interaction_unit is set on enter, bt_bot_interact_action.lua:13, :49).
+	if _is_revive_cover_enabled and context.target_ally_needs_aid and _is_revive_cover_enabled() then
+		local ally_unit = context.target_ally_unit
+		local behavior = blackboard and blackboard.behavior
+		local ally_position = unit_position and ally_unit and POSITION_LOOKUP[ally_unit]
+		if
+			ally_position
+			and REVIVE_COVER_NEED_TYPES[context.target_ally_need_type]
+			and behavior
+			and behavior.interaction_unit == ally_unit
+			and behavior.current_interaction_unit == nil
+			and _unit_is_alive(ally_unit)
+		then
+			local distance = math.sqrt(_distance_sq(unit_position, ally_position) or math.huge)
+			if distance <= REVIVE_COVER_RANGE then
+				context.revive_cover_target = ally_unit
+				context.revive_cover_distance = distance
+			end
+		end
+	end
+
+	if _augment_sisters_context then
+		_augment_sisters_context(unit, context, unit_position)
+	end
+
 	_store_context_cache(unit, fixed_t, perception_component, current_weapon_template_name, context)
 
 	return context
@@ -867,7 +1061,13 @@ return {
 			_interacting_types[i] = nil
 		end
 	end,
+	wire = function(refs)
+		_is_revive_cover_enabled = refs.is_revive_cover_enabled
+		_is_area_placement_enabled = refs.is_area_placement_enabled
+		_augment_sisters_context = refs.augment_sisters_context
+	end,
 	build_context = build_context,
+	render_time = _render_time,
 	normalize_grenade_context = normalize_grenade_context,
 	enemy_breed = _enemy_breed,
 	is_monster_signal_allowed = _is_monster_signal_allowed,

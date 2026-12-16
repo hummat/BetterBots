@@ -582,6 +582,21 @@ check_anchor \
 	"scripts/bot/bot_synchronizer_host.lua" \
 	'local viewport_name = "player" .. local_player_id' \
 	"host bots get a per-player viewport name"
+# area_placement revive cover holds a bot's revive by returning false from
+# InteractorExtension.can_interact; the generated bot selector checks it before do_revive.
+check_anchor \
+	"scripts/extension_systems/interaction/interactor_extension.lua" \
+	'InteractorExtension.can_interact = function (self, target_unit, interaction_type)' \
+	"interactor can_interact keeps its (target_unit, interaction_type) signature"
+check_anchor \
+	"scripts/extension_systems/behavior/nodes/generated/bt_bot_selector_node.lua" \
+	'interactor_extension:can_interact(target_ally, interaction_type)' \
+	"bot revive selector asks can_interact for the target ally"
+# area_placement steers the force field and drone casts with a replay of these casts.
+check_anchor_multiline \
+	"scripts/extension_systems/weapon/actions/action_aim_force_field.lua" \
+	'local max_steps = 10\s+local max_time = 2[\s\S]*?local speed = 12\.5\s+local angle = math\.pi / 16' \
+	"force field aim casts 10 steps over 2 s at 12.5 m/s tilted pi/16"
 # item_profiles place_banner/place_drone and the matching grenade profiles wait for the
 # wield action to chain place_aim_start into the aim dummy before queueing place_aim_end.
 check_anchor_multiline \

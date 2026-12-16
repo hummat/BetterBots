@@ -33,6 +33,7 @@ describe("ping_system", function()
 			has_recent_companion_target = opts.has_recent_companion_target,
 			shared_rules = SharedRules,
 			commands_companion = CompanionTag.commands_companion,
+			tagger_faces_target = opts.tagger_faces_target,
 		})
 	end
 
@@ -1271,5 +1272,127 @@ describe("ping_system", function()
 		PingSystem.update(bot_unit, blackboard)
 
 		assert.spy(mod_mock.warning).was_called(1)
+	end)
+
+	-- The server drops a breed tag whose tagger does not face it
+	-- (smart_tag_system.lua:62-104, :271-273); the gate is companion_tag's mirror of that test.
+	describe("facing gate", function()
+		local behind, ahead, bot_rotation, set_contextual_unit_tag_mock
+		local vec_mt = {}
+		local function vec(x, y, z)
+			return setmetatable({ x = x, y = y, z = z }, vec_mt)
+		end
+		vec_mt.__sub = function(a, b)
+			return vec(a.x - b.x, a.y - b.y, a.z - b.z)
+		end
+
+		before_each(function()
+			reinit_with_debug(true, { tagger_faces_target = CompanionTag.tagger_faces_target })
+			behind = { name = "behind" }
+			ahead = { name = "ahead" }
+			bot_rotation = { forward = vec(1, 0, 0) }
+			local positions = {
+				[bot_unit] = vec(0, 0, 0),
+				[behind] = vec(-10, 0, 0),
+				[ahead] = vec(10, 0, 0),
+			}
+
+			_G.Unit.get_data = function(unit, key)
+				if key == "smart_tag_target_type" and (unit == behind or unit == ahead) then
+					return "breed"
+				end
+				return nil
+			end
+			_G.Unit.world_position = function(unit, node)
+				assert.equals(1, node)
+				return positions[unit]
+			end
+			_G.Vector3.flat = function(v)
+				return vec(v.x, v.y, 0)
+			end
+			_G.Vector3.length = function(v)
+				return math.sqrt(v.x * v.x + v.y * v.y + v.z * v.z)
+			end
+			_G.Vector3.normalize = function(v)
+				local length = math.sqrt(v.x * v.x + v.y * v.y + v.z * v.z)
+				return vec(v.x / length, v.y / length, v.z / length)
+			end
+			_G.Vector3.dot = function(a, b)
+				return a.x * b.x + a.y * b.y + a.z * b.z
+			end
+			_G.Quaternion = {
+				forward = function(rotation)
+					return rotation.forward
+				end,
+			}
+
+			_G.ScriptUnit.has_extension = function(unit, extension_name)
+				if unit == bot_unit then
+					if extension_name == "unit_data_system" then
+						return test_helper.make_player_unit_data_extension({
+							first_person = { rotation = bot_rotation },
+						})
+					end
+					return nil
+				end
+				if extension_name == "smart_tag_system" then
+					return test_helper.make_smart_tag_extension(function()
+						return {}
+					end)
+				elseif extension_name == "perception_system" then
+					return test_helper.make_minion_perception_extension({ has_line_of_sight = true })
+				elseif extension_name == "unit_data_system" then
+					return test_helper.make_minion_unit_data_extension({
+						name = "renegade_grenadier",
+						tags = { elite = true },
+					})
+				end
+				return nil
+			end
+
+			set_contextual_unit_tag_mock = spy.new(function() end)
+			_G.Managers.state.extension.system = function(_, system_name)
+				if system_name == "smart_tag_system" then
+					return { set_contextual_unit_tag = set_contextual_unit_tag_mock }
+				end
+				return nil
+			end
+		end)
+
+		after_each(function()
+			_G.Quaternion = nil
+		end)
+
+		it("skips a higher-priority target behind the bot and pings the one it faces", function()
+			PingSystem.update(bot_unit, {
+				perception = { priority_target_enemy = behind, opportunity_target_enemy = ahead },
+			})
+
+			assert.spy(set_contextual_unit_tag_mock).was_called(1)
+			assert
+				.spy(set_contextual_unit_tag_mock)
+				.was_called_with(match.is_table(), match.is_ref(bot_unit), match.is_ref(ahead))
+			assert.spy(debug_log_mock).was_called_with(
+				"ping_system_skip:not_facing:renegade_grenadier",
+				0,
+				"bot 1 skipped ping for renegade_grenadier (reason: not_facing)"
+			)
+		end)
+
+		it("sends nothing while the bot faces away and pings once it turns, without a failure backoff", function()
+			local blackboard = { perception = { priority_target_enemy = behind } }
+
+			PingSystem.update(bot_unit, blackboard)
+			assert.spy(set_contextual_unit_tag_mock).was_not_called()
+
+			current_time = 0.1
+			bot_rotation.forward = vec(-1, 0, 0)
+			PingSystem.update(bot_unit, blackboard)
+
+			assert.spy(set_contextual_unit_tag_mock).was_called(1)
+			assert
+				.spy(set_contextual_unit_tag_mock)
+				.was_called_with(match.is_table(), match.is_ref(bot_unit), match.is_ref(behind))
+		end)
 	end)
 end)

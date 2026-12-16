@@ -409,6 +409,11 @@ function M.sanitize_mule_pickup(pickup_component, unit, bot_group, data)
 			"mule_pickup_block_policy:" .. _unit_label(unit),
 			"blocked pocketable mule pickup to leave the slot open for humans"
 		)
+	elseif reason == "human_needs_healing" then
+		_log(
+			"mule_pickup_block_policy:" .. _unit_label(unit),
+			"blocked healing mule pickup for a wounded human with an empty slot"
+		)
 	elseif reason == "pocketable_disabled" then
 		_log(
 			"mule_pickup_block_policy:" .. _unit_label(unit),

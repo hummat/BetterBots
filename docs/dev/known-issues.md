@@ -54,18 +54,14 @@ The v1.2.3 forced `slot_unarmed` release (`released weapon lock for forced slot_
 
 6. ~~Ammo threshold dead band~~ **Validated and closed** (#72). Opportunistic ranged fire and ammo pickup onset now share one configurable threshold, and bots only claim ammo when eligible human ammo users are above the configured reserve.
 
-7. BT preemption during revive.
-   - BT re-evaluates every frame even while a node is running.
-   - Ability activation (priority 8-9) CAN interrupt an in-progress revive (priority 2) if `can_revive` becomes false momentarily.
-   - Fix: Check `blackboard.behavior.current_interaction_unit ~= nil` in ability condition to block activation during any active interaction.
-   - Estimated fix size: ~5 lines of code in the condition hook.
+7. ~~BT preemption during revive.~~ **Done** (#20). Ability activation could interrupt an in-progress revive when `can_revive` dropped for a frame. `ability_queue.lua` now skips template and item activations while `blackboard.behavior.current_interaction_unit ~= nil` (`:169`, `:405`).
 
 4. Item fallback is heuristic, not data-driven.
    - Item templates are matched by known action-input shapes (`channel`, `instant_aim_force_field`, etc.).
    - New or changed templates can fail with `fallback item blocked ... unsupported weapon template`.
    - In the latest run, psyker force-field showed mixed behavior after reload (`aim_force_field`/`place_force_field` queued, but no later `charge consumed` line).
 
-5. Per-career heuristics: 15/18 validated (12 combat + 3 item), 1 N/A, 2 Hive Scum DLC-blocked.
+5. Per-career heuristics: 27 `_can_activate_*` functions (17 combat + 10 item) across 8 classes. See the `AGENTS.md` tier table for which are validated in game; the Sisters Syringe and Whip (#123) and the v2.0 talent-aware rules (#38) were seen in the 2026-12-16 runs, except the relic channel abort.
    - Production presets shipped in v0.8.0 (#6): per-template threshold tables for aggressive/balanced/conservative, with testing profile for validation. The "testing" preset uses intentionally lenient thresholds; production presets are calibrated per-heuristic.
    - Item heuristics added (#3): zealot_relic, psyker_force_field (3 variants), adamant_area_buff_drone, broker_ability_stimm_field. Replace coarse `enemies_in_proximity > 0` gate with per-ability rules using coherency, toughness, corruption, and ally state.
    - Meta builds research (`docs/classes/meta-builds-research.md`) shows Combat Ability Regeneration is a universal curio perk across all classes — players optimize for maximum ability uptime, suggesting current thresholds may be too conservative even for the "Balanced" preset.
@@ -83,18 +79,17 @@ The v1.2.3 forced `slot_unarmed` release (`released weapon lock for forced slot_
    - Idle hold counts in `bb-log summary` will show 0 for new runs.
    - See `docs/dev/logging.md` for details and how to re-enable.
 
-9. Respawned/hogtied allies are not selected for rescue.
-   - Darktide keeps hogtied units in `side.player_units` but excludes them from
-     `side.valid_player_units`. Vanilla bot perception searches only
-     `valid_player_units`, so its existing `hogtied` need-type branch is unreachable
-     through the normal target-selection path.
-   - BetterBots' rescue-priority selector currently searches the same filtered
-     collection. Its bot-to-bot regression coverage exercises a netted bot, not a
-     hogtied bot.
-   - Fix direction: add a source-faithful failing test where the hogtied ally is
-     present in `player_units` but absent from `valid_player_units`, then select from
-     the broader collection with the existing alive, distance, interaction, and
-     path-safety gates.
+9. ~~Respawned/hogtied allies are not selected for rescue.~~ **Fixed in v2.0 (#112); validated in runs A and F of 2026-12-16** (scenario `hogtie_ally`). Darktide keeps hogtied units in `side.player_units` but drops them from `side.valid_player_units`, which vanilla perception and the BetterBots selector read. `revive_ability.lua` now scans `player_units` for hogtied allies within `hogtied_rescue_distance` (default 30 m, 0 = off) with liquid, path and `can_interact(ally, "rescue")` gates, and assigns them as non-urgent rescues after disabled allies. The `enable_human_revive_priority_description` text still says it treats "captured allies as urgent", which no longer matches the hogtied path.
+
+10. v2.0 limits and open validation (runs A to G of 2026-12-16 in `validation-tracker.md` showed the rest of v2.0):
+   - Not seen in game: the relic channel abort (#38), the opt-in spare healing pickup (#24), the Sisters faith reserve (#123) and the shotpistol shield reload translation (#43).
+   - Cover seeking (`enable_cover_seeking`) and zone seeking (`enable_zone_seeking`) are opt-in. Vanilla cover is dead in 1.14.3 (`cover_data.threats` is never written), so with the toggle off bots take no cover at all. In run C cover seeking ran, but every outcome was `cover found no line-of-sight-breaking spot (reason=vanilla_too_far)`.
+   - Team area placement steers only the Telekine Dome / Shield and the regular Nuncio-Aquila drone. The Sisters banner is placed at the item's own position, the instant drone profile keeps engine aim, and Stimm Supply cannot be aimed (`use_aim_date` typo in the template), so its rules time the cast instead.
+   - Servo-skull hacking (#114) needs the base talent `cryptic_servo_skull_order`; the BetterBots Skitarii templates take `cryptic_servo_skull_inject_ally` instead and no published build takes the base order, so only a user profile (#84) or a Tertium character exercises it. It works only on the local Solo Play host.
+   - Precision Stance stays on, draining its charge, until 3 s after the fight ends, then toggles itself off (`stance_toggle_off_idle`, scenario `fight_then_calm`).
+   - Sisters whip front count covers 5 m of the whip's 6.25 m (perception's proximity list stops at 5 m). Run B queued the second lash once (about 0.9 s after the wield).
+   - `shotpistol_shield_p1_m1` reload spam is a vanilla bug (`bt_bot_reload_action` queues `reload`, the template accepts only `reload_pressed`); `weapon_action.lua` translates it unconditionally.
+   - The #92 issue's `override_bot_target_node` pins for Plague Ogryn, Beast of Nurgle and Pox Hound do not exist in 1.14.3; no breed sets that field.
 
 ## Low severity
 
@@ -138,5 +133,5 @@ The v1.2.3 forced `slot_unarmed` release (`released weapon lock for forced slot_
 2. ~~Align `ITEM_SEQUENCE_PROFILES` timing with decompiled action durations (#3).~~ Done — validated 100% consume rate.
 3. Replace heuristic item matching with explicit per-template mapping table.
 4. Reduce debug-log noise for expected transient `invalid action_input` states.
-5. ~~Add smarter per-ability trigger policies~~ Done (#2, closed) — 15/18 validated in-game (12 combat + 3 item).
+5. ~~Add smarter per-ability trigger policies~~ Done (#2, closed); v2.0 adds talent-aware rules (#38).
 6. Track upstream status of the Tertium4Or5 nil-guard fix and remove local compatibility note once upstreamed.
