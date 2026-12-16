@@ -291,6 +291,19 @@ describe("friendly_zones", function()
 		assert.is_truthy(find_log("zone follow entered banner"))
 	end)
 
+	it("seeks a zone on the bot's floor when another lies straight below its follow point", function()
+		local _, data = add_bot("bot1", vec(1))
+		assert.is_true(6 > C.ZONE_MAX_HEIGHT_DIFF)
+		add_force_field(vec(1, 0, -6), true)
+		add_force_field(vec(8), true)
+
+		update(0)
+
+		local seek_radius = C.DOME_RADIUS - C.ZONE_EDGE_MARGIN
+		assert.is_near(8 - seek_radius, follow_of(data).x, 1e-6)
+		assert.equals(0, follow_of(data).z)
+	end)
+
 	it("ignores zones beyond the leader bound, enemy-side zones, unstarted jobs and unreachable points", function()
 		local _, data = add_bot("bot1", vec(1))
 		add_force_field(vec(20), true)

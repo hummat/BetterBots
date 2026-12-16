@@ -413,7 +413,12 @@ local function _zone_target(zone, follow_position, leader_position, nav_world, t
 	local dist = math.sqrt(dx * dx + dy * dy)
 	local seek_radius = zone.seek_radius
 	if dist <= seek_radius then
-		return nil, true
+		-- A follow point on another floor is not in the zone, and the projection
+		-- below needs dist > 0.
+		if math.abs(follow_position.z - center.z) <= ZONE_MAX_HEIGHT_DIFF then
+			return nil, true
+		end
+		return nil
 	end
 
 	_NavQueries = _NavQueries or require("scripts/utilities/nav_queries")
@@ -613,6 +618,7 @@ M._CONSTANTS = {
 	ZONE_SCAN_INTERVAL_S = ZONE_SCAN_INTERVAL_S,
 	DOME_RADIUS = DOME_RADIUS,
 	ZONE_EDGE_MARGIN = ZONE_EDGE_MARGIN,
+	ZONE_MAX_HEIGHT_DIFF = ZONE_MAX_HEIGHT_DIFF,
 }
 
 return M

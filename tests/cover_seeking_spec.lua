@@ -284,6 +284,19 @@ describe("cover_seeking", function()
 			assert.equals("cover_seeking:no_spot:bot1", log.key)
 		end)
 
+		it("drops a rejected vanilla spawn point when no nearby spot breaks line of sight", function()
+			local far_point = vec(-14)
+
+			local num = CoverSeeking.on_find_cover(vanilla_find(1, { far_point }), ext, taking_cover_from, vec(0))
+
+			-- Vanilla walks the bot to whatever this returns (bot_behavior_extension.lua:513-545).
+			assert.equals(0, num, "the point rejected for leaving coherency must not come back")
+			assert.is_truthy(find_log("cover found no line-of-sight-breaking spot (reason=vanilla_out_of_coherency"))
+
+			num = CoverSeeking.on_find_cover(vanilla_find(1, { far_point }), ext, {}, vec(0))
+			assert.equals(0, num, "no shooter in range keeps the rejection too")
+		end)
+
 		it("skips a fallback spot whose path failed before", function()
 			walls[1] = { vec(-4, -1), vec(-4, 1) }
 			-- Vanilla hash (bot_behavior_extension.lua:498-500).

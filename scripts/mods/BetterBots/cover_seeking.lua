@@ -21,7 +21,8 @@
 --      inside coherency; when vanilla has no pick or a poor one, nav mesh points
 --      around the bot and its follow point are scored by how many shooters a
 --      static raycast says they hide from, distance from the bot and distance
---      from the followed player.
+--      from the followed player. Without such a point a poor vanilla pick is
+--      dropped too, and vanilla counts a failed search (:542-545).
 -- Threats are withheld while the bot has melee pressure, an ally to aid or a
 -- priority (disabler) target, so cover never outranks those (vanilla puts cover
 -- ahead of _refresh_destination, :440-475).
@@ -482,7 +483,7 @@ function M.on_find_cover(func, self, taking_cover_from, self_position)
 
 	local num_shooters = _collect_shooters(taking_cover_from, self_position)
 	if num_shooters == 0 then
-		return num_positions, positions
+		return 0, positions
 	end
 
 	local perf_t0 = _perf and _perf.begin()
@@ -532,7 +533,7 @@ function M.on_find_cover(func, self, taking_cover_from, self_position)
 		)
 	end
 
-	return num_positions, positions
+	return 0, positions
 end
 
 -- Raycast against static geometry with the minion line-of-sight filter, the
