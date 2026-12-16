@@ -8,7 +8,7 @@ set -euo pipefail
 
 usage() {
 	cat <<'EOF'
-Usage: scripts/autopilot.sh [--duration S] [--scenarios a,b] [--interval S] [--invulnerable] [--timeout S] [--load-order first|last] [--bots a,b,c] [--preset P] [--bb-set KEY=VALUE]... [--dashboard-at S [--screenshot-dir DIR]]
+Usage: scripts/autopilot.sh [--duration S] [--scenarios a,b] [--interval S] [--invulnerable] [--timeout S] [--load-order first|last] [--bots a,b,c] [--preset P] [--bb-set KEY=VALUE]... [--dashboard-at S [--screenshot-dir DIR]] [--mission NAME] [--mission-end X]
 
   --duration S      seconds in the mission after it settles before the game quits (default 600)
   --scenarios a,b   /bb_scenario names to run in order, one per interval (default none)
@@ -39,6 +39,12 @@ Usage: scripts/autopilot.sh [--duration S] [--scenarios a,b] [--interval S] [--i
                     next to user_settings.config (it does so when it opens the dashboard), capture
                     the screen twice, 5 s apart, with spectacle (KDE) to
                     DIR/skill-dashboard-<time>.png
+  --mission NAME    SoloPlay mission for this run: a mission template name from the game's
+                    scripts/settings/mission/templates (e.g. km_station or dm_rise, which have
+                    decoding objectives); sets choose_mission in the SoloPlay block of
+                    user_settings.config, restored after the game exits (default: unchanged)
+  --mission-end X   passed to the devkit runner: quit (default), complete, or run_through, which
+                    walks the player along the main path doing the objectives
 
 Needs darktide-devkit checked out next to BetterBots (../darktide-devkit); its autopilot mod
 is added to the load order for the run when it is not listed. Mission and difficulty come from
@@ -78,6 +84,9 @@ dashboard_at=""
 screenshot_dir=""
 output=""
 run_dir=""
+mission=""
+mission_end=""
+MISSION_TEMPLATES_DIR="${DARKTIDE_SOURCE_DIR:-$REPO_DIR/../Darktide-Source-Code}/scripts/settings/mission/templates"
 
 while [[ $# -gt 0 ]]; do
 	case "$1" in
@@ -92,6 +101,8 @@ while [[ $# -gt 0 ]]; do
 	--bb-set) bb_sets+=("$2"); shift 2 ;;
 	--dashboard-at) dashboard_at="$2"; shift 2 ;;
 	--screenshot-dir) screenshot_dir="$2"; shift 2 ;;
+	--mission) mission="$2"; shift 2 ;;
+	--mission-end) mission_end="$2"; shift 2 ;;
 	-h | --help) usage; exit 0 ;;
 	*) echo "unknown argument: $1" >&2; usage >&2; exit 2 ;;
 	esac
@@ -109,6 +120,21 @@ case "$preset" in
 "" | testing | aggressive | balanced | conservative) ;;
 *) echo "--preset takes testing, aggressive, balanced or conservative" >&2; exit 2 ;;
 esac
+
+case "$mission_end" in
+"" | quit | complete | run_through) ;;
+*) die "--mission-end takes quit, complete or run_through" ;;
+esac
+
+# SoloPlay silently falls back to its first mission for an unknown name, so check the name
+# against the mission templates (one "\t<name> = {" entry per mission) first.
+if [[ -n "$mission" ]]; then
+	[[ "$mission" =~ ^[a-z0-9_]+$ ]] || die "--mission takes a mission template name such as km_station"
+	[[ -d "$MISSION_TEMPLATES_DIR" ]] ||
+		die "--mission needs the decompiled game source at $MISSION_TEMPLATES_DIR (set DARKTIDE_SOURCE_DIR)"
+	awk -v key="$mission" '$0 == "\t" key " = {" { found = 1 } END { exit !found }' "$MISSION_TEMPLATES_DIR"/*.lua ||
+		die "--mission: no mission template '$mission' in $MISSION_TEMPLATES_DIR"
+fi
 
 if [[ -n "$bots" ]]; then
 	IFS=, read -ra bot_list <<<"$bots"
@@ -229,16 +255,17 @@ cleanup() {
 }
 trap cleanup EXIT
 
-if [[ -n "$bots" || -n "$preset" || -n "$bb_lines" ]]; then
+if [[ -n "$bots" || -n "$preset" || -n "$bb_lines" || -n "$mission" ]]; then
 	settings_backup="$(mktemp)"
 	cp "$SETTINGS_FILE" "$settings_backup"
 	# Rewrites behavior_profile, bot_slot_<N>_profile and the --bb-set options inside the
 	# BetterBots block (--bb-set options it lacks go in before the block's closing brace) and
 	# character_<N> inside any Tertium block, so Tertium passes vanilla bots through for
 	# BetterBots to replace, plus num_bots in the Tertium4Or5 block (added when missing).
-	# Exit 3: no BetterBots block; exit 1: preset or slot lines missing.
+	# With --mission, choose_mission in the SoloPlay block (added when missing).
+	# Exit 3: no BetterBots block; exit 4: no SoloPlay block; exit 1: preset or slot lines missing.
 	rewrite_status=0
-	BB_SETS="$bb_lines" awk -v bots="$bots" -v preset="$preset" -v num_bots="${tertium_bots:-}" '
+	BB_SETS="$bb_lines" awk -v bots="$bots" -v preset="$preset" -v num_bots="${tertium_bots:-}" -v mission="$mission" '
 		BEGIN {
 			n = bots == "" ? 0 : split(bots, b, ",")
 			m = split(ENVIRON["BB_SETS"], set_lines, "\n")
@@ -263,6 +290,15 @@ if [[ -n "$bots" || -n "$preset" || -n "$bb_lines" ]]; then
 			}
 		}
 		n > 0 && block == "Tertium4Or5" && /^\t\}$/ && !num_bots_written { print "\t\tnum_bots = " num_bots }
+		mission != "" && block == "SoloPlay" && $1 == "choose_mission" {
+			print "\t\tchoose_mission = \"" mission "\""
+			mission_written = 1
+			next
+		}
+		mission != "" && block == "SoloPlay" && /^\t\}$/ && !mission_written {
+			print "\t\tchoose_mission = \"" mission "\""
+			mission_written = 1
+		}
 		/^\t\}$/ { block = "" }
 		block == "BetterBots" && preset != "" && $1 == "behavior_profile" {
 			print "\t\tbehavior_profile = \"" preset "\""
@@ -283,6 +319,7 @@ if [[ -n "$bots" || -n "$preset" || -n "$bb_lines" ]]; then
 		{ print }
 		END {
 			if (set_count > 0 && !betterbots_seen) exit 3
+			if (mission != "" && !mission_written) exit 4
 			if (written != n || (preset != "" && !preset_written)) exit 1
 		}
 	' "$settings_backup" >"$SETTINGS_FILE" || rewrite_status=$?
@@ -290,6 +327,10 @@ if [[ -n "$bots" || -n "$preset" || -n "$bb_lines" ]]; then
 	0) ;;
 	3)
 		echo "$SETTINGS_FILE has no BetterBots block; change any BetterBots option once in the mod options" >&2
+		exit 1
+		;;
+	4)
+		echo "$SETTINGS_FILE has no SoloPlay block; pick a mission once in SoloPlay's menu" >&2
 		exit 1
 		;;
 	*)
@@ -306,6 +347,9 @@ if [[ -n "$bots" || -n "$preset" || -n "$bb_lines" ]]; then
 	fi
 	if [[ -n "$bb_lines" ]]; then
 		echo "BetterBots settings for this run: ${bb_sets[*]}"
+	fi
+	if [[ -n "$mission" ]]; then
+		echo "SoloPlay mission: $mission"
 	fi
 fi
 
@@ -340,6 +384,9 @@ dashboard_watcher() {
 args=(--duration "$duration" --timeout "$timeout")
 if [[ "$invulnerable" == true ]]; then
 	args+=(--invulnerable)
+fi
+if [[ -n "$mission_end" ]]; then
+	args+=(--mission-end "$mission_end")
 fi
 if [[ -n "$scenarios" ]]; then
 	args+=(--set "scenarios=$scenarios" --set "scenario_interval_s=$interval")

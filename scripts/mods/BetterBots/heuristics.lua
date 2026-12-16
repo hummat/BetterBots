@@ -441,6 +441,8 @@ return {
 			deps.psyker_module.init({
 				debug_log = deps.debug_log,
 				debug_enabled = deps.debug_enabled,
+				fixed_time = deps.fixed_time,
+				is_talent_aware_enabled = deps.is_talent_aware_enabled,
 			})
 		end
 
@@ -448,6 +450,8 @@ return {
 			deps.ogryn_module.init({
 				debug_log = deps.debug_log,
 				debug_enabled = deps.debug_enabled,
+				fixed_time = deps.fixed_time,
+				is_talent_aware_enabled = deps.is_talent_aware_enabled,
 			})
 		end
 
@@ -455,24 +459,48 @@ return {
 			deps.zealot_module.init({
 				debug_log = deps.debug_log,
 				debug_enabled = deps.debug_enabled,
+				fixed_time = deps.fixed_time,
+				is_talent_aware_enabled = deps.is_talent_aware_enabled,
+			})
+		end
+
+		if deps.hive_scum_module.init then
+			deps.hive_scum_module.init({
+				debug_log = deps.debug_log,
+				debug_enabled = deps.debug_enabled,
+				fixed_time = deps.fixed_time,
+				is_talent_aware_enabled = deps.is_talent_aware_enabled,
 			})
 		end
 
 		deps.skitarii_module.init({
 			debug_log = deps.debug_log,
 			debug_enabled = deps.debug_enabled,
+			fixed_time = deps.fixed_time,
+			is_talent_aware_enabled = deps.is_talent_aware_enabled,
 		})
 
 		_veteran_module.init({
 			combat_ability_identity = deps.combat_ability_identity,
+			debug_log = deps.debug_log,
+			debug_enabled = deps.debug_enabled,
+			fixed_time = deps.fixed_time,
+			is_talent_aware_enabled = deps.is_talent_aware_enabled,
 		})
 
 		deps.arbites_module.init({
 			is_monster_signal_allowed = _context_module.is_monster_signal_allowed,
+			debug_log = deps.debug_log,
+			debug_enabled = deps.debug_enabled,
+			fixed_time = deps.fixed_time,
+			is_talent_aware_enabled = deps.is_talent_aware_enabled,
 		})
 
 		deps.sisters_module.init({
 			is_monster_signal_allowed = _context_module.is_monster_signal_allowed,
+			shared_rules = deps.shared_rules,
+			-- The Sisters grenade table overrides this entry to add the faith reserve (#123).
+			holy_grenade_rule = deps.grenade_module.grenade_heuristics.dauntless_holy_grenade,
 		})
 
 		deps.grenade_module.init({

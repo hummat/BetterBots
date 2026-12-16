@@ -1687,7 +1687,11 @@ describe("ability_queue", function()
 		describe("Precision Stance toggle guard", function()
 			-- Queues cryptic_precision_stance with an always-true heuristic and returns the
 			-- queued inputs, the heuristic call count and the debug log keys.
-			local function run_stance_tick(combat_ability_active)
+			-- opts.context is what Heuristics.build_context returns; opts.times lists the
+			-- fixed_t of each tick (one tick at t=10 by default).
+			local function run_stance_tick(combat_ability_active, opts)
+				opts = opts or {}
+				local current_t = 10
 				saved_script_unit = _G.ScriptUnit
 				saved_require = require
 
@@ -1770,7 +1774,7 @@ describe("ability_queue", function()
 						return true
 					end,
 					fixed_time = function()
-						return 10
+						return current_t
 					end,
 					equipped_combat_ability = function()
 						return ability_extension, { name = "cryptic_precision_stance" }
@@ -1791,6 +1795,9 @@ describe("ability_queue", function()
 						resolve_decision = function()
 							decision_calls = decision_calls + 1
 							return true, "test_rule", { num_nearby = 2 }
+						end,
+						build_context = function()
+							return opts.context
 						end,
 					},
 					MetaData = make_meta_data_stub(),
@@ -1839,9 +1846,21 @@ describe("ability_queue", function()
 					end,
 				})
 
-				AbilityQueue.try_queue("bot_unit", {})
+				for _, t in ipairs(opts.times or { 10 }) do
+					current_t = t
+					AbilityQueue.try_queue("bot_unit", {})
+				end
 
 				return queued, decision_calls, log_keys
+			end
+
+			local function idle_context(ranged_count)
+				return {
+					num_nearby = 0,
+					count_ranged_enemies = function()
+						return ranged_count
+					end,
+				}
 			end
 
 			it("queues stance_pressed while the stance is off", function()
@@ -1859,6 +1878,44 @@ describe("ability_queue", function()
 				assert.is_truthy(
 					table.concat(log_keys, "\n"):find("stance_active:cryptic_precision_stance:bot_unit", 1, true)
 				)
+			end)
+
+			it("toggles an active stance off once the fight has been over for the idle window", function()
+				local queued, decision_calls, log_keys = run_stance_tick(true, {
+					context = idle_context(0),
+					times = { 10, 11, 13 },
+				})
+
+				assert.equals(0, decision_calls)
+				assert.same({ "combat_ability_action:stance_pressed" }, queued)
+				assert.is_truthy(table.concat(log_keys, "\n"):find("stance_toggle_off_idle:bot_unit", 1, true))
+			end)
+
+			it("keeps the stance through a short lull", function()
+				local queued = run_stance_tick(true, {
+					context = idle_context(0),
+					times = { 10, 12 },
+				})
+
+				assert.same({}, queued)
+			end)
+
+			it("keeps the stance while the bot still has a target", function()
+				local context = idle_context(0)
+				context.target_enemy = "gunner"
+
+				local queued = run_stance_tick(true, { context = context, times = { 10, 11, 13 } })
+
+				assert.same({}, queued)
+			end)
+
+			it("keeps the stance while aggroed gunners stand within 30 m", function()
+				local queued = run_stance_tick(true, {
+					context = idle_context(2),
+					times = { 10, 11, 13 },
+				})
+
+				assert.same({}, queued)
 			end)
 		end)
 

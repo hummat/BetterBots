@@ -17,6 +17,13 @@ local FORCE_FIELD_DURATION_TALENT = "cryptic_force_field_duration_increase"
 -- inside (talent_settings_dauntless.lua:93-104; player_projectile_templates.lua:1314-1340).
 -- Faith is spent at the throw, so time since the last charge tells whether the cloud is up.
 local HOLY_GRENADE_CLOUD_S = 15
+-- The holy grenade flies on arc distance 20 at speed 20 (grenade_weapon_template_generator.lua:
+-- 300-306). On the testing preset a lone special 23-30 m away flipped grenade_holy_hold into a
+-- throw every ~5.5 s; with no enemy within 5 m the bot keeps moving, the aim (allowed_during_sprint
+-- = false, :279-297) never released a throw, and each attempt ended in the 3 s unwield timeout.
+-- These blocks carry no "_hold" in their name, so the testing override cannot flip them
+-- (heuristics.lua _testing_profile_can_override_rule).
+local HOLY_GRENADE_MAX_RANGE = 20
 -- Committed throws start only with the target at least 4 m away (#71). The
 -- aim-window re-check after the wield accepts 3 m: a crowd closing in crosses
 -- 4 m during the wield (3.4-3.9 m for the three aborted Stunstorm throws in the
@@ -83,16 +90,45 @@ local CHAIN_LIGHTNING_THRESHOLDS = {
 	conservative = { crowd = 5, mixed_nearby = 4 },
 }
 
+-- max_entry_peril: the bot's Brain Burst cycle costs 0.45 base warp charge, 0.2 for
+-- the 2.0 s sticky lock (0.3 over 3 s, weapon_charge_templates.lua:155-160,
+-- shared_overheat_and_warp_charge_functions.lua:26-42) plus 0.25 flat on use_power
+-- (:161-166, action_damage_target.lua:57-86; grenade_profiles followup_delay 2.0).
+-- Balanced starts only with room to finish below full peril (1 - 0.45); aggressive may
+-- end capped at 1.0, which is still explosion-safe below the 0.97 extreme threshold
+-- (archetype_warp_charge_templates.lua:43, action_damage_target.lua:37-54).
 local SMITE_THRESHOLDS = {
-	aggressive = { hard_min_distance = 4, priority_min_distance = 7, melee_pressure = 4 },
-	balanced = { hard_min_distance = 5, priority_min_distance = 8, melee_pressure = 3 },
-	conservative = { hard_min_distance = 6, priority_min_distance = 9, melee_pressure = 2 },
+	aggressive = { hard_min_distance = 4, priority_min_distance = 7, melee_pressure = 4, max_entry_peril = 0.70 },
+	balanced = { hard_min_distance = 5, priority_min_distance = 8, melee_pressure = 3, max_entry_peril = 0.55 },
+	conservative = { hard_min_distance = 6, priority_min_distance = 9, melee_pressure = 2, max_entry_peril = 0.45 },
 }
+
+-- Boom Bringer: 7 m blast with a 4 m close radius
+-- (player_grenade_explosion_templates.lua:189-195). An armored pack that closed in is
+-- still worth a rocket once the target is outside the close radius.
+local MISSILE_ARMORED_PACK_MIN_DISTANCE = 5
+local WHISTLE_RETASK_SLOTS = { "priority_target_enemy", "opportunity_target_enemy", "urgent_target_enemy" }
 
 local function _has_talent(context, talent_name)
 	local talents = context and context.talents or nil
 
 	return type(talents) == "table" and talents[talent_name] ~= nil
+end
+
+-- #38 Empowered Psionics: the visual buff (keyword psyker_empowered_grenade) holds one
+-- stack per banked empowered charge (psyker_buff_templates.lua:2255-2273, :2382-2408).
+-- Empowered Smite pays no peril and cannot overload (warp_charge.lua:62,120 with
+-- psyker_smite_cost_multiplier 0; action_damage_target.lua:47-52), empowered Assail
+-- spends no shard (action_spawn_projectile.lua:220-232), and empowered Chain
+-- Lightning hits harder and jumps twice as fast (psyker_buff_templates.lua:2398-2399).
+local function _psyker_empowered(context)
+	local current_stacks = context.current_stacks
+	if not current_stacks then
+		return false
+	end
+	return (current_stacks("psyker_empowered_grenades_passive_visual_buff") or 0)
+			+ (current_stacks("psyker_empowered_grenades_passive_visual_buff_increased") or 0)
+		> 0
 end
 
 local function _assail_peril_threshold()
@@ -466,6 +502,34 @@ local function _grenade_mine(context, rule_prefix, preset)
 	return false, rule_prefix .. "_hold"
 end
 
+-- Boom Bringer charges only come back from pickups (talent_settings_broker.lua:192-204;
+-- broker_talents.lua:736-742), so the last one is kept for a live monster
+-- (hive-scum-tactics.md:182). grenade_monster_alive comes from grenade_tactics.plan.
+local function _grenade_missile(context)
+	if
+		context.grenade_charges_remaining == 1
+		and context.grenade_monster_alive
+		and not _is_monster_signal_allowed(context)
+	then
+		return false, "grenade_missile_block_reserve_monster"
+	end
+
+	local breed_name = context.target_breed_name
+	local armored_target = context.target_is_super_armor
+		or (breed_name ~= nil and HIGH_ARMOR_BREEDS[breed_name] == true)
+	if
+		armored_target
+		and not context.target_is_dormant_daemonhost
+		and ((context.elite_count or 0) + (context.special_count or 0)) >= 2
+		and context.num_nearby >= 4
+		and (context.target_enemy_distance or 0) >= MISSILE_ARMORED_PACK_MIN_DISTANCE
+	then
+		return true, "grenade_missile_armored_pack"
+	end
+
+	return _grenade_priority_target(context, "grenade_missile", { min_distance = 8 }, context.preset)
+end
+
 local function _grenade_whistle(context)
 	if not context.companion_unit then
 		return false, "grenade_whistle_block_no_companion"
@@ -491,12 +555,30 @@ local function _grenade_whistle(context)
 		return true, "grenade_whistle_companion_horde"
 	end
 
+	-- Retask instead of detonating: a priority-slot enemy sits outside the dog's 5 m
+	-- order radius (action_order_companion.lua:47-66). companion_tag.lua (#49) points the
+	-- dog at it, so the whistle charge waits for the dog to arrive.
+	local position_lookup = POSITION_LOOKUP
+	if position_lookup then
+		for i = 1, #WHISTLE_RETASK_SLOTS do
+			local retask_unit = context[WHISTLE_RETASK_SLOTS[i]]
+			local retask_position = retask_unit and position_lookup[retask_unit]
+			if
+				retask_position
+				and Vector3.distance_squared(context.companion_position, retask_position) > WHISTLE_EFFECT_RADIUS_SQ
+			then
+				return false, "grenade_whistle_retask"
+			end
+		end
+	end
+
 	if
 		Vector3.distance_squared(context.companion_position, context.target_enemy_position) > WHISTLE_EFFECT_RADIUS_SQ
 	then
 		return false, "grenade_whistle_block_companion_far"
 	end
 
+	-- The dog is already working the bot's target: leave it on that assignment.
 	return false, "grenade_whistle_hold"
 end
 
@@ -511,10 +593,10 @@ local function _grenade_smite(context)
 		return false, "grenade_smite_block_dormant_daemonhost"
 	end
 
-	-- Intentionally fixed at 0.85 rather than the configurable assail
-	-- threshold: smite is a stationary channel, so holding it at high peril
-	-- is riskier than lobbing assail projectiles.
-	if context.peril_pct and context.peril_pct >= 0.85 then
+	-- Entry gate from the cycle cost (see SMITE_THRESHOLDS), not the configurable
+	-- warp-weapon threshold.
+	local t = SMITE_THRESHOLDS[context.preset] or SMITE_THRESHOLDS.balanced
+	if context.peril_pct and context.peril_pct >= t.max_entry_peril and not _psyker_empowered(context) then
 		return false, "grenade_smite_block_peril"
 	end
 
@@ -522,7 +604,6 @@ local function _grenade_smite(context)
 		return false, "grenade_smite_hold"
 	end
 
-	local t = SMITE_THRESHOLDS[context.preset] or SMITE_THRESHOLDS.balanced
 	local target_distance = context.target_enemy_distance or 0
 	local is_hard_target = context.target_is_super_armor or _is_monster_signal_allowed(context)
 	local is_explicit_priority_target = context.target_enemy == context.priority_target_enemy
@@ -639,6 +720,10 @@ local function _grenade_assail(context)
 	end
 
 	if context.num_nearby >= 4 and context.challenge_rating_sum >= 2.0 then
+		-- #38: an empowered throw spends no shard, so the crowd reserve does not apply.
+		if _psyker_empowered(context) then
+			return true, "grenade_assail_crowd_empowered"
+		end
 		local min_crowd_charges = ASSAIL_CROWD_MIN_CHARGES[context.preset] or ASSAIL_CROWD_MIN_CHARGES.balanced
 		local charges_remaining = context.grenade_charges_remaining
 		if charges_remaining == nil then
@@ -679,6 +764,13 @@ local function _grenade_fire(context, preset)
 end
 
 local function _grenade_holy(context, preset)
+	if (context.target_enemy_distance or 0) > HOLY_GRENADE_MAX_RANGE then
+		return false, "grenade_holy_block_out_of_range"
+	end
+	if context.num_nearby == 0 then
+		return false, "grenade_holy_block_no_crowd"
+	end
+
 	local should_throw, rule = _grenade_horde(context, 5, 2.5, "grenade_holy", preset)
 	if not should_throw then
 		return false, rule
@@ -756,6 +848,15 @@ local function _grenade_chain_lightning(context)
 		return true, "grenade_chain_lightning_crowd"
 	end
 
+	-- #38: an empowered cast hits harder and jumps faster, so open one enemy earlier.
+	if
+		context.num_nearby >= t.mixed_nearby - 1 - interaction_offset
+		and context.num_nearby >= 2
+		and _psyker_empowered(context)
+	then
+		return true, "grenade_chain_lightning_empowered"
+	end
+
 	return false, "grenade_chain_lightning_hold"
 end
 
@@ -818,6 +919,12 @@ end
 local function _grenade_cryptic_servo_skull_order(context)
 	if not context.companion_unit then
 		return false, "cryptic_servo_skull_order_block_no_skull"
+	end
+
+	-- A hacking skull runs hack_decode ahead of its shoot branch
+	-- (companion_servo_skull_behavior_tree.lua:9-58), so the fire-rate buff would be wasted.
+	if context.companion_hacking then
+		return false, "cryptic_servo_skull_order_block_hacking"
 	end
 
 	if context.num_nearby == 0 then
@@ -915,7 +1022,7 @@ local GRENADE_HEURISTICS = {
 		}, context.preset)
 	end,
 	broker_missile_launcher = function(context)
-		return _grenade_priority_target(context, "grenade_missile", { min_distance = 8 }, context.preset)
+		return _grenade_missile(context)
 	end,
 	psyker_throwing_knives = _grenade_assail,
 	psyker_smite = _grenade_smite,

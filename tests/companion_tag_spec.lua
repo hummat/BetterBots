@@ -1284,4 +1284,210 @@ describe("companion_tag", function()
 
 		assert.spy(mod_mock.warning).was_called(1)
 	end)
+
+	describe("Skitarii servo-skull tag", function()
+		local SKULL_ABILITY_PATH = "scripts/utilities/companion/companion_servo_skull_ability"
+		local skull, elite, mastiff
+		local tag_enabled, combat_charge_ok, skull_can_shoot, has_hack_skull
+		local placed, saved_blackboards
+
+		local function init_with_tag_setting()
+			CompanionTag.init({
+				mod = mod_mock,
+				unit_label = tostring,
+				debug_log = debug_log_mock,
+				debug_enabled = function()
+					return true
+				end,
+				fixed_time = fixed_time_mock,
+				bot_slot_for_unit = function()
+					return 1
+				end,
+				shared_rules = SharedRules,
+				is_servo_skull_tag_enabled = function()
+					return tag_enabled
+				end,
+			})
+		end
+
+		local function setup_bot(archetype, companion_unit)
+			local tags_by_target = {}
+			placed = {}
+			_G.ScriptUnit.has_extension = function(unit, ext)
+				if unit == bot_unit then
+					if ext == "unit_data_system" then
+						return make_bot_unit_data(archetype)
+					end
+					if ext == "companion_spawner_system" then
+						return test_helper.make_companion_spawner_extension({
+							companion_units = { companion_unit },
+							overrides = {
+								-- spawned_unit_lookup(cryptic_servo_skull_hack) as in
+								-- cryptic_double_tag_templates.lua:107
+								spawned_unit_lookup = function(_, rule)
+									return rule == "cryptic_servo_skull_hack" and has_hack_skull and skull or nil
+								end,
+							},
+						})
+					end
+					if ext == "ability_system" then
+						return test_helper.make_player_ability_extension({
+							overrides = {
+								has_enough_ability_charge_percentage = function(_, ability_type, percentage)
+									assert.equals("combat_ability", ability_type)
+									assert.equals(0.25, percentage)
+									return combat_charge_ok
+								end,
+							},
+						})
+					end
+					if ext == "talent_system" then
+						return test_helper.make_player_talent_extension({
+							special_rules = { cryptic_servo_skull_improved_tagging = true },
+						})
+					end
+					return nil
+				end
+				if unit == elite and ext == "unit_data_system" then
+					return test_helper.make_minion_unit_data_extension({
+						name = "renegade_captain",
+						tags = { elite = true },
+					})
+				end
+				return nil
+			end
+
+			_G.Managers.state.extension.system = function(_, system_name)
+				if system_name ~= "smart_tag_system" then
+					return nil
+				end
+				return {
+					-- The contextual double tag resolves per archetype
+					-- (cryptic_double_tag_settings.lua:4-38, adamant_double_tag_settings).
+					set_contextual_unit_tag = function(_, tagger, target, double)
+						assert.is_true(double)
+						local template_name = archetype == "cryptic" and "servo_skull_enemy_companion_target"
+							or "enemy_companion_target"
+						placed[#placed + 1] = { tagger = tagger, target = target, template = template_name }
+						tags_by_target[target] = template_name
+						if archetype == "cryptic" then
+							-- start_shooting_ability (companion_servo_skull_ability.lua:492-499)
+							BLACKBOARDS[skull].whistle.current_target = target
+						end
+					end,
+					unit_tag_ids = function(_, target)
+						return tags_by_target[target] and { 1 } or {}
+					end,
+					tag_by_id = function(_, _id)
+						local name = tags_by_target[elite]
+						return {
+							template = function()
+								return { name = name }
+							end,
+						}
+					end,
+				}
+			end
+		end
+
+		before_each(function()
+			skull = { name = "servo_skull" }
+			elite = { name = "elite_unit" }
+			mastiff = { name = "cyber_mastiff" }
+			tag_enabled = true
+			combat_charge_ok = true
+			skull_can_shoot = true
+			has_hack_skull = true
+			saved_blackboards = rawget(_G, "BLACKBOARDS")
+			_G.BLACKBOARDS = { [skull] = { whistle = {} } }
+			package.loaded[SKULL_ABILITY_PATH] = {
+				-- companion_servo_skull_ability.lua:520 (target_unit, ability_extension, companion_unit)
+				validate_target_func_shooting_ability = function(target_unit, ability_extension, companion_unit)
+					assert.is_not_nil(ability_extension)
+					return companion_unit == skull and target_unit == elite and skull_can_shoot
+				end,
+			}
+			init_with_tag_setting()
+		end)
+
+		after_each(function()
+			_G.BLACKBOARDS = saved_blackboards
+			package.loaded[SKULL_ABILITY_PATH] = nil
+		end)
+
+		it("double-tags an elite with the servo-skull template when the setting is on", function()
+			setup_bot("cryptic", skull)
+
+			assert.is_true(CompanionTag.commands_companion(bot_unit))
+			CompanionTag.update(bot_unit, { perception = { priority_target_enemy = elite } })
+
+			assert.equals(1, #placed)
+			assert.equals("servo_skull_enemy_companion_target", placed[1].template)
+			assert.equals(elite, BLACKBOARDS[skull].whistle.current_target)
+			assert.spy(debug_log_mock).was_called_with(
+				"companion_tag:servo_skull:" .. tostring(bot_unit),
+				current_time,
+				"bot 1 servo-skull-tagged renegade_captain (reason: priority_target_enemy, skull_on_target=true, "
+					.. "improved_tagging=true)"
+			)
+		end)
+
+		it("keeps the archetype skip when the setting is off", function()
+			tag_enabled = false
+			setup_bot("cryptic", skull)
+
+			assert.is_false(CompanionTag.commands_companion(bot_unit))
+			CompanionTag.update(bot_unit, { perception = { priority_target_enemy = elite } })
+
+			assert.equals(0, #placed)
+			assert.spy(debug_log_mock).was_called_with(
+				"companion_tag:wrong_archetype:" .. tostring(bot_unit),
+				current_time,
+				"companion tag skipped for archetype cryptic"
+			)
+		end)
+
+		it("leaves pinging to the ping system below a quarter combat charge", function()
+			combat_charge_ok = false
+			setup_bot("cryptic", skull)
+
+			assert.is_false(CompanionTag.commands_companion(bot_unit))
+			CompanionTag.update(bot_unit, { perception = { priority_target_enemy = elite } })
+			assert.equals(0, #placed)
+		end)
+
+		it("does not command a Skitarii whose talents replaced the hacking skull", function()
+			has_hack_skull = false
+			setup_bot("cryptic", { name = "flamer_skull" })
+
+			assert.is_false(CompanionTag.commands_companion(bot_unit))
+		end)
+
+		it("skips a target the engine's shooting validator refuses and backs off", function()
+			skull_can_shoot = false
+			setup_bot("cryptic", skull)
+
+			CompanionTag.update(bot_unit, { perception = { priority_target_enemy = elite } })
+			assert.equals(0, #placed)
+
+			skull_can_shoot = true
+			current_time = 1
+			CompanionTag.update(bot_unit, { perception = { priority_target_enemy = elite } })
+			assert.equals(0, #placed)
+
+			current_time = 2.5
+			CompanionTag.update(bot_unit, { perception = { priority_target_enemy = elite } })
+			assert.equals(1, #placed)
+		end)
+
+		it("still places the Arbites dog order with the servo-skull setting on", function()
+			setup_bot("adamant", mastiff)
+
+			CompanionTag.update(bot_unit, { perception = { priority_target_enemy = elite } })
+
+			assert.equals(1, #placed)
+			assert.equals("enemy_companion_target", placed[1].template)
+			assert.is_nil(BLACKBOARDS[skull].whistle.current_target)
+		end)
+	end)
 end)

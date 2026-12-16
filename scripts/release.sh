@@ -29,6 +29,13 @@ if [[ ! "$VERSION_ARG" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
   exit 2
 fi
 
+# Mission records carry MOD_VERSION, so it must name the release being tagged.
+MOD_VERSION_FILE="scripts/mods/BetterBots/BetterBots.lua"
+if ! grep -qxF "local MOD_VERSION = \"$VERSION_ARG\"" "$MOD_VERSION_FILE"; then
+  echo "MOD_VERSION in $MOD_VERSION_FILE does not match $VERSION_ARG; bump it and commit first." >&2
+  exit 2
+fi
+
 require_cmd() {
   if ! command -v "$1" >/dev/null 2>&1; then
     echo "Missing required command: $1" >&2

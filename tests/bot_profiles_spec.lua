@@ -185,9 +185,40 @@ for _, class_name in ipairs({
 	"ogryn_gunlugger",
 	"dauntless_banner",
 	"dauntless_prayer",
+	"veteran_infiltrate",
+	"veteran_executioner",
+	"veteran_smoke",
+	"zealot_shroudfield",
+	"psyker_assail",
+	"psyker_voidblast",
+	"psyker_smite",
+	"ogryn_indomitable",
+	"ogryn_carapace",
+	"adamant_grenade",
+	"broker_desperado",
+	"broker_adrenaline",
+	"broker_vulture",
+	"dauntless_syringe",
+	"dauntless_whip",
 }) do
 	EXPECTED_CURIOS_BY_CLASS[class_name] = EXPECTED_CURIOS_BY_CLASS.adamant_charge
 end
+EXPECTED_CURIOS_BY_CLASS.adamant_nuncio = {
+	{
+		name = "Gilded Inquisitorial Rosette (Reliquary)",
+		master_item_id = "content/items/gadgets/defensive_gadget_10",
+	},
+	{ name = "Scrap of Scripture (Reliquary)", master_item_id = "content/items/gadgets/defensive_gadget_8" },
+	{
+		name = "Gilded Inquisitorial Rosette (Reliquary)",
+		master_item_id = "content/items/gadgets/defensive_gadget_10",
+	},
+}
+EXPECTED_CURIOS_BY_CLASS.cryptic_precision = {
+	{ name = EXPECTED_CURIO_NAME, master_item_id = EXPECTED_CURIO_MASTER_ITEM_ID },
+	{ name = EXPECTED_CURIO_NAME, master_item_id = EXPECTED_CURIO_MASTER_ITEM_ID },
+	{ name = "Gilded Mandible (Caged)", master_item_id = "content/items/gadgets/defensive_gadget_4" },
+}
 
 -- Keys of TalentSettings.broker_stimm, transcribed from the _generate_stimm_talent calls in
 -- ../Darktide-Source-Code scripts/settings/talent/talent_settings_broker.lua:499-769 (1.13.4).
@@ -340,6 +371,74 @@ describe("bot_profiles", function()
 			assert.is_not_nil(profiles.psyker.talents.psyker_elite_kills_add_warpfire)
 			assert.is_not_nil(profiles.veteran.talents.veteran_grenade_apply_bleed)
 			assert.is_nil(profiles.veteran.talents.veteran_dodging_grants_crit)
+		end)
+
+		it("puts every driven combat ability, blitz and keystone on a template", function()
+			local profiles = BotProfiles._get_profiles()
+			-- template key -> picks that template exists to carry (v2.0 coverage)
+			local coverage = {
+				veteran_infiltrate = {
+					"veteran_invisibility_on_combat_ability",
+					"veteran_krak_grenade",
+					"veteran_weapon_switch_passive",
+				},
+				veteran_executioner = {
+					"veteran_combat_ability_elite_and_special_outlines",
+					"veteran_combat_ability_ogryn_outlines",
+					"veteran_snipers_focus",
+				},
+				veteran_smoke = { "veteran_invisibility_on_combat_ability", "veteran_smoke_grenade" },
+				zealot_shroudfield = {
+					"zealot_stealth",
+					"zealot_flame_grenade",
+					"zealot_leaving_stealth_restores_toughness",
+				},
+				psyker_assail = { "psyker_shout_vent_warp_charge", "psyker_grenade_throwing_knives" },
+				psyker_voidblast = { "psyker_combat_ability_force_field", "psyker_passive_souls_from_elite_kills" },
+				psyker_smite = { "psyker_brain_burst_improved", "psyker_empowered_ability" },
+				ogryn_indomitable = { "ogryn_longer_charge", "ogryn_charge_toughness", "ogryn_grenade_friend_rock" },
+				ogryn_carapace = { "ogryn_carapace_armor", "ogryn_taunt_shout", "ogryn_taunt_restore_toughness" },
+				adamant_nuncio = { "adamant_area_buff_drone_improved", "adamant_execution_order" },
+				adamant_grenade = { "adamant_grenade_improved", "adamant_forceful", "adamant_forceful_ability_damage" },
+				broker_desperado = {
+					"broker_ability_focus_improved",
+					"broker_blitz_flash_grenade_improved",
+					"broker_keystone_chemical_dependency",
+				},
+				broker_adrenaline = {
+					"broker_ability_punk_rage",
+					"broker_keystone_adrenaline_junkie",
+					"broker_keystone_adrenaline_junkie_sub_3",
+				},
+				broker_vulture = { "broker_ability_focus_improved", "broker_keystone_vultures_mark_on_kill" },
+				cryptic_precision = {
+					"cryptic_precision_stance",
+					"cryptic_grenade_ability_force_field",
+					"cryptic_dissector",
+					"cryptic_dissector_ability_stacks",
+				},
+				dauntless_syringe = { "dauntless_ability_syringe", "dauntless_keystone_spell_slinger" },
+				dauntless_whip = { "dauntless_ability_whip", "dauntless_keystone_spell_slinger" },
+			}
+
+			for key, picks in pairs(coverage) do
+				assert.is_table(profiles[key], key .. " template missing")
+				for _, talent_name in ipairs(picks) do
+					assert.is_not_nil(profiles[key].talents[talent_name], key .. " lacks " .. talent_name)
+				end
+			end
+
+			-- Sisters ability choices name their slot (talent_builder_view.lua:392-427).
+			assert.equals("slot_combat_ability", profiles.dauntless_syringe.talent_slots.dauntless_ability_syringe)
+			assert.equals("slot_grenade_ability", profiles.dauntless_syringe.talent_slots.dauntless_ability_banner)
+			assert.equals("slot_combat_ability", profiles.dauntless_whip.talent_slots.dauntless_ability_whip)
+			assert.equals("slot_grenade_ability", profiles.dauntless_whip.talent_slots.dauntless_ability_holy_grenade)
+
+			-- Bot swaps: talents a bot cannot trigger are replaced, not kept.
+			assert.is_nil(profiles.veteran_infiltrate.talents.veteran_dodging_grants_crit)
+			assert.is_nil(profiles.broker_desperado.talents.broker_passive_improved_dodges)
+			assert.is_nil(profiles.cryptic_precision.talents.cryptic_weakspot_damage)
+			assert.is_nil(profiles.dauntless_syringe.talents.dauntless_passive_dodge_toughness)
 		end)
 
 		it("keeps the non-veteran profiles aligned with the latest build dumps", function()

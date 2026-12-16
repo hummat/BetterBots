@@ -12,7 +12,7 @@ A [DMF](https://github.com/Darktide-Mod-Framework/Darktide-Mod-Framework) mod th
 
 - The [releases page](https://github.com/hummat/BetterBots/releases) has the latest version and what changed in each one. [`docs/dev/status.md`](docs/dev/status.md) describes the current state and [`docs/dev/roadmap.md`](docs/dev/roadmap.md) the milestones.
 - The primary maintainer is stepping back. The mod is stable and covers its original scope; issues, PRs and forks are welcome, and reviews happen when time allows.
-- Every open issue sits in a GitHub milestone: v1.8.0 for planned features, Validation for shipped code that still needs in-game evidence (some Hive Scum and Skitarii abilities among it), and Architecture backlog for larger redesigns such as utility-based ability scoring or user-authored profiles. The backlog suits a contributor who wants to take on something big.
+- Every open issue sits in a GitHub milestone: Validation for shipped code that still needs in-game evidence (some Hive Scum and Skitarii abilities among it, plus the v2.0 features), and Architecture backlog for larger redesigns. The v2.0 slices (rescue, team placement, zones, cover, grenade tactics, ranged engagement, weapon specials, user profiles and more) are implemented and pending in-game validation; [`docs/dev/roadmap.md`](docs/dev/roadmap.md) lists them.
 
 ## Project orientation
 
@@ -133,7 +133,7 @@ The mod ships with structured diagnostics for post-mission analysis:
 - **`/bb_perf`** — per-hook runtime recorder. Mission-end totals are the documented benchmark metric.
 - **JSONL event log** — toggle in settings; authoritative for smite/assail/chain-grenade validation because bb-log's `consumes` view is profile-dependent.
 - **`/bb_skill`, `/bb_skill_report`**: `/bb_skill` opens or closes the in-game skill dashboard (the `Skill dashboard keybind` setting does the same, unbound by default). `/bb_skill_report` opens the HTML skill report in your browser. Both read the per-mission history that `enable_skill_tracking` (on by default) saves to `%APPDATA%/Fatshark/Darktide/betterbots_skill_history.json` for missions you host through Solo Play, which also holds your aim, melee, defense and special clear time; `lua scripts/render_skill_report.lua` previews the report outside the game.
-- **Bot performance records**: `enable_bot_performance_tracking` (off by default) adds a `bot_performance` table to each history record: every bot's build, its combat stats, and per ability the charges queued and spent, the seconds it stood ready, and per ability rule the kill and damage sums in the 10 s after each spent charge. Neither the dashboard nor the HTML report shows it; read the JSON offline.
+- **Bot performance records**: `enable_bot_performance_tracking` (off by default) adds a `bot_performance` table to each history record: every bot's build, its combat stats, and per ability the charges queued and spent, the seconds it stood ready, and per ability rule the kill and damage sums in the 10 s after each spent charge. Neither the dashboard nor the HTML report shows it; read it with `./bb-log perf` (`scripts/bot_perf_report.py`: per-template, per-class and per-rule tables, filterable by BetterBots version, game version, preset and autopilot).
 
 [`docs/dev/debugging.md`](docs/dev/debugging.md) and [`docs/dev/logging.md`](docs/dev/logging.md) have the full reference.
 
@@ -142,6 +142,11 @@ The mod ships with structured diagnostics for post-mission analysis:
 Manual profile edits are documented in [`docs/bot/custom-profiles.md`](docs/bot/custom-profiles.md). The generated
 lookup tables in [`docs/bot/profile-authoring-reference.md`](docs/bot/profile-authoring-reference.md) map in-game
 weapon, talent, perk, and blessing names to the exact engine strings used in `bot_profile_templates.lua`.
+
+Players can add their own bots without editing the mod: `user_profiles.lua` reads `betterbots_profiles.json`
+from `%APPDATA%/Fatshark/Darktide/` and lists each valid profile as `Custom: <name>` in the bot slot dropdowns
+(after a restart). `/bb_profiles` shows what loaded and why a profile was skipped; the format is in the header of
+`user_profiles.lua` and in [`docs/dev/debugging.md`](docs/dev/debugging.md).
 
 ### Per-bot logging discipline
 
@@ -211,6 +216,7 @@ scripts/mods/BetterBots/          # Mod source
   heuristics_arbites.lua          #   Arbites ability heuristics
   heuristics_hive_scum.lua        #   Hive Scum ability heuristics
   heuristics_sisters.lua          #   Sisters Novitiate ability heuristics
+  sisters_abilities.lua           #   Sisters syringe/whip context, syringe seed, second-lash gate, faith sound fix (#123)
   heuristics_skitarii.lua         #   Skitarii ability heuristics
   heuristics_grenade.lua          #   Grenade/blitz tactical evaluators
   meta_data.lua                   #   ability_meta_data injection at load time
@@ -221,6 +227,8 @@ scripts/mods/BetterBots/          # Mod source
   grenade_profiles.lua            #   Grenade/blitz input profiles and Assail profile selection
   grenade_aim.lua                 #   Grenade target resolution, LOS checks, and ballistic aim
   grenade_runtime.lua             #   Grenade context, state reset, locks, queueing, and events
+  grenade_tactics.lua             #   Grenade/blitz tactical decision: plan, reserve, team stagger, claims, revalidate (#80)
+  area_placement.lua              #   Team-aware aim for force field/drone placement + revive cover hold (#119, #86)
   update_dispatcher.lua           #   BotBehaviorExtension.update dispatcher ordering and gating
   scenario_harness.lua            #   /bb_scenario scripted validation spawns + JSONL markers
   autopilot.lua                   #   Scenarios during a darktide-devkit autopilot run (scripts/autopilot.sh)
@@ -228,6 +236,7 @@ scripts/mods/BetterBots/          # Mod source
   settings.lua                    #   Presets, category/feature gates, slider readers
   bot_profile_templates.lua       #   Authored bot class loadout/talent templates
   bot_profiles.lua                #   Bot-optimized class profiles per slot
+  user_profiles.lua               #   User-authored bot profiles from betterbots_profiles.json + /bb_profiles (#84)
   player_adaptation.lua           #   Player snapshot (level, gear) + talent trimming for profile adaptation
   outfit_tiers.lua                #   Level-tiered starter/mid outfits for BetterBots profiles
   bot_compensation.lua            #   Vanilla bot survivability tier and incoming-damage controls
@@ -237,6 +246,7 @@ scripts/mods/BetterBots/          # Mod source
   target_selection.lua            #   Player tag boost, special chase penalty, boss engagement
   target_type_hysteresis.lua     #   Perception-layer melee/ranged type stabilization
   weakspot_aim.lua                #   Per-breed ranged aim-node override (#92)
+  ranged_engagement.lua           #   Combat utility floor that keeps long guns shooting at range (#115)
   melee_meta_data.lua             #   Armor-aware melee attack_meta_data injection
   melee_attack_choice.lua         #   Melee attack-choice: light bias into unarmored hordes
   ranged_meta_data.lua            #   Per-family ranged attack_meta_data injection
@@ -250,6 +260,7 @@ scripts/mods/BetterBots/          # Mod source
   companion_tag.lua               #   Arbites Cyber-Mastiff companion-command smart tag
   smart_targeting.lua             #   Precision blitz target seeding from perception
   servo_skull_order.lua           #   Skitarii targeted skull order: inject a downed ally / flamer
+  servo_skull_hack.lua            #   Skitarii servo-skull hacking of decoding objectives (#114)
   poxburster.lua                  #   Poxburster targeting + close-range suppression
   human_likeness.lua              #   Tier A teammate-feel tuning
   skill_adaptation.lua            #   Player skill score + mission records; optional reaction/jitter factor
@@ -260,6 +271,9 @@ scripts/mods/BetterBots/          # Mod source
   skill_dashboard_view.lua        #   Skill dashboard BaseView subclass
   skill_dashboard_definitions.lua #   Skill dashboard widget/scenegraph definitions
   engagement_leash.lua            #   Coherency-anchored melee engagement range
+  friendly_zones.lua              #   Bot follow-point override API + friendly zone seeking (#120)
+  formation_spacing.lua           #   Wider idle follow fan around the leader (#117)
+  cover_seeking.lua               #   Cover from shooters: fills vanilla's empty threat list + fallback search
   healing_deferral.lua            #   Defer health stations/med-crates to humans; optional ping-only station use
   ammo_policy.lua                 #   Bot ammo + grenade pickup policy
   com_wheel_response.lua          #   Communication-wheel aggression/resource overrides
@@ -277,7 +291,7 @@ scripts/mods/BetterBots/          # Mod source
   debug.lua                       #   Debug commands (/bb_state, /bb_decide, /bb_brain)
   log_levels.lua                  #   Tiered debug log level constants
   perf.lua                        #   Per-hook runtime recorder + /bb_perf
-  shared_rules.lua                #   Shared rule tables (daemonhost breeds, rescue charges)
+  shared_rules.lua                #   Shared rule tables (daemonhost breeds, rescue charges, Sisters faith reserve)
   BetterBots_data.lua             #   Mod options / widget definitions
   BetterBots_localization.lua     #   Display strings
 tests/                            # Unit tests (busted) — offline, stubbed engine
@@ -334,7 +348,7 @@ docs/                             # Architecture, class refs, status, roadmap, v
 - **Use Tertium 5 (Tertium4Or5 26.10.12 or newer).** Older Tertium4Or5 builds and the Tertium 6/7 files (Nexus mod 725, last updated June 2026) predate Darktide 1.13: they hook the removed `ProfileUtils.generate_random_name` and index personalities without nil guards. Tertium is optional; without it, BetterBots fills the three Solo Play slots with its own profiles.
 - **Decompiled source drift.** The decompiled-source checkout is the source of truth for engine anchors. `make patch-check-refresh` validates it; if you invent fields on existing stubs in tests, cross-check against the real source first (`docs/dev/mock-api-audit.md` tracks known drift).
 - **DMF hot-reload.** Anything installed via `mod:hook`/`mod:hook_require` must be idempotent. Use sentinel guards attached to the engine class, not module-local, so state survives hot-reload.
-- **`fassert` is a no-op.** Engine `fassert(...)` computes the error message then returns. Use `if <condition> then error(...) end` for actual runtime guards.
+- **`fassert` throws, `ScriptUnit.extension` does not.** In 1.14.3 `fassert(...)` raises on a false condition (`error.lua:37-52`), while `ScriptUnit.extension(unit, system)` returns nil on a miss (`script_unit.lua:49-54`). Nil-check its result like `ScriptUnit.has_extension`.
 - **Per-bot log keys.** `_debug_log(key, ...)` deduplicates by key. Any per-bot event must include the bot unit in the key or multi-bot events silently collapse.
 - **`grenade_fallback` parallels the BT.** BT condition wrappers do not cover the grenade/blitz fallback path. Guards must be duplicated when adding new gates.
 - **Mock/real drift in tests.** `tests/test_helper.lua` stubs the engine. Before inventing new fields on a stub, verify the field exists in the decompiled source — invented fields can hide dead features.

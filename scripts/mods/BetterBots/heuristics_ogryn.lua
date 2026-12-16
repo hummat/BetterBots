@@ -1,6 +1,61 @@
 local _debug_log
 local _debug_enabled
+local _is_talent_aware_enabled
+local _fixed_time
 local _missing_talents_context_logged = false
+
+-- #38 talent-aware rules. Tree nodes (scripts/ui/views/talent_builder_view/layouts/ogryn_tree.lua).
+-- Heavy Plating keystone: 10 child stacks (start full), -3% toughness damage taken each; a
+-- non-blocked hit strips one (1 s internal cd), stacks return over time
+-- (ogryn_buff_templates.lua:584-700). Stripped plates mean every hit lands harder.
+local CARAPACE_ARMOR = "ogryn_carapace_armor"
+local CARAPACE_CHILD_BUFF = "ogryn_carapace_armor_child"
+local CARAPACE_STRIPPED_STACKS = 3
+local CARAPACE_FULL_STACKS = 8
+-- Bull Rush modifiers: longer charge runs 24 m instead of 12 m and only monsters stop it
+-- (talent_settings_ogryn.lua:286-288, :385-389; settings/lunge/ogryn_lunge_templates.lua:87-93).
+local LONGER_CHARGE = "ogryn_longer_charge"
+local LONGER_CHARGE_MAX_DIST = 24
+-- Charge toughness: each enemy hit by the charge restores 10% toughness
+-- (talent_settings_ogryn.lua:391-394; ogryn_buff_templates.lua:1790-1817).
+local CHARGE_TOUGHNESS = "ogryn_charge_toughness"
+-- Taunt modifiers. No Pain!: 10% toughness at once plus 0.5% per hit taken while taunting, 3.25 s
+-- (talent_settings_ogryn.lua:150-155; ogryn_buff_templates.lua:3340-3376).
+local TAUNT_RESTORE_TOUGHNESS = "ogryn_taunt_restore_toughness"
+-- Valuable Distraction: taunted enemies take increased damage from all sources
+-- (ogryn_talents.lua:114-142).
+local TAUNT_DAMAGE_TAKEN = "ogryn_taunt_damage_taken_increase"
+-- Go Again: every stagger the taunt causes cuts its cooldown (ogryn_buff_templates.lua:425-457).
+local TAUNT_STAGGER_CDR = "ogryn_taunt_staggers_reduce_cooldown"
+
+local function _talent_rule(context, talent_name)
+	if _is_talent_aware_enabled and not _is_talent_aware_enabled() then
+		return false
+	end
+
+	local talents = context and context.talents
+	return talents ~= nil and talents[talent_name] ~= nil
+end
+
+local function _stacks(context, buff_name)
+	local current_stacks = context.current_stacks
+	return current_stacks and current_stacks(buff_name) or 0
+end
+
+-- One line per talent-driven decision; rate-limited per rule by debug_log.
+local function _talent_decision(can_activate, rule, talent_name)
+	if _debug_log and _debug_enabled and _debug_enabled() then
+		_debug_log(
+			"talent_rule:" .. rule,
+			_fixed_time and _fixed_time() or 0,
+			"talent rule " .. rule .. " (talent=" .. talent_name .. ", activate=" .. tostring(can_activate) .. ")",
+			nil,
+			"debug"
+		)
+	end
+
+	return can_activate, rule
+end
 
 local HARD_ALLY_AID_TYPES = {
 	knocked_down = true,
@@ -56,8 +111,32 @@ local function _can_activate_ogryn_charge(context, thresholds)
 	then
 		return true, "ogryn_charge_opportunity_target"
 	end
+	if
+		context.opportunity_target_enemy
+		and target_distance
+		and target_distance > thresholds.opportunity_max_dist
+		and target_distance <= LONGER_CHARGE_MAX_DIST
+		and _talent_rule(context, LONGER_CHARGE)
+	then
+		return _talent_decision(true, "ogryn_charge_longer_opportunity", LONGER_CHARGE)
+	end
 	if context.num_nearby >= thresholds.escape_nearby and context.toughness_pct < thresholds.escape_toughness then
 		return true, "ogryn_charge_escape"
+	end
+	if
+		context.num_nearby >= thresholds.escape_nearby
+		and context.toughness_pct < thresholds.escape_toughness + 0.20
+		and _talent_rule(context, CHARGE_TOUGHNESS)
+	then
+		return _talent_decision(true, "ogryn_charge_toughness_crowd", CHARGE_TOUGHNESS)
+	end
+	if
+		context.num_nearby >= math.max(thresholds.escape_nearby - 1, 1)
+		and context.toughness_pct < thresholds.escape_toughness + 0.15
+		and _talent_rule(context, CARAPACE_ARMOR)
+		and _stacks(context, CARAPACE_CHILD_BUFF) <= CARAPACE_STRIPPED_STACKS
+	then
+		return _talent_decision(true, "ogryn_charge_carapace_stripped_escape", CARAPACE_ARMOR)
 	end
 	if context.num_nearby == 0 and not context.priority_target_enemy and not context.target_ally_needs_aid then
 		return false, "ogryn_charge_block_no_pressure"
@@ -94,6 +173,25 @@ local function _can_activate_ogryn_taunt(context, thresholds)
 	if context.toughness_pct < 0.20 and context.health_pct < 0.30 then
 		return false, "ogryn_taunt_block_too_fragile"
 	end
+	-- The taunt pulls every nearby attack onto the Ogryn; with No Pain! those hits refill toughness.
+	if
+		context.num_nearby >= 2
+		and context.toughness_pct <= 0.40
+		and context.health_pct >= 0.30
+		and _talent_rule(context, TAUNT_RESTORE_TOUGHNESS)
+	then
+		return _talent_decision(true, "ogryn_taunt_no_pain_toughness", TAUNT_RESTORE_TOUGHNESS)
+	end
+	-- Stripped plates: drawing aggro now costs toughness and health at full rate.
+	if
+		_talent_rule(context, CARAPACE_ARMOR)
+		and _stacks(context, CARAPACE_CHILD_BUFF) <= CARAPACE_STRIPPED_STACKS
+		and context.toughness_pct < 0.50
+		and not context.ally_interacting
+		and not _target_ally_needs_hard_aid(context)
+	then
+		return _talent_decision(false, "ogryn_taunt_block_carapace_stripped", CARAPACE_ARMOR)
+	end
 	if context.ally_interacting and context.num_nearby >= 1 and context.toughness_pct > 0.30 then
 		return true, "ogryn_taunt_protect_interactor"
 	end
@@ -106,6 +204,30 @@ local function _can_activate_ogryn_taunt(context, thresholds)
 		and context.health_pct > thresholds.horde_health
 	then
 		return true, "ogryn_taunt_horde_control"
+	end
+	if
+		(context.elite_count + context.monster_count) >= 1
+		and context.num_nearby >= 1
+		and context.toughness_pct > 0.30
+		and _talent_rule(context, TAUNT_DAMAGE_TAKEN)
+	then
+		return _talent_decision(true, "ogryn_taunt_distraction_priority", TAUNT_DAMAGE_TAKEN)
+	end
+	if
+		context.num_nearby >= math.max(thresholds.horde_nearby - 1, 1)
+		and context.toughness_pct > thresholds.horde_toughness
+		and context.health_pct > thresholds.horde_health
+		and _talent_rule(context, TAUNT_STAGGER_CDR)
+	then
+		return _talent_decision(true, "ogryn_taunt_go_again_horde", TAUNT_STAGGER_CDR)
+	end
+	if
+		context.num_nearby >= math.max(thresholds.horde_nearby - 1, 1)
+		and context.toughness_pct > 0.20
+		and _talent_rule(context, CARAPACE_ARMOR)
+		and _stacks(context, CARAPACE_CHILD_BUFF) >= CARAPACE_FULL_STACKS
+	then
+		return _talent_decision(true, "ogryn_taunt_carapace_full_plates", CARAPACE_ARMOR)
 	end
 	if
 		context.challenge_rating_sum >= thresholds.high_threat_cr
@@ -250,6 +372,8 @@ return {
 	init = function(deps)
 		_debug_log = deps and deps.debug_log or nil
 		_debug_enabled = deps and deps.debug_enabled or nil
+		_is_talent_aware_enabled = deps and deps.is_talent_aware_enabled or nil
+		_fixed_time = deps and deps.fixed_time or nil
 		_missing_talents_context_logged = false
 	end,
 	template_heuristics = {

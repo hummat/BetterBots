@@ -27,6 +27,7 @@ local _is_grenade_enabled
 local _grenade_profiles
 local _grenade_aim
 local _grenade_runtime
+local _grenade_tactics
 
 -- State tracking (weak-keyed by unit)
 local _grenade_state_by_unit
@@ -80,6 +81,35 @@ end
 
 local function _is_soft_revalidation_hold(rule)
 	return type(rule) == "string" and string.find(rule, "_hold", 1, true) ~= nil
+end
+
+-- Unit the committed decision aims at; nil keeps the shared aim resolver.
+local function _committed_aim_unit(state)
+	local decision = state.decision
+	if decision and _grenade_tactics and _grenade_tactics.tracks_unit(decision) then
+		return decision.target_unit
+	end
+	return nil
+end
+
+-- Claims the placement of the attempt being queued and logs its tactical intent.
+local function _commit_decision(unit, state, fixed_t)
+	local decision = state.decision
+	if not (decision and _grenade_tactics and decision.enabled) then
+		return
+	end
+	_grenade_tactics.commit(unit, decision, fixed_t)
+	if _debug_enabled() then
+		_debug_log(
+			"grenade_tactics_commit:" .. tostring(decision.template) .. ":" .. _unit_label(unit),
+			fixed_t,
+			"grenade tactics commit "
+				.. tostring(decision.template)
+				.. " ("
+				.. _grenade_tactics.describe(decision)
+				.. ")"
+		)
+	end
 end
 
 local function try_queue(unit, blackboard)
@@ -140,6 +170,32 @@ local function try_queue(unit, blackboard)
 			return
 		end
 
+		-- #38: a grenade wield cuts an active vent short (the vent action allows a
+		-- wield chain, forcestaff_p1_m1.lua:984), and the BT vent node then keeps
+		-- re-queueing reload until the staff is back (bt_bot_reload_action.lua:25-26).
+		-- Let the vent finish before starting a blitz.
+		local weapon_action_component = wielded_slot ~= "slot_grenade_ability"
+			and unit_data_extension
+			and unit_data_extension:read_component("weapon_action")
+		local current_action = weapon_action_component and weapon_action_component.current_action_name
+		if weapon_action_component and (current_action == "action_vent" or current_action == "action_force_vent") then
+			if _debug_enabled() then
+				local warp_charge = unit_data_extension:read_component("warp_charge")
+				_debug_log(
+					"grenade_defer_vent:" .. _unit_label(unit),
+					fixed_t,
+					"grenade deferred during active vent (weapon="
+						.. tostring(weapon_action_component.template_name)
+						.. ", action="
+						.. tostring(current_action)
+						.. ", peril="
+						.. string.format("%.2f", warp_charge and warp_charge.current_percentage or -1)
+						.. ")"
+				)
+			end
+			return
+		end
+
 		if state.next_idle_eval_t and fixed_t < state.next_idle_eval_t then
 			return
 		end
@@ -148,8 +204,13 @@ local function try_queue(unit, blackboard)
 	local active_context
 	if state.stage and state.stage ~= "wait_unwield" then
 		active_context = _build_context(unit, blackboard)
-		active_context = _grenade_runtime.prepare_grenade_context(unit, active_context, state.grenade_name)
-		if not _grenade_aim.refresh_bot_aim(unit, state, active_context, fixed_t) then
+		active_context = _grenade_runtime.prepare_grenade_context(
+			unit,
+			active_context,
+			state.grenade_name,
+			_committed_aim_unit(state)
+		)
+		if not state.no_enemy_aim and not _grenade_aim.refresh_bot_aim(unit, state, active_context, fixed_t) then
 			_grenade_runtime.finish_child_perf("grenade_fallback.stage_machine", stage_t0)
 			_grenade_runtime.emit_event("blocked", unit, state.grenade_name, state, fixed_t, { reason = "aim_lost" })
 			_grenade_runtime.reset_state(unit, state, fixed_t + RETRY_COOLDOWN_S)
@@ -292,14 +353,31 @@ local function try_queue(unit, blackboard)
 			-- enemy's worth of hysteresis on the re-check; prevents every
 			-- frag attempt from losing the race when num_nearby dips
 			-- across the aim window (see evaluate_grenade_heuristic).
+			local decision = state.decision
+			if context and decision then
+				context.grenade_monster_alive = decision.monster_alive
+			end
 			local should_throw, rule = _evaluate_grenade_heuristic(state.grenade_name, context, { revalidation = true })
-			if not should_throw and not _is_soft_revalidation_hold(rule) then
+			-- The decision carries the original intent: re-check against it rather than
+			-- only the current target_enemy (#80).
+			local continue_attempt, revalidation_reason
+			if decision and _grenade_tactics then
+				continue_attempt, revalidation_reason =
+					_grenade_tactics.revalidate(unit, decision, should_throw, rule, state.aim_unit)
+			else
+				continue_attempt = should_throw or _is_soft_revalidation_hold(rule)
+				revalidation_reason = should_throw and "gate_passed"
+					or (continue_attempt and "soft_hold" or "gate_blocked")
+			end
+			if not continue_attempt then
 				if _debug_enabled() then
 					_debug_log(
 						"grenade_revalidate_block:" .. _unit_label(unit),
 						fixed_t,
 						"grenade aim aborted after revalidation (rule="
 							.. tostring(rule)
+							.. ", reason="
+							.. tostring(revalidation_reason)
 							.. ", "
 							.. _context_debug_summary(context)
 							.. ")"
@@ -311,7 +389,7 @@ local function try_queue(unit, blackboard)
 					state.grenade_name,
 					state,
 					fixed_t,
-					{ reason = "revalidation", rule = rule }
+					{ reason = "revalidation", rule = rule, revalidation_reason = revalidation_reason }
 				)
 				_grenade_runtime.reset_state(unit, state, fixed_t + RETRY_COOLDOWN_S)
 				return
@@ -321,6 +399,8 @@ local function try_queue(unit, blackboard)
 					fixed_t,
 					"grenade soft-hold ignored after commit (rule="
 						.. tostring(rule)
+						.. ", reason="
+						.. tostring(revalidation_reason)
 						.. ", "
 						.. _context_debug_summary(context)
 						.. ")"
@@ -624,18 +704,31 @@ local function try_queue(unit, blackboard)
 	-- Resolve profile: number = default aim_hold/aim_released; table = custom profile.
 	local ctx_t0 = _perf and _perf.begin() or nil
 	local context = _build_context(unit, blackboard)
-	context = _grenade_runtime.prepare_grenade_context(unit, context, grenade_name)
+	-- Tactical candidate resolution runs before the per-template gate so the gate sees
+	-- the chosen target or cluster anchor instead of whatever target_enemy is (#80).
+	local decision = _grenade_tactics and _grenade_tactics.plan(unit, grenade_name, context, fixed_t) or nil
+	state.decision = decision
+	context = _grenade_runtime.prepare_grenade_context(unit, context, grenade_name, decision and decision.target_unit)
+	if context and decision then
+		context.grenade_monster_alive = decision.monster_alive
+	end
 	if ctx_t0 and _perf then
 		_perf.finish("grenade_fallback.build_context", ctx_t0, nil, { include_total = false })
 	end
 	local heur_t0 = _perf and _perf.begin() or nil
 	local should_throw, rule = _evaluate_grenade_heuristic(grenade_name, context)
+	if decision then
+		should_throw, rule = _grenade_tactics.decide(unit, decision, should_throw, rule, context, fixed_t)
+	end
 	if heur_t0 and _perf then
 		_perf.finish("grenade_fallback.heuristic", heur_t0, nil, { include_total = false })
 	end
 	_grenade_runtime.emit_decision(unit, grenade_name, should_throw, rule, context, fixed_t)
 	if not should_throw then
 		state.next_idle_eval_t = fixed_t + IDLE_DECISION_INTERVAL_S
+		if _bot_performance then
+			_bot_performance.record_blocked(unit, "grenade", rule)
+		end
 		-- Gate filters zero-signal holds. Non-psyker bots always have
 		-- peril_pct == 0 because the engine zero-initializes the
 		-- warp_charge component on every player unit (see
@@ -727,8 +820,11 @@ local function try_queue(unit, blackboard)
 	-- knives throw from the current weapon on `wield` with no target finder
 	-- (base_template_settings.lua:163-222), so aborting after wield is too late —
 	-- the charge is already consumed.
-	if aim_input or not component then
-		local aim_unit = _grenade_aim.resolve_aim_unit(context, grenade_name)
+	local aims_at_position = decision ~= nil and _grenade_tactics.uses_position(decision)
+	-- #123: ally-targeted blitzes (Sisters syringe) need no enemy aim unit.
+	local no_enemy_aim = type(template_entry) == "table" and template_entry.no_enemy_aim == true
+	if (aim_input or not component) and not aims_at_position and not no_enemy_aim then
+		local aim_unit = _committed_aim_unit(state) or _grenade_aim.resolve_aim_unit(context, grenade_name)
 		if not aim_unit then
 			_grenade_runtime.finish_child_perf("grenade_fallback.profile_resolution", profile_t0)
 			return
@@ -777,6 +873,7 @@ local function try_queue(unit, blackboard)
 	state.component = component
 	-- Wield actions that chain into their aim state later than AIM_DELAY_S (Sisters banner).
 	state.aim_delay = type(template_entry) == "table" and template_entry.aim_delay or nil
+	state.no_enemy_aim = no_enemy_aim
 	state.allow_external_wield_cleanup = type(template_entry) == "table"
 		and template_entry.allow_external_wield_cleanup == true
 	state.continue_followup_until_depleted = continue_followup_until_depleted
@@ -812,6 +909,7 @@ local function try_queue(unit, blackboard)
 		if _bot_performance then
 			_bot_performance.record_queued(unit, "grenade", rule)
 		end
+		_commit_decision(unit, state, fixed_t)
 		_grenade_runtime.emit_event("queued", unit, grenade_name, state, fixed_t, {
 			rule = rule,
 			input = aim_input,
@@ -882,6 +980,7 @@ local function try_queue(unit, blackboard)
 		if _bot_performance then
 			_bot_performance.record_queued(unit, "grenade", rule)
 		end
+		_commit_decision(unit, state, fixed_t)
 		_grenade_runtime.emit_event("queued", unit, grenade_name, state, fixed_t, {
 			rule = rule,
 			input = "wield",
@@ -924,12 +1023,14 @@ return {
 		})
 		_grenade_aim = deps.grenade_aim
 		assert(_grenade_aim, "BetterBots: grenade_fallback requires grenade_aim")
+		_grenade_tactics = deps.grenade_tactics
 		_grenade_aim.init({
 			mod = _mod,
 			debug_log = _debug_log,
 			unit_label = _unit_label,
 			debug_enabled = _debug_enabled,
 			grenade_profiles = _grenade_profiles,
+			grenade_tactics = _grenade_tactics,
 		})
 		_grenade_runtime = deps.grenade_runtime
 		assert(_grenade_runtime, "BetterBots: grenade_fallback requires grenade_runtime")
@@ -944,6 +1045,7 @@ return {
 			grenade_state_by_unit = _grenade_state_by_unit,
 			last_grenade_charge_event_by_unit = deps.last_grenade_charge_event_by_unit,
 			grenade_aim = _grenade_aim,
+			grenade_tactics = _grenade_tactics,
 			bot_performance = _bot_performance,
 			default_throw_delay_s = DEFAULT_THROW_DELAY_S,
 			retry_cooldown_s = RETRY_COOLDOWN_S,

@@ -398,6 +398,142 @@ function M.log_plasma_may_fire_block(scratchpad, range_squared, t)
 	)
 end
 
+-- #41: priority targets keep the aimed shot inside the horde hip-fire window.
+-- Tag names from breed_settings.lua:6-32.
+local PRIORITY_TARGET_TAGS = { "elite", "special", "monster", "captain", "cultist_captain" }
+
+function M.is_priority_target_breed(target_breed)
+	local tags = target_breed and target_breed.tags
+	if not tags then
+		return false
+	end
+
+	for i = 1, #PRIORITY_TARGET_TAGS do
+		if tags[PRIORITY_TARGET_TAGS[i]] then
+			return true
+		end
+	end
+
+	return false
+end
+
+-- While already hip-firing, the windows stretch by 20 % so a target hovering
+-- at the edge does not flip ADS on and off (each ADS entry costs AIM_TIME 0.2 s,
+-- bt_bot_shoot_action.lua:21).
+local ADS_HIPFIRE_HYSTERESIS_SQ = 1.2 * 1.2
+
+-- Returns the hip-fire reason ("family_range" or "close_horde") when the ADS
+-- policy wants the bot to skip aiming at this target, else nil.
+function M.ads_hipfire_reason(policy, target_breed, target_distance_sq, currently_hipfiring)
+	if not policy or not target_distance_sq then
+		return nil
+	end
+
+	local scale = currently_hipfiring and ADS_HIPFIRE_HYSTERESIS_SQ or 1
+
+	if policy.hipfire_distance_sq and target_distance_sq <= policy.hipfire_distance_sq * scale then
+		return "family_range"
+	end
+
+	if
+		policy.horde_hipfire_distance_sq
+		and target_distance_sq <= policy.horde_hipfire_distance_sq * scale
+		and not M.is_priority_target_breed(target_breed)
+	then
+		return "close_horde"
+	end
+
+	return nil
+end
+
+-- #41 burst cadence for full-auto families. Shooting spread grows per shot and
+-- only starts decaying 0.3 s after the last shot (autogun_spread_templates.lua:9-70,
+-- from_shooting_grace_time = 0.3). The pause also exceeds sustained_fire.lua's
+-- 0.25 s stale window so the held trigger is released between bursts.
+M.BURST_MIN_DISTANCE_SQ = 15 * 15
+M.BURST_FIRE_S = 0.6
+M.BURST_PAUSE_S = 0.6
+
+local function burst_applies(scratchpad, range_squared)
+	if not range_squared or range_squared < M.BURST_MIN_DISTANCE_SQ then
+		return false
+	end
+
+	local tags = scratchpad.target_breed and scratchpad.target_breed.tags
+
+	return not (tags and tags.monster)
+end
+
+local function reset_burst(scratchpad)
+	scratchpad.__bb_burst_start_t = nil
+	scratchpad.__bb_burst_last_t = nil
+	scratchpad.__bb_burst_pause_until = nil
+end
+
+-- True while a burst pause is running; _may_fire then returns false without
+-- asking vanilla. A retarget ends the pause.
+function M.burst_paused(scratchpad, t)
+	local policy = scratchpad and scratchpad.ranged_ads_policy
+	if not (policy and policy.burst) then
+		return false
+	end
+
+	if scratchpad.__bb_burst_target ~= scratchpad.target_unit then
+		scratchpad.__bb_burst_target = scratchpad.target_unit
+		reset_burst(scratchpad)
+
+		return false
+	end
+
+	local pause_until = scratchpad.__bb_burst_pause_until
+	if not pause_until then
+		return false
+	end
+
+	if t < pause_until then
+		return true
+	end
+
+	scratchpad.__bb_burst_pause_until = nil
+
+	return false
+end
+
+-- Called after vanilla _may_fire allowed a shot. Returns true when this shot
+-- closes the burst: the caller blocks it and the pause starts.
+function M.burst_should_pause(scratchpad, range_squared, t)
+	local policy = scratchpad and scratchpad.ranged_ads_policy
+	if not (policy and policy.burst) then
+		return false
+	end
+
+	if not burst_applies(scratchpad, range_squared) then
+		reset_burst(scratchpad)
+
+		return false
+	end
+
+	local start_t = scratchpad.__bb_burst_start_t
+	local last_t = scratchpad.__bb_burst_last_t
+	if not start_t or (last_t and t - last_t > M.BURST_PAUSE_S) then
+		scratchpad.__bb_burst_start_t = t
+		scratchpad.__bb_burst_last_t = t
+
+		return false
+	end
+
+	if t - start_t >= M.BURST_FIRE_S then
+		reset_burst(scratchpad)
+		scratchpad.__bb_burst_pause_until = t + M.BURST_PAUSE_S
+
+		return true
+	end
+
+	scratchpad.__bb_burst_last_t = t
+
+	return false
+end
+
 function M.init(deps)
 	deps = deps or {}
 	_debug_log = deps.debug_log

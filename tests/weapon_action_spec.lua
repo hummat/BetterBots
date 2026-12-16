@@ -183,13 +183,12 @@ local function reset(opts)
 		end,
 		ammo = ammo,
 		is_enabled = opts.is_enabled,
-		close_range_ranged_policy = opts.close_range_ranged_policy or function(weapon_template)
+		ranged_ads_policy = opts.ranged_ads_policy or function(weapon_template)
 			local keywords = weapon_template and weapon_template.keywords or {}
 			for i = 1, #keywords do
 				if keywords[i] == "flamer" then
 					return {
 						family = "flamer",
-						hold_ranged_target_distance_sq = 100,
 						hipfire_distance_sq = 100,
 					}
 				end
@@ -197,6 +196,8 @@ local function reset(opts)
 
 			return nil
 		end,
+		is_ads_policy_enabled = opts.is_ads_policy_enabled,
+		is_burst_fire_enabled = opts.is_burst_fire_enabled,
 		warp_weapon_peril_threshold = opts.warp_weapon_peril_threshold or function()
 			return 0.99
 		end,
@@ -717,6 +718,120 @@ describe("weapon_action", function()
 		assert.equals(0, forwarded_calls)
 		assert.is_nil(observed_action_input)
 		assert.is_truthy(find_debug_log("dropped unsupported queued weapon action zoom"))
+	end)
+
+	local function queue_reload_for(template_name, sequence_configs)
+		local forwarded = {}
+		local PlayerUnitActionInputExtension = {
+			extensions_ready = function() end,
+			bot_queue_action_input = function(_self, _id, action_input)
+				forwarded[#forwarded + 1] = action_input
+				return 7
+			end,
+		}
+		local bot_unit = "bot_1"
+
+		reset({
+			mod = make_hooking_mod({
+				["scripts/extension_systems/action_input/player_unit_action_input_extension"] = PlayerUnitActionInputExtension,
+			}),
+		})
+
+		_extensions[bot_unit] = {
+			unit_data_system = test_helper.make_player_unit_data_extension({
+				weapon_action = { template_name = template_name },
+				weapon_tweak_templates = { warp_charge_template_name = "none" },
+			}),
+		}
+
+		WeaponAction.register_hooks({
+			should_lock_weapon_switch = function()
+				return false
+			end,
+			should_block_wield_input = function()
+				return false
+			end,
+			should_block_weapon_action_input = function()
+				return false
+			end,
+			observe_queued_weapon_action = function() end,
+		})
+
+		local result = PlayerUnitActionInputExtension.bot_queue_action_input({
+			_betterbots_player_unit = bot_unit,
+			_action_input_parsers = {
+				weapon_action = {
+					_ACTION_INPUT_SEQUENCE_CONFIGS = {
+						[template_name] = sequence_configs,
+					},
+				},
+			},
+		}, "weapon_action", "reload", nil)
+
+		return result, forwarded
+	end
+
+	it("translates the vanilla reload request to reload_pressed for the Arbites shotpistol", function()
+		-- shotpistol_shield_p1_m1 defines reload_pressed but no reload input, so the
+		-- vanilla BtBotReloadAction request is dropped by the parser every frame.
+		local result, forwarded = queue_reload_for("shotpistol_shield_p1_m1", {
+			reload_pressed = true,
+			block_reload_pressed = true,
+			shoot_pressed = true,
+		})
+
+		assert.equals(7, result)
+		assert.same({ "reload_pressed" }, forwarded)
+		local log = find_debug_log("translated reload -> reload_pressed")
+		assert.is_truthy(log)
+		assert.equals("reload_translate:shotpistol_shield_p1_m1:bot_1", log.key)
+	end)
+
+	it("keeps the reload request for templates that define reload", function()
+		local _, forwarded = queue_reload_for("autogun_p1_m1", {
+			reload = true,
+			shoot = true,
+		})
+
+		assert.same({ "reload" }, forwarded)
+		assert.is_falsy(find_debug_log("translated reload -> reload_pressed"))
+	end)
+
+	it("labels blocked weapon switches with the bot unit", function()
+		local PlayerUnitActionInputExtension = {
+			extensions_ready = function() end,
+			bot_queue_action_input = function()
+				return 1
+			end,
+		}
+
+		reset({
+			mod = make_hooking_mod({
+				["scripts/extension_systems/action_input/player_unit_action_input_extension"] = PlayerUnitActionInputExtension,
+			}),
+		})
+
+		WeaponAction.register_hooks({
+			should_lock_weapon_switch = function()
+				return true, "zealot_relic", "sequence"
+			end,
+			should_block_wield_input = function()
+				return true, "zealot_relic"
+			end,
+			should_block_weapon_action_input = function()
+				return false
+			end,
+			observe_queued_weapon_action = function() end,
+		})
+
+		local result = PlayerUnitActionInputExtension.bot_queue_action_input({
+			_betterbots_player_unit = "bot_2",
+		}, "weapon_action", "wield", "wield_1")
+
+		assert.is_nil(result)
+		local log = find_debug_log("blocked weapon switch while keeping zealot_relic")
+		assert.is_truthy(log)
+		assert.equals("lock_wield:zealot_relic:bot_2", log.key)
 	end)
 
 	it("logs weakspot aim selections when the head/spine table is active", function()
@@ -3354,6 +3469,258 @@ describe("weapon_action", function()
 		assert.is_truthy(find_debug_log("blocked charge_power_sticky"))
 	end)
 
+	-- #41 enemy-aware ADS and burst cadence, driven by the real family policy.
+	local RangedMetaDataForAds = dofile("scripts/mods/BetterBots/ranged_meta_data.lua")
+	-- Normalization keeps the scratchpad aim inputs only when the template defines them.
+	local ZOOM_INPUTS = { zoom = {}, unzoom = {} }
+	local LASGUN_P1 = {
+		name = "lasgun_p1_m1",
+		keywords = { "ranged", "lasgun", "p1", "lasweapon" },
+		actions = {},
+		action_inputs = ZOOM_INPUTS,
+	}
+	local AUTOGUN_P1 = {
+		name = "autogun_p1_m1",
+		keywords = { "ranged", "autogun", "p1" },
+		actions = {},
+		action_inputs = ZOOM_INPUTS,
+	}
+	local POXWALKER = { name = "chaos_poxwalker", tags = { horde = true, minion = true } }
+	local GUNNER = { name = "renegade_gunner", tags = { elite = true, minion = true } }
+
+	local function install_shoot_action_for(weapon_template, opts)
+		opts = opts or {}
+		local saved_require = require
+		local calls = { start = 0, stop = 0 }
+		local BtBotShootAction = {
+			enter = function() end,
+			_update_aim = function()
+				return false, false
+			end,
+			_start_aiming = function(_self, _t, scratchpad)
+				calls.start = calls.start + 1
+				scratchpad.aiming_shot = true
+			end,
+			_stop_aiming = function(_self, scratchpad)
+				calls.stop = calls.stop + 1
+				scratchpad.aiming_shot = false
+			end,
+			_should_aim = function()
+				return true
+			end,
+			_may_fire = function()
+				return true
+			end,
+		}
+
+		reset({
+			mod = make_hooking_mod({
+				["scripts/extension_systems/behavior/nodes/actions/bot/bt_bot_shoot_action"] = BtBotShootAction,
+			}),
+			ranged_ads_policy = RangedMetaDataForAds.ranged_ads_policy,
+			is_ads_policy_enabled = opts.is_ads_policy_enabled,
+			is_burst_fire_enabled = opts.is_burst_fire_enabled,
+		})
+
+		_extensions.bot_1 = {
+			unit_data_system = test_helper.make_player_unit_data_extension({
+				inventory = { wielded_slot = "slot_secondary" },
+				weapon_action = { template_name = weapon_template.name },
+				weapon_tweak_templates = { warp_charge_template_name = "none" },
+			}),
+			visual_loadout_system = {},
+		}
+
+		rawset(_G, "require", function(path)
+			if path == "scripts/extension_systems/visual_loadout/utilities/player_unit_visual_loadout" then
+				return {
+					wielded_weapon_template = function()
+						return weapon_template
+					end,
+				}
+			end
+
+			return saved_require(path)
+		end)
+
+		WeaponAction.register_hooks({
+			should_lock_weapon_switch = function()
+				return false
+			end,
+			should_block_wield_input = function()
+				return false
+			end,
+			should_block_weapon_action_input = function()
+				return false
+			end,
+			observe_queued_weapon_action = function() end,
+		})
+		rawset(_G, "require", saved_require)
+
+		return BtBotShootAction, calls
+	end
+
+	local function make_ads_scratchpad(target_breed, distance)
+		return {
+			perception_component = {
+				target_ally = nil,
+				target_ally_needs_aid = false,
+				target_ally_distance = 0,
+				target_enemy_distance = distance,
+			},
+			ranged_gestalt = "killshot",
+			target_unit = "enemy_1",
+			target_breed = target_breed,
+			aim_action_input = "zoom",
+			unaim_action_input = "unzoom",
+		}
+	end
+
+	local ADS_ACTION_DATA = { gestalt_behaviors = { killshot = { wants_aim = true } } }
+
+	it("hip-fires a long gun at a nearby horde enemy and logs the reason", function()
+		local BtBotShootAction = install_shoot_action_for(LASGUN_P1)
+		local scratchpad = make_ads_scratchpad(POXWALKER, 5)
+
+		BtBotShootAction.enter({}, "bot_1", nil, nil, scratchpad)
+		local should_aim = BtBotShootAction._should_aim({}, 0, scratchpad, ADS_ACTION_DATA)
+
+		assert.is_false(should_aim)
+		local log = find_debug_log("hipfire instead of ADS (reason=close_horde, family=lasgun_p1")
+		assert.is_truthy(log)
+		assert.equals("ads_hipfire:close_horde:bot_1", log.key)
+	end)
+
+	it("keeps ADS on a nearby elite with a long gun", function()
+		local BtBotShootAction = install_shoot_action_for(LASGUN_P1)
+		local scratchpad = make_ads_scratchpad(GUNNER, 5)
+
+		BtBotShootAction.enter({}, "bot_1", nil, nil, scratchpad)
+
+		assert.is_true(BtBotShootAction._should_aim({}, 0, scratchpad, ADS_ACTION_DATA))
+	end)
+
+	it("keeps ADS on a horde enemy outside the long-gun hip-fire window", function()
+		local BtBotShootAction = install_shoot_action_for(LASGUN_P1)
+		local scratchpad = make_ads_scratchpad(POXWALKER, 10)
+
+		BtBotShootAction.enter({}, "bot_1", nil, nil, scratchpad)
+
+		assert.is_true(BtBotShootAction._should_aim({}, 0, scratchpad, ADS_ACTION_DATA))
+	end)
+
+	it("keeps vanilla ADS when the weapon-aware ADS setting is off", function()
+		local BtBotShootAction = install_shoot_action_for(LASGUN_P1, {
+			is_ads_policy_enabled = function()
+				return false
+			end,
+		})
+		local scratchpad = make_ads_scratchpad(POXWALKER, 5)
+
+		BtBotShootAction.enter({}, "bot_1", nil, nil, scratchpad)
+
+		assert.is_true(BtBotShootAction._should_aim({}, 0, scratchpad, ADS_ACTION_DATA))
+	end)
+
+	it("drops ADS when the locked horde target walks into hip-fire range", function()
+		local BtBotShootAction, calls = install_shoot_action_for(LASGUN_P1)
+		local scratchpad = make_ads_scratchpad(POXWALKER, 20)
+		scratchpad.aiming_shot = true
+
+		BtBotShootAction.enter({}, "bot_1", nil, nil, scratchpad)
+		BtBotShootAction._update_aim(BtBotShootAction, "bot_1", scratchpad, ADS_ACTION_DATA, 0.016, 1)
+		assert.equals(0, calls.stop)
+
+		scratchpad.perception_component.target_enemy_distance = 4
+		BtBotShootAction._update_aim(BtBotShootAction, "bot_1", scratchpad, ADS_ACTION_DATA, 0.016, 1.2)
+		assert.equals(0, calls.stop, "re-evaluation waits for its interval")
+
+		BtBotShootAction._update_aim(BtBotShootAction, "bot_1", scratchpad, ADS_ACTION_DATA, 0.016, 1.6)
+		assert.equals(1, calls.stop)
+		assert.is_false(scratchpad.aiming_shot)
+		local log = find_debug_log("ADS re-evaluated on the same target (now=hipfire")
+		assert.is_truthy(log)
+		assert.equals("ads_reevaluated:hipfire:bot_1", log.key)
+	end)
+
+	it("does not switch ADS while a shot is still queued", function()
+		local BtBotShootAction, calls = install_shoot_action_for(LASGUN_P1)
+		local scratchpad = make_ads_scratchpad(POXWALKER, 4)
+		scratchpad.aiming_shot = true
+		scratchpad.fire_input_request_id = 3
+
+		BtBotShootAction.enter({}, "bot_1", nil, nil, scratchpad)
+		BtBotShootAction._update_aim(BtBotShootAction, "bot_1", scratchpad, ADS_ACTION_DATA, 0.016, 1)
+
+		assert.equals(0, calls.stop)
+		assert.is_true(scratchpad.aiming_shot)
+	end)
+
+	local function run_may_fire_sequence(BtBotShootAction, scratchpad, range_squared, times)
+		local results = {}
+		for i = 1, #times do
+			results[i] = BtBotShootAction._may_fire({}, "bot_1", scratchpad, range_squared, times[i])
+		end
+
+		return results
+	end
+
+	it("pauses full-auto fire between bursts at range and resumes after the pause", function()
+		local BtBotShootAction = install_shoot_action_for(AUTOGUN_P1)
+		local scratchpad = make_ads_scratchpad(GUNNER, 20)
+
+		BtBotShootAction.enter({}, "bot_1", nil, nil, scratchpad)
+		local results = run_may_fire_sequence(BtBotShootAction, scratchpad, 400, { 0, 0.3, 0.6, 0.9, 1.21 })
+
+		assert.same({ true, true, false, false, true }, results)
+		local log = find_debug_log("burst pause started (family=autogun_p1, target=renegade_gunner")
+		assert.is_truthy(log)
+		assert.equals("burst_pause:bot_1", log.key)
+	end)
+
+	it("keeps sustained fire inside the burst distance and on monsters", function()
+		local BtBotShootAction = install_shoot_action_for(AUTOGUN_P1)
+		local close_scratchpad = make_ads_scratchpad(GUNNER, 10)
+		local monster_scratchpad =
+			make_ads_scratchpad({ name = "chaos_beast_of_nurgle", tags = { monster = true } }, 20)
+
+		BtBotShootAction.enter({}, "bot_1", nil, nil, close_scratchpad)
+		BtBotShootAction.enter({}, "bot_1", nil, nil, monster_scratchpad)
+
+		assert.same(
+			{ true, true, true, true },
+			run_may_fire_sequence(BtBotShootAction, close_scratchpad, 100, { 0, 0.3, 0.6, 0.9 })
+		)
+		assert.same(
+			{ true, true, true, true },
+			run_may_fire_sequence(BtBotShootAction, monster_scratchpad, 400, { 0, 0.3, 0.6, 0.9 })
+		)
+	end)
+
+	it("keeps sustained fire at range when burst fire is turned off", function()
+		local BtBotShootAction = install_shoot_action_for(AUTOGUN_P1, {
+			is_burst_fire_enabled = function()
+				return false
+			end,
+		})
+		local scratchpad = make_ads_scratchpad(GUNNER, 20)
+
+		BtBotShootAction.enter({}, "bot_1", nil, nil, scratchpad)
+
+		assert.same(
+			{ true, true, true, true },
+			run_may_fire_sequence(BtBotShootAction, scratchpad, 400, { 0, 0.3, 0.6, 0.9 })
+		)
+	end)
+
+	it("widens the hip-fire window while already hip-firing so ADS does not flicker", function()
+		local policy = RangedMetaDataForAds.ranged_ads_policy(LASGUN_P1)
+
+		assert.equals("close_horde", WeaponActionShoot.ads_hipfire_reason(policy, POXWALKER, 6.5 * 6.5, true))
+		assert.is_nil(WeaponActionShoot.ads_hipfire_reason(policy, POXWALKER, 6.5 * 6.5, false))
+		assert.is_nil(WeaponActionShoot.ads_hipfire_reason(policy, POXWALKER, 8 * 8, true))
+	end)
+
 	it("skips ADS for close-range hipfire families when the target is near", function()
 		local saved_require = require
 		local BtBotShootAction = {
@@ -3466,13 +3833,12 @@ describe("weapon_action", function()
 			mod = make_hooking_mod({
 				["scripts/extension_systems/behavior/nodes/actions/bot/bt_bot_shoot_action"] = BtBotShootAction,
 			}),
-			close_range_ranged_policy = function(weapon_template)
+			ranged_ads_policy = function(weapon_template)
 				local keywords = weapon_template and weapon_template.keywords or {}
 				for i = 1, #keywords do
 					if keywords[i] == "shotgun_grenade" then
 						return {
 							family = "shotgun_grenade",
-							hold_ranged_target_distance_sq = 64,
 							hipfire_distance_sq = 64,
 						}
 					end
@@ -3658,86 +4024,6 @@ describe("weapon_action", function()
 						return {
 							name = "forcestaff_p2_m1",
 							keywords = { "ranged", "staff" },
-							actions = {},
-						}
-					end,
-				}
-			end
-
-			return saved_require(path)
-		end)
-
-		WeaponAction.register_hooks({
-			should_lock_weapon_switch = function()
-				return false
-			end,
-			should_block_wield_input = function()
-				return false
-			end,
-			should_block_weapon_action_input = function()
-				return false
-			end,
-			observe_queued_weapon_action = function() end,
-		})
-
-		BtBotShootAction.enter({}, bot_unit, nil, nil, scratchpad)
-		local should_aim = BtBotShootAction._should_aim({}, 0, scratchpad, action_data)
-
-		rawset(_G, "require", saved_require)
-
-		assert.is_true(should_aim)
-	end)
-
-	it("preserves ADS for ripperguns inside the close-range ranged window", function()
-		local saved_require = require
-		local BtBotShootAction = {
-			enter = function() end,
-			_start_aiming = function() end,
-			_should_aim = function()
-				return true
-			end,
-			_may_fire = function()
-				return true
-			end,
-		}
-		local bot_unit = "bot_1"
-		local scratchpad = {
-			perception_component = {
-				target_ally = nil,
-				target_ally_needs_aid = false,
-				target_ally_distance = 0,
-				target_enemy_distance = 5,
-			},
-			ranged_gestalt = "killshot",
-		}
-		local action_data = {
-			gestalt_behaviors = {
-				killshot = { wants_aim = true },
-			},
-		}
-
-		reset({
-			mod = make_hooking_mod({
-				["scripts/extension_systems/behavior/nodes/actions/bot/bt_bot_shoot_action"] = BtBotShootAction,
-			}),
-		})
-
-		_extensions[bot_unit] = {
-			unit_data_system = test_helper.make_player_unit_data_extension({
-				inventory = { wielded_slot = "slot_secondary" },
-				weapon_action = { template_name = "ogryn_rippergun_p1_m1" },
-				weapon_tweak_templates = { warp_charge_template_name = "none" },
-			}),
-			visual_loadout_system = {},
-		}
-
-		rawset(_G, "require", function(path)
-			if path == "scripts/extension_systems/visual_loadout/utilities/player_unit_visual_loadout" then
-				return {
-					wielded_weapon_template = function()
-						return {
-							name = "ogryn_rippergun_p1_m1",
-							keywords = { "ranged", "rippergun", "p1" },
 							actions = {},
 						}
 					end,
@@ -4308,5 +4594,205 @@ describe("weapon_action", function()
 		PlayerUnitVisualLoadout.wield_slot("slot_secondary", "bot_1", 0, false)
 
 		assert.equals("slot_secondary", wielded_slot, "disabled feature must not redirect wields")
+	end)
+end)
+
+describe("weapon_action_voidblast charged fire cycle (#43)", function()
+	local BOT = "voidblast_bot"
+	local TARGET = "voidblast_target"
+	local ALLY = "voidblast_ally"
+	local logs
+	local queued
+	local consumed
+	local enabled
+	local saved_lookup, saved_vector3, saved_quaternion
+
+	local function init_voidblast(opts)
+		opts = opts or {}
+		enabled = opts.enabled ~= false
+		WeaponActionVoidblast.init({
+			debug_log = function(key, _fixed_t, message)
+				logs[#logs + 1] = { key = key, message = message }
+			end,
+			unit_label = tostring,
+			debug_enabled = function()
+				return true
+			end,
+			fixed_time = function()
+				return 30
+			end,
+			scratchpad_player_unit = function(scratchpad)
+				return scratchpad.action_input_extension._betterbots_player_unit
+			end,
+			current_weapon_action_template_name = function(unit)
+				local ext = ScriptUnit.has_extension(unit, "unit_data_system")
+				return ext and ext:read_component("weapon_action").template_name or nil
+			end,
+			is_charged_fire_enabled = function()
+				return enabled
+			end,
+			min_charge = function()
+				return 0.75
+			end,
+			warp_weapon_peril_threshold = function()
+				return 0.99
+			end,
+		})
+	end
+
+	local function mount_staff(current_action_name, peril, charge_level)
+		_extensions[BOT] = {
+			unit_data_system = test_helper.make_player_unit_data_extension({
+				weapon_action = { template_name = "forcestaff_p1_m1", current_action_name = current_action_name },
+				warp_charge = { current_percentage = peril or 0 },
+				action_module_charge = { charge_level = charge_level or 0 },
+			}),
+		}
+	end
+
+	-- Shoot-node scratchpad fields read by vanilla BtBotShootAction (bt_bot_shoot_action.lua:95-110).
+	local function make_scratchpad(opts)
+		opts = opts or {}
+		return {
+			aim_action_input = "charge",
+			aim_fire_action_input = "trigger_explosion",
+			fire_action_input = "shoot_pressed",
+			aiming_shot = opts.aiming_shot,
+			aim_done_t = 0,
+			first_person_component = { position = vec(0, 0, 1.5) },
+			perception_component = {
+				target_enemy = TARGET,
+				target_ally = opts.ally_needs_aid and ALLY or nil,
+				target_ally_needs_aid = opts.ally_needs_aid == true,
+			},
+			action_input_extension = {
+				_betterbots_player_unit = BOT,
+				bot_queue_action_input = function(_, component, action_input)
+					queued[#queued + 1] = component .. ":" .. action_input
+					return #queued
+				end,
+				bot_queue_request_is_consumed = function(_, _component, request_id)
+					return consumed[request_id] == true
+				end,
+			},
+			weapon_extension = {
+				action_input_is_currently_valid = function(_, _component, action_input)
+					return action_input == "charge" and opts.charge_valid ~= false
+				end,
+			},
+		}
+	end
+
+	local function find_log(pattern)
+		for i = 1, #logs do
+			if string.find(logs[i].message, pattern, 1, true) then
+				return logs[i]
+			end
+		end
+		return nil
+	end
+
+	before_each(function()
+		logs, queued, consumed = {}, {}, {}
+		saved_lookup = rawget(_G, "POSITION_LOOKUP")
+		saved_vector3 = rawget(_G, "Vector3")
+		saved_quaternion = rawget(_G, "Quaternion")
+		install_rotation_math_globals()
+		rawset(_G, "POSITION_LOOKUP", { [TARGET] = vec(10, 0, 0) })
+		for unit in pairs(_extensions) do
+			_extensions[unit] = nil
+		end
+		init_voidblast()
+	end)
+
+	after_each(function()
+		rawset(_G, "POSITION_LOOKUP", saved_lookup)
+		rawset(_G, "Vector3", saved_vector3)
+		rawset(_G, "Quaternion", saved_quaternion)
+	end)
+
+	it("re-arms the charge after a blast leaves aiming_shot set with no action_charge", function()
+		mount_staff("action_trigger_explosion")
+		local scratchpad = make_scratchpad({ aiming_shot = true })
+
+		assert.equals("rearm", WeaponActionVoidblast.update_charge_cycle(scratchpad, 5))
+		assert.same({ "weapon_action:charge" }, queued)
+		assert.equals(5, scratchpad.aim_done_t)
+		assert.is_truthy(find_log("voidblast charge queued (start=rearm"))
+
+		-- No second request until the engine consumes the first one.
+		assert.equals("pending", WeaponActionVoidblast.update_charge_cycle(scratchpad, 5.1))
+		assert.equals(1, #queued)
+
+		consumed[1] = true
+		mount_staff("action_charge")
+		assert.equals("charging", WeaponActionVoidblast.update_charge_cycle(scratchpad, 5.2))
+		assert.equals(1, #queued)
+	end)
+
+	it("starts a charge when vanilla declined aim for a target in blast range", function()
+		mount_staff("none")
+		local scratchpad = make_scratchpad({ aiming_shot = false })
+
+		assert.equals("forced_start", WeaponActionVoidblast.update_charge_cycle(scratchpad, 2))
+		assert.is_true(scratchpad.aiming_shot)
+		assert.same({ "weapon_action:charge" }, queued)
+	end)
+
+	it("does not charge near the peril limit, out of range, for an ally in need, or while disabled", function()
+		mount_staff("none", 0.6)
+		local scratchpad = make_scratchpad({ aiming_shot = true })
+		assert.equals("peril", WeaponActionVoidblast.update_charge_cycle(scratchpad, 1))
+		-- An idle staff goes back to the primary bolt instead of an aim that cannot fire.
+		assert.is_false(scratchpad.aiming_shot)
+
+		mount_staff("none")
+		rawset(_G, "POSITION_LOOKUP", { [TARGET] = vec(40, 0, 0) })
+		assert.equals("beyond_ballistic_range", WeaponActionVoidblast.update_charge_cycle(make_scratchpad(), 1))
+
+		rawset(_G, "POSITION_LOOKUP", { [TARGET] = vec(10, 0, 0) })
+		assert.equals(
+			"ally_needs_aid",
+			WeaponActionVoidblast.update_charge_cycle(make_scratchpad({ ally_needs_aid = true }), 1)
+		)
+
+		assert.equals(
+			"charge_not_valid",
+			WeaponActionVoidblast.update_charge_cycle(make_scratchpad({ charge_valid = false }), 1)
+		)
+
+		init_voidblast({ enabled = false })
+		assert.is_nil(WeaponActionVoidblast.update_charge_cycle(make_scratchpad({ aiming_shot = true }), 1))
+
+		assert.same({}, queued)
+	end)
+
+	it("holds the blast until the charge reaches the minimum level", function()
+		local scratchpad = make_scratchpad({ aiming_shot = true })
+
+		mount_staff("action_charge", 0, 0.4)
+		assert.is_true(WeaponActionVoidblast.should_hold_charge(scratchpad))
+
+		mount_staff("action_charge", 0, 0.8)
+		assert.is_false(WeaponActionVoidblast.should_hold_charge(scratchpad))
+		assert.is_truthy(find_log("voidblast charge ready (level=0.80, min=0.75"))
+
+		mount_staff("action_trigger_explosion", 0, 0.4)
+		assert.is_false(WeaponActionVoidblast.should_hold_charge(scratchpad))
+	end)
+
+	it("pitches the anchor aim up along the position finder's ballistic arc", function()
+		local rotation, reason = WeaponActionVoidblast.aim_rotation(vec(0, 0, 1.5), vec(10, 0, 0))
+		assert.is_nil(reason)
+		-- Low-angle solution for 10 m out, 1.5 m down at 15 m/s and g 9.82.
+		assert.is_true(math.abs(rotation.pitch - 0.0692) < 0.002)
+
+		local far_rotation, far_reason = WeaponActionVoidblast.aim_rotation(vec(0, 0, 1.5), vec(40, 0, 0))
+		assert.is_nil(far_rotation)
+		assert.equals("beyond_ballistic_range", far_reason)
+
+		init_voidblast({ enabled = false })
+		local straight = WeaponActionVoidblast.aim_rotation(vec(0, 0, 1.5), vec(10, 0, 0))
+		assert.is_true(straight.pitch < 0)
 	end)
 end)

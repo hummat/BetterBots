@@ -1404,7 +1404,7 @@ describe("heuristics", function()
 			it("holds in safe state", function()
 				local ok, rule = evaluate(T, ctx({ toughness_pct = 0.90, num_nearby = 1 }), voc_opts())
 				assert.is_false(ok)
-				assert.equals("veteran_voc_hold", rule)
+				assert.equals("veteran_voc_block_full_toughness", rule)
 			end)
 
 			it("activates in hazard with nearby enemies", function()

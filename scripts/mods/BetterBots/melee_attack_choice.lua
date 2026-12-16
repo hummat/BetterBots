@@ -23,6 +23,8 @@ local _direct_special_meta = setmetatable({}, { __mode = "k" })
 local _direct_special_template_names = {}
 local _melee_horde_light_bias
 local _warp_weapon_peril_threshold
+local _is_extended_specials_enabled
+local _is_parry_specials_enabled
 local _weapon_charge_templates
 local WEAPON_CHARGE_TEMPLATES_PATH = "scripts/settings/equipment/weapon_handling_templates/weapon_charge_templates"
 local DEFAULT_WARP_WEAPON_PERIL_THRESHOLD = 0.99
@@ -36,6 +38,7 @@ local FORCE_SWORD_2H_MIN_ENEMIES = 4
 -- (combatsword_p4_m1.lua:1456-1472, combatsword_shield_p1_m1.lua:1394-1408), so they open
 -- a real fight: a priority target or this many enemies close by.
 local SISTER_BLESS_MIN_ENEMIES = 3
+local CROWD_SPECIAL_MIN_ENEMIES = 3
 local HIGH_HEALTH_BREEDS = {
 	-- Approximate "worth folding the latrine shovel for" table, sourced from
 	-- docs/knowledge/enemy-stats.md (Damnation/Auric HP). Keep this intentionally
@@ -259,6 +262,21 @@ local SPECIAL_WEAPON_POLICIES = {
 		},
 	},
 	{
+		-- chainsword_2h_p2_m1 action_special_start_1 is a windup that revs the chain
+		-- (activate_special_during_windup) and releases into action_special_1 through
+		-- light_attack_special after 0.8 s (chainsword_2h_p2_m1.lua:1302-1390). It has
+		-- no start_attack chain, so the special replaces the attack.
+		family = "chainsword_2h_rip",
+		extended = true,
+		prefixes = {
+			"chainsword_2h_p2_",
+		},
+		action_kinds = {
+			windup = true,
+		},
+		followup_input = "light_attack_special",
+	},
+	{
 		family = "chain",
 		prefixes = {
 			"chainaxe_",
@@ -378,6 +396,129 @@ local SPECIAL_WEAPON_POLICIES = {
 			block = true,
 		},
 	},
+	-- #33 extended families, gated by enable_extended_weapon_specials.
+	{
+		-- action_attack_special stab sweep, start_attack chain 0.45 (combatsword_p4_m2.lua:1287-1376).
+		family = "sister_sword_stab",
+		extended = true,
+		prefixes = {
+			"combatsword_p4_m2",
+		},
+		action_kinds = {
+			sweep = true,
+		},
+	},
+	{
+		-- action_special_jab sweep, start_attack chain 0.32 (transonic_knife_p1_m1.lua:897-973).
+		family = "transonic_knife_jab",
+		extended = true,
+		prefixes = {
+			"transonic_knife_p1_",
+		},
+		action_kinds = {
+			sweep = true,
+		},
+	},
+	{
+		-- Shovel fold toggle (WeaponSpecialShovels), start_attack chain 0.5 into the
+		-- folded special moveset (combataxe_p3_m2.lua:1407-1436, :1454-1466).
+		family = "combat_shovel_fold",
+		extended = true,
+		prefixes = {
+			"combataxe_p3_m2",
+			"combataxe_p3_m3",
+		},
+		action_kinds = {
+			toggle_special = true,
+		},
+	},
+	{
+		-- Sticky stance toggle (WeaponSpecialActivateToggle), start_attack chain 0.5
+		-- into the crowbar special profiles (crowbar_p1_m1.lua:1438-1471, :1851-1866).
+		family = "crowbar_stance",
+		extended = true,
+		prefixes = {
+			"crowbar_p1_",
+		},
+		action_kinds = {
+			toggle_special = true,
+		},
+	},
+	{
+		-- Charge-gated power toggle, special-active profiles and start_attack chain
+		-- 0.65 (powermaul_p3_m1.lua:279, :1582-1654).
+		family = "powermaul_charged",
+		extended = true,
+		prefixes = {
+			"powermaul_p3_",
+		},
+		action_kinds = {
+			toggle_special = true,
+		},
+	},
+	{
+		-- weapon_shout sphere 2-6 m with a damage profile (weapon_shout_templates.lua:30-41),
+		-- start_attack chain 0.55 (maul_2h_p1_m1.lua:1499-1591).
+		family = "maul_2h_shout",
+		extended = true,
+		prefixes = {
+			"maul_2h_p1_",
+		},
+		action_kinds = {
+			weapon_shout = true,
+		},
+	},
+	{
+		-- block_windup (blocks unblockables) released by special_action_release after
+		-- 0.4 s into a cone shout bash (powermaul_shield_p1_m1.lua:1194-1300,
+		-- weapon_shout_templates.lua:6-17). No start_attack chain.
+		family = "powermaul_shield_bash",
+		extended = true,
+		prefixes = {
+			"powermaul_shield_p1_",
+		},
+		action_kinds = {
+			block_windup = true,
+		},
+		followup_input = "special_action_release",
+	},
+	{
+		-- Alternate special moveset: start_attack_special windup into the special
+		-- heavy through heavy_attack_special after 0.8 s (powersword_p3_m1.lua:1631-1660
+		-- powers the blade during the windup; ogryn_hammer_2h_p1_m1.lua:1328-1360,
+		-- action_heavy_1_special :1383).
+		family = "special_heavy_moveset",
+		extended = true,
+		prefixes = {
+			"powersword_p3_",
+			"ogryn_hammer_2h_",
+		},
+		start_input = "start_attack_special",
+		action_kinds = {
+			windup = true,
+		},
+		followup_input = "heavy_attack_special",
+	},
+	{
+		-- weapon_throw of a charge-paid knife; the action condition checks the
+		-- charges (dual_shivs_p1_m1.lua:1115-1176). Only block chains after it.
+		family = "dual_shivs_throw",
+		extended = true,
+		prefixes = {
+			"dual_shivs_p1_",
+		},
+		action_kinds = {
+			weapon_throw = true,
+		},
+	},
+}
+
+local DIRECT_SPECIAL_KINDS = {
+	sweep = true,
+	windup = true,
+	weapon_shout = true,
+	block_windup = true,
+	weapon_throw = true,
 }
 
 local function _starts_with(value, prefix)
@@ -429,18 +570,42 @@ local function _resolve_special_action_meta(weapon_template)
 		return nil
 	end
 
+	if policy.extended and not (_is_extended_specials_enabled and _is_extended_specials_enabled()) then
+		return nil
+	end
+
+	local start_input = policy.start_input or "special_action"
 	for action_name, action in pairs(weapon_template.actions or {}) do
-		if action.start_input == "special_action" and policy.action_kinds[action.kind] then
-			local start_attack = (action.allowed_chain_actions or {}).start_attack
+		if action.start_input == start_input and policy.action_kinds[action.kind] then
+			local allowed_chain_actions = action.allowed_chain_actions or {}
+			local start_attack = allowed_chain_actions.start_attack
 			local meta = {
-				action_input = "special_action",
+				action_input = start_input,
 				action_name = action_name,
 				chain_time = _start_attack_chain_time(start_attack) or action.activation_time or 0,
 				family = policy.family,
 				ability_resource_cost = action.ability_resource_cost,
 			}
 
-			if action.kind == "sweep" then
+			-- Specials without a start_attack chain replace the attack: the special,
+			-- then its release input once that chain opens, or nothing more.
+			local followup_input = policy.followup_input
+			if followup_input then
+				local followup_chain = allowed_chain_actions[followup_input]
+				if not followup_chain then
+					return nil
+				end
+				meta.sequence = {
+					{ action_input = start_input, timing = 0 },
+					{ action_input = followup_input, timing = _start_attack_chain_time(followup_chain) or 0 },
+				}
+			elseif policy.extended and not start_attack then
+				meta.sequence = {
+					{ action_input = start_input, timing = 0 },
+				}
+			end
+
+			if action.kind == "sweep" or (policy.extended and DIRECT_SPECIAL_KINDS[action.kind]) then
 				_direct_special_meta[meta] = true
 			end
 
@@ -599,6 +764,32 @@ local function _is_ogryn_latrine_shovel_heavy_target(target_breed, target_armor)
 	return _is_high_health_target(target_breed) and _is_armored_bucket(target_armor, _armored_type, _super_armor_type)
 end
 
+-- Area staggers (maul shout sphere, shield cone) pay off against a crowd or an
+-- elite/special in front; monsters and bosses shrug off the stagger, so they
+-- count only through the crowd size.
+local function _is_crowd_special_target(scratchpad, target_breed)
+	if (scratchpad and scratchpad.num_enemies_in_proximity or 0) >= CROWD_SPECIAL_MIN_ENEMIES then
+		return true
+	end
+
+	local tags = target_breed and target_breed.tags or nil
+	if not tags or target_breed.is_boss or tags.monster then
+		return false
+	end
+
+	return (tags.elite or tags.special) == true
+end
+
+-- Thrown knives spend special charges, so keep them for specials and elites.
+local function _is_throw_special_target(target_breed)
+	local tags = target_breed and target_breed.tags or nil
+	if not tags or target_breed.is_boss or tags.monster then
+		return false
+	end
+
+	return (tags.special or tags.elite) == true
+end
+
 local function _is_sister_bless_target(scratchpad, target_breed)
 	local tags = target_breed and target_breed.tags or nil
 
@@ -670,6 +861,38 @@ local function _is_priority_special_target(special_action_meta, scratchpad, targ
 		return _is_sister_bless_target(scratchpad, target_breed)
 	end
 
+	if
+		special_action_meta.family == "sister_sword_stab"
+		or special_action_meta.family == "transonic_knife_jab"
+		or special_action_meta.family == "crowbar_stance"
+	then
+		return _is_direct_melee_special_target(target_breed, target_armor)
+	end
+
+	if special_action_meta.family == "combat_shovel_fold" then
+		return _is_ogryn_latrine_shovel_target(target_breed, target_armor)
+	end
+
+	if special_action_meta.family == "powermaul_charged" then
+		return _is_powermaul_target(target_breed, target_armor)
+	end
+
+	if special_action_meta.family == "chainsword_2h_rip" then
+		return _is_chain_special_target(target_breed, target_armor)
+	end
+
+	if special_action_meta.family == "maul_2h_shout" or special_action_meta.family == "powermaul_shield_bash" then
+		return _is_crowd_special_target(scratchpad, target_breed)
+	end
+
+	if special_action_meta.family == "dual_shivs_throw" then
+		return _is_throw_special_target(target_breed)
+	end
+
+	if special_action_meta.family == "special_heavy_moveset" then
+		return _is_chain_special_target(target_breed, target_armor)
+	end
+
 	return false
 end
 
@@ -689,7 +912,10 @@ local function _can_activate_special(scratchpad)
 		return false
 	end
 
-	return weapon_extension:action_input_is_currently_valid("weapon_action", "special_action", nil, _fixed_time())
+	local special_action_meta = scratchpad.special_action_meta
+	local action_input = special_action_meta and special_action_meta.action_input or "special_action"
+
+	return weapon_extension:action_input_is_currently_valid("weapon_action", action_input, nil, _fixed_time())
 end
 
 local function _is_direct_special_meta(special_action_meta)
@@ -848,6 +1074,22 @@ local function _prepend_special_action(chosen_attack_meta_data, special_action_m
 	return wrapped
 end
 
+-- Keeps range and scoring fields of the chosen attack (vanilla uses max_range for
+-- the melee range check, bt_bot_melee_action.lua:323-335) but swaps its inputs.
+local function _replace_with_special_sequence(chosen_attack_meta_data, sequence)
+	if type(chosen_attack_meta_data) ~= "table" then
+		return chosen_attack_meta_data
+	end
+
+	local wrapped = {}
+	for key, value in pairs(chosen_attack_meta_data) do
+		wrapped[key] = value
+	end
+	wrapped.action_inputs = sequence
+
+	return wrapped
+end
+
 local function _maybe_wrap_special_attack(target_breed, target_armor, scratchpad, chosen_attack_meta_data)
 	local special_action_meta = scratchpad and scratchpad.special_action_meta or nil
 	local inventory_slot_component = scratchpad and scratchpad.inventory_slot_component or nil
@@ -877,7 +1119,12 @@ local function _maybe_wrap_special_attack(target_breed, target_armor, scratchpad
 
 	_mark_direct_special_template(scratchpad, special_action_meta)
 
-	local wrapped = _prepend_special_action(chosen_attack_meta_data, special_action_meta)
+	local wrapped
+	if special_action_meta.sequence then
+		wrapped = _replace_with_special_sequence(chosen_attack_meta_data, special_action_meta.sequence)
+	else
+		wrapped = _prepend_special_action(chosen_attack_meta_data, special_action_meta)
+	end
 
 	if faith_cost and wrapped ~= chosen_attack_meta_data and _debug_log and _debug_enabled and _debug_enabled() then
 		local label = _unit_label(unit)
@@ -1095,6 +1342,183 @@ local function should_suppress_defend(self, unit, target_unit, scratchpad, targe
 	return true
 end
 
+-- #33 defense specials. Both kinds block unblockable attacks (block.lua:120):
+--   parry: special_action into a kind=block parry_block action (1.5 s) that
+--     ripostes through the `parry` input once it blocks (running_action_state
+--     has_blocked; combatsword_p1_m1.lua:966-1011, combatsword_p3_m1.lua:1014,
+--     transonic_sword_p1_m1.lua:972) and costs at most 2 stamina on a perfect
+--     block (block.lua:180-185). It ends on its own, so the bot re-blocks after.
+--   slab_brace: special_action_hold into a held kind=block block_goes_brrr pose
+--     released by special_action_release, blocking at zero stamina cost
+--     (ogryn_powermaul_slabshield_p1_m1.lua:1224-1273, block.lua:191-193).
+local function _resolve_defense_special(weapon_template)
+	local actions = weapon_template and weapon_template.actions or nil
+	if not actions then
+		return nil
+	end
+
+	local defense
+	for action_name, action in pairs(actions) do
+		if action.kind == "block" and action.start_input == "special_action" and action.parry_block then
+			defense = defense or { family = "parry", start_input = "special_action", action_names = {} }
+			defense.action_names[action_name] = true
+			local parry_chain = action.allowed_chain_actions and action.allowed_chain_actions.parry or nil
+			if parry_chain and parry_chain.action_name then
+				defense.action_names[parry_chain.action_name] = true
+			end
+		elseif
+			action.kind == "block"
+			and action.start_input == "special_action_hold"
+			and action.block_goes_brrr
+			and action.stop_input
+		then
+			defense = {
+				family = "slab_brace",
+				start_input = "special_action_hold",
+				stop_input = action.stop_input,
+				action_names = { [action_name] = true },
+			}
+		end
+	end
+
+	return defense
+end
+
+local function _parry_specials_enabled()
+	return (not _is_enabled or _is_enabled()) and _is_parry_specials_enabled ~= nil and _is_parry_specials_enabled()
+end
+
+-- The special replaces the block only when a dangerous swing is coming: an
+-- elite, special, monster, captain or boss in the proximity list that is
+-- mid-attack on the bot (same sources as _other_attackers_allow_commit).
+local function _dangerous_attacker(self, unit, scratchpad)
+	local perception_extension = scratchpad and scratchpad.perception_extension or nil
+	if not (perception_extension and perception_extension.enemies_in_proximity) then
+		return nil
+	end
+
+	local enemies, num_enemies = perception_extension:enemies_in_proximity()
+	for i = 1, num_enemies or 0 do
+		local enemy_unit = enemies[i]
+		if _target_is_attacking_me(self, unit, enemy_unit) then
+			local breed = _target_breed(enemy_unit)
+			local tags = breed and breed.tags or nil
+			if breed and (breed.is_boss or (tags and (tags.elite or tags.special or tags.monster or tags.captain))) then
+				return breed
+			end
+		end
+	end
+
+	return nil
+end
+
+local function _current_weapon_action_name(unit)
+	local unit_data_extension = unit and ScriptUnit.has_extension(unit, "unit_data_system") or nil
+	local weapon_action_component = unit_data_extension and unit_data_extension:read_component("weapon_action") or nil
+
+	return weapon_action_component and weapon_action_component.current_action_name or nil
+end
+
+local function try_start_defense_special(self, scratchpad)
+	local defense = scratchpad and scratchpad.bb_defense_special or nil
+	if not defense or scratchpad.start_defend_request_id or not _parry_specials_enabled() then
+		return false
+	end
+
+	local unit = scratchpad.bb_unit
+	local attacker_breed = _dangerous_attacker(self, unit, scratchpad)
+	if not attacker_breed then
+		return false
+	end
+
+	local weapon_extension = scratchpad.weapon_extension
+	if
+		not weapon_extension
+		or not weapon_extension:action_input_is_currently_valid(
+			"weapon_action",
+			defense.start_input,
+			nil,
+			_fixed_time()
+		)
+	then
+		return false
+	end
+
+	scratchpad.start_defend_request_id =
+		scratchpad.action_input_extension:bot_queue_action_input("weapon_action", defense.start_input, nil)
+	scratchpad.bb_defense_special_active = defense
+
+	if _debug_enabled and _debug_enabled() then
+		local label = _unit_label(unit)
+		_debug_log(
+			"melee_defense_special:" .. defense.family .. ":" .. label,
+			_fixed_time(),
+			"defense special started (family="
+				.. defense.family
+				.. ", input="
+				.. defense.start_input
+				.. ", attacker="
+				.. tostring(attacker_breed.name)
+				.. ", bot="
+				.. label
+				.. ")"
+		)
+	end
+
+	return true
+end
+
+-- Vanilla holds is_defending until no attacker is left (bt_bot_melee_action.lua:152-163)
+-- and only then queues the stop input. A parry that timed out, or a brace that
+-- a stagger broke, leaves the bot unblocked; drop is_defending so vanilla
+-- re-blocks with its normal block on the next frame.
+local function update_defense_special_window(scratchpad)
+	local defense = scratchpad and scratchpad.bb_defense_special_active or nil
+	if not defense or not scratchpad.is_defending then
+		return false
+	end
+
+	local unit = scratchpad.bb_unit
+	local current_action_name = _current_weapon_action_name(unit)
+	if defense.action_names[current_action_name] then
+		return false
+	end
+
+	scratchpad.bb_defense_special_active = nil
+	scratchpad.is_defending = false
+
+	if _debug_enabled and _debug_enabled() then
+		local label = _unit_label(unit)
+		_debug_log(
+			"melee_defense_special_end:" .. defense.family .. ":" .. label,
+			_fixed_time(),
+			"defense special ended (family="
+				.. defense.family
+				.. ", action="
+				.. tostring(current_action_name)
+				.. ", bot="
+				.. label
+				.. ")"
+		)
+	end
+
+	return true
+end
+
+local function stop_defense_special(scratchpad)
+	local defense = scratchpad and scratchpad.bb_defense_special_active or nil
+	if not defense then
+		return false
+	end
+
+	scratchpad.bb_defense_special_active = nil
+	if defense.stop_input then
+		scratchpad.action_input_extension:bot_queue_action_input("weapon_action", defense.stop_input, nil)
+	end
+
+	return true
+end
+
 function M.init(deps)
 	_mod = deps.mod
 	_debug_log = deps.debug_log
@@ -1107,6 +1531,8 @@ function M.init(deps)
 	_melee_horde_light_bias = deps.melee_horde_light_bias
 	_warp_weapon_peril_threshold = deps.warp_weapon_peril_threshold
 	_shared_rules = deps.shared_rules
+	_is_extended_specials_enabled = deps.is_extended_specials_enabled
+	_is_parry_specials_enabled = deps.is_parry_specials_enabled
 end
 
 -- Called from the consolidated bt_bot_melee_action hook_require in BetterBots.lua (#67).
@@ -1135,9 +1561,30 @@ function M.install_melee_hooks(BtBotMeleeAction)
 		scratchpad.inventory_slot_component = wielded_slot and unit_data_extension:read_component(wielded_slot) or nil
 		scratchpad.special_action_meta = _resolve_special_action_meta(scratchpad.weapon_template)
 		_mark_direct_special_template(scratchpad, scratchpad.special_action_meta)
+		scratchpad.bb_defense_special = _resolve_defense_special(scratchpad.weapon_template)
+		scratchpad.bb_defense_special_active = nil
+	end)
+
+	-- run() calls _choose_attack before its defend branch (bt_bot_melee_action.lua:143-163),
+	-- so the special's window is settled before vanilla reads is_defending.
+	_mod:hook(BtBotMeleeAction, "_update_start_defend", function(func, self, scratchpad, defense_meta_data)
+		if try_start_defense_special(self, scratchpad) then
+			return
+		end
+
+		return func(self, scratchpad, defense_meta_data)
+	end)
+
+	_mod:hook(BtBotMeleeAction, "_stop_defend", function(func, self, scratchpad, defense_meta_data)
+		if stop_defense_special(scratchpad) then
+			return
+		end
+
+		return func(self, scratchpad, defense_meta_data)
 	end)
 
 	_mod:hook(BtBotMeleeAction, "_choose_attack", function(func, self, target_unit, target_breed, scratchpad)
+		update_defense_special_window(scratchpad)
 		if _is_enabled and not _is_enabled() then
 			-- Vanilla scores every entry of weapon_template.attack_meta_data, so a
 			-- ranged template's string fields (unaim_action_name = "action_unzoom")
@@ -1257,7 +1704,7 @@ end
 function M.register_hooks() end
 
 function M.observe_queued_weapon_action(unit, action_input)
-	if action_input ~= "special_action" then
+	if action_input ~= "special_action" and action_input ~= "start_attack_special" then
 		return
 	end
 

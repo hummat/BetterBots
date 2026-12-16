@@ -1,5 +1,6 @@
 local _debug_log
 local _debug_enabled
+local _is_talent_aware_enabled
 local _missing_talents_context_logged = false
 
 local HARD_ALLY_AID_TYPES = {
@@ -84,6 +85,43 @@ local function _resolve_shout_high_peril_threshold(context, thresholds)
 	return math.min(high_peril, 0.95), preserve_peril
 end
 
+local function _talent_rules_enabled()
+	return not _is_talent_aware_enabled or _is_talent_aware_enabled() == true
+end
+
+-- #38 Warp Siphon: souls (max 4, 6 with psyker_increased_max_souls) decay after
+-- 25 s and are consumed by the next combat ability, each refunding 7.5% of its
+-- cooldown (psyker_buff_templates.lua:97-118, :293-308; talent_settings_psyker.lua:181,185,242).
+-- At the cap further elite kills are wasted, so spend the souls.
+local BASE_MAX_SOULS = 4
+local TALENT_MAX_SOULS = 6
+
+local function _warp_siphon_souls_full(context)
+	if not _talent_rules_enabled() or not _has_talent(context, "psyker_passive_souls_from_elite_kills") then
+		return false
+	end
+	local current_stacks = context.current_stacks
+	if not current_stacks then
+		return false
+	end
+	local souls =
+		math.max(current_stacks("psyker_souls") or 0, current_stacks("psyker_souls_increased_max_stacks") or 0)
+	local max_souls = _has_talent(context, "psyker_increased_max_souls") and TALENT_MAX_SOULS or BASE_MAX_SOULS
+
+	return souls >= max_souls
+end
+
+-- #38 psyker_discharge_damage_debuff: shouted enemies take +10% damage and deal
+-- -10% for 8 s (action_psyker_shout.lua:109-111,190-196; talent_settings_psyker.lua:128-132).
+-- Worth opening on an elite or special pack instead of waiting to be surrounded.
+local function _discharge_debuff_pack(context)
+	if not _talent_rules_enabled() or not _has_talent(context, "psyker_discharge_damage_debuff") then
+		return false
+	end
+
+	return (context.elite_count or 0) + (context.special_count or 0) >= 1 and context.num_nearby >= 2
+end
+
 local function _can_activate_psyker_shout(context, thresholds)
 	if context.num_nearby == 0 then
 		return false, "psyker_shout_block_no_enemies"
@@ -107,6 +145,12 @@ local function _can_activate_psyker_shout(context, thresholds)
 		and context.target_enemy_distance <= thresholds.priority_dist
 	then
 		return true, "psyker_shout_priority_target"
+	end
+	if _discharge_debuff_pack(context) then
+		return true, "psyker_shout_discharge_debuff"
+	end
+	if _warp_siphon_souls_full(context) then
+		return true, "psyker_shout_souls_full"
 	end
 	if preserve_peril and context.peril_pct and context.peril_pct >= thresholds.high_peril then
 		return false, "psyker_shout_hold_preserve_peril"
@@ -177,6 +221,9 @@ local function _can_activate_psyker_stance(context, thresholds)
 	then
 		return false, "psyker_stance_block_peril_window"
 	end
+	if _warp_siphon_souls_full(context) then
+		return true, "psyker_stance_souls_full"
+	end
 	if
 		(context.opportunity_target_enemy or context.urgent_target_enemy)
 		and (
@@ -236,6 +283,10 @@ local function _can_activate_force_field(context, thresholds)
 	if context.num_nearby == 0 and not context.target_enemy then
 		return false, "force_field_block_no_threats"
 	end
+	-- #86: shield the downed ally before the revive starts (area_placement aims at the ally).
+	if context.revive_cover_target then
+		return true, "force_field_revive_cover"
+	end
 	if context.ally_interacting and (context.ranged_count >= 1 or context.num_nearby >= 2) then
 		return true, "force_field_protect_interactor"
 	end
@@ -258,6 +309,7 @@ return {
 	init = function(deps)
 		_debug_log = deps and deps.debug_log or nil
 		_debug_enabled = deps and deps.debug_enabled or nil
+		_is_talent_aware_enabled = deps and deps.is_talent_aware_enabled or nil
 		_missing_talents_context_logged = false
 	end,
 	template_heuristics = {

@@ -68,6 +68,7 @@ local _is_non_aggroed_daemonhost
 local _daemonhost_state
 local _is_near_daemonhost
 local _is_position_near_daemonhost
+local _warp_vent_window
 
 local DAEMONHOST_BREED_NAMES = {
 	chaos_daemonhost = true,
@@ -276,11 +277,16 @@ local function _install_condition_patch(conditions, patched_set, patch_label)
 			end
 			local overheat_percentage =
 				Overheat.slot_percentage(unit, "slot_secondary", condition_args.overheat_limit_type)
+			local start_min = condition_args.start_min_percentage
+			local stop = condition_args.stop_percentage
+			-- #38: peril-scaling psyker talents vent later and keep more peril.
+			if _warp_vent_window then
+				start_min, stop = _warp_vent_window(unit, start_min, stop, overheat_percentage, is_running)
+			end
 			if is_running then
-				return overheat_percentage >= condition_args.stop_percentage
+				return overheat_percentage >= stop
 			else
-				return overheat_percentage >= condition_args.start_min_percentage
-					and overheat_percentage <= condition_args.start_max_percentage
+				return overheat_percentage >= start_min and overheat_percentage <= condition_args.start_max_percentage
 			end
 		end
 	end
@@ -470,6 +476,7 @@ function M.init(deps)
 	_wrap_engine_field = deps.wrap_engine_field
 	CONDITIONS_PATCH_VERSION = deps.CONDITIONS_PATCH_VERSION
 	_is_daemonhost_avoidance_enabled = deps.is_daemonhost_avoidance_enabled
+	_warp_vent_window = deps.warp_vent_window
 	_is_near_daemonhost = deps.is_near_daemonhost
 	_is_position_near_daemonhost = deps.is_position_near_daemonhost
 	local shared_rules = deps.shared_rules or {}

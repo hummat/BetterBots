@@ -1,4 +1,48 @@
 local _combat_ability_identity
+local _debug_log
+local _debug_enabled
+local _is_talent_aware_enabled
+local _fixed_time
+
+-- #38 talent-aware rules. Tree nodes (scripts/ui/views/talent_builder_view/layouts/veteran_tree.lua).
+-- Voice of Command modifier: the shout revives knocked-down allies inside its radius
+-- (shout_ability.lua:266-298); radius 9 m (talent_settings_veteran.lua:199) times the talent's
+-- -0.33 shout_radius_modifier (veteran_buff_templates.lua:2490-2498), so about 6 m.
+local VOC_REVIVE = "veteran_combat_ability_revive_nearby_allies"
+local VOC_REVIVE_RADIUS = 9 * (1 - 0.33)
+-- Duty and Honour: the shout grants coherent allies bonus toughness on top of the refill
+-- (veteran_buff_templates.lua:2307-2325).
+local VOC_TEAM_TOUGHNESS = "veteran_combat_ability_increase_and_restore_toughness_to_coherency"
+-- Executioner's Stance: outlines elites and specials, and killing an outlined enemy refreshes
+-- the stance (veteran_talents.lua:330-340; veteran_buff_templates.lua:143-166, :373-401).
+local STANCE_EXECUTIONER = "veteran_combat_ability_elite_and_special_outlines"
+-- Ogryn and monster outlines: monsters, captains and ogryns become outlined refresh targets
+-- (veteran_buff_templates.lua:390-398).
+local STANCE_OGRYN_OUTLINES = "veteran_combat_ability_ogryn_outlines"
+
+local function _talent_rule(context, talent_name)
+	if _is_talent_aware_enabled and not _is_talent_aware_enabled() then
+		return false
+	end
+
+	local talents = context and context.talents
+	return talents ~= nil and talents[talent_name] ~= nil
+end
+
+-- One line per talent-driven decision; rate-limited per rule by debug_log.
+local function _talent_decision(can_activate, rule, talent_name)
+	if _debug_log and _debug_enabled and _debug_enabled() then
+		_debug_log(
+			"talent_rule:" .. rule,
+			_fixed_time and _fixed_time() or 0,
+			"talent rule " .. rule .. " (talent=" .. talent_name .. ", activate=" .. tostring(can_activate) .. ")",
+			nil,
+			"debug"
+		)
+	end
+
+	return can_activate, rule
+end
 
 local function _resolve_combat_identity(ability_template_name, ability_extension)
 	return _combat_ability_identity.resolve(nil, ability_extension, { template_name = ability_template_name })
@@ -74,6 +118,34 @@ local function _can_activate_veteran_combat_ability(
 		if context.ally_interacting and context.num_nearby >= 1 then
 			return true, "veteran_voc_protect_interactor"
 		end
+		local knocked_ally = context.target_ally_needs_aid and context.target_ally_need_type == "knocked_down"
+		if knocked_ally and _talent_rule(context, VOC_REVIVE) then
+			if (context.target_ally_distance or math.huge) <= VOC_REVIVE_RADIUS then
+				return _talent_decision(true, "veteran_voc_revive_talent", VOC_REVIVE)
+			end
+			-- Out of shout reach the revive is wasted; keep the charge unless the fight needs it.
+			if context.num_nearby == 0 then
+				return _talent_decision(false, "veteran_voc_hold_revive_out_of_range", VOC_REVIVE)
+			end
+		end
+		-- A full-toughness shout against a couple of enemies wastes the refill
+		-- (docs/classes/veteran-tactics.md).
+		if
+			context.toughness_pct > 0.80
+			and context.num_nearby <= 2
+			and not context.target_ally_needs_aid
+			and (context.avg_ally_toughness_pct or 1) >= 0.50
+		then
+			return false, "veteran_voc_block_full_toughness"
+		end
+		if
+			_talent_rule(context, VOC_TEAM_TOUGHNESS)
+			and context.allies_in_coherency >= 2
+			and (context.avg_ally_toughness_pct or 1) < 0.50
+			and context.num_nearby >= 1
+		then
+			return _talent_decision(true, "veteran_voc_duty_and_honour_team", VOC_TEAM_TOUGHNESS)
+		end
 		if context.num_nearby >= thresholds_voc.surrounded then
 			return true, "veteran_voc_surrounded"
 		end
@@ -111,6 +183,19 @@ local function _can_activate_veteran_combat_ability(
 		)
 		if can_activate_vanilla then
 			return true, "veteran_stance_target_elite_special"
+		end
+
+		-- Several outlined targets in reach chain kill refreshes through one cast.
+		if
+			(context.elite_count + context.special_count) >= 2
+			and context.target_enemy ~= nil
+			and _talent_rule(context, STANCE_EXECUTIONER)
+		then
+			return _talent_decision(true, "veteran_stance_executioner_refresh", STANCE_EXECUTIONER)
+		end
+
+		if context.target_is_monster and _talent_rule(context, STANCE_OGRYN_OUTLINES) then
+			return _talent_decision(true, "veteran_stance_ogryn_outlines_monster", STANCE_OGRYN_OUTLINES)
 		end
 
 		if context.urgent_target_enemy and context.num_nearby <= thresholds.urgent_max_enemies then
@@ -175,6 +260,10 @@ return {
 	init = function(deps)
 		assert(deps.combat_ability_identity, "heuristics_veteran: combat_ability_identity dep required")
 		_combat_ability_identity = deps.combat_ability_identity
+		_debug_log = deps.debug_log
+		_debug_enabled = deps.debug_enabled
+		_is_talent_aware_enabled = deps.is_talent_aware_enabled
+		_fixed_time = deps.fixed_time
 	end,
 	template_heuristics = {
 		veteran_stealth_combat_ability = _can_activate_veteran_stealth,

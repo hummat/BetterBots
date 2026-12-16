@@ -18,16 +18,29 @@
 -- Fatshark-hosted mission the server runs vanilla bots, and this client holds
 -- husk extensions for them, which raise on can_use_ability
 -- (player_husk_ability_extension.lua:256).
+--
+-- The ability modules also report each heuristic decision that held a ready
+-- ability (record_blocked); per slot and rule the record keeps how many hold
+-- episodes there were and how long they lasted.
 local M = {}
 
 -- 2: free blitzes (Smite, Chain Lightning) count confirmed casts as spent and
 -- carry no ready_s.
-local RECORD_VERSION = 2
+-- 3: per-slot `decision_blocks` and the BetterBots and game version stamps.
+local RECORD_VERSION = 3
 -- Seconds after a spent charge whose kills and damage count toward its rule.
 -- Windows close on the first 1 s tick past this.
 local WINDOW_S = 10
 -- Rule for charges spent before BetterBots queued that ability this mission.
 local NO_RULE = "none"
+-- A rule's hold episode continues while it keeps blocking within this gap. The
+-- combat fallback decides every frame, the blitz fallback every 0.15 s while
+-- holding (grenade_fallback.lua IDLE_DECISION_INTERVAL_S).
+local BLOCK_EPISODE_GAP_S = 1
+-- Distinct block rules kept per ability slot; later rules count under
+-- OVERFLOW_RULE, which takes the last place.
+local MAX_BLOCK_RULES = 24
+local OVERFLOW_RULE = "other"
 local ABILITY_TYPES = { combat = "combat_ability", grenade = "grenade_ability" }
 
 local _mod
@@ -40,6 +53,7 @@ local _counter_names
 local _defaults
 local _resolve_preset
 local _autopilot_active
+local _versions
 
 local _active = false
 local _players = {} -- player -> entry; the human's entry only feeds the team sums
@@ -72,6 +86,7 @@ function M.init(deps)
 	_defaults = deps.defaults
 	_resolve_preset = deps.resolve_preset
 	_autopilot_active = deps.autopilot_active
+	_versions = deps.versions
 	_reset()
 end
 
@@ -97,7 +112,7 @@ local function _owner(unit)
 end
 
 local function _new_ability()
-	return { queued = 0, consumed = 0, ready_s = 0, rules = {} }
+	return { queued = 0, consumed = 0, ready_s = 0, rules = {}, blocks = {}, block_rules = 0 }
 end
 
 local function _rule_entry(ability, rule)
@@ -282,6 +297,45 @@ function M.record_consumed(player, kind)
 	}
 end
 
+-- A heuristic decision that held a ready ability (kind "combat" or "grenade").
+-- Counts one episode per rule until that rule stops blocking for more than
+-- BLOCK_EPISODE_GAP_S, and sums the held seconds over the gaps it bridges.
+function M.record_blocked(unit, kind, rule)
+	if not _active then
+		return
+	end
+
+	local player = _owner(unit)
+	local ability = player and _entry(player)[kind]
+	if not ability then
+		return
+	end
+
+	rule = type(rule) == "string" and rule or NO_RULE
+	local blocks = ability.blocks
+	local block = blocks[rule]
+	if not block then
+		if ability.block_rules >= MAX_BLOCK_RULES - 1 then
+			rule = OVERFLOW_RULE
+			block = blocks[rule]
+		end
+		if not block then
+			block = { n = 0, s = 0 }
+			blocks[rule] = block
+			ability.block_rules = ability.block_rules + 1
+		end
+	end
+
+	local t = _fixed_time()
+	local last_t = block.last_t
+	if last_t and t - last_t <= BLOCK_EPISODE_GAP_S then
+		block.s = block.s + t - last_t
+	else
+		block.n = block.n + 1
+	end
+	block.last_t = t
+end
+
 -- A cast the grenade fallback confirmed (weapon action started). Counts only for
 -- free abilities: a charged one already counts through record_consumed.
 function M.record_cast(unit, kind)
@@ -391,19 +445,33 @@ function M.start_mission()
 		for _ in pairs(_settings) do
 			changed = changed + 1
 		end
+		local versions = _versions and _versions() or {}
 		_debug_log(
 			"bot_performance:start",
 			_fixed_time(),
 			string.format(
-				"bot performance tracking on: preset %s, %d changed settings, autopilot %s",
+				"bot performance tracking on: preset %s, %d changed settings, autopilot %s, "
+					.. "BetterBots %s, game %s (content %s)",
 				tostring(_preset),
 				changed,
-				tostring(_autopilot)
+				tostring(_autopilot),
+				tostring(versions.betterbots_version),
+				tostring(versions.game_version),
+				tostring(versions.game_content_revision)
 			),
 			0,
 			"info"
 		)
 	end
+end
+
+local function _blocks_record(blocks)
+	local record = {}
+	for rule, block in pairs(blocks) do
+		record[rule] = { n = block.n, s = _round(block.s) }
+	end
+
+	return record
 end
 
 local function _ability_record(ability)
@@ -413,6 +481,8 @@ local function _ability_record(ability)
 		consumed = ability.consumed,
 		ready_s = not ability.free and _round(ability.ready_s) or nil,
 		rules = ability.rules,
+		-- Not `blocks`: the bot record already has that counter (blocked melee hits).
+		decision_blocks = _blocks_record(ability.blocks),
 	}
 end
 
@@ -450,6 +520,16 @@ local function _rules_text(ability)
 	local parts = {}
 	for rule, rule_entry in pairs(ability.rules) do
 		parts[#parts + 1] = string.format("%s %d/%d", rule, rule_entry.consumed, rule_entry.queued)
+	end
+	table.sort(parts)
+
+	return #parts > 0 and table.concat(parts, ", ") or "-"
+end
+
+local function _blocks_text(blocks)
+	local parts = {}
+	for rule, block in pairs(blocks) do
+		parts[#parts + 1] = string.format("%s %d/%d s", rule, block.n, block.s)
 	end
 	table.sort(parts)
 
@@ -504,6 +584,18 @@ local function _log_bot_record(record)
 		0,
 		"info"
 	)
+	_debug_log(
+		key .. ":blocks",
+		_fixed_time(),
+		string.format(
+			"bot performance blocks bot%s (hold episodes/held s): combat %s; blitz %s",
+			tostring(record.slot),
+			_blocks_text(record.combat.decision_blocks),
+			_blocks_text(record.grenade.decision_blocks)
+		),
+		0,
+		"info"
+	)
 end
 
 -- Ends the mission; returns the bot_performance table for the mission record,
@@ -533,9 +625,17 @@ function M.end_mission()
 		settings = _settings,
 		bots = bots,
 	}
+	local versions = _versions and _versions()
+	if versions then
+		result.betterbots_version = versions.betterbots_version
+		result.game_version = versions.game_version
+		result.game_content_revision = versions.game_content_revision
+	end
 	_reset()
 
 	return result
 end
+
+M.MAX_BLOCK_RULES = MAX_BLOCK_RULES
 
 return M

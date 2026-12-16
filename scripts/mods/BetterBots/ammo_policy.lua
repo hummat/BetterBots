@@ -613,6 +613,32 @@ local function _log_pickup_success(interactor_unit, target_unit, pickup_name, be
 		before.grenade_current ~= nil
 		and after.grenade_current ~= nil
 		and after.grenade_current > before.grenade_current
+		and pickup_name ~= "small_grenade"
+	then
+		-- Ammo pickups restore grenade charges only for talents with the
+		-- ammo_pickups_refills_grenades special rule, e.g. Zealot throwing knives
+		-- (interactions/ammunition_interaction.lua:73-82, :102-127).
+		local ability_extension = _ability_extension and _ability_extension(interactor_unit, "ability_system")
+		_log(
+			"grenade_ammo_refill:" .. _unit_label(interactor_unit) .. ":" .. _unit_label(target_unit),
+			"grenade refill from ammo pickup: "
+				.. tostring(pickup_name)
+				.. " (bot="
+				.. tostring(bot_slot)
+				.. ", ability="
+				.. tostring(_grenade_ability_name(ability_extension) or "unknown")
+				.. ", charges="
+				.. tostring(before.grenade_current)
+				.. "->"
+				.. tostring(after.grenade_current)
+				.. "/"
+				.. tostring(after.grenade_max or before.grenade_max or "?")
+				.. ")"
+		)
+	elseif
+		before.grenade_current ~= nil
+		and after.grenade_current ~= nil
+		and after.grenade_current > before.grenade_current
 	then
 		_log(
 			"grenade_pickup_success:" .. _unit_label(interactor_unit) .. ":" .. _unit_label(target_unit),

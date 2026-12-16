@@ -311,6 +311,57 @@ describe("servo_skull_order", function()
 		end)
 	end)
 
+	describe("inject ally targets", function()
+		-- Ally half of validate_target_func_inject_ally_ability (companion_servo_skull_ability.lua:365-389):
+		-- REQUIRES_ALLIED_INTERACTION_HELP (player_unit_status.lua:35-40), minus ledge hanging
+		-- (:213-215), minus an assist already in progress (assisted_state_input.in_progress, :234-235).
+		local REQUIRES_HELP = { hogtied = true, knocked_down = true, ledge_hanging = true, netted = true }
+
+		local function set_ally_state(unit, state_name, assist_in_progress)
+			inject_valid[unit] = REQUIRES_HELP[state_name] == true
+				and state_name ~= "ledge_hanging"
+				and not assist_in_progress
+		end
+
+		for _, state_name in ipairs({ "knocked_down", "netted", "hogtied" }) do
+			it("sends the skull to a " .. state_name .. " ally", function()
+				set_ally_state(ally, state_name, false)
+				set_ally_state(far_ally, "walking", false)
+				step(0)
+				assert.same({ "grenade_ability_action:aim_pressed" }, inputs())
+				assert.equals(ally, ServoSkullOrder.seed_target_unit(bot))
+			end)
+		end
+
+		for _, case in ipairs({
+			{ state = "ledge_hanging", assisted = false },
+			{ state = "walking", assisted = false },
+			{ state = "knocked_down", assisted = true },
+		}) do
+			it("holds for a " .. case.state .. (case.assisted and " ally already being revived" or " ally"), function()
+				set_ally_state(ally, case.state, case.assisted)
+				set_ally_state(far_ally, "walking", false)
+				step(0)
+				assert.same({}, inputs())
+				assert.is_true(has_log("servo_skull_order:hold:no_disabled_ally:bot"))
+			end)
+		end
+
+		it("passes over a nearer ledge-hanging ally for a netted one in range", function()
+			local netted_ally = { name = "netted_ally" }
+			POSITION_LOOKUP[netted_ally] = { x = 0, y = 20, z = 0 }
+			table.insert(
+				Managers.state.extension:system("side_system").side_by_unit[bot].valid_player_units,
+				netted_ally
+			)
+			set_ally_state(ally, "ledge_hanging", false)
+			set_ally_state(netted_ally, "netted", false)
+			set_ally_state(far_ally, "knocked_down", false)
+			step(0)
+			assert.equals(netted_ally, ServoSkullOrder.seed_target_unit(bot))
+		end)
+	end)
+
 	describe("flamer", function()
 		before_each(function()
 			special_rules.cryptic_servo_skull_flamethrower = true

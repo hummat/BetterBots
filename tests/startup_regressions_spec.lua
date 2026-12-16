@@ -395,6 +395,9 @@ local function make_bootstrap_harness(module_overrides)
 		is_bot_grimoire_pickup_enabled = function()
 			return false
 		end,
+		formation_spread_m = function()
+			return 0
+		end,
 		DEFAULTS = {},
 	})
 	modules.Heuristics = make_runtime_module("Heuristics", install_calls, {
@@ -438,6 +441,11 @@ local function make_bootstrap_harness(module_overrides)
 		schedule_retry = function() end,
 		reset_item_sequence_state = function() end,
 	})
+	modules.AreaPlacement = make_runtime_module("AreaPlacement", install_calls, {
+		on_can_interact = function(func, self, target_unit, interaction_type)
+			return func(self, target_unit, interaction_type)
+		end,
+	})
 	modules.ChargeTracker = make_runtime_module("ChargeTracker", install_calls, {
 		handle = function() end,
 	})
@@ -461,9 +469,7 @@ local function make_bootstrap_harness(module_overrides)
 		end,
 		unit_label = tostring,
 		register_commands = function() end,
-		install_combat_utility_diagnostics = function(...)
-			record_install("Debug", "install_combat_utility_diagnostics", ...)
-		end,
+		log_combat_utility = function() end,
 		collect_alive_bots = function()
 			return {}
 		end,
@@ -602,6 +608,9 @@ local function make_bootstrap_harness(module_overrides)
 		end,
 	})
 	modules.GrenadeRuntime = make_runtime_module("GrenadeRuntime", install_calls, {})
+	modules.GrenadeTactics = make_runtime_module("GrenadeTactics", install_calls, {
+		reset = function() end,
+	})
 	modules.PingSystem = make_runtime_module("PingSystem", install_calls, {
 		update = function() end,
 	})
@@ -650,12 +659,41 @@ local function make_bootstrap_harness(module_overrides)
 	})
 	modules.PocketablePickup = make_runtime_module("PocketablePickup", install_calls, {
 		patch_pickups = function() end,
+		register_ally_seed = function() end,
+	})
+	modules.FriendlyZones = make_runtime_module("FriendlyZones", install_calls, {
+		install_bot_group_hooks = function(target)
+			record_install("FriendlyZones", "install_bot_group_hooks", target)
+		end,
+	})
+	modules.CoverSeeking = make_runtime_module("CoverSeeking", install_calls, {
+		install_behavior_ext_hooks = function(target)
+			record_install("CoverSeeking", "install_behavior_ext_hooks", target)
+		end,
+	})
+	modules.FormationSpacing = make_runtime_module("FormationSpacing", install_calls, {
+		install_bot_group_hooks = function(target)
+			record_install("FormationSpacing", "install_bot_group_hooks", target)
+		end,
+	})
+	modules.SistersAbilities = make_runtime_module("SistersAbilities", install_calls, {
+		augment_context = function() end,
+		should_block_weapon_action_input = function()
+			return false
+		end,
+		note_ability_cost_consumed = function() end,
+		syringe_seed_target = function()
+			return nil
+		end,
 	})
 	modules.ServoSkullOrder = make_runtime_module("ServoSkullOrder", install_calls, {
 		update = function() end,
 		seed_target_unit = function()
 			return nil
 		end,
+	})
+	modules.ServoSkullHack = make_runtime_module("ServoSkullHack", install_calls, {
+		update = function() end,
 	})
 	modules.SmartTagOrders = make_runtime_module("SmartTagOrders", install_calls)
 	modules.BotProfileTemplates = make_runtime_module("BotProfileTemplates", install_calls, {
@@ -671,6 +709,12 @@ local function make_bootstrap_harness(module_overrides)
 			return nil, "endgame"
 		end,
 	}
+	modules.UserProfiles = make_runtime_module("UserProfiles", install_calls, {
+		load = function() end,
+		report_lines = function()
+			return {}
+		end,
+	})
 	modules.BotProfiles = make_runtime_module("BotProfiles", install_calls, {
 		reset = function() end,
 		register_hooks = function()
@@ -741,6 +785,15 @@ local function make_bootstrap_harness(module_overrides)
 		post_update_target_enemy = function() end,
 	})
 	modules.WeakspotAim = make_runtime_module("WeakspotAim", install_calls, {})
+	modules.RangedEngagement = make_runtime_module("RangedEngagement", install_calls, {
+		is_active = function()
+			return false
+		end,
+		set_evaluate_context = function() end,
+		install_utility_hook = function(...)
+			record_install("RangedEngagement", "install_utility_hook", ...)
+		end,
+	})
 	modules.ChargeNavValidation = make_runtime_module("ChargeNavValidation", install_calls, {
 		should_validate = function()
 			return false
@@ -815,6 +868,7 @@ local function make_bootstrap_harness(module_overrides)
 		["BetterBots/scripts/mods/BetterBots/heuristics"] = modules.Heuristics,
 		["BetterBots/scripts/mods/BetterBots/item_profiles"] = modules.ItemProfiles,
 		["BetterBots/scripts/mods/BetterBots/item_fallback"] = modules.ItemFallback,
+		["BetterBots/scripts/mods/BetterBots/area_placement"] = modules.AreaPlacement,
 		["BetterBots/scripts/mods/BetterBots/charge_tracker"] = modules.ChargeTracker,
 		["BetterBots/scripts/mods/BetterBots/gestalt_injector"] = modules.GestaltInjector,
 		["BetterBots/scripts/mods/BetterBots/update_dispatcher"] = modules.UpdateDispatcher,
@@ -847,6 +901,7 @@ local function make_bootstrap_harness(module_overrides)
 		["BetterBots/scripts/mods/BetterBots/grenade_profiles"] = modules.GrenadeProfiles,
 		["BetterBots/scripts/mods/BetterBots/grenade_aim"] = modules.GrenadeAim,
 		["BetterBots/scripts/mods/BetterBots/grenade_runtime"] = modules.GrenadeRuntime,
+		["BetterBots/scripts/mods/BetterBots/grenade_tactics"] = modules.GrenadeTactics,
 		["BetterBots/scripts/mods/BetterBots/ping_system"] = modules.PingSystem,
 		["BetterBots/scripts/mods/BetterBots/companion_tag"] = modules.CompanionTag,
 		["BetterBots/scripts/mods/BetterBots/healing_deferral"] = modules.HealingDeferral,
@@ -855,11 +910,17 @@ local function make_bootstrap_harness(module_overrides)
 		["BetterBots/scripts/mods/BetterBots/mule_pickup"] = modules.MulePickup,
 		["BetterBots/scripts/mods/BetterBots/material_pickup"] = modules.MaterialPickup,
 		["BetterBots/scripts/mods/BetterBots/pocketable_pickup"] = modules.PocketablePickup,
+		["BetterBots/scripts/mods/BetterBots/friendly_zones"] = modules.FriendlyZones,
+		["BetterBots/scripts/mods/BetterBots/cover_seeking"] = modules.CoverSeeking,
+		["BetterBots/scripts/mods/BetterBots/formation_spacing"] = modules.FormationSpacing,
+		["BetterBots/scripts/mods/BetterBots/sisters_abilities"] = modules.SistersAbilities,
 		["BetterBots/scripts/mods/BetterBots/servo_skull_order"] = modules.ServoSkullOrder,
+		["BetterBots/scripts/mods/BetterBots/servo_skull_hack"] = modules.ServoSkullHack,
 		["BetterBots/scripts/mods/BetterBots/smart_tag_orders"] = modules.SmartTagOrders,
 		["BetterBots/scripts/mods/BetterBots/bot_profile_templates"] = modules.BotProfileTemplates,
 		["BetterBots/scripts/mods/BetterBots/player_adaptation"] = modules.PlayerAdaptation,
 		["BetterBots/scripts/mods/BetterBots/outfit_tiers"] = modules.OutfitTiers,
+		["BetterBots/scripts/mods/BetterBots/user_profiles"] = modules.UserProfiles,
 		["BetterBots/scripts/mods/BetterBots/bot_profiles"] = modules.BotProfiles,
 		["BetterBots/scripts/mods/BetterBots/bot_compensation"] = modules.BotCompensation,
 		["BetterBots/scripts/mods/BetterBots/human_likeness"] = modules.HumanLikeness,
@@ -869,6 +930,7 @@ local function make_bootstrap_harness(module_overrides)
 		["BetterBots/scripts/mods/BetterBots/skill_history"] = modules.SkillHistory,
 		["BetterBots/scripts/mods/BetterBots/target_type_hysteresis"] = modules.TargetTypeHysteresis,
 		["BetterBots/scripts/mods/BetterBots/weakspot_aim"] = modules.WeakspotAim,
+		["BetterBots/scripts/mods/BetterBots/ranged_engagement"] = modules.RangedEngagement,
 		["BetterBots/scripts/mods/BetterBots/charge_nav_validation"] = modules.ChargeNavValidation,
 		["BetterBots/scripts/mods/BetterBots/engagement_leash"] = modules.EngagementLeash,
 		["BetterBots/scripts/mods/BetterBots/revive_ability"] = modules.ReviveAbility,
@@ -1026,9 +1088,36 @@ local function boot_betterbots_with_real_modules()
 	end
 	local saved_require = require
 	local registered_paths = {}
+	local hook_require_callbacks = {}
 	local settings = {}
 	local persistent_tables = {}
 	local engine_modules = {}
+	-- DMF keeps one hook per (mod, obj, method) across hook/hook_safe/hook_origin
+	-- and discards a second one with "Attempting to rehook active hook"
+	-- (docs/dev/architecture.md Rule 1). Record every second hook instead.
+	local hooked_methods = {}
+	local duplicate_hooks = {}
+	local function engine_label(obj)
+		for path, module in pairs(engine_modules) do
+			if module == obj then
+				return path
+			end
+		end
+		return tostring(obj)
+	end
+	local function record_hook(kind, obj, method)
+		local methods = hooked_methods[obj]
+		if not methods then
+			methods = {}
+			hooked_methods[obj] = methods
+		end
+		if methods[method] then
+			duplicate_hooks[#duplicate_hooks + 1] =
+				string.format("%s.%s (%s after %s)", engine_label(obj), tostring(method), kind, methods[method])
+		else
+			methods[method] = kind
+		end
+	end
 
 	local fake_mod = {
 		get = function(_, setting_id)
@@ -1044,8 +1133,18 @@ local function boot_betterbots_with_real_modules()
 			)
 			return dofile(file .. ".lua")
 		end,
-		hook_require = function(_, path, _callback)
+		hook_require = function(_, path, callback)
 			registered_paths[#registered_paths + 1] = path
+			hook_require_callbacks[path] = callback
+		end,
+		hook = function(_, obj, method)
+			record_hook("hook", obj, method)
+		end,
+		hook_safe = function(_, obj, method)
+			record_hook("hook_safe", obj, method)
+		end,
+		hook_origin = function(_, obj, method)
+			record_hook("hook_origin", obj, method)
 		end,
 		persistent_table = function(_, id, default)
 			if persistent_tables[id] == nil then
@@ -1083,11 +1182,25 @@ local function boot_betterbots_with_real_modules()
 
 	local ok, err = pcall(dofile, "scripts/mods/BetterBots/BetterBots.lua")
 
+	-- Fire every hook_require callback against the engine stub, as the game does
+	-- on first require, so hooks installed inside callbacks reach record_hook.
+	-- Stub targets are not faithful engine tables, so callback errors are
+	-- returned per path rather than failing the boot.
+	local callback_errors = {}
+	if ok then
+		for path, callback in pairs(hook_require_callbacks) do
+			local callback_ok, callback_err = pcall(callback, require(path))
+			if not callback_ok then
+				callback_errors[path] = tostring(callback_err)
+			end
+		end
+	end
+
 	for _, name in ipairs(global_names) do
 		rawset(_G, name, saved_globals[name])
 	end
 
-	return ok, err, registered_paths
+	return ok, err, registered_paths, duplicate_hooks, callback_errors
 end
 
 describe("startup regressions", function()
@@ -1491,7 +1604,9 @@ describe("startup regressions", function()
 		harness:invoke_hook_require("scripts/extension_systems/perception/bot_perception_extension", {
 			_update_target_enemy = function() end,
 		})
-		harness:invoke_hook_require("scripts/extension_systems/behavior/nodes/bt_random_utility_node", {})
+		harness:invoke_hook_require("scripts/extension_systems/behavior/nodes/bt_random_utility_node", {
+			evaluate = function() end,
+		})
 		harness:invoke_hook_require("scripts/extension_systems/input/bot_unit_input", {})
 		harness:invoke_hook_require("scripts/extension_systems/group/bot_group", {})
 		harness:invoke_hook_require("scripts/extension_systems/hazard_prop/hazard_prop_extension", {})
@@ -1505,9 +1620,11 @@ describe("startup regressions", function()
 		assert.is_truthy(find_install_call(harness.install_calls, "HealingDeferral", "install_bot_group_hooks"))
 		assert.is_truthy(find_install_call(harness.install_calls, "MulePickup", "install_bot_group_hooks"))
 		assert.is_truthy(find_install_call(harness.install_calls, "HazardAvoidance", "install_bot_group_hooks"))
+		assert.is_truthy(find_install_call(harness.install_calls, "FriendlyZones", "install_bot_group_hooks"))
+		assert.is_truthy(find_install_call(harness.install_calls, "FormationSpacing", "install_bot_group_hooks"))
 		assert.is_truthy(find_install_call(harness.install_calls, "HazardAvoidance", "install_hazard_prop_hooks"))
 		assert.is_truthy(find_install_call(harness.install_calls, "HumanLikeness", "patch_bot_settings"))
-		assert.is_truthy(find_install_call(harness.install_calls, "Debug", "install_combat_utility_diagnostics"))
+		assert.is_truthy(find_install_call(harness.install_calls, "RangedEngagement", "install_utility_hook"))
 		assert.is_truthy(find_echo(harness.echoes, "BetterBots loaded"))
 	end)
 
@@ -1585,6 +1702,7 @@ describe("startup regressions", function()
 			"scripts/extension_systems/group/bot_group",
 			"scripts/extension_systems/hazard_prop/hazard_prop_extension",
 			"scripts/extension_systems/input/bot_unit_input",
+			"scripts/extension_systems/interaction/interactor_extension",
 			"scripts/extension_systems/perception/bot_perception_extension",
 			"scripts/extension_systems/weapon/actions/action_place_predicted_unit",
 			"scripts/extension_systems/weapon/actions/action_shoot_projectile",
@@ -2696,7 +2814,7 @@ describe("startup regressions", function()
 	end)
 
 	it("boots BetterBots.lua with the real module files through the runtime hook_require guard", function()
-		local ok, err, registered_paths = boot_betterbots_with_real_modules()
+		local ok, err, registered_paths, duplicate_hooks, callback_errors = boot_betterbots_with_real_modules()
 
 		assert.is_true(ok, tostring(err))
 
@@ -2710,6 +2828,13 @@ describe("startup regressions", function()
 		assert.equals(1, registered["scripts/managers/game_mode/game_modes/game_mode_coop_complete_objective"])
 		assert.equals(1, registered["scripts/managers/game_mode/game_modes/game_mode_expedition"])
 		assert.equals(1, registered["scripts/managers/game_mode/game_modes/game_mode_survival"])
+
+		-- A second mod:hook on the same engine (obj, method) from two modules is
+		-- silently dropped by DMF. The bt_random_utility_node callback hosts the
+		-- evaluate dispatcher that once collided with a module's own hook.
+		assert.is_nil(callback_errors["scripts/extension_systems/behavior/nodes/bt_random_utility_node"])
+		table.sort(duplicate_hooks)
+		assert.same({}, duplicate_hooks)
 	end)
 
 	it("requires production hook_require call sites to use eager cached-module replay", function()

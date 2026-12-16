@@ -72,6 +72,10 @@ local function make_release_sandbox()
 	)
 	write_file(root .. "/bin/zip", "#!/usr/bin/env bash\nexit 0\n")
 	write_file(sandbox.log, "")
+	-- release.sh refuses a tag that does not match MOD_VERSION; every sandbox test releases 9.9.9.
+	sandbox.version_file = sandbox.work .. "/scripts/mods/BetterBots/BetterBots.lua"
+	assert(os.execute("mkdir -p " .. shell_quote(sandbox.work .. "/scripts/mods/BetterBots")))
+	write_file(sandbox.version_file, 'local MOD_VERSION = "9.9.9"\n')
 
 	function sandbox.git(args)
 		return capture("cd " .. shell_quote(sandbox.work) .. " && " .. RELEASE_ENV .. " git " .. args)
@@ -122,7 +126,9 @@ local function make_release_sandbox()
 		.. RELEASE_ENV
 		.. " git init -q && "
 		.. RELEASE_ENV
-		.. " git commit -q --allow-empty -m first && "
+		.. " git add -A && "
+		.. RELEASE_ENV
+		.. " git commit -q -m first && "
 		.. RELEASE_ENV
 		.. " git remote add origin "
 		.. shell_quote(sandbox.remote)
@@ -215,6 +221,21 @@ describe("release script", function()
 			assert.equals(0, code, output)
 			assert.is_truthy(output:find("Tag already exists locally at HEAD: v9.9.9", 1, true))
 			assert.is_truthy(sandbox.remote_tags():find("v9.9.9", 1, true))
+		end)
+
+		it("refuses a version that does not match MOD_VERSION before tagging or pushing", function()
+			write_file(sandbox.version_file, 'local MOD_VERSION = "9.9.8"\n')
+			local _, commit_code = sandbox.git("commit -q -am bump")
+			assert.equals(0, commit_code)
+
+			local output, code = sandbox.run_release("9.9.9")
+
+			assert.are_not.equals(0, code)
+			local refusal = "MOD_VERSION in scripts/mods/BetterBots/BetterBots.lua does not match 9.9.9"
+			assert.is_truthy(output:find(refusal, 1, true), output)
+			assert.equals("", sandbox.stub_log())
+			assert.is_nil(sandbox.git("tag -l"):find("v9.9.9", 1, true))
+			assert.is_nil(sandbox.remote_tags():find("v9.9.9", 1, true))
 		end)
 
 		it("treats an untracked file as a dirty working tree", function()

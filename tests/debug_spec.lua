@@ -143,16 +143,11 @@ describe("debug", function()
 	end)
 
 	it("logs the selected combat utility branch and leaf when diagnostics are enabled", function()
-		local captured_hook
 		Debug.init({
 			mod = {
 				command = function() end,
 				echo = function() end,
 				dump = function() end,
-				hook = function(_, target, method, handler)
-					captured_hook = handler
-					target[method] = handler
-				end,
 			},
 			debug_log = function(key, fixed_t, message)
 				debug_logs[#debug_logs + 1] = {
@@ -216,10 +211,6 @@ describe("debug", function()
 			end,
 		}
 
-		local BtRandomUtilityNode = {}
-		Debug.install_combat_utility_diagnostics(BtRandomUtilityNode)
-		assert.is_function(captured_hook)
-
 		local self_node = {
 			identifier = "in_combat_node",
 			tree_node = { name = "in_combat" },
@@ -230,22 +221,17 @@ describe("debug", function()
 		}
 		local branch_node = { tree_node = { name = "combat" } }
 		local leaf_node = { tree_node = { name = "shoot" } }
-		local new_running_child_nodes = {}
-		local function original(_, _, _, _, _, _, _, _, _, new_running)
-			new_running.in_combat_node = branch_node
-			return leaf_node
-		end
+		local new_running_child_nodes = { in_combat_node = branch_node }
 
-		local returned = captured_hook(original, self_node, "bot_1", {
+		Debug.log_combat_utility("bot_1", {
 			perception = {
 				target_enemy = "target_1",
 				target_enemy_type = "ranged",
 				target_enemy_distance = 9,
 				target_ally_distance = 14,
 			},
-		}, nil, 0.03, 12, true, {}, {}, new_running_child_nodes, false)
+		}, 12, self_node, leaf_node, true, new_running_child_nodes)
 
-		assert.equals(leaf_node, returned)
 		assert.equals(1, #debug_logs)
 		assert.matches("combat utility selected combat/shoot", debug_logs[1].message, 1, true)
 		assert.matches("scores=combat=0.75,follow=0.25", debug_logs[1].message, 1, true)
@@ -254,16 +240,11 @@ describe("debug", function()
 	end)
 
 	it("does not log idle follow utility selections without a combat target", function()
-		local captured_hook
 		Debug.init({
 			mod = {
 				command = function() end,
 				echo = function() end,
 				dump = function() end,
-				hook = function(_, target, method, handler)
-					captured_hook = handler
-					target[method] = handler
-				end,
 			},
 			debug_log = function(key, fixed_t, message)
 				debug_logs[#debug_logs + 1] = {
@@ -285,9 +266,6 @@ describe("debug", function()
 			last_charge_event_by_unit = {},
 		})
 
-		local BtRandomUtilityNode = {}
-		Debug.install_combat_utility_diagnostics(BtRandomUtilityNode)
-		assert.is_function(captured_hook)
 		_G.ScriptUnit = {
 			has_extension = function()
 				return nil
@@ -304,52 +282,15 @@ describe("debug", function()
 		}
 		local branch_node = { tree_node = { name = "follow" } }
 		local leaf_node = { tree_node = { name = "successful_follow" } }
-		local new_running_child_nodes = {}
-		local function original(_, _, _, _, _, _, _, _, _, new_running)
-			new_running.in_combat_node = branch_node
-			return leaf_node
-		end
+		local new_running_child_nodes = { in_combat_node = branch_node }
 
-		local returned = captured_hook(original, self_node, "bot_1", {
+		Debug.log_combat_utility("bot_1", {
 			perception = {
 				target_enemy = nil,
 				target_enemy_type = nil,
 			},
-		}, nil, 0.03, 12, true, {}, {}, new_running_child_nodes, false)
+		}, 12, self_node, leaf_node, true, new_running_child_nodes)
 
-		assert.equals(leaf_node, returned)
 		assert.equals(0, #debug_logs)
-	end)
-
-	it("installs combat utility diagnostics only once per engine class table", function()
-		local hook_count = 0
-		Debug.init({
-			mod = {
-				command = function() end,
-				echo = function() end,
-				dump = function() end,
-				hook = function()
-					hook_count = hook_count + 1
-				end,
-			},
-			debug_log = function() end,
-			debug_enabled = function()
-				return true
-			end,
-			fixed_time = function()
-				return 0
-			end,
-			equipped_combat_ability_name = function()
-				return "unknown"
-			end,
-			fallback_state_by_unit = {},
-			last_charge_event_by_unit = {},
-		})
-
-		local BtRandomUtilityNode = {}
-		Debug.install_combat_utility_diagnostics(BtRandomUtilityNode)
-		Debug.install_combat_utility_diagnostics(BtRandomUtilityNode)
-
-		assert.equals(1, hook_count)
 	end)
 end)

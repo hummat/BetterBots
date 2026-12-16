@@ -15,6 +15,7 @@ local _super_armor_type
 local _is_enabled
 local _rippergun_bayonet_distance
 local _ranged_bash_distance
+local _is_extended_enabled
 local _armor
 local _shared_rules
 
@@ -62,6 +63,53 @@ local SUPPORTED_RANGED_BASH_TEMPLATES = {
 	ogryn_thumper_p1_m1 = "bash",
 	stubrevolver_p1_m1 = "special_action_pistol_whip",
 	stubrevolver_p1_m2 = "special_action_pistol_whip",
+}
+
+-- #33 extended ranged specials, gated by enable_extended_weapon_specials.
+-- `input` starts the special from a shoot action (each validated live through
+-- action_input_is_currently_valid before the rewrite). Hold specials start a
+-- math.huge or long windup that only a follow-up input releases; vanilla keeps
+-- trying to fire while it runs (the windup chains shoot after 0.275 s), and that
+-- fire request becomes `followup`.
+--   galvanic_rifle_p1_m1 action_bash sweep (galvanic_rifle_p1_m1.lua:547)
+--   meltagun_p1_m1 action_push push (meltagun_p1_m1.lua:669)
+--   ogryn_thumper_p1_m2/m3 action_bash sweep via `bash` (shoot chains bash at 0.1)
+--   phosphor_pistol_p1_m1 action_pistol_whip sweep (phosphor_pistol_p1_m1.lua:501)
+--   lasgun_p2_m1/m2 action_stab_start -> special_action_light 0.1 (lasgun_p2_m1.lua:848)
+--   lasgun_p2_m3 action_slash_start -> special_action_heavy 0.25 (lasgun_p2_m3.lua:857)
+--   autogun_p3_m1/m2/m3 action_bash_start -> special_action_light 0 (autogun_p3_m1.lua:510)
+--   shotgun_p2_m1/m3 action_bash_start -> special_action_light 0 (shotgun_p2_m1.lua:638)
+--   shotpistol_shield_p1_m1 action_bash_start -> special_action_light 0 (shotpistol_shield_p1_m1.lua:971)
+--   arc_rifle_p1_m1 action_bash_start -> special_action_light 0.25 (arc_rifle_p1_m1.lua:617)
+-- policy "priority": elites, specials, monsters, captains, bosses and armor.
+-- policy "shove": any close target except monsters and bosses, which pushes do
+-- not stagger (bt_bot_melee_action.lua:493-499 treats them as unpushable).
+local function _hold_special(family, windup_action, followup)
+	return {
+		family = family,
+		input = "special_action_hold",
+		windup_action = windup_action,
+		followup = followup,
+		policy = "priority",
+	}
+end
+
+local EXTENDED_RANGED_SPECIALS = {
+	galvanic_rifle_p1_m1 = { family = "stock_bash", input = "special_action", policy = "priority" },
+	meltagun_p1_m1 = { family = "shove", input = "special_action", policy = "shove" },
+	ogryn_thumper_p1_m2 = { family = "stock_bash", input = "bash", policy = "priority" },
+	ogryn_thumper_p1_m3 = { family = "stock_bash", input = "bash", policy = "priority" },
+	phosphor_pistol_p1_m1 = { family = "pistol_whip", input = "special_action_pistol_whip", policy = "priority" },
+	lasgun_p2_m1 = _hold_special("bayonet", "action_stab_start", "special_action_light"),
+	lasgun_p2_m2 = _hold_special("bayonet", "action_stab_start", "special_action_light"),
+	lasgun_p2_m3 = _hold_special("bayonet", "action_slash_start", "special_action_heavy"),
+	autogun_p3_m1 = _hold_special("stock_bash", "action_bash_start", "special_action_light"),
+	autogun_p3_m2 = _hold_special("stock_bash", "action_bash_start", "special_action_light"),
+	autogun_p3_m3 = _hold_special("stock_bash", "action_bash_start", "special_action_light"),
+	shotgun_p2_m1 = _hold_special("stock_bash", "action_bash_start", "special_action_light"),
+	shotgun_p2_m3 = _hold_special("stock_bash", "action_bash_start", "special_action_light"),
+	shotpistol_shield_p1_m1 = _hold_special("shield_bash", "action_bash_start", "special_action_light"),
+	arc_rifle_p1_m1 = _hold_special("stock_bash", "action_bash_start", "special_action_light"),
 }
 
 local FIRE_ACTION_INPUTS = {
@@ -149,13 +197,13 @@ end
 
 local function _current_target_breed(unit)
 	local target_unit = _current_target_enemy(unit)
-	local unit_data_extension = target_unit and ScriptUnit.has_extension(target_unit, "unit_data_system")
+	local target_unit_data_extension = target_unit and ScriptUnit.has_extension(target_unit, "unit_data_system")
 
-	if not unit_data_extension or not unit_data_extension.breed then
+	if not target_unit_data_extension or not target_unit_data_extension.breed then
 		return nil
 	end
 
-	return unit_data_extension:breed()
+	return target_unit_data_extension:breed()
 end
 
 local function _current_target_armor(unit, target_breed)
@@ -220,6 +268,92 @@ end
 
 local function _bot_slot(unit)
 	return _bot_slot_for_unit and _bot_slot_for_unit(unit) or "?"
+end
+
+local function _is_shove_target(target_breed)
+	if not target_breed or target_breed.is_boss then
+		return false
+	end
+
+	local tags = target_breed.tags
+	return not (tags and tags.monster)
+end
+
+local function _should_use_extended_special(spec, target_breed, target_armor, target_distance)
+	local max_distance = _ranged_bash_distance and _ranged_bash_distance() or RANGED_BASH_MAX_DISTANCE
+	if type(max_distance) ~= "number" or max_distance <= 0 then
+		return false
+	end
+
+	if type(target_distance) ~= "number" or target_distance > max_distance then
+		return false
+	end
+
+	if spec.policy == "shove" then
+		return _is_shove_target(target_breed)
+	end
+
+	return _should_arm_special(target_breed, target_armor)
+end
+
+local function _current_weapon_action_name(unit)
+	local unit_data_extension = _unit_data_extension(unit)
+	local weapon_action_component = unit_data_extension and unit_data_extension:read_component("weapon_action") or nil
+
+	return weapon_action_component and weapon_action_component.current_action_name or nil
+end
+
+local function _input_is_valid(unit, action_input)
+	local weapon_extension = ScriptUnit.has_extension(unit, "weapon_system")
+
+	return weapon_extension ~= nil
+		and weapon_extension:action_input_is_currently_valid("weapon_action", action_input, nil, _fixed_time())
+end
+
+local function _rewrite_extended_special(unit, template_name)
+	local spec = EXTENDED_RANGED_SPECIALS[template_name]
+	if not spec or not (_is_extended_enabled and _is_extended_enabled()) then
+		return nil
+	end
+
+	if spec.windup_action and _current_weapon_action_name(unit) == spec.windup_action then
+		return _input_is_valid(unit, spec.followup) and spec.followup or nil
+	end
+
+	local target_breed = _current_target_breed(unit)
+	local target_armor = _current_target_armor(unit, target_breed)
+	local target_distance = _current_target_distance(unit)
+	if not _should_use_extended_special(spec, target_breed, target_armor, target_distance) then
+		return nil
+	end
+
+	return _input_is_valid(unit, spec.input) and spec.input or nil
+end
+
+local function _log_extended_special(unit, template_name, spec, stage, fire_input)
+	if not (_debug_enabled and _debug_enabled()) then
+		return
+	end
+
+	local target_breed = _current_target_breed(unit)
+	local label = _unit_label(unit)
+	_debug_log(
+		"ranged_special:" .. spec.family .. ":" .. stage .. ":" .. label,
+		_fixed_time(),
+		"ranged special "
+			.. stage
+			.. " (family="
+			.. spec.family
+			.. ", weapon="
+			.. tostring(template_name)
+			.. ", target="
+			.. tostring(target_breed and target_breed.name or "unknown")
+			.. ", bot="
+			.. tostring(_bot_slot(unit))
+			.. ", fire_input="
+			.. tostring(fire_input)
+			.. ")"
+	)
 end
 
 local function _log_arm(unit, template_name, target_breed_name, fire_input)
@@ -342,6 +476,7 @@ function M.init(deps)
 	_is_enabled = deps.is_enabled
 	_rippergun_bayonet_distance = deps.rippergun_bayonet_distance
 	_ranged_bash_distance = deps.ranged_bash_distance
+	_is_extended_enabled = deps.is_extended_specials_enabled
 	_shared_rules = deps.shared_rules
 	_armor = nil
 	_armed_state_by_unit = setmetatable({}, { __mode = "k" })
@@ -434,6 +569,11 @@ function M.rewrite_weapon_action_input(unit, action_input, raw_input)
 		end
 	end
 
+	local extended_input = _rewrite_extended_special(unit, template_name)
+	if extended_input then
+		return extended_input, raw_input
+	end
+
 	return action_input, raw_input
 end
 
@@ -506,6 +646,22 @@ function M.observe_queued_weapon_action(unit, action_input, original_action_inpu
 		local target_breed_name = target_breed and target_breed.name or "unknown"
 
 		_log_ranged_bash(unit, template_name, target_breed_name, original_action_input)
+		return
+	end
+
+	local spec = EXTENDED_RANGED_SPECIALS[template_name]
+	if spec and FIRE_ACTION_INPUTS[original_action_input] then
+		if action_input == spec.input then
+			_log_extended_special(
+				unit,
+				template_name,
+				spec,
+				spec.followup and "windup" or "queued",
+				original_action_input
+			)
+		elseif spec.followup and action_input == spec.followup then
+			_log_extended_special(unit, template_name, spec, "released", original_action_input)
+		end
 	end
 end
 

@@ -12,6 +12,7 @@ local _resolve_bot_target_unit_fn
 local _resolve_precision_target_unit_fn
 local _resolve_grenade_projectile_data
 local _solve_ballistic_rotation
+local _grenade_tactics
 local _weapon_template_by_inventory_item_name
 local _projectile_template_by_inventory_item_name
 local _weapon_templates
@@ -319,7 +320,7 @@ local function target_velocity(target_unit)
 	return Vector3.zero()
 end
 
-function M.solve_ballistic_rotation(unit, aim_unit, projectile_data)
+local function solve_rotation_to_position(unit, target_position, velocity, projectile_data)
 	if not _Trajectory then
 		_Trajectory = require("scripts/utilities/trajectory")
 	end
@@ -332,17 +333,12 @@ function M.solve_ballistic_rotation(unit, aim_unit, projectile_data)
 	if not eye_position then
 		return nil, "first_person_missing"
 	end
-	local target_position = POSITION_LOOKUP and POSITION_LOOKUP[aim_unit]
-	if not target_position then
-		return nil, "position_lookup_missing"
-	end
 
 	local delta_flat = Vector3.flat(target_position - eye_position)
 	if Vector3.length_squared(delta_flat) < 0.001 then
 		return nil, "degenerate_direction"
 	end
 
-	local velocity = target_velocity(aim_unit)
 	local local_offset =
 		Vector3(projectile_data.offset_right or 0, projectile_data.offset_forward or 0, projectile_data.offset_up or 0)
 	local rotation = Quaternion.look(Vector3.normalize(delta_flat), Vector3.up())
@@ -376,6 +372,25 @@ function M.solve_ballistic_rotation(unit, aim_unit, projectile_data)
 	end
 
 	return rotation
+end
+
+function M.solve_ballistic_rotation(unit, aim_unit, projectile_data)
+	local target_position = POSITION_LOOKUP and POSITION_LOOKUP[aim_unit]
+	if not target_position then
+		return nil, "position_lookup_missing"
+	end
+
+	return solve_rotation_to_position(unit, target_position, target_velocity(aim_unit), projectile_data)
+end
+
+-- Static world point (mine placement): no target velocity.
+function M.solve_ballistic_rotation_to_position(unit, position, projectile_data)
+	return solve_rotation_to_position(
+		unit,
+		Vector3(position.x, position.y, position.z),
+		Vector3.zero(),
+		projectile_data
+	)
 end
 
 local function target_breed(unit)
@@ -538,6 +553,40 @@ function M.set_bot_aim(unit, aim_unit, grenade_name, release_input)
 	return true, "flat", projectile_data and projectile_data.reason or "projectile_data_unavailable"
 end
 
+-- Mine placement: aim at a world point (no LOS gate; the point is on the bot's side
+-- of the threat, see grenade_tactics._resolve_mine).
+function M.set_bot_aim_position(unit, position, grenade_name, release_input)
+	if not position then
+		return false, nil, "no_position"
+	end
+
+	local input_extension = ScriptUnit.has_extension(unit, "input_system")
+	local bot_unit_input = input_extension and input_extension.bot_unit_input and input_extension:bot_unit_input()
+	if not bot_unit_input then
+		return false, nil, "bot_input_missing"
+	end
+
+	local projectile_data = _resolve_grenade_projectile_data
+			and _resolve_grenade_projectile_data(unit, grenade_name, release_input)
+		or nil
+	local reason = projectile_data and projectile_data.reason or "projectile_data_unavailable"
+	if projectile_data and projectile_data.mode == "ballistic" then
+		local wanted_rotation, solve_reason = M.solve_ballistic_rotation_to_position(unit, position, projectile_data)
+		if wanted_rotation then
+			bot_unit_input:set_aiming(true, false, true)
+			bot_unit_input:set_aim_rotation(wanted_rotation)
+
+			return true, "ballistic", nil, projectile_data
+		end
+		reason = solve_reason or reason
+	end
+
+	bot_unit_input:set_aiming(true, false, false)
+	bot_unit_input:set_aim_position(Vector3(position.x, position.y, position.z))
+
+	return true, "flat", reason
+end
+
 function M.clear_bot_aim(unit)
 	local input_extension = ScriptUnit.has_extension(unit, "input_system")
 	local bot_unit_input = input_extension and input_extension.bot_unit_input and input_extension:bot_unit_input()
@@ -589,7 +638,71 @@ local function log_aim_result(unit, state, fixed_t, aim_mode, aim_reason, projec
 	end
 end
 
+-- Keeps the decision's committed anchor instead of re-resolving target_enemy; a dead
+-- anchor is replaced per the decision's commit policy (grenade_tactics.replacement_target).
+local function refresh_committed_aim(unit, state, decision, context, fixed_t)
+	local anchor = decision.target_unit
+	if not (anchor and unit_is_alive(anchor)) then
+		local replacement, reason =
+			_grenade_tactics.replacement_target(unit, decision, context, state.continue_followup_until_depleted == true)
+		if _debug_enabled() then
+			_debug_log(
+				"grenade_tactics_reanchor:" .. reason .. ":" .. _unit_label(unit),
+				fixed_t,
+				"grenade tactics anchor lost for "
+					.. tostring(state.grenade_name)
+					.. " ("
+					.. reason
+					.. ", new="
+					.. (replacement and _unit_label(replacement) or "none")
+					.. ")"
+			)
+		end
+		anchor = replacement
+	end
+	state.aim_unit = anchor
+	if not anchor then
+		return false
+	end
+
+	local aim_ok, aim_mode, aim_reason, projectile_data =
+		M.set_bot_aim(unit, anchor, state.grenade_name, state.release_input)
+	if aim_ok and _debug_enabled() then
+		log_aim_result(unit, state, fixed_t, aim_mode, aim_reason, projectile_data)
+	end
+	return aim_ok
+end
+
+local function refresh_position_aim(unit, state, position, fixed_t)
+	local aim_ok, aim_mode, aim_reason = M.set_bot_aim_position(unit, position, state.grenade_name, state.release_input)
+	if aim_ok and _debug_enabled() and not state.position_aim_logged then
+		state.position_aim_logged = true
+		_debug_log(
+			"grenade_tactics_aim_position:" .. _unit_label(unit),
+			fixed_t,
+			"grenade tactics aim at placement for "
+				.. tostring(state.grenade_name)
+				.. " (mode="
+				.. tostring(aim_mode)
+				.. ", reason="
+				.. tostring(aim_reason)
+				.. ")"
+		)
+	end
+	return aim_ok
+end
+
 function M.refresh_bot_aim(unit, state, context, fixed_t)
+	local decision = state.decision
+	if decision and _grenade_tactics then
+		if _grenade_tactics.uses_position(decision) then
+			return refresh_position_aim(unit, state, decision.placement_position, fixed_t)
+		end
+		if _grenade_tactics.tracks_unit(decision) then
+			return refresh_committed_aim(unit, state, decision, context, fixed_t)
+		end
+	end
+
 	local resolved_aim_unit = M.resolve_aim_unit(context, state.grenade_name)
 	local is_precision_target_grenade = _grenade_profiles.is_precision_target_grenade(state.grenade_name)
 	local lost_dead_target = false
@@ -684,6 +797,11 @@ end
 -- target while the engine wields, aims or throws. The release is committed, so a
 -- failed solve keeps the last aim instead of aborting.
 function M.hold_release_aim(unit, state, fixed_t)
+	local decision = state.decision
+	if decision and _grenade_tactics and _grenade_tactics.uses_position(decision) then
+		return (M.set_bot_aim_position(unit, decision.placement_position, state.grenade_name, state.release_input))
+	end
+
 	local aim_ok, aim_mode, aim_reason, projectile_data =
 		M.set_bot_aim(unit, state.aim_unit, state.grenade_name, state.release_input)
 	if aim_ok and _debug_enabled() then
@@ -703,6 +821,7 @@ function M.init(deps)
 	end
 	_equipped_grenade_ability = deps.equipped_grenade_ability
 	_grenade_profiles = deps.grenade_profiles
+	_grenade_tactics = deps.grenade_tactics
 	_resolve_grenade_projectile_data = M.resolve_grenade_projectile_data
 	_solve_ballistic_rotation = M.solve_ballistic_rotation
 	_weapon_templates = nil

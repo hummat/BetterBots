@@ -269,6 +269,32 @@ describe("profile_template_check", function()
 		}, errors)
 	end)
 
+	it("checks talent names passed through module helpers that forward them to a talent lookup", function()
+		local source = table.concat({
+			'local CARAPACE = "test_carapace"',
+			"local function _talent_rule(context, talent_name)",
+			"\tif not _enabled() then",
+			"\t\treturn false",
+			"\tend",
+			"\treturn context.talents[talent_name] ~= nil",
+			"end",
+			"local function _gated(context, talent_name)",
+			"\treturn _has_talent(context, talent_name)",
+			"end",
+			'local a = _talent_rule(context, CARAPACE) and _talent_rule(context, "typo_talent")',
+			'local b = _gated(context, "test_a") and not my_has_talent(context, "not_a_lookup")',
+			"local c = _gated(context, other_name)",
+		}, "\n")
+		local errors = ProfileTemplateCheck.check_talent_references("m.lua", source, {
+			test_a = true,
+			test_carapace = true,
+		})
+		assert.same({
+			"m.lua:11: talent typo_talent is on no talent tree and is no archetype base talent",
+			"m.lua:13: cannot resolve the talent name other_name",
+		}, errors, "a talent name only reaches the lookup through a helper, so the helper call must be checked")
+	end)
+
 	it("reads templates, rules, source files and catalog from their checkouts", function()
 		local repo_root, decompile_root, catalog_root = make_root(), make_root(), make_root()
 		write_file(

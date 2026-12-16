@@ -100,6 +100,28 @@ local SUPPORTED_THROW_TEMPLATES = {
 		aim_input = "place_aim_end",
 		aim_delay = 0.5,
 	},
+	-- Syringe (#123): the wield chains select_aim, which targets the ally seeded by
+	-- sisters_abilities.syringe_seed_target; select_lunge_or_use injects or lunges, and the
+	-- use spends the faith (dauntless_syringe.lua:487-866, action_use_syringe.lua:92-120).
+	-- The target is an ally, so the bot needs no enemy to aim at.
+	dauntless_syringe = {
+		aim_input = "select_lunge_or_use",
+		aim_delay = 0.4,
+		no_enemy_aim = true,
+	},
+	-- Whip (#123): the wield auto-chains the first lash 0.5 s in; aim_input repeats that press.
+	-- The followup press lands 0.36 s into action_whip_left and chains the second lash, which
+	-- sisters_abilities.should_block_weapon_action_input drops unless the crowd persists.
+	-- Each lash leaves through unwield_to_previous (dauntless_whip.lua:156-383), so the
+	-- engine owns the exit: a queued unwield would cut the second lash.
+	dauntless_whip = {
+		aim_input = "ability_pressed",
+		followup_input = "ability_pressed",
+		followup_delay = 0.75,
+		auto_unwield = true,
+		allow_external_wield_cleanup = true,
+		confirmation_action = "action_whip_right",
+	},
 }
 
 local ASSAIL_FAST_PROFILE = {

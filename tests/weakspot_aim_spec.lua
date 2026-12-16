@@ -78,7 +78,7 @@ describe("weakspot_aim", function()
 		end)
 
 		it("returns nil for a breed with no override", function()
-			assert.is_nil(WeakspotAim._breed_override_for("chaos_ogryn_gunner"))
+			assert.is_nil(WeakspotAim._breed_override_for("renegade_rifleman"))
 		end)
 	end)
 
@@ -100,7 +100,7 @@ describe("weakspot_aim", function()
 		end)
 
 		it("leaves scratchpad untouched for unknown breed", function()
-			install_minion_breed_mock({ name = "chaos_ogryn_gunner" })
+			install_minion_breed_mock({ name = "renegade_rifleman" })
 			_G.Unit = {
 				has_node = function()
 					return true
@@ -254,7 +254,7 @@ describe("weakspot_aim", function()
 			WeakspotAim.apply_override("mauler_unit_a", scratchpad)
 			assert.equals("j_spine", scratchpad.aim_at_node)
 
-			breed_name = "chaos_ogryn_gunner"
+			breed_name = "renegade_rifleman"
 			local node = WeakspotAim.apply_override("gunner_unit", scratchpad)
 
 			assert.is_nil(node)
@@ -277,7 +277,7 @@ describe("weakspot_aim", function()
 			WeakspotAim.apply_override("mauler_unit_a", scratchpad)
 			assert.equals("j_spine", scratchpad.aim_at_node)
 
-			breed_name = "chaos_ogryn_gunner"
+			breed_name = "renegade_rifleman"
 			local node = WeakspotAim.apply_override("gunner_unit", scratchpad)
 
 			assert.is_nil(node)
@@ -306,7 +306,7 @@ describe("weakspot_aim", function()
 		it("keeps override state isolated across bots with different targets", function()
 			local breeds_by_unit = {
 				mauler_unit = { name = "renegade_executor" },
-				gunner_unit = { name = "chaos_ogryn_gunner" },
+				gunner_unit = { name = "renegade_rifleman" },
 			}
 
 			install_minion_breed_mock(function(unit)
@@ -349,39 +349,17 @@ describe("weakspot_aim", function()
 			assert.equals("j_head", scratchpad.aim_at_node_charged)
 		end)
 
-		it("provisionally overrides to j_head for Crusher when the bot is behind the target", function()
-			install_bulwark_math_globals()
-
-			local crusher_breed = { name = "chaos_ogryn_executor" }
-
-			_G.ScriptUnit = {
-				has_extension = function(unit, system_name)
-					if unit ~= "target_unit" then
-						return nil
-					end
-					if system_name == "unit_data_system" then
-						return test_helper.make_minion_unit_data_extension(crusher_breed)
-					end
-					return nil
-				end,
-			}
+		it("pins Crusher to j_head even when the bot faces it from the front", function()
+			-- Crusher armor is uniform super_armor and the head is its only weakspot
+			-- (chaos_ogryn_executor_breed.lua:81, :410-411): facing must not matter.
+			install_minion_breed_mock({ name = "chaos_ogryn_executor" })
 			_G.Unit = {
 				has_node = function()
 					return true
 				end,
-				local_rotation = function()
-					return { forward = vec(0, 1, 0) }
-				end,
-			}
-			_G.POSITION_LOOKUP = {
-				target_unit = vec(0, 0, 0),
 			}
 
-			local scratchpad = {
-				aim_at_node = "j_spine",
-				aim_at_node_charged = "j_spine",
-				first_person_component = { position = vec(0, -10, 0) },
-			}
+			local scratchpad = { aim_at_node = "j_spine", aim_at_node_charged = "j_spine" }
 			local node = WeakspotAim.apply_override("target_unit", scratchpad)
 
 			assert.equals("j_head", node)
@@ -389,50 +367,31 @@ describe("weakspot_aim", function()
 			assert.equals("j_head", scratchpad.aim_at_node_charged)
 		end)
 
-		it("does not override Crusher when the bot is in front of the target", function()
-			install_bulwark_math_globals()
-
-			local crusher_breed = { name = "chaos_ogryn_executor" }
-
-			_G.ScriptUnit = {
-				has_extension = function(unit, system_name)
-					if unit ~= "target_unit" then
-						return nil
-					end
-					if system_name == "unit_data_system" then
-						return test_helper.make_minion_unit_data_extension(crusher_breed)
-					end
-					return nil
-				end,
-			}
+		it("aims at the torso of helmeted elites and at the head of body-armored ones", function()
+			local breed_name
+			install_minion_breed_mock(function()
+				return { name = breed_name }
+			end)
 			_G.Unit = {
 				has_node = function()
 					return true
 				end,
-				local_rotation = function()
-					return { forward = vec(0, 1, 0) }
-				end,
-			}
-			_G.POSITION_LOOKUP = {
-				target_unit = vec(0, 0, 0),
 			}
 
-			local scratchpad = {
-				aim_at_node = "j_spine",
-				aim_at_node_charged = "j_spine",
-				first_person_component = { position = vec(0, 10, 0) },
-			}
-			local node = WeakspotAim.apply_override("target_unit", scratchpad)
+			breed_name = "renegade_plasma_gunner"
+			local spine_scratchpad = { aim_at_node = "j_head", aim_at_node_charged = "j_head" }
+			assert.equals("j_spine", WeakspotAim.apply_override("plasma_unit", spine_scratchpad))
 
-			assert.is_nil(node)
-			assert.equals("j_spine", scratchpad.aim_at_node)
-			assert.equals("j_spine", scratchpad.aim_at_node_charged)
+			breed_name = "chaos_ogryn_gunner"
+			local head_scratchpad = { aim_at_node = "j_spine", aim_at_node_charged = "j_spine" }
+			assert.equals("j_head", WeakspotAim.apply_override("reaper_unit", head_scratchpad))
+			assert.equals("j_head", head_scratchpad.aim_at_node)
 		end)
 
-		it("fails closed when target facing data cannot be read", function()
+		it("fails closed when Bulwark facing data cannot be read while it blocks", function()
 			install_bulwark_math_globals()
 
-			local crusher_breed = { name = "chaos_ogryn_executor" }
+			local bulwark_breed = { name = "chaos_ogryn_bulwark" }
 			local bad_forward = setmetatable({}, {
 				__index = function()
 					error("bad argument #1 to '__index' (Vector3 or Vector4 expected, got userdata)")
@@ -445,7 +404,14 @@ describe("weakspot_aim", function()
 						return nil
 					end
 					if system_name == "unit_data_system" then
-						return test_helper.make_minion_unit_data_extension(crusher_breed)
+						return test_helper.make_minion_unit_data_extension(bulwark_breed)
+					end
+					if system_name == "shield_system" then
+						return {
+							is_blocking = function()
+								return true
+							end,
+						}
 					end
 					return nil
 				end,
@@ -473,51 +439,6 @@ describe("weakspot_aim", function()
 			local ok, node = pcall(WeakspotAim.apply_override, "target_unit", scratchpad)
 
 			assert.is_true(ok)
-			assert.is_nil(node)
-			assert.equals("j_spine", scratchpad.aim_at_node)
-			assert.equals("j_spine", scratchpad.aim_at_node_charged)
-		end)
-
-		it("restores the baseline when Crusher rear exposure disappears", function()
-			install_bulwark_math_globals()
-
-			local crusher_breed = { name = "chaos_ogryn_executor" }
-
-			_G.ScriptUnit = {
-				has_extension = function(unit, system_name)
-					if unit ~= "target_unit" then
-						return nil
-					end
-					if system_name == "unit_data_system" then
-						return test_helper.make_minion_unit_data_extension(crusher_breed)
-					end
-					return nil
-				end,
-			}
-			_G.Unit = {
-				has_node = function()
-					return true
-				end,
-				local_rotation = function()
-					return { forward = vec(0, 1, 0) }
-				end,
-			}
-			_G.POSITION_LOOKUP = {
-				target_unit = vec(0, 0, 0),
-			}
-
-			local scratchpad = {
-				aim_at_node = "j_spine",
-				aim_at_node_charged = "j_spine",
-				first_person_component = { position = vec(0, -10, 0) },
-			}
-
-			WeakspotAim.apply_override("target_unit", scratchpad)
-			assert.equals("j_head", scratchpad.aim_at_node)
-
-			scratchpad.first_person_component.position = vec(0, 10, 0)
-			local node = WeakspotAim.apply_override("target_unit", scratchpad)
-
 			assert.is_nil(node)
 			assert.equals("j_spine", scratchpad.aim_at_node)
 			assert.equals("j_spine", scratchpad.aim_at_node_charged)

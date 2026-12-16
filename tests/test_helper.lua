@@ -209,6 +209,8 @@ function M.make_player_unit_data_extension(components, overrides)
 
 	_apply_audited_overrides("make_player_unit_data_extension", ext, overrides, {
 		read_component = true,
+		-- player_unit_data_extension.lua:711
+		write_component = true,
 		archetype_name = true,
 		breed = true,
 		breed_name = true,
@@ -318,7 +320,16 @@ function M.make_player_ability_extension(opts)
 		remaining_ability_resource = true,
 		has_enough_ability_resource = true,
 		get_ability_resource_cost_per_use = true,
+		-- player_unit_ability_extension.lua:715
+		has_enough_ability_charge_percentage = true,
+		-- player_unit_ability_extension.lua:369, :1403
+		equipped_abilities = true,
+		max_ability_resource = true,
 		_equipped_abilities = true,
+		-- player_unit_ability_extension.lua:391
+		ability_type_by_ability_name = true,
+		-- player_unit_ability_extension.lua:941
+		set_ability_charges = true,
 	})
 
 	return ext
@@ -396,6 +407,29 @@ function M.make_bot_behavior_extension(opts)
 
 	_apply_audited_overrides("make_bot_behavior_extension", ext, opts.overrides, {
 		_brain = true,
+	})
+
+	return ext
+end
+
+-- MinionBehaviorExtension.running_action returns (action_name, action_data)
+-- (minion_behavior_extension.lua:253).
+function M.make_minion_behavior_extension(opts)
+	opts = opts or {}
+	local action_name = opts.running_action_name
+	local ext = {
+		running_action = function()
+			if action_name then
+				return action_name, opts.running_action_data or {}
+			end
+
+			return nil, nil
+		end,
+	}
+
+	_apply_audited_overrides("make_minion_behavior_extension", ext, opts.overrides, {
+		-- minion_behavior_extension.lua:253
+		running_action = true,
 	})
 
 	return ext
@@ -480,6 +514,8 @@ function M.make_coherency_extension(current_radius, overrides)
 
 	_apply_audited_overrides("make_coherency_extension", ext, overrides, {
 		current_radius = true,
+		-- unit_coherency_extension.lua:59
+		num_units_in_coherency = true,
 	})
 
 	return ext
@@ -574,6 +610,24 @@ function M.make_side_system_double(opts)
 	return ext
 end
 
+-- SmartTagSystem manager double; every member is a caller-supplied override.
+function M.make_smart_tag_system_double(overrides)
+	local ext = {}
+
+	_apply_audited_overrides("make_smart_tag_system_double", ext, overrides, {
+		-- smart_tag_system.lua:482
+		unit_tag_ids = true,
+		-- smart_tag_system.lua:508
+		tag_by_id = true,
+		-- smart_tag_system.lua:336
+		set_contextual_unit_tag = true,
+		-- smart_tag_system.lua:363
+		trigger_tag_interaction = true,
+	})
+
+	return ext
+end
+
 function M.make_liquid_area_system_double(opts)
 	opts = opts or {}
 	local ext = {
@@ -583,11 +637,15 @@ function M.make_liquid_area_system_double(opts)
 		is_position_in_liquid = opts.is_position_in_liquid or function()
 			return false
 		end,
+		is_bots_allowed_to_assist_at_position = opts.is_bots_allowed_to_assist_at_position or function()
+			return true
+		end,
 	}
 
 	_apply_audited_overrides("make_liquid_area_system_double", ext, opts.overrides, {
 		find_liquid_areas_in_position = true,
 		is_position_in_liquid = true,
+		is_bots_allowed_to_assist_at_position = true,
 	})
 
 	return ext

@@ -3,6 +3,8 @@
 -- without leveled characters can still benefit from BetterBots' ability support.
 -- Weapon and talent choices are curated from selected live/community builds,
 -- then resolved into engine item objects at spawn time.
+-- Slot values "user_<id>" name custom profiles from user_profiles.lua (#84); they resolve
+-- the same way after an item catalog check.
 --
 -- Profile resolution: vanilla bot profiles are pre-baked by bot_character_profiles.lua
 -- (items resolved, parse_profile called) BEFORE reaching add_bot. We must resolve our
@@ -16,6 +18,8 @@ local _debug_enabled
 local _player_adaptation
 local _outfit_tiers
 local _is_feature_enabled
+-- User-authored profiles (#84, user_profiles.lua): templates for "user_<id>" slot values.
+local _user_profiles
 -- One human snapshot per mission (reset()), so the per-class resolved cache stays valid.
 local _player_snapshot
 local _player_snapshot_missing_logged = false
@@ -363,6 +367,11 @@ local function _resolve_profile_template(class_name)
 
 	local templates = _profile_templates and _profile_templates.DEFAULT_PROFILE_TEMPLATES or {}
 	local template = templates[class_name]
+	local is_user_template = false
+	if not template and _user_profiles and _user_profiles.is_user_key(class_name) then
+		template = _user_profiles.template(class_name)
+		is_user_template = template ~= nil
+	end
 	if not template then
 		return nil
 	end
@@ -428,6 +437,28 @@ local function _resolve_profile_template(class_name)
 		return nil
 	end
 	profile.archetype = archetype_table
+
+	-- User profiles name catalog items the file checks could not see; a weapon the catalog
+	-- lacks or the class cannot use stops the profile before any item resolves.
+	if is_user_template then
+		local catalog_errors, catalog_notes = _user_profiles.catalog_errors(template, item_definitions, archetype_table)
+		for _, note in ipairs(catalog_notes) do
+			_warn_resolution(
+				"user_catalog_note:" .. class_name .. ":" .. note,
+				"custom profile " .. class_name .. ": " .. note
+			)
+		end
+		if #catalog_errors > 0 then
+			_user_profiles.record_runtime_errors(class_name, catalog_errors)
+			for _, message in ipairs(catalog_errors) do
+				_warn_resolution(
+					"user_catalog:" .. class_name .. ":" .. message,
+					"custom profile " .. class_name .. " not used: " .. message
+				)
+			end
+			return nil
+		end
+	end
 
 	-- Player adaptation (#122). The snapshot is only read when one of them is on.
 	local quality_setting = _mod and _mod:get("bot_weapon_quality") or "auto"
@@ -835,6 +866,16 @@ local function resolve_profile(profile)
 
 	local resolved = _resolve_profile_template(choice)
 	if not resolved then
+		if _user_profiles and _user_profiles.is_user_key(choice) then
+			_warn_resolution(
+				"user_profile_unavailable:" .. choice,
+				"bot slot "
+					.. tostring(slot_index)
+					.. ": custom profile "
+					.. choice
+					.. " is not loaded or failed its checks; the slot keeps the base-game bot (see /bb_profiles)"
+			)
+		end
 		if _debug_enabled() then
 			_debug_log(
 				"bot_profiles:resolve_failed:" .. tostring(slot_index),
@@ -933,6 +974,24 @@ local function resolve_profile(profile)
 	-- Read by bot_performance.lua to name the bot's build.
 	profile._bb_template = choice
 	_last_resolve_t = os.clock()
+
+	if resolved.user_key and _debug_enabled() then
+		_debug_log(
+			"bot_profiles:user_profile:" .. tostring(slot_index),
+			0,
+			"bot slot "
+				.. tostring(slot_index)
+				.. ' uses custom profile "'
+				.. tostring(resolved.display_name)
+				.. '" ('
+				.. choice
+				.. ", "
+				.. tostring(resolved.archetype and resolved.archetype.name)
+				.. ")",
+			nil,
+			"info"
+		)
+	end
 
 	if _debug_enabled() then
 		local companion_gear = profile.visual_loadout.slot_companion_gear_full
@@ -1121,6 +1180,7 @@ return {
 		_player_adaptation = deps.player_adaptation
 		_outfit_tiers = deps.outfit_tiers
 		_is_feature_enabled = deps.is_feature_enabled
+		_user_profiles = deps.user_profiles
 		assert(_profile_templates, "BetterBots: bot_profiles requires profile_templates")
 	end,
 	register_hooks = register_hooks,

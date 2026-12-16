@@ -27,6 +27,7 @@ local _perf
 local _is_feature_enabled
 local _wrap_engine_field
 local _is_grenade_sequence_active
+local _hogtied_rescue_distance
 local _wrap_fallback_warned = false
 
 -- BtBotInteractAction.enter is replaced outright rather than hooked, so DMF's
@@ -131,6 +132,12 @@ local HUMAN_REVIVE_OWNER_LEASE = 3
 local HUMAN_REVIVE_TAKEOVER_DISTANCE_MARGIN = 3
 local DEFAULT_MAX_INTERACTION_DISTANCE = 2.5
 
+-- Retry window after a failed ally path, copied from
+-- BotPerceptionExtension._ally_path_allowed (bot_perception_extension.lua:615-630):
+-- 3 s for allies within 5 m, rising linearly to 12 s at 15 m.
+local ALLY_PATH_TIME_MIN_DISTANCE, ALLY_PATH_TIME_MAX_DISTANCE = 5, 15
+local ALLY_PATH_MIN_DISTANCE_TIME, ALLY_PATH_MAX_DISTANCE_TIME = 3, 12
+
 local M = {}
 
 local function _patch_priority_shoot_action_data()
@@ -169,6 +176,7 @@ function M.init(deps)
 	_is_feature_enabled = deps.is_feature_enabled
 	_wrap_engine_field = deps.wrap_engine_field
 	_bot_performance = deps.bot_performance
+	_hogtied_rescue_distance = deps.hogtied_rescue_distance
 	local shared_rules = deps.shared_rules or {}
 	_action_input_is_bot_queueable = shared_rules.action_input_is_bot_queueable
 	_combat_ability_identity = deps.combat_ability_identity
@@ -436,16 +444,145 @@ local function _select_rescue_from_units(units, self_unit, self_position, bot_gr
 	return best_unit, best_need_type, best_disabler_unit, best_distance, unit_count
 end
 
--- Downed humans come first, but one already covered by another bot is skipped
--- so this bot keeps (or picks) the best remaining rescue instead of dropping it.
-local function _select_rescue_target(side, self_unit, self_position, bot_group)
+-- Same owner lookup vanilla perception uses to split humans from bots
+-- (bot_perception_extension.lua:385-386).
+local function _is_human_controlled_unit(unit)
+	local player = Managers.state.player_unit_spawn:owner(unit)
+	return player ~= nil and player:is_human_controlled()
+end
+
+-- True while vanilla would still ignore this ally after a failed path to it.
+-- cb_ally_path_result stamps ignore_ally_from with gameplay time
+-- (bot_behavior_extension.lua:981-1000); the wait mirrors _ally_path_allowed.
+local function _ally_path_retry_pending(behavior_extension, ally_unit, distance)
+	local path_status = behavior_extension:ally_path_status(ally_unit)
+	if not (path_status and path_status.failed) then
+		return false
+	end
+
+	local p = (distance - ALLY_PATH_TIME_MIN_DISTANCE) / (ALLY_PATH_TIME_MAX_DISTANCE - ALLY_PATH_TIME_MIN_DISTANCE)
+	p = math.min(math.max(p, 0), 1)
+	local wait_time = ALLY_PATH_MIN_DISTANCE_TIME + (ALLY_PATH_MAX_DISTANCE_TIME - ALLY_PATH_MIN_DISTANCE_TIME) * p
+
+	return Managers.time:time("gameplay") <= path_status.ignore_ally_from + wait_time
+end
+
+-- Returns nil when this bot may go rescue the hogtied ally, otherwise the gate that blocks it.
+local function _hogtied_rescue_block_reason(behavior_extension, self_unit, ally_unit, ally_position, distance)
+	-- Vanilla only aids allies where liquid areas allow bot assistance (bot_perception_extension.lua:388-390).
+	local liquid_area_system = Managers.state.extension:system("liquid_area_system")
+	if liquid_area_system and not liquid_area_system:is_bots_allowed_to_assist_at_position(ally_position) then
+		return "liquid"
+	end
+
+	if _ally_path_retry_pending(behavior_extension, ally_unit, distance) then
+		return "path_failed"
+	end
+
+	-- InteractorExtension.can_interact fails while another unit is rescuing the ally
+	-- (player_interactee_extension.lua:86) or the ally is no longer hogtied
+	-- (rescue_interaction.lua:12-17); do_rescue_hogtied gates on the same call.
+	local interactor_extension = ScriptUnit.extension(self_unit, "interactor_system")
+	if not interactor_extension:can_interact(ally_unit, "rescue") then
+		return "interaction_unavailable"
+	end
+
+	return nil
+end
+
+-- Hogtied allies (players respawned tied up at a respawn beacon,
+-- respawn_beacon_extension.lua:120) stay in side.player_units but SideSystem drops
+-- them from valid_player_units and valid_human_units (side_system.lua:404-427).
+-- Vanilla perception scans only valid_player_units (bot_perception_extension.lua:377-381),
+-- so its "hogtied" need type (bot_perception_extension.lua:517-518) and the
+-- do_rescue_hogtied BT node (bt_bot_selector_node.lua:316-391) never fire without this scan.
+-- Returns the nearest eligible hogtied human and the nearest eligible hogtied bot.
+local function _select_hogtied_rescues(side, self_unit, self_position, bot_group, behavior_extension)
+	local max_distance = _hogtied_rescue_distance and _hogtied_rescue_distance() or 0
+	local units = side and side.player_units
+	if not units or max_distance <= 0 then
+		return nil, math.huge, nil, math.huge
+	end
+
+	local best_human, best_human_distance, best_bot, best_bot_distance = nil, math.huge, nil, math.huge
+
+	for i = 1, #units do
+		local ally_unit = units[i]
+		if ally_unit ~= self_unit and _unit_alive(ally_unit) and _rescue_need_type(ally_unit) == "hogtied" then
+			local ally_position = _unit_position(ally_unit)
+			local distance = _distance(self_position, ally_position)
+			local reason
+			if distance > max_distance then
+				reason = "distance"
+			else
+				reason = _hogtied_rescue_block_reason(behavior_extension, self_unit, ally_unit, ally_position, distance)
+			end
+
+			if reason then
+				if _debug_enabled and _debug_enabled() then
+					_debug_log(
+						"hogtied_rescue_skip:"
+							.. reason
+							.. ":"
+							.. _unit_label(ally_unit)
+							.. ":"
+							.. _unit_label(self_unit),
+						_fixed_time(),
+						"["
+							.. _format_bot_id(self_unit)
+							.. "] hogtied rescue skipped: target="
+							.. _unit_label(ally_unit)
+							.. " reason="
+							.. reason
+							.. " distance="
+							.. string.format("%.1f", distance)
+							.. " cap="
+							.. tostring(max_distance),
+						5
+					)
+				end
+			elseif not _rescue_covered_by_other(self_unit, ally_unit, distance, bot_group) then
+				if _is_human_controlled_unit(ally_unit) then
+					if distance < best_human_distance then
+						best_human, best_human_distance = ally_unit, distance
+					end
+				elseif distance < best_bot_distance then
+					best_bot, best_bot_distance = ally_unit, distance
+				end
+			end
+		end
+	end
+
+	return best_human, best_human_distance, best_bot, best_bot_distance
+end
+
+-- Humans come first, but one already covered by another bot is skipped so this
+-- bot keeps (or picks) the best remaining rescue instead of dropping it. Order:
+-- disabled humans, hogtied humans, disabled bots, hogtied bots.
+local function _select_rescue_target(side, self_unit, self_position, bot_group, behavior_extension)
 	local target_unit, need_type, disabler_unit, distance, unit_count =
 		_select_rescue_from_units(side and side.valid_human_units, self_unit, self_position, bot_group)
 	if target_unit then
 		return target_unit, need_type, disabler_unit, distance, unit_count, "human"
 	end
 
-	return _select_rescue_from_units(side and side.valid_player_units, self_unit, self_position, bot_group)
+	local hogtied_human, hogtied_human_distance, hogtied_bot, hogtied_bot_distance =
+		_select_hogtied_rescues(side, self_unit, self_position, bot_group, behavior_extension)
+	if hogtied_human then
+		return hogtied_human, "hogtied", nil, hogtied_human_distance, unit_count, "human"
+	end
+
+	target_unit, need_type, disabler_unit, distance, unit_count =
+		_select_rescue_from_units(side and side.valid_player_units, self_unit, self_position, bot_group)
+	if target_unit then
+		return target_unit, need_type, disabler_unit, distance, unit_count
+	end
+
+	if hogtied_bot then
+		return hogtied_bot, "hogtied", nil, hogtied_bot_distance, unit_count, "bot"
+	end
+
+	return nil
 end
 
 local function _clear_human_revive_priority(unit, behavior_component, perception_component, follow_component)
@@ -595,7 +732,7 @@ function M.apply_human_revive_priority(self, unit)
 
 	local self_position = _unit_position(unit)
 	local target_ally, need_type, disabler_unit, distance, ally_count, target_kind =
-		_select_rescue_target(self and self._side, unit, self_position, self and self._bot_group)
+		_select_rescue_target(self and self._side, unit, self_position, self and self._bot_group, self)
 	if not target_ally then
 		return _clear_human_revive_priority(unit, behavior_component, perception_component, follow_component)
 	end
@@ -610,6 +747,21 @@ function M.apply_human_revive_priority(self, unit)
 		perception_component.urgent_target_enemy = disabler_unit
 		perception_component.priority_target_disabled_ally = target_ally
 		behavior_component.revive_with_urgent_target = false
+	elseif need_type == "hogtied" then
+		-- Hogtied allies take no damage from non-instakill attacks (attack.lua:516-521) and
+		-- vanilla leaves "hogtied" out of PRIORITY_AID_TYPES (bot_perception_extension.lua:306-310).
+		-- Keep combat targets and skip the urgent flags: the bot clears the beacon guards first,
+		-- then paths through the non-urgent ally-aid branch of _refresh_destination
+		-- (bot_behavior_extension.lua:701-705), which also sets interaction_unit for the
+		-- do_rescue_hogtied node.
+		perception_component.target_ally_needs_aid = true
+		perception_component.force_aid = false
+		behavior_component.revive_with_urgent_target = false
+		if follow_component and _human_revive_priority_by_bot[unit] ~= target_ally then
+			follow_component.needs_destination_refresh = true
+		end
+
+		_open_reachable_rescue_interaction(unit, behavior_component, target_ally, need_type)
 	else
 		perception_component.target_ally_needs_aid = true
 		perception_component.force_aid = true
@@ -634,7 +786,9 @@ function M.apply_human_revive_priority(self, unit)
 
 	if _debug_enabled and _debug_enabled() then
 		local reason = target_kind == "human" and ally_count == 1 and "mission_critical" or "ally_rescue"
-		local mode = disabler_unit and "disabler" or "interaction"
+		local mode = disabler_unit and "disabler"
+			or need_type == "hogtied" and "non_urgent_interaction"
+			or "interaction"
 		_debug_log(
 			"human_revive_priority:" .. _unit_label(unit) .. ":" .. _unit_label(target_ally),
 			_fixed_time(),
@@ -653,6 +807,7 @@ function M.apply_human_revive_priority(self, unit)
 				.. " distance="
 				.. tostring(distance)
 				.. (disabler_unit and " disabler=" .. _unit_label(disabler_unit) or "")
+				.. (need_type == "hogtied" and " cap=" .. tostring(_hogtied_rescue_distance()) or "")
 		)
 	end
 
@@ -703,10 +858,34 @@ function M.log_revive_candidate(unit, behavior_component, perception_component)
 	return true
 end
 
-function M.try_pre_revive(unit, _blackboard, action_data) -- luacheck: ignore 212/_blackboard
+function M.try_pre_revive(unit, blackboard, action_data)
 	local interaction_type = action_data and action_data.interaction_type
 	if not RESCUE_INTERACTION_TYPES[interaction_type] then
 		return false
+	end
+
+	-- BtBotInteractAction.enter starts the interaction on behavior.interaction_unit
+	-- (bt_bot_interact_action.lua:9-27).
+	local behavior_component = blackboard and blackboard.behavior
+	local target_unit = behavior_component and behavior_component.interaction_unit
+	if target_unit and _debug_enabled and _debug_enabled() then
+		_debug_log(
+			"rescue_interaction_start:"
+				.. tostring(interaction_type)
+				.. ":"
+				.. _unit_label(target_unit)
+				.. ":"
+				.. _unit_label(unit),
+			_fixed_time(),
+			"["
+				.. _format_bot_id(unit)
+				.. "] rescue interaction started: target="
+				.. _unit_label(target_unit)
+				.. " need_type="
+				.. tostring(RESCUE_NEED_BY_INTERACTION_TYPE[interaction_type])
+				.. " interaction="
+				.. tostring(interaction_type)
+		)
 	end
 
 	-- From here on, this IS a rescue interaction — log skip reasons.
