@@ -393,8 +393,20 @@ local function _log_target_daemonhost_range(unit, context, daemonhost_unit, targ
 	)
 end
 
+-- POSITION_LOOKUP holds Vector3 temporaries that go stale when the render frame ends,
+-- while the latest fixed time spans several render frames. A cached context keeps such
+-- positions and closures over them, so it must not outlive its render frame.
+local function _render_time()
+	local time_manager = Managers and Managers.time
+	if not (time_manager and time_manager:has_timer("main")) then
+		return nil
+	end
+
+	return time_manager:time("main")
+end
+
 local function _perception_cache_matches(entry, fixed_t, perception_component, current_weapon_template_name)
-	if not entry or entry.fixed_t ~= fixed_t then
+	if not entry or entry.fixed_t ~= fixed_t or entry.render_t ~= _render_time() then
 		return false
 	end
 
@@ -414,6 +426,7 @@ end
 local function _store_context_cache(unit, fixed_t, perception_component, current_weapon_template_name, context)
 	_decision_context_cache[unit] = {
 		fixed_t = fixed_t,
+		render_t = _render_time(),
 		context = context,
 		current_weapon_template_name = current_weapon_template_name,
 		target_enemy = perception_component and perception_component.target_enemy or nil,
@@ -1054,6 +1067,7 @@ return {
 		_augment_sisters_context = refs.augment_sisters_context
 	end,
 	build_context = build_context,
+	render_time = _render_time,
 	normalize_grenade_context = normalize_grenade_context,
 	enemy_breed = _enemy_breed,
 	is_monster_signal_allowed = _is_monster_signal_allowed,

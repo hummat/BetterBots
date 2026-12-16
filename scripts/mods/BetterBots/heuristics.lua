@@ -161,8 +161,9 @@ local function _log_resolve_decision_cache_hit(unit, ability_template_name, fixe
 	)
 end
 
+-- The cached result carries the context, whose positions die with the render frame.
 local function _resolve_cache_matches_perception(cache_entry, fixed_t, perception_component)
-	if not cache_entry or cache_entry.fixed_t ~= fixed_t then
+	if not cache_entry or cache_entry.fixed_t ~= fixed_t or cache_entry.render_t ~= _context_module.render_time() then
 		return false
 	end
 
@@ -180,6 +181,7 @@ end
 local function _new_resolve_cache_entry(fixed_t, perception_component)
 	local entry = {
 		fixed_t = fixed_t,
+		render_t = _context_module.render_time(),
 		results = {},
 	}
 
