@@ -2,13 +2,24 @@
 
 Detailed findings from decompiled source analysis, API research, and implementation investigations.
 MEMORY.md has brief summaries — this file has the full details.
+Engine facts re-verified against Darktide 1.14.3 (`Darktide-Source-Code` commit `185d23f04`); paths under `scripts/`.
+Dated sections below are historical findings; their BetterBots status may have moved on.
 
 ## Ability template patterns (from decompiled source)
+Source: top-level `action_inputs` in `settings/ability/ability_templates/*.lua` (1.14.3).
 - Stance abilities: single `stance_pressed` input, instant activation. Tier 1.
-- Charge/dash abilities: two-step `aim_pressed` → hold → `aim_released`. Tier 2.
-- Shout abilities: `shout_pressed`/`shout_released` pattern. Tier 2.
-- Item-based abilities (zealot_relic, force field, drone): no `ability_template` field → Tier 3 fallback.
-- Grenades/blitz: no `ability_template` → Tier 3, not yet addressed.
+  - `adamant_stance`, `broker_focus`, `broker_punk_rage`, `cryptic_precision_stance`, `ogryn_gunlugger_stance`, `psyker_overcharge_stance`, `zealot_invisibility`.
+- Single-press `ability_pressed`: `cryptic_discharge`, `cryptic_discharge_base`. Single `aim_pressed`: `cryptic_force_field`, `cryptic_servo_skull_order_base`.
+- Charge/dash/aimed abilities: two-step `aim_pressed` → hold → `aim_released` (+ `block_cancel`). Tier 2.
+  - `adamant_charge`, `adamant_whistle` (no cancel), `cryptic_chordclaw`, `cryptic_servo_skull_order`, `dauntless_syringe_ability`, `ogryn_charge`, `zealot_dash`.
+- Shout abilities: `shout_pressed`/`shout_released` (+ `block_cancel`). Tier 2.
+  - `adamant_shout`, `ogryn_taunt_shout`, `psyker_shout`.
+- Veteran templates use `combat_ability_pressed`/`combat_ability_released` (+ `block_cancel`).
+  - `veteran_combat_ability`, `veteran_stealth_combat_ability`.
+- Item-based abilities: no `ability_template` field → Tier 3 fallback.
+  - `zealot_relic`, `psyker_force_field*`, `adamant_area_buff_drone`, `broker_ability_stimm_field`.
+  - Sisters prayer, banner, buff drone, holy grenade and whip. All Sisters abilities spend faith (`usage_cost_type = "resource"`, `player_abilities/abilities/dauntless_abilities.lua`).
+- Grenades/blitz: mostly no `ability_template`, handled by the grenade fallback. Exceptions are `adamant_whistle`, `cryptic_force_field` and the `cryptic_servo_skull_order*` templates.
 
 ## Bot system docs (added 2026-03-05)
 - `docs/bot/behavior-tree.md` — 14-node priority hierarchy, all conditions, blackboard
@@ -29,10 +40,10 @@ MEMORY.md has brief summaries — this file has the full details.
   - Hive Scum: toughness-reactive (both stances activate at < 40% toughness)
   - Ogryn Taunt: ally health awareness (only if Ogryn can survive aggro)
   - Veteran: Voice of Command vs Executioner's Stance share template, need `class_tag` detection
-  - Cooldown length matters: 20s (Arbites Charge) = liberal, 60s (Point-Blank Barrage, `talent_settings_ogryn.lua:198` in 1.13.4) = conservative
+  - Cooldown length matters: 20s (Arbites Charge) = liberal, 60s (Point-Blank Barrage, `talent_settings_ogryn.lua:198`, unchanged in 1.14.3) = conservative
 
 ## Stage 1 research findings (2026-03-06)
-- `docs/classes/grenade-inventory.md` — 19 grenade/blitz templates mapped. ALL lack `ability_template` (except `adamant_whistle`). Need item-based fallback.
+- `docs/classes/grenade-inventory.md` — 19 grenade/blitz templates mapped. ALL lack `ability_template` (except `adamant_whistle`). Need item-based fallback. (1.14.3 adds Skitarii `cryptic_force_field` and `cryptic_servo_skull_order*`, which have templates, plus Sisters' faith-cost items.)
 - `docs/classes/character-state-api.md` — full state detection reference. Key: `movement_state.is_dodging`, `lunge_character_state.is_lunging/.is_aiming`, `character_state.state_name`
 - Tier 3 root cause: mod's `followup_delay` too short vs actual action durations (drone: 0.24s vs 1.9s needed). Fix values known.
 - Stance cancellation (#12): Tier 1 stances have NO release input, `transition="stay"` is one-way. Need template injection or `stop_action()`.
@@ -50,16 +61,16 @@ MEMORY.md has brief summaries — this file has the full details.
 - Med-kit vs wound cure: different slots (`slot_pocketable` vs `slot_pocketable_small`), different heal types (`heal_types.medkit` = green only, `heal_types.blessing_syringe` = corruption + green).
 
 ## Talent detection API
-- `talent_extension:talents()` returns `{ talent_name = tier, ... }` — empty for vanilla bots
-- `talent_extension:has_special_rule("rule_name")` checks computed special rules from talents
-- Martyrdom keystone: talent ID = `zealot_martyrdom`, buff = `zealot_martyrdom_base`. `zealot_martyrdom_grants_ally_power_bonus` is a MODIFIER talent, not the base keystone.
-- Only works with Tertium 5/6 — vanilla bots have `talents = {}` always
+- `talent_extension:talents()` (`extension_systems/talent/player_unit_talent_extension.lua:86`) returns `{ talent_name = tier, ... }`. It is empty for vanilla bots.
+- `talent_extension:has_special_rule("rule_name")` (`:96`) checks the special rules computed from talents.
+- Martyrdom keystone: the talent ID is `zealot_martyrdom` (`zealot_talents.lua:928`) and the buff is `zealot_martyrdom_base` (`zealot_buff_templates.lua:1331`). `zealot_martyrdom_grants_ally_power_bonus` is a modifier talent, not the base keystone.
+- Vanilla bots always have `talents = {}`. Talents exist only on BetterBots' built-in profiles or with Tertium 5/6.
 
 ## API gotchas
-- `Health.damage_taken_percent()` does NOT exist. Use `1 - Health.current_health_percent(unit)`.
-- `buff_extension:has_buff_name()` does NOT exist. Use `buff_extension:current_stacks("buff_name") > 0`.
-- `ScriptUnit.extension(unit, system)` **throws a hard Lua error** if the extension doesn't exist. Use `ScriptUnit.has_extension(unit, system)` in mod code — it returns nil on miss. In BT update tick context, a crash from `.extension()` kills the bot's entire behavior loop for that frame. Rule: always `has_extension` + nil check unless you have a structural guarantee the extension exists.
-- **`fassert` is a no-op in current Darktide builds.** `scripts/foundation/utilities/error.lua:41` defines `fassert(cond, msg, ...)` to compute the error message on a falsey condition and then return without throwing. `ferror` in the same file does throw. When reading engine code, treat `fassert(...)` as unguarded until proven otherwise against the current `error.lua`. For BetterBots guards that must actually fire, use `if not cond then error(msg) end`, not `fassert`.
+- `Health.damage_taken_percent()` does NOT exist. Use `1 - Health.current_health_percent(unit)` (`utilities/health.lua:43`). Only `Health.permanent_damage_taken_percent` exists (`:91`).
+- `buff_extension:has_buff_name()` does NOT exist. Use `buff_extension:current_stacks("buff_name") > 0` (`extension_systems/buff/buff_extension_base.lua:659`). Related: `has_buff_using_buff_template` (`:818`), `has_keyword` (`:954`).
+- `ScriptUnit.extension(unit, system)` in the 1.14.3 Lua source returns nil on a miss: `Entities[unit][system_name]`, no assert (`foundation/utilities/script_unit.lua:49-54`). `ScriptUnit.has_extension` is the same lookup through `_local_extension` (`:61`). The old note that `.extension()` throws does not match this source. Engine code calls `.extension()` and dereferences the result, so a missing extension still errors at the first method call. Rule: in mod code use `has_extension` + nil check unless you have a structural guarantee the extension exists.
+- **`fassert` throws in the 1.14.3 source.** `_fassert` (`foundation/utilities/error.lua:37-45`) returns on a truthy condition and otherwise calls `error(error_message)`. `fassert`, `debug_fassert` and `release_fassert` all route to it (`:47-52`); `ferror` also throws (`:54-58`). An earlier revision of this note called `fassert` a no-op, citing `error.lua:41`; that is stale. For BetterBots guards that must fire, still prefer an explicit `if not cond then error(msg) end` so the guard doesn't depend on engine globals.
 - **`warp_charge` component is zero-initialized on every player unit, not just psykers.** `PlayerUnitTalentExtension._init_components` (`scripts/extension_systems/talent/player_unit_talent_extension.lua:43-51`) writes `warp_charge.current_percentage = 0` on every player without an archetype guard. Calling `unit_data_extension:read_component("warp_charge").current_percentage` on a veteran/zealot/ogryn/arbites bot returns exactly `0`, not `nil`. Any gate of the form `peril_pct ~= nil` therefore treats every non-psyker bot as "psyker with 0 peril". Use `peril_pct ~= nil and peril_pct > 0` for "has meaningful peril", or filter by archetype if you actually need "is a psyker". The grenade-fallback idle hold log gate is the canonical post-fix example.
 - **Minion vs Player extension class split — runtime guard pattern.** `unit_data_system` and `locomotion_system` return different classes for player units vs minion units (full table in `docs/dev/debugging.md` and `docs/dev/mock-api-audit.md`). When the same code path can receive both — for example `_target_velocity` resolving the current target's velocity — duck-type the method before calling:
 
@@ -79,7 +90,7 @@ end
   Managers.state.minion_spawn:spawn_minion(breed_name, position, rotation, side_id, spawn_params)
   ```
 
-  Verified call sites in the `creature_spawner` mod (`creature_spawner.lua:481, 568`). `breed_name` is a string from `scripts/settings/breed/breeds/...`; `side_id = 2` for enemies in standard missions; `spawn_params` may need `ignore_sp_budget = true` to bypass director caps (verify against `scripts/managers/minion/minion_spawn_manager.lua` before relying on it). Hook after `GameplayStateRun.on_enter` rather than at mod load — `Managers.state.minion_spawn` is not initialized until mission state loads. Not applicable in training grounds (uses `shooting_range_scenarios` instead, no bots there). `creature_spawner` can be referenced for usage patterns but is not a required dependency.
+  Verified call sites in the `creature_spawner` mod (`creature_spawner.lua:481, 568`). `breed_name` is a string from `scripts/settings/breed/breeds/...`; `side_id = 2` for enemies in standard missions. The fifth argument is `optional_param_table`, used as the spawn temp data or replaced by `request_param_table()` (`scripts/managers/minion/minion_spawn_manager.lua:129-136`). `minion_spawn_manager.lua` never reads `ignore_sp_budget` in 1.14.3, so that flag does nothing at this call. Hook after `GameplayStateRun.on_enter` rather than at mod load — `Managers.state.minion_spawn` is not initialized until mission state loads. Not applicable in training grounds (uses `shooting_range_scenarios` instead, no bots there). `creature_spawner` can be referenced for usage patterns but is not a required dependency.
 
 ## Performance
 - Current overhead is negligible — mod reads engine-cached data, no new scans/raycasts/pathfinding
