@@ -667,8 +667,21 @@ local function refresh_committed_aim(unit, state, decision, context, fixed_t)
 
 	local aim_ok, aim_mode, aim_reason, projectile_data =
 		M.set_bot_aim(unit, anchor, state.grenade_name, state.release_input)
-	if aim_ok and _debug_enabled() then
-		log_aim_result(unit, state, fixed_t, aim_mode, aim_reason, projectile_data)
+	if _debug_enabled() then
+		if aim_ok then
+			log_aim_result(unit, state, fixed_t, aim_mode, aim_reason, projectile_data)
+		else
+			_debug_log(
+				M.aim_target_log_key("grenade_aim_unavailable", unit, anchor),
+				fixed_t,
+				"grenade aim unavailable for "
+					.. tostring(state.grenade_name)
+					.. " ("
+					.. tostring(aim_reason)
+					.. ")"
+					.. M.aim_target_log_suffix(unit, anchor)
+			)
+		end
 	end
 	return aim_ok
 end

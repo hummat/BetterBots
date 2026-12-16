@@ -812,6 +812,7 @@ local function try_queue(unit, blackboard)
 			)
 		end
 		_grenade_runtime.emit_event("blocked", unit, grenade_name, state, fixed_t, { reason = "charges_unknown" })
+		state.next_idle_eval_t = fixed_t + IDLE_DECISION_INTERVAL_S
 		return
 	end
 
@@ -825,8 +826,11 @@ local function try_queue(unit, blackboard)
 	local no_enemy_aim = type(template_entry) == "table" and template_entry.no_enemy_aim == true
 	if (aim_input or not component) and not aims_at_position and not no_enemy_aim then
 		local aim_unit = _committed_aim_unit(state) or _grenade_aim.resolve_aim_unit(context, grenade_name)
+		-- A positive decision without a visible aim target keeps the idle cadence instead of
+		-- re-planning (and emitting a blocked event) every frame.
 		if not aim_unit then
 			_grenade_runtime.finish_child_perf("grenade_fallback.profile_resolution", profile_t0)
+			state.next_idle_eval_t = fixed_t + IDLE_DECISION_INTERVAL_S
 			return
 		end
 
@@ -843,6 +847,7 @@ local function try_queue(unit, blackboard)
 				)
 			end
 			_grenade_runtime.emit_event("blocked", unit, grenade_name, state, fixed_t, { reason = "no_los" })
+			state.next_idle_eval_t = fixed_t + IDLE_DECISION_INTERVAL_S
 			return
 		end
 

@@ -1523,6 +1523,26 @@ describe("grenade_fallback", function()
 		assert.truthy(find_debug_log("grenade aim unavailable for zealot_throwing_knives (no_los)"))
 	end)
 
+	it("waits the idle decision interval before re-planning a throw blocked by line of sight", function()
+		_extensions.enemy_1 = {
+			perception_system = test_helper.make_minion_perception_extension({
+				has_line_of_sight_fn = function(_self, candidate_unit)
+					return candidate_unit ~= unit
+				end,
+			}),
+		}
+
+		GrenadeFallback.try_queue(unit, blackboard)
+		_mock_time = _mock_time + 0.05
+		GrenadeFallback.try_queue(unit, blackboard)
+		assert.equals(1, _heuristic_calls, "a throw blocked by line of sight must not re-plan every frame")
+
+		_mock_time = _mock_time + 0.15
+		GrenadeFallback.try_queue(unit, blackboard)
+		assert.equals(2, _heuristic_calls)
+		assert.equals(0, #_recorded_inputs)
+	end)
+
 	it("marks the grenade sequence active before queueing grenade_ability", function()
 		GrenadeFallback.try_queue(unit, blackboard)
 
