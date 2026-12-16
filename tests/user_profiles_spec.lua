@@ -86,6 +86,14 @@ local function make_engine()
 			powersword_p1_m2 = {},
 			plasmagun_p1_m1 = {},
 		},
+		-- Keys of settings/item/item_slot_settings.lua (lines 4, 169, 234, 375, 384 and the rest).
+		["scripts/settings/item/item_slot_settings"] = {
+			slot_body_face = {},
+			slot_gear_head = {},
+			slot_attachment_1 = {},
+			slot_primary = {},
+			slot_secondary = {},
+		},
 		[TREE_PATH] = make_tree(),
 	}
 end
@@ -340,6 +348,30 @@ describe("user_profiles", function()
 		assert.matches("cosmetics.slot_primary belongs to weapons or curios", errors, 1, true)
 	end)
 
+	it("rejects unknown cosmetic slots, a weapon id without a name and objects where lists belong", function()
+		write_profiles({
+			valid_profile({
+				weapons = {
+					melee = "content/items/weapons/player/melee/powersword_p1_m2/",
+					ranged = { id = RANGED, blessings = { trait = "content/items/traits/x" } },
+				},
+				curios = { first = { id = "content/items/gadgets/defensive_gadget_11" } },
+				cosmetics = { slot_gear_haed = "content/items/characters/player/human/gear_head/my_head" },
+			}),
+			valid_profile({ id = "second" }),
+		})
+
+		local state = UserProfiles.load()
+
+		assert.equals(1, #state.profiles, "a broken profile must not stop the ones after it")
+		local errors = skipped_errors(state)
+		assert.matches("weapons.melee.id must end in a weapon name", errors, 1, true)
+		assert.matches("weapons.ranged.blessings must be a list of item ids", errors, 1, true)
+		assert.matches("curios must be a list", errors, 1, true)
+		-- The package synchronizer errors on an item in a slot it has no entry for.
+		assert.matches('cosmetics: "slot_gear_haed" is not a loadout slot name', errors, 1, true)
+	end)
+
 	it("needs voice and cosmetics when the gender differs from the base", function()
 		local profile = valid_profile({ gender = "female" })
 		profile.cosmetics = nil
@@ -356,6 +388,9 @@ describe("user_profiles", function()
 
 		write_profiles({ valid_profile() }, 2)
 		assert.equals("version must be 1, found 2", UserProfiles.load().file_error)
+
+		write_profiles({ squad_leader = valid_profile() })
+		assert.equals('no "profiles" list', UserProfiles.load().file_error)
 
 		files[PROFILES_PATH] = nil
 		state = UserProfiles.load()

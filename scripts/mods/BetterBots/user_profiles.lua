@@ -45,6 +45,10 @@ local MAX_CURIOS = 3
 
 local ARCHETYPES_PATH = "scripts/settings/archetype/archetypes"
 local WEAPON_TEMPLATES_PATH = "scripts/settings/equipment/weapon_templates/weapon_templates"
+-- Loadout slot names. The package synchronizer keeps an entry only for these
+-- (player_package_aliases.lua:30-40) and errors on an item in any other slot
+-- (package_synchronizer_client.lua:161-162, 199, 239).
+local ITEM_SLOTS_PATH = "scripts/settings/item/item_slot_settings"
 -- Archetype fields naming the main and the specialization (Hive Scum Stimm Lab) talent tree.
 local LAYOUT_PATH_FIELDS = { "talent_layout_file_path", "specialization_talent_layout_file_path" }
 
@@ -138,6 +142,11 @@ local function _starts_with(text, prefix)
 	return type(text) == "string" and text:sub(1, #prefix) == prefix and #text > #prefix
 end
 
+-- JSON arrays decode to sequences, objects to string keys.
+local function _is_list(value)
+	return type(value) == "table" and (next(value) == nil or value[1] ~= nil)
+end
+
 local function _try_require(path)
 	local ok, module = pcall(_require, path)
 	if ok and type(module) == "table" then
@@ -179,7 +188,7 @@ local function _parse_overrides(list, label, prefix, errors)
 	if list == nil then
 		return entries
 	end
-	if type(list) ~= "table" then
+	if not _is_list(list) then
 		errors[#errors + 1] = label .. " must be a list of item ids"
 		return entries
 	end
@@ -219,6 +228,10 @@ local function _parse_weapon(raw, spec, engine, errors)
 	end
 	-- A weapon item id ends in its template name (bot_profiles.lua reads base_stats the same way).
 	local template_name = id:match("([^/]+)$")
+	if not template_name then
+		errors[#errors + 1] = label .. ".id must end in a weapon name"
+		return nil
+	end
 	if engine.weapon_templates and not engine.weapon_templates[template_name] then
 		errors[#errors + 1] = label .. ': "' .. template_name .. '" is not a weapon template'
 	end
@@ -233,7 +246,7 @@ local function _parse_weapon(raw, spec, engine, errors)
 end
 
 local function _parse_curios(raw, errors)
-	if type(raw) ~= "table" then
+	if not _is_list(raw) then
 		errors[#errors + 1] = "curios must be a list"
 		return nil
 	end
@@ -265,7 +278,7 @@ local function _parse_curios(raw, errors)
 	return curios
 end
 
-local function _parse_cosmetics(raw, errors)
+local function _parse_cosmetics(raw, item_slots, errors)
 	if raw == nil then
 		return {}
 	end
@@ -277,7 +290,11 @@ local function _parse_cosmetics(raw, errors)
 	local cosmetics = {}
 	for _, slot_name in ipairs(_sorted_keys(raw)) do
 		local item_id = raw[slot_name]
-		if type(slot_name) ~= "string" or not _starts_with(slot_name, "slot_") then
+		if
+			type(slot_name) ~= "string"
+			or not _starts_with(slot_name, "slot_")
+			or (item_slots and not item_slots[slot_name])
+		then
 			errors[#errors + 1] = 'cosmetics: "' .. tostring(slot_name) .. '" is not a loadout slot name'
 		elseif RESERVED_COSMETIC_SLOTS[slot_name] then
 			errors[#errors + 1] = "cosmetics." .. slot_name .. " belongs to weapons or curios"
@@ -621,7 +638,10 @@ local function _validate_profile(entry, index, seen_ids, engine, deferred)
 	end
 
 	local curios = entry.curios ~= nil and _parse_curios(entry.curios, errors) or nil
-	local cosmetics = _parse_cosmetics(entry.cosmetics, errors)
+	local cosmetics = _parse_cosmetics(entry.cosmetics, engine.item_slots, errors)
+	if not engine.item_slots then
+		deferred["item slots"] = true
+	end
 
 	local primary, secondary = parsed_weapons.slot_primary, parsed_weapons.slot_secondary
 	-- Every missing part has added an error; the second half only narrows types.
@@ -717,7 +737,7 @@ function M.load()
 	local ok, document = pcall(_json_decode, (content:gsub("^\239\187\191", "")))
 	if not ok then
 		state.file_error = "not valid JSON (" .. tostring(document) .. ")"
-	elseif type(document) ~= "table" or type(document.profiles) ~= "table" then
+	elseif type(document) ~= "table" or not _is_list(document.profiles) then
 		state.file_error = 'no "profiles" list'
 	elseif document.version ~= FILE_VERSION then
 		state.file_error = "version must be " .. FILE_VERSION .. ", found " .. tostring(document.version)
@@ -730,6 +750,7 @@ function M.load()
 	local engine = {
 		archetypes = _try_require(ARCHETYPES_PATH),
 		weapon_templates = _try_require(WEAPON_TEMPLATES_PATH),
+		item_slots = _try_require(ITEM_SLOTS_PATH),
 		layouts = {},
 	}
 	if not engine.archetypes then
@@ -738,7 +759,11 @@ function M.load()
 
 	local seen_ids = {}
 	for index, entry in ipairs(document.profiles) do
-		local profile, label, errors = _validate_profile(entry, index, seen_ids, engine, state.deferred)
+		-- Input the checks did not foresee skips that profile instead of stopping BetterBots' startup.
+		local checked, profile, label, errors = pcall(_validate_profile, entry, index, seen_ids, engine, state.deferred)
+		if not checked then
+			profile, label, errors = nil, "#" .. index, { "could not be checked (" .. tostring(profile) .. ")" }
+		end
 		if profile then
 			state.profiles[#state.profiles + 1] = profile
 			state.by_key[profile.key] = profile
@@ -802,6 +827,7 @@ function M.template(key)
 		and not state.engine_retried
 		and _try_require(ARCHETYPES_PATH)
 		and _try_require(WEAPON_TEMPLATES_PATH)
+		and _try_require(ITEM_SLOTS_PATH)
 	then
 		state = M.load()
 		-- Once per load: a tree that stays unloadable must not reread the file on every spawn.
