@@ -4504,6 +4504,39 @@ describe("heuristics", function()
 			assert.equals(42, context.target_daemonhost_stage)
 		end)
 
+		it("rechecks daemonhost keepout for a grenade aimed at another enemy than the target", function()
+			-- Grenade tactics can aim at a pack member perception never targeted (#80).
+			_G.POSITION_LOOKUP.near_daemonhost = "near_daemonhost_pos"
+			_G.POSITION_LOOKUP.far_enemy = "far_enemy_pos"
+			helper.init_split_heuristics(Heuristics, {
+				fixed_time = function()
+					return current_fixed_t
+				end,
+				decision_context_cache = {},
+				super_armor_breed_cache = {},
+				ARMOR_TYPE_SUPER_ARMOR = 6,
+				is_testing_profile = function()
+					return false
+				end,
+				combat_ability_identity = CombatAbilityIdentity,
+				is_daemonhost_avoidance_enabled = function()
+					return true
+				end,
+				is_position_near_daemonhost = function(unit, position)
+					assert.equals("hazard_bot", unit)
+					return position == "near_daemonhost_pos", "daemonhost_unit", 4
+				end,
+			})
+			local context = { target_enemy = "target_enemy", target_is_near_dormant_daemonhost = true }
+
+			local away = Heuristics.normalize_grenade_context("hazard_bot", context, "far_enemy")
+			assert.is_false(away.target_is_near_dormant_daemonhost, "an enemy outside keepout is a safe aim")
+
+			context.target_is_near_dormant_daemonhost = false
+			local near = Heuristics.normalize_grenade_context("hazard_bot", context, "near_daemonhost")
+			assert.is_true(near.target_is_near_dormant_daemonhost, "an enemy inside keepout must veto the throw")
+		end)
+
 		it("logs current target distance to a known non-aggroed daemonhost once per range bucket", function()
 			local debug_logs = {}
 			_G.ALIVE.target_enemy = true

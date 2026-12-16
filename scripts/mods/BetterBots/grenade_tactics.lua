@@ -141,7 +141,10 @@ local RESERVE_EXEMPT_OPPORTUNITIES = {
 -- preference the attempt was already committed past (e.g. Brain Burst's proc cover).
 local SAFETY_RULE_PATTERNS = {
 	"_block_peril",
-	"_block_dormant_daemonhost",
+	-- The grenade rules' _block_dormant_daemonhost and the dispatcher's
+	-- daemonhost_dormant_target / daemonhost_nearby_target (heuristics.lua:107, 116).
+	"daemonhost",
+	"_block_out_of_range",
 	"_block_melee_range",
 	"_melee_pressure",
 	"_block_no_companion",

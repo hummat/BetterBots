@@ -472,6 +472,17 @@ local function normalize_grenade_context(unit, context, target_unit)
 		normalized.target_enemy_distance = math.sqrt(dx * dx + dy * dy + dz * dz)
 	end
 
+	-- The copied keepout flag describes perception's target, not this aim unit.
+	normalized.target_is_near_dormant_daemonhost = false
+	if
+		target_position
+		and _is_position_near_daemonhost
+		and _is_daemonhost_avoidance_enabled
+		and _is_daemonhost_avoidance_enabled()
+	then
+		normalized.target_is_near_dormant_daemonhost = (_is_position_near_daemonhost(unit, target_position))
+	end
+
 	local target_breed = _enemy_breed(target_unit)
 	if not target_breed then
 		return normalized

@@ -454,7 +454,7 @@ describe("grenade_tactics", function()
 			assert.equals("soft_hold", reason)
 		end)
 
-		it("aborts a committed Brain Burst once peril is unsafe", function()
+		it("aborts a committed throw on unsafe peril, a sleeping daemonhost or a target out of range", function()
 			place("trapper", 15, 0, BREEDS.trapper)
 			local plan = GrenadeTactics.plan(
 				"bot_a",
@@ -463,10 +463,19 @@ describe("grenade_tactics", function()
 				10
 			)
 
-			local ok, reason = GrenadeTactics.revalidate("bot_a", plan, false, "grenade_smite_block_peril", "trapper")
+			-- Grenade rules plus the dispatcher's daemonhost vetoes (heuristics.lua:107, 116).
+			for _, rule in ipairs({
+				"grenade_smite_block_peril",
+				"grenade_smite_block_dormant_daemonhost",
+				"daemonhost_dormant_target",
+				"daemonhost_nearby_target",
+				"grenade_holy_block_out_of_range",
+			}) do
+				local ok, reason = GrenadeTactics.revalidate("bot_a", plan, false, rule, "trapper")
 
-			assert.is_false(ok)
-			assert.equals("safety_block", reason)
+				assert.is_false(ok, rule)
+				assert.equals("safety_block", reason, rule)
+			end
 		end)
 
 		it("continues a frag while the pack holds and aborts once it scatters", function()
