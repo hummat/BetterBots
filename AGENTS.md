@@ -141,8 +141,9 @@ Use project-local tooling configs before handing off changes:
 - `make check-ci` → non-mutating CI gate
 - `make package` → build Nexus-ready `BetterBots.zip`
 - `make release VERSION=X.Y.Z` → patch-check-refresh + check + package + tag + push + upload ZIP (CI also attaches ZIP)
+  - Commit `docs/release-notes/vX.Y.Z.md` first (see "Outward-facing writing"): CI publishes it as the GitHub release body, and `scripts/release.sh` refuses a version without it.
   - **`CI did not create release vX.Y.Z within timeout` after the tag push is usually a false failure.** `scripts/release.sh` waits 60 s, and the `Create GitHub Release` workflow reruns the checks first (1m16s for v1.2.4). Run `gh run watch <id>`, then confirm `BetterBots.zip` with `gh release view vX.Y.Z`; do not re-run `make release`, the tag already exists.
-  - **Post-release (Nexus; see README "Nexus upload" for what each field is):**
+  - **Post-release (Nexus; see "Nexus upload" in `docs/dev/development.md` for what each field is):**
     1. Update `docs/nexus-description.bbcode` where the release changes what the bots do, the settings or the "Known limits" list. It carries no per-version notes; the Nexus changelog does. Commit + push.
     2. Summary (≤350 chars, plain text) describes the whole mod; it shows at the top of the page and on search tiles (about 150 characters visible). Change it only when the mod's scope changes, never for version news.
     3. File description (≤255 chars, plain text) for the upload: what this release brings, with no `vX.Y.Z:` prefix (Nexus shows the version next to the file).
@@ -165,6 +166,12 @@ Enforced by local `commit-msg` hook (install via `make deps`) and CI commit-lint
 
 ## Outward-facing writing
 
+**Writing for readers.** Decide what each text must convey before writing it, and keep only that.
+- The README says what BetterBots does for a player and why it is worth having, then the requirements and install, and holds nothing else. Developer and contributor content lives in `docs/dev/development.md`, linked once from the README.
+- Release notes (`docs/release-notes/vX.Y.Z.md`), the Nexus file description and changelog rows, and comments on BetterBots' own issues state the change or finding in a few plain sentences or short bullets, one per change a player notices. No commit lists, internal or function names, issue numbers, test counts or run labels. The file description says what this release brings; install steps belong to the README.
+- Details a reader may want (rules, limits, run records, source citations) go into docs under `docs/`, linked once; no reader should need them. An issue comment names the run that covers the finding and links the doc.
+- Replies to other people are drafted for Matthias, who posts them.
+
 Before drafting any text aimed at users or external communities, invoke **both** of these skills:
 
 1. **`human-writing`** skill — strips AI-generated patterns (over-enthusiastic openings, buzzword soup, vague claims, unnecessary hedging, robotic feature lists). Mandates specifics, honest limitations, active voice.
@@ -175,7 +182,9 @@ Order: detect the surface is outward-facing → invoke `human-writing` → invok
 **Surfaces this applies to:**
 - Nexus description (`docs/nexus-description.bbcode`)
 - Nexus changelog text (when preparing a release entry)
-- README highlights / user-visible blocks
+- README (the whole file is for players)
+- GitHub release notes (`docs/release-notes/vX.Y.Z.md`)
+- Comments on BetterBots' own GitHub issues
 - Reddit / Fatshark forum / Discord / Steam Community Hub posts
 - Promotion drafts in memory (`promotion_drafts.md`)
 - Any DM/PM to a mod author, creator, or community member
@@ -190,7 +199,7 @@ Order: detect the surface is outward-facing → invoke `human-writing` → invok
 
 **Register calibration.** Outward-facing is not one register. The two skills strip AI patterns and apply Matthias-blog voice, but that voice is not always the right tone. Pick the register before drafting:
 
-- **Blog / showcase register** — Nexus description, Reddit/forum post, Steam Guide, README highlights, changelog, Modders Discord `#creation-showcase` (compressed to link + 1 player-facing sentence; no dev-speak). Explanatory, opinionated, first-person, problem → fix → honest limits. Default when writing *about* the mod for a broad audience. Even the Modders Discord channel reaches mod-using gamers, not just mod authors — frame around what the mod does for players, not internals.
+- **Blog / showcase register** — Nexus description, Reddit/forum post, Steam Guide, README, release notes, changelog, Modders Discord `#creation-showcase` (compressed to link + 1 player-facing sentence; no dev-speak). Explanatory, opinionated, first-person, problem → fix → honest limits. Default when writing *about* the mod for a broad audience. Even the Modders Discord channel reaches mod-using gamers, not just mod authors — frame around what the mod does for players, not internals.
 - **Peer / insider register** — mod-author DMs once contact is established, technical PR comments, GitHub issue threads with other mod authors. Skip the problem setup — they know vanilla bots are broken. Lead with what you built mechanically. Concise.
 - **Favor-ask / cold-PM register** — first DM to a stranger (other mod authors, creators, Fatshark staff). Warm, deferential, low-pressure. Name the recipient. Lead with the ask, not the feature list. Keep the feature paragraph short. Close with genuine thanks.
 
@@ -341,7 +350,7 @@ Do not jump to web search first for Darktide mechanics or patch-impact questions
 | Added/removed a `_can_activate_*` function | Function count in this file + `docs/dev/debugging.md` |
 | Changed tier status or validation result | Tier table in this file + `docs/dev/validation-tracker.md` + `docs/dev/status.md` + `docs/nexus-description.bbcode` (feature sections + "Known limits") |
 | Closed a GitHub issue | Remove from active tables in `docs/dev/roadmap.md` + `docs/dev/status.md` |
-| Added a new module under `scripts/mods/BetterBots/` | `docs/dev/architecture.md` + README.md repo layout block + AGENTS.md "Mod file structure" block. `make doc-check` will fail until the file inventories are restored. |
+| Added a new module under `scripts/mods/BetterBots/` | `docs/dev/architecture.md` + the repo layout block in `docs/dev/development.md` + AGENTS.md "Mod file structure" block. `make doc-check` will fail until the file inventories are restored. |
 | Added a new hook (no new module) | `docs/dev/architecture.md` |
 | Added a new `tests/*_spec.lua` file | AGENTS.md test list. `make doc-check` will fail until the spec inventory is restored. |
 | Changed debug commands or log patterns | `docs/dev/debugging.md` |
@@ -434,7 +443,7 @@ Per-class ability references and tactical heuristics live under `docs/classes/` 
 
 ## Mod file structure
 
-For per-module descriptions see the repo layout block in `README.md`; for architecture and hook wiring see `docs/dev/architecture.md`. The inventories below are what `make doc-check` cross-checks against the filesystem — keep them in lockstep with `scripts/mods/BetterBots/` and `tests/`.
+For per-module descriptions see the repo layout block in `docs/dev/development.md`; for architecture and hook wiring see `docs/dev/architecture.md`. The inventories below are what `make doc-check` cross-checks against the filesystem — keep them in lockstep with `scripts/mods/BetterBots/` and `tests/`.
 
 **Modules** (`scripts/mods/BetterBots/`): `BetterBots.lua`, `BetterBots_data.lua`, `BetterBots_localization.lua`, `ability_queue.lua`, `airlock_guard.lua`, `ammo_policy.lua`, `animation_guard.lua`, `area_placement.lua`, `autopilot.lua`, `bot_compensation.lua`, `bot_performance.lua`, `bot_profile_templates.lua`, `bot_profiles.lua`, `bot_targeting.lua`, `bootstrap.lua`, `charge_nav_validation.lua`, `charge_tracker.lua`, `combat_ability_identity.lua`, `com_wheel_response.lua`, `companion_tag.lua`, `condition_patch.lua`, `cover_seeking.lua`, `debug.lua`, `engagement_leash.lua`, `event_log.lua`, `formation_spacing.lua`, `friendly_zones.lua`, `gestalt_injector.lua`, `grenade_aim.lua`, `grenade_fallback.lua`, `grenade_profiles.lua`, `grenade_runtime.lua`, `grenade_tactics.lua`, `hazard_avoidance.lua`, `healing_deferral.lua`, `heuristics.lua`, `heuristics_arbites.lua`, `heuristics_context.lua`, `heuristics_grenade.lua`, `heuristics_hive_scum.lua`, `heuristics_ogryn.lua`, `heuristics_psyker.lua`, `heuristics_sisters.lua`, `heuristics_skitarii.lua`, `heuristics_veteran.lua`, `heuristics_zealot.lua`, `human_likeness.lua`, `item_fallback.lua`, `item_profiles.lua`, `log_levels.lua`, `material_pickup.lua`, `melee_attack_choice.lua`, `melee_meta_data.lua`, `meta_data.lua`, `mule_pickup.lua`, `outfit_tiers.lua`, `perf.lua`, `ping_system.lua`, `player_adaptation.lua`, `pocketable_pickup.lua`, `poxburster.lua`, `ranged_engagement.lua`, `ranged_meta_data.lua`, `ranged_special_action.lua`, `revive_ability.lua`, `scenario_harness.lua`, `servo_skull_hack.lua`, `servo_skull_order.lua`, `settings.lua`, `shared_rules.lua`, `sisters_abilities.lua`, `skill_adaptation.lua`, `skill_dashboard.lua`, `skill_dashboard_definitions.lua`, `skill_dashboard_view.lua`, `skill_history.lua`, `skill_report.lua`, `smart_tag_orders.lua`, `smart_targeting.lua`, `sprint.lua`, `suppression_guard.lua`, `sustained_fire.lua`, `target_selection.lua`, `target_type_hysteresis.lua`, `team_cooldown.lua`, `update_dispatcher.lua`, `user_profiles.lua`, `vfx_suppression.lua`, `weakspot_aim.lua`, `weapon_action.lua`, `weapon_action_logging.lua`, `weapon_action_shoot.lua`, `weapon_action_voidblast.lua`.
 
