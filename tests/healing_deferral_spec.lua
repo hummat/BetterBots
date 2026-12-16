@@ -1975,6 +1975,32 @@ describe("healing_deferral", function()
 				assert.equals(1, count_logs("medical crate reached: bot=bot1 distance=2.0m"))
 			end)
 
+			it("logs each crate once per bot while perception alternates between two crates", function()
+				init_with_crate_hook()
+				local bot = { label = "bot1" }
+				local human = { label = "player1" }
+				local placed_crate = { label = "placed_crate" }
+				local carried_crate = { label = "carried_crate" }
+				health_by_unit[bot] = 0.5
+				health_by_unit[human] = 1
+				positions[bot] = { x = 1, y = 0, z = 0 }
+				positions[placed_crate] = { x = 0, y = 0, z = 0 }
+				positions[carried_crate] = { x = 2, y = 0, z = 0 }
+				local pickup_component = { needs_non_permanent_health = true }
+				local group = { _side = { valid_human_units = { human } } }
+				local bot_data = { [bot] = { pickup_component = pickup_component } }
+
+				for _ = 1, 3 do
+					pickup_component.health_deployable = placed_crate
+					hooked(group, bot_data)
+					pickup_component.health_deployable = carried_crate
+					hooked(group, bot_data)
+				end
+
+				assert.equals(2, count_logs("medical crate permitted"))
+				assert.equals(2, count_logs("medical crate reached"))
+			end)
+
 			it("defers without a permit line when a human is wounded", function()
 				init_with_crate_hook()
 				local bot = { label = "bot1" }

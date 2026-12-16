@@ -620,17 +620,23 @@ end
 
 -- Permitted bots walk to the crate only while they have healable damage and no
 -- target enemy (bot_behavior_extension.lua:288-299, :734-742), so the permit line
--- carries needs_non_permanent_health and the reach line proves the walk.
+-- carries needs_non_permanent_health and the reach line proves the walk. Perception
+-- can alternate between two crates on the ground, so each bot logs each crate once.
 local function _log_medical_crate_permit(unit, pickup_component, bot_health_pct, human_needs_healing)
 	if not (_debug_enabled and _debug_enabled()) then
 		return
 	end
 
 	local crate_unit = pickup_component.health_deployable
-	local entry = _medical_crate_log_by_unit[unit]
-	if not entry or entry.crate ~= crate_unit then
-		entry = { crate = crate_unit, reached = false }
-		_medical_crate_log_by_unit[unit] = entry
+	local entries = _medical_crate_log_by_unit[unit]
+	if not entries then
+		entries = setmetatable({}, { __mode = "k" })
+		_medical_crate_log_by_unit[unit] = entries
+	end
+	local entry = entries[crate_unit]
+	if not entry then
+		entry = { reached = false }
+		entries[crate_unit] = entry
 		_log(
 			"healing_deployable_permit:" .. _unit_label(unit),
 			"medical crate permitted: bot="
