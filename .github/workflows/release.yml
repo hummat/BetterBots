@@ -25,7 +25,9 @@ jobs:
         run: make package
 
       - name: Check release notes
-        run: test -s "docs/release-notes/${{ github.ref_name }}.md"
+        env:
+          TAG: ${{ github.ref_name }}
+        run: test -s "docs/release-notes/$TAG.md"
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v3
