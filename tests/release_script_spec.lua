@@ -81,7 +81,10 @@ local function make_release_sandbox()
 	assert(os.execute("mkdir -p " .. shell_quote(sandbox.work .. "/docs/release-notes")))
 	write_file(sandbox.notes_file, "- A change players notice.\n")
 
+	-- RELEASE_ENV prefixes only the first command of a shell chain, and CI has no
+	-- global git identity to fall back on, so a chained git command fails there only.
 	function sandbox.git(args)
+		assert(not args:find("[;&|]"), "sandbox.git takes one git command; make one call per command")
 		return capture("cd " .. shell_quote(sandbox.work) .. " && " .. RELEASE_ENV .. " git " .. args)
 	end
 
@@ -243,8 +246,10 @@ describe("release script", function()
 		end)
 
 		it("refuses a version without committed release notes before tagging or pushing", function()
-			local _, rm_code = sandbox.git("rm -q docs/release-notes/v9.9.9.md && git commit -q -m drop-notes")
+			local _, rm_code = sandbox.git("rm -q docs/release-notes/v9.9.9.md")
 			assert.equals(0, rm_code)
+			local _, commit_code = sandbox.git("commit -q -m drop-notes")
+			assert.equals(0, commit_code)
 
 			local output, code = sandbox.run_release("9.9.9")
 
