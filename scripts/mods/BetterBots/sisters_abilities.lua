@@ -17,6 +17,10 @@ local _is_feature_enabled
 local _build_context
 local _whip_second_lash
 
+local BANNER_ABILITY = "dauntless_banner"
+-- Moving: 3 m/s flat, the threshold heuristics_context uses for allies (75 % of the base
+-- move_speed 4).
+local SELF_MOVING_SPEED_SQ = 3 * 3
 local SYRINGE_ABILITY = "dauntless_syringe"
 local WHIP_ABILITY = "dauntless_whip"
 -- Weapon template names (weapon_templates.lua:389-390).
@@ -184,6 +188,38 @@ function M.whip_front_count(unit, unit_position, talents)
 	return count
 end
 
+-- DauntlessBannerSystem keys live banners by unit and stores the owner player from the
+-- extension init data; on_remove_extension clears the entry (dauntless_banner_system.lua:9,
+-- :20-29). It has no public owner query, so this reads that map.
+function M.own_banner_alive(unit)
+	local extension_manager = Managers.state and Managers.state.extension
+	local banner_system = extension_manager and extension_manager:system("dauntless_banner_system")
+	local owners = banner_system and banner_system._banner_owner_players_by_banner_unit
+	if not owners or next(owners) == nil then
+		return false
+	end
+
+	local player_unit_spawn = Managers.state.player_unit_spawn
+	local player = player_unit_spawn and player_unit_spawn:owner(unit)
+	if not player then
+		return false
+	end
+
+	for _, owner_player in pairs(owners) do
+		if owner_player == player then
+			return true
+		end
+	end
+
+	return false
+end
+
+local function _self_moving(unit)
+	local locomotion_extension = ScriptUnit.has_extension(unit, "locomotion_system")
+	local velocity = locomotion_extension and locomotion_extension:current_velocity()
+	return velocity ~= nil and velocity.x * velocity.x + velocity.y * velocity.y >= SELF_MOVING_SPEED_SQ
+end
+
 function M.augment_context(unit, context, unit_position)
 	local ability_extension = ScriptUnit.has_extension(unit, "ability_system")
 	local equipped = ability_extension and ability_extension:equipped_abilities()
@@ -220,6 +256,11 @@ function M.augment_context(unit, context, unit_position)
 
 	if combat_name == WHIP_ABILITY or grenade_name == WHIP_ABILITY then
 		context.whip_front_count = M.whip_front_count(unit, unit_position, context.talents)
+	end
+
+	if combat_name == BANNER_ABILITY or grenade_name == BANNER_ABILITY then
+		context.own_banner_alive = M.own_banner_alive(unit)
+		context.sisters_self_moving = _self_moving(unit)
 	end
 end
 

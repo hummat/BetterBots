@@ -14,12 +14,6 @@ local _debug_enabled
 local _unit_label
 local _fixed_time
 
--- Casts that bypass the faith reserve: a downed, netted, hanging or hogtied ally is the
--- emergency the reserve exists for.
-local FAITH_RESERVE_EMERGENCY_RULES = {
-	dauntless_syringe_revive = true,
-}
-
 -- Interactions where a downed or disabled ally depends on the interactor.
 local RESCUE_INTERACTIONS = {
 	revive = true,
@@ -157,6 +151,13 @@ local WHIP_REPLENISH_TALENT = "dauntless_ability_whip_replenish_toughness"
 local WHIP_REPLENISH_TOUGHNESS = 0.6
 local WHIP_REPLENISH_FRONT = 2
 
+local PRAYER_BUFF = "dauntless_prayer"
+-- banner_vs_monsters: monsters near the banner take more damage (dauntless_buff_templates.lua
+-- :240-258; tree node dauntless_tree.lua:2264). Without it the banner has no monster value.
+local BANNER_VS_MONSTERS_TALENT = "dauntless_ability_banner_vs_monsters"
+local BANNER_MONSTER_RANGE = 10
+local BANNER_MOVING_ENEMY_RANGE = 8
+
 local function _has_talent(context, talent_name)
 	local talents = context.talents
 	return talents ~= nil and talents[talent_name] ~= nil
@@ -167,10 +168,27 @@ local function _ally_rescue_in_progress(context)
 end
 
 local function _can_activate_dauntless_banner(context, thresholds)
+	-- A new banner replaces the owner's old one (dauntless_banner.lua:181-248); context.
+	-- own_banner_alive comes from sisters_abilities (dauntless_banner_system.lua:9, :20-29).
+	if context.own_banner_alive then
+		return false, "dauntless_banner_block_active"
+	end
 	if context.num_nearby == 0 then
 		return false, "dauntless_banner_block_no_enemies"
 	end
-	if _is_monster_signal_allowed(context) then
+	-- The banner stays where it is planted; a team on the move leaves it behind.
+	if
+		context.sisters_self_moving
+		and (context.allies_within_3m_moving or 0) >= 1
+		and (context.target_enemy_distance or math.huge) > BANNER_MOVING_ENEMY_RANGE
+	then
+		return false, "dauntless_banner_block_moving"
+	end
+	if
+		_has_talent(context, BANNER_VS_MONSTERS_TALENT)
+		and _is_monster_signal_allowed(context)
+		and (context.target_enemy_distance or math.huge) <= BANNER_MONSTER_RANGE
+	then
 		return true, "dauntless_banner_monster"
 	end
 	if context.num_nearby >= thresholds.horde_nearby and context.allies_in_coherency >= thresholds.horde_allies then
@@ -209,6 +227,12 @@ local function _can_activate_dauntless_buff_drone(context, thresholds)
 end
 
 local function _can_activate_dauntless_prayer(context, thresholds)
+	-- Re-casting refreshes the 5 s buff instead of stacking it (dauntless_buff_templates.lua:
+	-- 259-270, refresh_duration_on_stack, max_stacks 1); the pray action gives it to self
+	-- (dauntless_prayer.lua:89-90, action_dauntless_prayer.lua:69-73).
+	if context.current_stacks and context.current_stacks(PRAYER_BUFF) > 0 then
+		return false, "dauntless_prayer_block_active"
+	end
 	if context.num_nearby == 0 then
 		return false, "dauntless_prayer_block_no_enemies"
 	end
@@ -348,7 +372,7 @@ local function _with_faith_reserve(ability_name, rule_fn)
 	local block_rule = ability_name .. "_block_faith_reserve"
 	return function(context, thresholds)
 		local ok, rule = rule_fn(context, thresholds)
-		if not ok or FAITH_RESERVE_EMERGENCY_RULES[rule] or _faith_reserve_allows(ability_name, context) then
+		if not ok or _shared_rules.is_faith_emergency_rule(rule) or _faith_reserve_allows(ability_name, context) then
 			return ok, rule
 		end
 

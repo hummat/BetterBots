@@ -238,10 +238,13 @@ local function _can_activate_drone(context, thresholds)
 	if context.revive_cover_target and context.num_nearby >= 1 then
 		return true, "drone_revive_cover"
 	end
-	if context.allies_in_coherency == 0 then
+	-- Allies inside the drone's 7.5 m buff radius (talent_settings_adamant.lua:76,
+	-- player_projectile_templates.lua:1199), not the coherency count.
+	local allies_in_range = context.allies_within_drone_radius or 0
+	if allies_in_range == 0 then
 		return false, "drone_block_no_allies"
 	end
-	if _is_monster_signal_allowed(context) and context.allies_in_coherency >= 1 then
+	if _is_monster_signal_allowed(context) and allies_in_range >= 1 then
 		return true, "drone_monster_fight"
 	end
 	if context.num_nearby <= thresholds.block_low_value_enemies then
@@ -251,7 +254,7 @@ local function _can_activate_drone(context, thresholds)
 	if context.ally_interacting then
 		team_horde_threshold = team_horde_threshold - 1
 	end
-	if context.allies_in_coherency >= 2 and context.num_nearby >= team_horde_threshold then
+	if allies_in_range >= 2 and context.num_nearby >= team_horde_threshold then
 		return true, "drone_team_horde"
 	end
 	if

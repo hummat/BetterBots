@@ -31,6 +31,10 @@ local CLOSE_ALLY_RADIUS_SQ = 3 * 3
 -- An ally counts as moving at 3 m/s flat, 75 % of the base move_speed of 4
 -- (player_character_constants.lua:185).
 local ALLY_MOVING_SPEED_SQ = 3 * 3
+-- Nuncio-Aquila drone buffs allies within blitz_ability.drone.range = 7.5 m
+-- (talent_settings_adamant.lua:76, read as proximity_radius at
+-- player_projectile_templates.lua:1199).
+local DRONE_BUFF_RADIUS_SQ = 7.5 * 7.5
 local _overlapping_liquids = {}
 local _logged_target_daemonhost_ranges = {}
 local SHIELD_INTERACTION_TYPES = {
@@ -231,6 +235,13 @@ end
 local function _enemy_breed(unit)
 	local unit_data_extension = ScriptUnit.has_extension(unit, "unit_data_system")
 	return unit_data_extension and unit_data_extension:breed() or nil
+end
+
+-- #38: buff stacks on an enemy, e.g. the Valuable Distraction debuff the
+-- Ogryn taunt applies (shout_ability.lua:150-167; buff_extension_base.lua:659-663).
+local function _enemy_buff_stacks(enemy_unit, buff_name)
+	local buff_extension = enemy_unit and ScriptUnit.has_extension(enemy_unit, "buff_system")
+	return buff_extension and buff_extension:current_stacks(buff_name) or 0
 end
 
 local function _live_enemy_unit(unit)
@@ -550,10 +561,14 @@ local function build_context(unit, blackboard)
 		talents = EMPTY_TALENTS,
 		current_stacks = _zero_stacks,
 		secondary_ammo_reserve_pct = nil,
+		grenade_ability_name = nil,
+		grenade_ability_charges = nil,
+		enemy_buff_stacks = _enemy_buff_stacks,
 		revive_cover_target = nil,
 		revive_cover_distance = nil,
 		allies_within_3m = 0,
 		allies_within_3m_moving = 0,
+		allies_within_drone_radius = 0,
 		broker_syringe_ready = false,
 		area_placement_enabled = false,
 	}
@@ -641,6 +656,29 @@ local function build_context(unit, blackboard)
 		end
 	end
 
+	-- #38: distance to the nearest aggroed monster within max_distance, or nil.
+	-- Same aggroed-minion array as above, so a dormant daemonhost never counts. Lazy: only the
+	-- relic rule calls it.
+	if side and aggroed_units and unit_position then
+		local monster_side = side
+		context.nearest_aggroed_monster_distance = function(max_distance)
+			local best_sq = max_distance * max_distance
+			local found = false
+			for i = 1, monster_side.num_aggroed_minion_target_units or 0 do
+				local enemy_unit = aggroed_units[i]
+				local dist_sq = _distance_sq(unit_position, POSITION_LOOKUP[enemy_unit])
+				if dist_sq and dist_sq < best_sq and _unit_is_alive(enemy_unit) then
+					local enemy_breed = _enemy_breed(enemy_unit)
+					if enemy_breed and _is_tagged(enemy_breed.tags, "monster") then
+						best_sq = dist_sq
+						found = true
+					end
+				end
+			end
+			return found and math.sqrt(best_sq) or nil
+		end
+	end
+
 	if perception_component then
 		context.target_enemy = _live_enemy_unit(perception_component.target_enemy)
 		if context.target_enemy then
@@ -704,6 +742,14 @@ local function build_context(unit, blackboard)
 		context.broker_syringe_ready = ability_extension.has_ability_type ~= nil
 			and ability_extension:has_ability_type("pocketable_ability")
 			and (ability_extension:remaining_ability_charges("pocketable_ability") or 0) >= 1
+		-- #38: equipped blitz for blitz combos, read like BetterBots.lua
+		-- _equipped_grenade_ability (player_unit_ability_extension.lua:746, :1635-1639).
+		local equipped_abilities = ability_extension._equipped_abilities
+		local grenade_ability = equipped_abilities and equipped_abilities.grenade_ability
+		if grenade_ability then
+			context.grenade_ability_name = grenade_ability.name
+			context.grenade_ability_charges = ability_extension:remaining_ability_charges("grenade_ability")
+		end
 	end
 
 	-- F1: expose talent + buff state for heuristics. Vanilla bot stubs lack
@@ -904,6 +950,18 @@ local function build_context(unit, blackboard)
 				if velocity and velocity.x * velocity.x + velocity.y * velocity.y >= ALLY_MOVING_SPEED_SQ then
 					context.allies_within_3m_moving = context.allies_within_3m_moving + 1
 				end
+			end
+		end
+	end
+
+	if side and unit_position then
+		local player_units = side.valid_player_units
+		for i = 1, (player_units and #player_units or 0) do
+			local ally_unit = player_units[i]
+			local ally_position = ally_unit ~= unit and POSITION_LOOKUP[ally_unit]
+			local dist_sq = ally_position and _distance_sq(unit_position, ally_position)
+			if dist_sq and dist_sq <= DRONE_BUFF_RADIUS_SQ then
+				context.allies_within_drone_radius = context.allies_within_drone_radius + 1
 			end
 		end
 	end

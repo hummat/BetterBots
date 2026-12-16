@@ -511,7 +511,9 @@ end
 -- #38 Chemical Dependency: every syringe use adds a stack (+10% combat ability regen each),
 -- max 3 for 90 s or 4 for 60 s with sub_3; stacks drop one at a time
 -- (broker_buff_templates.lua:3469-3489, :3515-3560; talent_settings_broker.lua:454-463).
--- Spend the regenerated charge in any fight to keep the stacks up. Owned by KeystonesA.
+-- Stacks expire only on that timer (no combat condition), and the syringe recharges on a
+-- plain timer (broker_abilities.lua:132-142), so spend each recharge, in or out of combat,
+-- to bank stacks.
 local CHEMICAL_DEPENDENCY = "broker_keystone_chemical_dependency"
 local CHEMICAL_DEPENDENCY_MAX_STACKS_NODE = "broker_keystone_chemical_dependency_sub_3"
 local CHEMICAL_DEPENDENCY_STACK_BUFF = "broker_keystone_chemical_dependency_stack"
@@ -522,7 +524,7 @@ local function _chemical_dependency_refresh(context)
 	end
 
 	local talents = context and context.talents
-	if not (talents and talents[CHEMICAL_DEPENDENCY]) or context.num_nearby < 1 then
+	if not (talents and talents[CHEMICAL_DEPENDENCY]) then
 		return false
 	end
 

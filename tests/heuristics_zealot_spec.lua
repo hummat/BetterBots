@@ -144,6 +144,50 @@ describe("heuristics_zealot talent rules", function()
 			assert.equals("zealot_relic_monster", rule)
 		end)
 
+		it("channels for an aggroed monster within 20 m that is not the target", function()
+			local context = ctx({ num_nearby = 1, target_enemy = "poxwalker", target_enemy_distance = 3 })
+			local scanned_radius
+			context.nearest_aggroed_monster_distance = function(max_distance)
+				scanned_radius = max_distance
+				return 12
+			end
+
+			local ok, rule = evaluate_item("zealot_relic", context)
+
+			assert.is_true(ok)
+			assert.equals("zealot_relic_monster", rule)
+			assert.equals(20, scanned_radius)
+		end)
+
+		it("holds when no aggroed monster is within 20 m", function()
+			local context = ctx({ num_nearby = 1, allies_in_coherency = 1 })
+			context.nearest_aggroed_monster_distance = function()
+				return nil
+			end
+
+			local ok, rule = evaluate_item("zealot_relic", context)
+
+			assert.is_false(ok)
+			assert.equals("zealot_relic_hold", rule)
+		end)
+
+		it("ignores a dormant daemonhost target", function()
+			local ok, rule = evaluate_item(
+				"zealot_relic",
+				ctx({
+					num_nearby = 1,
+					allies_in_coherency = 1,
+					target_enemy = "daemonhost",
+					target_is_monster = true,
+					target_is_dormant_daemonhost = true,
+					target_enemy_distance = 15,
+				})
+			)
+
+			assert.is_false(ok)
+			assert.is_not.equals("zealot_relic_monster", rule)
+		end)
+
 		it("holds for a monster beyond 20 m", function()
 			local ok, rule = evaluate_item(
 				"zealot_relic",
@@ -181,6 +225,82 @@ describe("heuristics_zealot talent rules", function()
 			assert.is_false(ok)
 			assert.equals("zealot_relic_hold", rule)
 		end)
+	end)
+end)
+
+describe("heuristics_context nearest aggroed monster", function()
+	local saved
+	local breeds
+
+	before_each(function()
+		saved = {
+			ScriptUnit = rawget(_G, "ScriptUnit"),
+			Managers = rawget(_G, "Managers"),
+			POSITION_LOOKUP = rawget(_G, "POSITION_LOOKUP"),
+			HEALTH_ALIVE = rawget(_G, "HEALTH_ALIVE"),
+		}
+		breeds = {
+			spawn_far = { name = "chaos_spawn", tags = { monster = true } },
+			spawn_near = { name = "chaos_spawn", tags = { monster = true } },
+			crusher = { name = "chaos_ogryn_executor", tags = { elite = true } },
+			spawn_dead = { name = "chaos_spawn", tags = { monster = true } },
+		}
+		local side = {
+			aggroed_minion_target_units = { "spawn_far", "crusher", "spawn_near", "spawn_dead" },
+			num_aggroed_minion_target_units = 4,
+		}
+		local side_system = helper.make_side_system_double({
+			side_by_unit = { relic_scan_bot = side, relic_scan_bot_far = side },
+		})
+		_G.Managers = {
+			state = {
+				extension = {
+					system = function(_self, system_name)
+						if system_name == "side_system" then
+							return side_system
+						end
+						return nil
+					end,
+				},
+			},
+		}
+		_G.POSITION_LOOKUP = {
+			relic_scan_bot = { x = 0, y = 0, z = 0 },
+			relic_scan_bot_far = { x = 100, y = 0, z = 0 },
+			spawn_far = { x = 18, y = 0, z = 0 },
+			spawn_near = { x = 0, y = 9, z = 0 },
+			crusher = { x = 2, y = 0, z = 0 },
+			spawn_dead = { x = 1, y = 0, z = 0 },
+		}
+		_G.HEALTH_ALIVE = { spawn_far = true, spawn_near = true, crusher = true, spawn_dead = false }
+		_G.ScriptUnit = {
+			has_extension = function(unit, system_name)
+				local breed = breeds[unit]
+				if breed and system_name == "unit_data_system" then
+					return helper.make_minion_unit_data_extension(breed)
+				end
+				return nil
+			end,
+		}
+	end)
+
+	after_each(function()
+		_G.ScriptUnit = saved.ScriptUnit
+		_G.Managers = saved.Managers
+		_G.POSITION_LOOKUP = saved.POSITION_LOOKUP
+		_G.HEALTH_ALIVE = saved.HEALTH_ALIVE
+	end)
+
+	it("returns the closest live aggroed monster and skips other breeds", function()
+		local context = Heuristics.build_context("relic_scan_bot", nil)
+
+		assert.equals(9, context.nearest_aggroed_monster_distance(20))
+	end)
+
+	it("returns nil when every aggroed monster is out of range", function()
+		local context = Heuristics.build_context("relic_scan_bot_far", nil)
+
+		assert.is_nil(context.nearest_aggroed_monster_distance(20))
 	end)
 end)
 

@@ -1762,7 +1762,8 @@ describe("heuristics", function()
 				"adamant_area_buff_drone",
 				ctx({
 					num_nearby = 5,
-					allies_in_coherency = 0,
+					allies_in_coherency = 2,
+					allies_within_drone_radius = 0,
 				})
 			)
 			assert.is_false(ok)
@@ -1774,7 +1775,7 @@ describe("heuristics", function()
 				"adamant_area_buff_drone",
 				ctx({
 					num_nearby = 2,
-					allies_in_coherency = 2,
+					allies_within_drone_radius = 2,
 				})
 			)
 			assert.is_false(ok)
@@ -1786,7 +1787,7 @@ describe("heuristics", function()
 				"adamant_area_buff_drone",
 				ctx({
 					num_nearby = 5,
-					allies_in_coherency = 2,
+					allies_within_drone_radius = 2,
 				})
 			)
 			assert.is_true(ok)
@@ -1798,7 +1799,7 @@ describe("heuristics", function()
 				"adamant_area_buff_drone",
 				ctx({
 					num_nearby = 3,
-					allies_in_coherency = 1,
+					allies_within_drone_radius = 1,
 					target_is_monster = true,
 				})
 			)
@@ -1811,7 +1812,7 @@ describe("heuristics", function()
 				"adamant_area_buff_drone",
 				ctx({
 					num_nearby = 1,
-					allies_in_coherency = 1,
+					allies_within_drone_radius = 1,
 					target_is_monster = true,
 				})
 			)
@@ -1824,7 +1825,7 @@ describe("heuristics", function()
 				"adamant_area_buff_drone",
 				ctx({
 					num_nearby = 6,
-					allies_in_coherency = 1,
+					allies_within_drone_radius = 1,
 					toughness_pct = 0.40,
 				})
 			)
@@ -1837,7 +1838,7 @@ describe("heuristics", function()
 				"adamant_area_buff_drone",
 				ctx({
 					num_nearby = 3,
-					allies_in_coherency = 1,
+					allies_within_drone_radius = 1,
 				})
 			)
 			assert.is_false(ok)
@@ -2037,7 +2038,7 @@ describe("heuristics", function()
 					ctx({
 						ally_interacting = true,
 						num_nearby = 3,
-						allies_in_coherency = 2,
+						allies_within_drone_radius = 2,
 					})
 				)
 				assert.is_true(ok)
@@ -2050,7 +2051,7 @@ describe("heuristics", function()
 					ctx({
 						ally_interacting = false,
 						num_nearby = 3,
-						allies_in_coherency = 2,
+						allies_within_drone_radius = 2,
 					})
 				)
 				assert.is_false(ok)
@@ -5404,7 +5405,7 @@ describe("heuristics", function()
 					"adamant_area_buff_drone",
 					ctx({
 						num_nearby = 1,
-						allies_in_coherency = 1,
+						allies_within_drone_radius = 1,
 						target_is_monster = true,
 						target_is_dormant_daemonhost = true,
 					})
@@ -5418,7 +5419,7 @@ describe("heuristics", function()
 					"adamant_area_buff_drone",
 					ctx({
 						num_nearby = 1,
-						allies_in_coherency = 1,
+						allies_within_drone_radius = 1,
 						target_is_monster = true,
 						target_is_dormant_daemonhost = false,
 					})

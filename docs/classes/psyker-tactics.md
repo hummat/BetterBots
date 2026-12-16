@@ -6,6 +6,9 @@
 - `psyker`: Scrier's Gaze with Warp Unbound, Empowered Psionics, Smite (internal `psyker_chain_lightning`), force greatsword and electrokinetic staff. Based on "[Newcomer friendly] Unlimited Power" by IVCrusader.
 - `psyker_dome`: Telekine Dome, Warp Siphon, Brain Rupture, force sword and inferno staff. Based on "Novice's Havoc 40 build: All-rounder" by krjpnovice.
 - `psyker_shriek`: Venting Shriek, Warp Siphon, Brain Rupture, force greatsword and electrokinetic staff. Based on "Electro Shriek! Big Damage!" by Mizumelon.
+- `psyker_assail` (v2.0): Venting Shriek (`psyker_shout_vent_warp_charge`), Assail (`psyker_grenade_throwing_knives`), Warp Siphon. Based on "Karen Mode Psyker Havoc 40" by ScottZi115.
+- `psyker_voidblast` (v2.0): Telekine Shield (`psyker_combat_ability_force_field`), Brain Burst (`psyker_brain_burst_improved`), Warp Siphon. Based on "Meta Trauma/Voidblast Havoc 40" by casualfield; the scrape was incomplete (24/30 points).
+- `psyker_smite` (v2.0): Scrier's Gaze, Brain Burst (`psyker_brain_burst_improved`), Empowered Psionics. Based on "EP Brain Burst Gun Psyker" by dopeslinker. It keeps a pick flagged as bad for bots, because it is the only published build with that pick.
 
 ## CRITICAL: Peril Awareness
 
@@ -62,6 +65,25 @@ BLOCK IF peril_pct < 0.30 AND num_nearby < 3 AND toughness_pct > 0.50
 
 **Current BetterBots note:** the shipped Warp Siphon / warp-charge damage path is talent-aware. BetterBots raises the high-peril trigger by `+0.10` when warp-charge damage talents are present, adds another `+0.05` with `psyker_shout_vent_warp_charge`, and caps the result at `95%` so Shriek vents later instead of spending peril early.
 
+**Current BetterBots rule** (`scripts/mods/BetterBots/heuristics_psyker.lua:125-160`; presets aggressive / balanced / conservative):
+```
+BLOCK IF num_nearby == 0   -- psyker_shout_block_no_enemies
+IF peril_pct >= high_peril (0.60/0.75/0.85, raised by talents) THEN activate
+   -- psyker_shout_high_peril_talent_aware with a preserve-peril talent, else psyker_shout_high_peril
+IF num_nearby >= surrounded (2/3/4) THEN activate   -- psyker_shout_surrounded
+IF toughness_pct < low_toughness (0.30/0.20/0.12) AND num_nearby >= 1 THEN activate   -- psyker_shout_low_toughness
+IF priority_target_enemy AND target_dist <= priority_dist (30/20/15) THEN activate   -- psyker_shout_priority_target
+IF talent psyker_discharge_damage_debuff AND elite_count + special_count >= 1
+   AND num_nearby >= 2 THEN activate   -- psyker_shout_discharge_debuff
+IF talent psyker_passive_souls_from_elite_kills AND souls >= max (4, 6 with psyker_increased_max_souls)
+   THEN activate   -- psyker_shout_souls_full
+IF preserve-peril talent AND peril_pct >= base high_peril THEN hold   -- psyker_shout_hold_preserve_peril
+ELSE hold   -- psyker_shout_hold
+```
+The Discharge rule opens on an elite or special pack because shouted enemies take +10% damage and deal -10% for 8s. The Warp Siphon rule reads the `psyker_souls` / `psyker_souls_increased_max_stacks` stacks: at the cap further elite kills are wasted, so the bot spends the souls (each refunds 7.5% of the cooldown). Both talent rules (#38) need `enable_talent_aware_abilities` (default on). The proposed low-value block (`peril < 0.30`, few enemies, toughness OK) is not implemented.
+
+**Added in v2.0** (not in the proposed rules): `psyker_shout_discharge_debuff`, `psyker_shout_souls_full`.
+
 ---
 
 ## Scrier's Gaze (`psyker_overcharge_stance`)
@@ -103,7 +125,9 @@ IF has(psyker_overcharge_reduced_warp_charge)
 IF has(psyker_overcharge_stance_infinite_casting)
    THEN target_peril_ceiling = 0.95, block_peril_ceiling = 0.97
 ```
-**Current BetterBots note:** `_can_activate_psyker_stance` (`scripts/mods/BetterBots/heuristics_psyker.lua:158-212`) blocks with no enemies, at health < 25%, or with Peril outside 0.20-0.90 (ceilings raised by the talents above). It fires on `opportunity_target_enemy` / `urgent_target_enemy` or on `challenge_rating_sum >= threat_cr` while Peril is inside 0.35-0.85. When Peril reads 0, it skips the Peril window and also fires on `num_nearby >= max(2, combat_density)`.
+**Current BetterBots note:** `_can_activate_psyker_stance` (`scripts/mods/BetterBots/heuristics_psyker.lua:202-259`) blocks with no enemies, at health < 25%, or with Peril outside 0.20-0.90 (ceilings raised by the talents above). **Added in v2.0** (not in the proposed rules): with Warp Siphon souls at the cap it fires before the other triggers (`psyker_stance_souls_full`, same talent gate as the Shriek rule). It fires on `opportunity_target_enemy` / `urgent_target_enemy` or on `challenge_rating_sum >= threat_cr` while Peril is inside 0.35-0.85. When Peril reads 0, it skips the Peril window and also fires on `num_nearby >= max(2, combat_density)`.
+
+**Vent window for peril-scaling talents** (added in v2.0; #38, `scripts/mods/BetterBots/weapon_action.lua:230-292`): vanilla vents from 50% down to 10% (`bot_behavior_tree.lua:158-176`), which keeps peril-scaled bonuses near their floor. With `psyker_damage_based_on_warp_charge`, `psyker_warp_charge_reduces_toughness_damage_taken`, `psyker_cleave_from_peril` or `psyker_warp_attacks_rending`, BetterBots raises the vent start to `peril_talent_vent_start` (50-95%, default 75%) and the stop to start - 25%. The 0.99 vent-at-critical path is untouched. Setting `enable_peril_talent_vent_window` (default on); debug log `vent held for peril talent <talent> (peril=, vent_start=, vent_stop=)`. The grenade fallback also defers a blitz while the staff is in `action_vent` / `action_force_vent` (`grenade_fallback.lua:169-194`, log `grenade deferred during active vent`): the blitz wield used to cut the vent short.
 
 **Confidence:** MEDIUM — build-aware first batch shipped; deeper vent/casting-state logic still remains open.
 
@@ -125,6 +149,19 @@ IF has(psyker_overcharge_stance_infinite_casting)
 - Toughness above `0.65/0.80/0.90`: not needed (the interactor and ally-aid rules fire before this check)
 - Against Poxburster blasts or ground fire and gas: the shield does not stop them (Steam guide, community, unverified)
 - Expecting a long hold under many Gunners: the shield breaks after 20 hits with a 0.33s damage cooldown (`talent_settings_psyker.lua:267-280`), about 6.6s under constant fire
+
+**Current BetterBots rule** (`scripts/mods/BetterBots/heuristics_psyker.lua:282-306`; presets aggressive / balanced / conservative):
+```
+BLOCK IF num_nearby == 0 AND no target_enemy   -- force_field_block_no_threats
+IF revive_cover_target THEN activate   -- force_field_revive_cover
+IF ally_interacting AND (ranged_count >= 1 OR num_nearby >= 2) THEN activate   -- force_field_protect_interactor
+IF hard ally aid, or soft ally aid with num_nearby >= 2 THEN activate   -- force_field_ally_aid
+BLOCK IF toughness_pct > block_safe_toughness (0.65/0.80/0.90)   -- force_field_block_safe
+IF num_nearby >= 2/3/4 AND toughness_pct < 0.55/0.40/0.25 THEN activate   -- force_field_pressure
+IF target_enemy_type == "ranged" AND toughness_pct < 0.75/0.60/0.45 THEN activate   -- force_field_ranged_pressure
+ELSE hold   -- force_field_hold
+```
+**Added in v2.0** (not in the proposed rules): `force_field_revive_cover`. `revive_cover_target` (#86, `heuristics_context.lua:910-930`) is set while the bot is heading to a knocked-down, netted, ledge or hogtied ally within 8m and has not started the interaction. `enable_revive_cover` (default on) gates it. Placement (#119, `scripts/mods/BetterBots/area_placement.lua`, `enable_team_area_placement`, default on) steers the aim each frame until the charge is spent: the dome (6m) lands on the downed ally for revive cover, else on the team centroid around the nearest human (`human_team`, or `bot_team`); the wall (13m wide) stands up to 3m from the ally or team centre toward the threat. Points are clamped to the cast's reach. A revive-cover cast holds the revive interaction for up to 2.5s (`InteractorExtension.can_interact` hook) so the shield lands first. Logs: `area placement <ability> mode=... point=... covered=... human_dist=... rule=...`, `revive cover: <ability> cast for <ally> (need=, dist=, rule=)`.
 
 **Note:** Dome variant simpler for bots (no aiming). The wall stuns enemies that touch it and can be angled across a narrow corridor to advance on Gunners; Bursters walk through it and Trapper nets may pass (arman276, Games Lantern Havoc 40 guide 2025-12, community, unverified; the Steam guide says nets are blocked). Wall placement reaches 10m (Steam guide).
 
@@ -169,11 +206,17 @@ BLOCK IF warp_charge >= 0.55  -- no headroom for full cycle
 BLOCK IF target_is_trash_only
 BLOCK IF surrounded AND distance < 5  -- vulnerable during charge
 ```
-**Confidence:** MEDIUM. Brain Burst is implemented as `_grenade_smite` (`scripts/mods/BetterBots/heuristics_grenade.lua:496`) with the thresholds in the table above. The code has no `warp_charge < 0.30` entry gate; it blocks only at `peril_pct >= 0.85`. Chain Lightning's `chain_lightning_max_jumps` stat does NOT affect Brain Burst.
+**Confidence:** MEDIUM. Brain Burst is implemented as `_grenade_smite` (`scripts/mods/BetterBots/heuristics_grenade.lua:585-649`) with the thresholds in the table above. The entry gate comes from the bot's own cycle cost (`SMITE_THRESHOLDS`, `:93-104`): the sticky cycle costs 0.45 (0.2 for the 2.0s lock plus 0.25 on `use_power`), so it starts only below 0.70 / 0.55 / 0.45 peril (aggressive / balanced / conservative; `grenade_smite_block_peril`). Balanced finishes below full peril; aggressive may end capped at 1.0, still below the 0.97 explosion threshold. The gate ignores the configurable warp-weapon threshold. With an empowered charge banked the peril gate is skipped, because empowered Brain Burst costs no peril. Chain Lightning's `chain_lightning_max_jumps` stat does NOT affect Brain Burst.
+
+**Empowered Psionics** (added in v2.0, not in the proposed rules; #38, `heuristics_grenade.lua:124-147`; clauses at `:609`, `:734-735`, `:872-874`): the bot reads the `psyker_empowered_grenades_passive_visual_buff` (and `_increased`) stacks. Empowered Brain Burst skips the peril gate; empowered Assail fires on the crowd branch without the shard reserve (`grenade_assail_crowd_empowered`, an empowered throw spends no shard); empowered Chain Lightning opens one enemy earlier (`grenade_chain_lightning_empowered`, `num_nearby >= mixed_nearby - 1` and at least 2). All three need `enable_talent_aware_abilities` (default on, `heuristics_grenade.lua:131-134`), like the other talent rules.
+
+**Grenade tactics** (#80, see `docs/classes/grenade-inventory.md`): Brain Burst and Assail are `direct_impact`; Chain Lightning is `aoe_control`. Brain Burst's `grenade_smite_block_proc_cover` is a preference at the post-wield re-check, not an abort: perception's priority slots drop the committed target during the wield, which had aborted 8 of 32 queued casts.
 
 **Current BetterBots note:** all three Psyker blitzes are implemented. Brain Burst now has a dedicated long-charge rule instead of the generic priority-target dispatcher: it blocks at high Peril, blocks under close melee pressure on non-hard targets, and keeps its hard-target bias for super-armor / monsters. Its precision target is seeded from the bot perception priority slots rather than blindly inheriting `target_enemy`. When `psyker_smite_on_hit` is equipped, BetterBots also de-prioritizes manual Brain Burst on ordinary elite/special targets that the proc already covers, while preserving bombers, super-armor, monsters, and explicit long-range priority targets. Assail now uses that same precision-target ordering, favors the aimed shard path on specials, and only starts a crowd burst while the bot still has a substantial shard reserve; once committed, it rapidly spends that reserve unless Peril crosses the shared configurable warp peril stop line.
 
-**Current staff note:** explicit close-range ranged-hold support exists for Purgatus (`forcestaff_p2_m1`) and Surge / electrokinetic (`forcestaff_p3_m1`). Voidblast (`forcestaff_p1_m1`) now also has a bot-only charged anchor on the live `action_charge` path: once the charge starts, BetterBots locks one target-root anchor plus a short flat-velocity lead, keeps that anchor through mid-charge retarget churn, and aims directly at that anchor with vanilla-style straight-look vertical aim. It also forces the charged release path through `trigger_explosion` when the p1 charge path would otherwise fall back to plain `shoot_pressed`. Trauma / voidball (`forcestaff_p4_m1`) still uses the general ranged/melee logic.
+**Current staff note:** explicit close-range ranged-hold support exists for Purgatus (`forcestaff_p2_m1`) and Surge / electrokinetic (`forcestaff_p3_m1`). Voidblast (`forcestaff_p1_m1`) has a bot-only charged anchor on the live `action_charge` path: once the charge starts, BetterBots locks one target-root anchor plus a short flat-velocity lead and keeps that anchor through mid-charge retarget churn. It forces the charged release through `trigger_explosion` when the p1 charge path would otherwise fall back to plain `shoot_pressed`. Trauma / voidball (`forcestaff_p4_m1`) still uses the general ranged/melee logic.
+
+**Voidblast charge cycle** (#43, `scripts/mods/BetterBots/weapon_action_voidblast.lua:251-380`; `enable_voidblast_charged_fire`, default on): vanilla queues `charge` only on a target change, so after the first blast the staff never charged again. BetterBots re-queues `charge` whenever the staff can take it (`start=forced_start`, or `rearm` while still aiming). It skips the charge with no target, while an ally needs aid, when the target is beyond the 1.5s ballistic arc, or when peril + 0.45 (worst-case cycle cost) would reach the warp-weapon threshold. In those cases it drops the aim and the staff fires its primary bolt. The aim uses the position finder's ballistic arc (speed 15, gravity 9.82), not a straight look. `trigger_explosion` is held until the charge level reaches `voidblast_min_charge` (0-100%, default 75%). Logs: `voidblast charge queued (start=, bot=, peril=)`, `voidblast charge ready`.
 
 ---
 

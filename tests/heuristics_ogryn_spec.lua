@@ -32,6 +32,58 @@ local function ctx(overrides)
 	return context
 end
 
+describe("Big Box throw on a taunted elite", function()
+	local evaluate_grenade = Heuristics.evaluate_grenade_heuristic
+
+	local function marked_target(stacks_on_target, distance)
+		local context = ctx({
+			num_nearby = 1,
+			target_enemy = "crusher",
+			target_is_elite = true,
+			target_is_elite_special = true,
+			target_enemy_distance = distance,
+		})
+		context.enemy_buff_stacks = function(enemy_unit, buff_name)
+			if enemy_unit == "crusher" and buff_name == "ogryn_taunt_increased_damage_taken_buff" then
+				return stacks_on_target
+			end
+			return 0
+		end
+		return context
+	end
+
+	before_each(function()
+		talent_aware = true
+	end)
+
+	it("throws the box at an elite under the taunt debuff", function()
+		local ok, rule = evaluate_grenade("ogryn_grenade_box", marked_target(1, 6))
+
+		assert.is_true(ok)
+		assert.equals("grenade_box_taunt_combo", rule)
+	end)
+
+	it("throws the cluster box at an elite under the taunt debuff", function()
+		local ok, rule = evaluate_grenade("ogryn_grenade_box_cluster", marked_target(1, 6))
+
+		assert.is_true(ok)
+		assert.equals("grenade_box_cluster_taunt_combo", rule)
+	end)
+
+	it("holds the box for an unmarked elite", function()
+		local ok = evaluate_grenade("ogryn_grenade_box", marked_target(0, 6))
+
+		assert.is_false(ok)
+	end)
+
+	it("keeps the point-blank block for a marked elite", function()
+		local ok, rule = evaluate_grenade("ogryn_grenade_box", marked_target(1, 2))
+
+		assert.is_false(ok)
+		assert.equals("grenade_box_block_melee_range", rule)
+	end)
+end)
+
 describe("heuristics_ogryn talent rules", function()
 	before_each(function()
 		talent_aware = true
@@ -241,6 +293,53 @@ describe("heuristics_ogryn talent rules", function()
 
 			assert.is_true(ok)
 			assert.equals("ogryn_taunt_go_again_horde", rule)
+		end)
+
+		local function elite_pack(grenade_name, charges, with_talent)
+			return ctx({
+				num_nearby = 2,
+				elite_count = 2,
+				toughness_pct = 0.25,
+				health_pct = 0.80,
+				grenade_ability_name = grenade_name,
+				grenade_ability_charges = charges,
+				talents = with_talent and talents("ogryn_taunt_damage_taken_increase") or nil,
+			})
+		end
+
+		it("taunts an elite pack to set up a ready Big Box", function()
+			local ok, rule = evaluate("ogryn_taunt_shout", elite_pack("ogryn_grenade_box", 1, true))
+
+			assert.is_true(ok)
+			assert.equals("ogryn_taunt_big_box_combo", rule)
+		end)
+
+		it("counts the cluster box as a Big Box", function()
+			local ok, rule = evaluate("ogryn_taunt_shout", elite_pack("ogryn_grenade_box_cluster", 2, true))
+
+			assert.is_true(ok)
+			assert.equals("ogryn_taunt_big_box_combo", rule)
+		end)
+
+		it("skips the combo with the box out of charges", function()
+			local ok, rule = evaluate("ogryn_taunt_shout", elite_pack("ogryn_grenade_box", 0, true))
+
+			assert.is_false(ok)
+			assert.equals("ogryn_taunt_hold", rule)
+		end)
+
+		it("skips the combo with a rock in hand", function()
+			local ok, rule = evaluate("ogryn_taunt_shout", elite_pack("ogryn_grenade_friend_rock", 3, true))
+
+			assert.is_false(ok)
+			assert.equals("ogryn_taunt_hold", rule)
+		end)
+
+		it("skips the combo without Valuable Distraction, which applies the debuff", function()
+			local ok, rule = evaluate("ogryn_taunt_shout", elite_pack("ogryn_grenade_box", 1, false))
+
+			assert.is_false(ok)
+			assert.equals("ogryn_taunt_hold", rule)
 		end)
 
 		it("holds the smaller horde when talent-aware abilities are off", function()

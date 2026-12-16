@@ -139,13 +139,27 @@ describe("heuristics_veteran talent rules", function()
 	end)
 
 	describe("Executioner's Stance", function()
-		it("casts on two outlined targets with Executioner's Stance", function()
+		it("holds with no elite or special in sight", function()
 			local ok, rule = evaluate(
 				T,
 				ctx({
-					num_nearby = 2,
+					num_nearby = 3,
+					target_enemy = "enemy",
+					talents = talents("veteran_combat_ability_elite_and_special_outlines"),
+				}),
+				stance_opts()
+			)
+
+			assert.is_false(ok)
+			assert.equals("veteran_stance_hold", rule)
+		end)
+
+		it("casts on one outlined target with Executioner's Stance", function()
+			local ok, rule = evaluate(
+				T,
+				ctx({
+					num_nearby = 1,
 					elite_count = 1,
-					special_count = 1,
 					target_enemy = "enemy",
 					talents = talents("veteran_combat_ability_elite_and_special_outlines"),
 				}),
@@ -157,11 +171,8 @@ describe("heuristics_veteran talent rules", function()
 		end)
 
 		it("holds the same fight without the outline talent", function()
-			local ok, rule = evaluate(
-				T,
-				ctx({ num_nearby = 2, elite_count = 1, special_count = 1, target_enemy = "enemy" }),
-				stance_opts()
-			)
+			local ok, rule =
+				evaluate(T, ctx({ num_nearby = 1, elite_count = 1, target_enemy = "enemy" }), stance_opts())
 
 			assert.is_false(ok)
 			assert.equals("veteran_stance_hold", rule)
@@ -196,9 +207,8 @@ describe("heuristics_veteran talent rules", function()
 			local ok, rule = evaluate(
 				T,
 				ctx({
-					num_nearby = 2,
+					num_nearby = 1,
 					elite_count = 1,
-					special_count = 1,
 					target_enemy = "enemy",
 					talents = talents("veteran_combat_ability_elite_and_special_outlines"),
 				}),

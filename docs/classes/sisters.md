@@ -4,7 +4,7 @@
 
 Class DLC added in Darktide 1.14. The engine name is `dauntless` everywhere: archetype, talents, abilities, buffs and bot profiles. Tactical guidance per ability: `docs/classes/sisters-tactics.md`. Tracking issue: #123.
 
-Nothing in this file has been validated in game. BetterBots drives the prayer, banner and buff drone in either slot and the holy grenade in the blitz slot (#123, not yet run in game); the syringe and whip have no support. Mappings come from source. In-game names are community names (Fatshark launch notes and guides, see Sources) unless a source line is given.
+Nothing in this file has been validated in game. BetterBots drives the prayer, banner, buff drone, syringe and whip in either slot and the holy grenade in the blitz slot (#123, not yet run in game). Mappings come from source. In-game names are community names (Fatshark launch notes and guides, see Sources) unless a source line is given.
 
 ## Archetype
 
@@ -268,23 +268,26 @@ The bot templates carry `maul_2h_p1_m1` and `meltagun_p1_m1` (`dauntless_banner`
 | Banner, buff drone, combat slot | Item fallback, profiles `place_banner` / `place_drone`: wield, then `place_aim_end` 1.3 s / 0.5 s later; no unwield input, the placement unwields. Category `enable_deployables` | `item_profiles.lua:112-133`, `:156-157`; `settings.lua:51-61` | Not run in game |
 | Prayer, banner, buff drone, blitz slot | Grenade fallback with `grenade_ability_pressed`: prayer `auto_unwield`; banner and drone `aim_input = "place_aim_end"` after `aim_delay` 1.3 s / 0.5 s. Category `enable_grenades` | `grenade_profiles.lua:87-102`; `grenade_fallback.lua:219`, `:777` | Not run in game |
 | Holy grenade, blitz slot | Grenade fallback, standard throw (`aim_hold`, then `aim_released`). Category `enable_grenades` | `grenade_profiles.lua:83-86` | Not run in game |
-| Rules | One rule per ability for both slots; the holy grenade rule covers the blitz slot. A build with one ability pick keeps the faith-pool placeholder `dauntless_dummy_ability_resource_pool` in the blitz slot, which holds (`dauntless_empty_slot`) | `heuristics_sisters.lua:103-194`; `heuristics_grenade.lua:674-686` | Unit-tested |
+| Syringe, either slot | Item profile `syringe_use`: wield, `select_lunge_or_use` 0.4 s later, `unwield_to_previous` after 3 s if no target took it. Blitz profile `dauntless_syringe` with `no_enemy_aim` (skips the enemy aim and pre-flight). The ally is seeded into `ActionTargetAlly` through `PocketablePickup.register_ally_seed` (`sisters_abilities.syringe_seed_target`). `dauntless_syringe_ability` is in `ITEM_DRIVEN_TEMPLATES`. Setting `enable_dauntless_syringe` | `item_profiles.lua:152-165`; `grenade_profiles.lua:105-114`; `sisters_abilities.lua`; `combat_ability_identity.lua` | Specs written (`tests/sisters_abilities_spec.lua`, `tests/heuristics_sisters_spec.lua`), not run in game |
+| Whip, either slot | Item profile `whip_lash`: wield, `ability_pressed` after 0.05 s, follow-up `ability_pressed` at 0.85 s for the second lash, gated by `sisters_abilities.should_block_weapon_action_input` (`whip_second_lash`). Blitz profile `dauntless_whip` (second press as follow-up). The weapon-switch lock holds during the whip's aim and lash actions (`LOCK_WEAPON_SWITCH_DURING_ACTION`). Setting `enable_dauntless_whip` | `item_profiles.lua:41-48`, `:166-180`; `grenade_profiles.lua:115-125` | Specs written, not run in game |
+| Rules | One rule per ability for both slots; the holy grenade rule covers the blitz slot. Every rule is wrapped by the cross-slot faith reserve (`enable_dauntless_faith_reserve`). A build with one ability pick keeps the faith-pool placeholder `dauntless_dummy_ability_resource_pool` in the blitz slot, which holds (`dauntless_empty_slot`) | `heuristics_sisters.lua:169-445`; `shared_rules.lua:98-140`; `heuristics_grenade.lua:766-786` | Unit-tested |
+| Faith HUD sound | `ActionBase._consume_ability_usage_cost` plays the host's "faith still ready" HUD sound (`play_hud_faith_ability_ready`) for any Sister that spends faith, bots included (`action_base.lua:166-175`). BetterBots hooks `UIManager.play_2d_sound` and drops that event when the spender is a bot (flag set in the `consume_ability_usage_cost` hook_safe). Bug fix, no setting; debug log `sisters suppressed bot faith HUD sound` (30 s interval) | `sisters_abilities.lua:316-358` | Specs written, not run in game |
 | Placement | Bots take the remote-player path in `_place_unit` | `item_fallback.lua:336-362` | Unit-tested |
 | Weapon blesses | Novitiate Blade and Blade and Shield: `special_action` prelude before the chosen melee attack, then `start_attack` at the bless's chain time (1.225 s / 1.7 s). Category `enable_melee_improvements`. Stakethrower: a shot at a priority target, hip or aimed, is rewritten into `special_action`; the next shot spends the bolt. Category `enable_ranged_improvements` | `melee_attack_choice.lua` (family `sister_bless`); `ranged_special_action.lua` (`SUPPORTED_BLESS_TEMPLATES`); `shared_rules.lua` (`faith_after_cost_keeps_reserve`) | Unit-tested, not run in game |
-| Holy grenade in the combat slot, syringe, whip | No profile and no rule | | Unsupported |
-| Talent slots | `talent_slots` in a template picks the `ability_choice` slot; a pick it leaves out takes the combat slot | `bot_profiles.lua:219-285` | Unit-tested; templates `dauntless_banner` (banner + holy grenade), `dauntless_prayer` (prayer, empty blitz) |
+| Holy grenade in the combat slot | No profile and no rule (templates put it in the blitz slot) | | Unsupported |
+| Talent slots | `talent_slots` in a template picks the `ability_choice` slot; a pick it leaves out takes the combat slot | `bot_profiles.lua:219-285` | Unit-tested; templates `dauntless_banner` (banner + holy grenade), `dauntless_prayer` (prayer, empty blitz), `dauntless_syringe` (syringe + banner), `dauntless_whip` (holy grenade + whip) |
 
 ### Classification
 
 | Variant | Class | What it needs |
 |---|---|---|
-| `dauntless_prayer` | implemented, not validated | Wield-only profile in either slot. Rules: self emergency, low health, protect a rescue, team emergency, monster (`sisters-tactics.md`) |
-| `dauntless_banner` | implemented, not validated | Placement after the wield; places at the bot's first-person position, no aim at the floor. Rules: monster, horde with allies in coherency, low team toughness |
+| `dauntless_prayer` | implemented, not validated | Wield-only profile in either slot. Rules: self emergency, low health, revive cover, protect a rescue, team emergency, monster, crowd pressure (`sisters-tactics.md`) |
+| `dauntless_banner` | implemented, not validated | Placement after the wield; places at the bot's first-person position, no aim at the floor. Rules: monster, horde with allies in coherency, low team toughness, revive cover |
 | `dauntless_buff_drone` | implemented, not validated | Placement after the wield; throws along the bot's facing, no aim at the enemy lane. Rules: horde, protect a rescue, peel |
-| `dauntless_holy_grenade` | implemented in the blitz slot, not validated | Standard generator throw. Rule: horde of 5 with challenge 2.5 (preset offsets), blocked inside 4 m and while its 15 s cloud is up. No faith check; combat slot unsupported |
-| `dauntless_syringe` | unsupported | Ally seeding for the 0.1° precision target (like the Skitarii inject seed), wield, `select_lunge_or_use`, revive-first heuristic |
-| `dauntless_whip` | unsupported | Wield profile with optional extra `ability_pressed` per lash; frontal crowd heuristic |
-| Faith pool | partial | No pool-fraction context and no cross-slot reservation between the two Acts of Faith. In `dauntless_banner` every 35-faith holy grenade delays the 100-faith banner. Weapon blesses do keep a reserve: they spend only faith above the dearer slot's cost |
+| `dauntless_holy_grenade` | implemented in the blitz slot, not validated | Standard generator throw. Rule: horde of 5 with challenge 2.5 (preset offsets), blocked beyond 20 m, with no enemy within 5 m, inside 4 m and while its 15 s cloud is up; faith reserve applies. Combat slot unsupported |
+| `dauntless_syringe` | implemented, not validated | Ally seed for the 0.1° precision target, wield, `select_lunge_or_use`. Rules: revive, heal, cleanse (talent), block with no ally in reach (3 m, 21 m with `syringe_dash`) |
+| `dauntless_whip` | implemented, not validated | Wield profile with a gated second lash. Rules: frontal crowd, priority stagger, peel, replenish toughness (talent) |
+| Faith pool | implemented, not validated | Context carries faith, max and per-slot costs. Cross-slot reserve by value tier (banner, prayer > drone, syringe > holy grenade, whip): a lower tier spends only faith that leaves the other slot's cost, or from a full pool. Weapon blesses keep their own reserve: they spend only faith above the dearer slot's cost |
 
 ## Dormant content at 1.14.2
 

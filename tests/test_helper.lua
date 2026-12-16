@@ -72,6 +72,7 @@ function M.make_context(overrides)
 		grenade_charges_remaining = nil,
 		seconds_since_last_grenade_charge = nil,
 		allies_in_coherency = 0,
+		allies_within_drone_radius = 0,
 		avg_ally_toughness_pct = 1,
 		max_ally_corruption_pct = 0,
 		in_hazard = false,

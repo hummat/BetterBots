@@ -1,6 +1,7 @@
 local _is_monster_signal_allowed
 local _is_daemonhost_avoidance_enabled
 local _warp_weapon_peril_threshold
+local _is_talent_aware_enabled
 local WHISTLE_EFFECT_RADIUS_SQ = 5 * 5
 local WHISTLE_COMPANION_HORDE_COUNT = 5
 local WHISTLE_COMPANION_PRIORITY_COUNT = 3
@@ -24,6 +25,11 @@ local HOLY_GRENADE_CLOUD_S = 15
 -- These blocks carry no "_hold" in their name, so the testing override cannot flip them
 -- (heuristics.lua _testing_profile_can_override_rule).
 local HOLY_GRENADE_MAX_RANGE = 20
+-- holy_grenade_smoke turns the cloud into a smoke fog that blocks line of sight
+-- (player_projectile_templates.lua:1333-1337; tree node dauntless_tree.lua:2118), so it
+-- also pays against a ranged group that is not a horde (#123, sisters-tactics.md).
+local HOLY_GRENADE_SMOKE_TALENT = "dauntless_ability_holy_grenade_smoke"
+local HOLY_GRENADE_SMOKE_RANGED = 3
 -- Committed throws start only with the target at least 4 m away (#71). The
 -- aim-window re-check after the wield accepts 3 m: a crowd closing in crosses
 -- 4 m during the wield (3.4-3.9 m for the three aborted Stunstorm throws in the
@@ -122,6 +128,10 @@ end
 -- spends no shard (action_spawn_projectile.lua:220-232), and empowered Chain
 -- Lightning hits harder and jumps twice as fast (psyker_buff_templates.lua:2398-2399).
 local function _psyker_empowered(context)
+	-- Talent-driven rule: off with enable_talent_aware_abilities like the class talent rules.
+	if _is_talent_aware_enabled and _is_talent_aware_enabled() ~= true then
+		return false
+	end
 	local current_stacks = context.current_stacks
 	if not current_stacks then
 		return false
@@ -458,10 +468,33 @@ local function _grenade_denial(context, rule_prefix, min_nearby, min_challenge, 
 	return false, horde_rule
 end
 
+-- #38: Big Box combo follow-through. The Ogryn taunt with Valuable Distraction
+-- marks enemies with a +20% damage-taken debuff for 15 s (shout_ability.lua:150-167;
+-- ogryn_buff_templates.lua:466-474); throw the box at a marked elite while it lasts.
+local TAUNT_DEBUFF = "ogryn_taunt_increased_damage_taken_buff"
+
+local function _grenade_box_taunt_combo(context, rule_prefix)
+	if _is_talent_aware_enabled and _is_talent_aware_enabled() ~= true then
+		return false
+	end
+	if not (context.target_is_elite and context.enemy_buff_stacks) then
+		return false
+	end
+	if context.enemy_buff_stacks(context.target_enemy, TAUNT_DEBUFF) < 1 then
+		return false
+	end
+	return true, rule_prefix .. "_taunt_combo"
+end
+
 local function _grenade_ogryn_box(context, preset)
 	local blocked, blocked_rule = _grenade_blocked_by_melee_engagement(context, "grenade_box")
 	if blocked then
 		return false, blocked_rule
+	end
+
+	local combo, combo_rule = _grenade_box_taunt_combo(context, "grenade_box")
+	if combo then
+		return true, combo_rule
 	end
 
 	local target_distance = context.target_enemy_distance or 0
@@ -773,7 +806,14 @@ local function _grenade_holy(context, preset)
 
 	local should_throw, rule = _grenade_horde(context, 5, 2.5, "grenade_holy", preset)
 	if not should_throw then
-		return false, rule
+		if
+			rule ~= "grenade_holy_hold"
+			or not _has_talent(context, HOLY_GRENADE_SMOKE_TALENT)
+			or (context.ranged_count or 0) < HOLY_GRENADE_SMOKE_RANGED
+		then
+			return false, rule
+		end
+		rule = "grenade_holy_smoke"
 	end
 
 	local since_last_charge = context.seconds_since_last_grenade_charge
@@ -990,6 +1030,11 @@ local GRENADE_HEURISTICS = {
 		return _grenade_ogryn_box(context, context.preset)
 	end,
 	ogryn_grenade_box_cluster = function(context)
+		local blocked = _grenade_blocked_by_melee_engagement(context, "grenade_box_cluster")
+		local combo, combo_rule = _grenade_box_taunt_combo(context, "grenade_box_cluster")
+		if combo and not blocked then
+			return true, combo_rule
+		end
 		return _grenade_horde(context, 5, 3.0, "grenade_box_cluster", context.preset)
 	end,
 	ogryn_grenade_frag = _grenade_ogryn_frag,
@@ -1047,6 +1092,7 @@ return {
 			return true
 		end
 		_warp_weapon_peril_threshold = deps.warp_weapon_peril_threshold
+		_is_talent_aware_enabled = deps.is_talent_aware_enabled
 	end,
 	grenade_heuristics = GRENADE_HEURISTICS,
 }

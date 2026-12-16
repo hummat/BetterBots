@@ -262,7 +262,8 @@ local function _can_activate_cryptic_chordclaw(context, thresholds)
 		return true, "cryptic_chordclaw_emergency"
 	end
 	if
-		_has_talent(context, "cryptic_chordclaw_consecutive_bonus")
+		_talent_rules_enabled()
+		and _has_talent(context, "cryptic_chordclaw_consecutive_bonus")
 		and context.current_stacks
 		and context.current_stacks(CHORDCLAW_CONSECUTIVE_BONUS_BUFF) > 0
 		and context.melee_count >= thresholds.chain_melee

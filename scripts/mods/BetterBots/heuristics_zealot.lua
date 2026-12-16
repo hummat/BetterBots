@@ -261,11 +261,17 @@ local function _can_activate_zealot_relic(context, thresholds)
 	if context.num_nearby >= 5 and context.toughness_pct < 0.30 then
 		return false, "zealot_relic_block_overwhelmed"
 	end
+	-- Any aggroed monster within 20 m, not only the current target; the 5 m
+	-- enemies_in_proximity scan cannot see that far (bot_perception_extension.lua:8, :178).
+	local monster_distance = context.target_is_monster
+		and not context.target_is_dormant_daemonhost
+		and context.target_enemy_distance
 	if
-		context.target_is_monster
-		and (context.target_enemy_distance or math.huge) < RELIC_MONSTER_DIST
-		and context.allies_in_coherency >= 1
+		not (monster_distance and monster_distance < RELIC_MONSTER_DIST) and context.nearest_aggroed_monster_distance
 	then
+		monster_distance = context.nearest_aggroed_monster_distance(RELIC_MONSTER_DIST)
+	end
+	if monster_distance and monster_distance < RELIC_MONSTER_DIST then
 		return true, "zealot_relic_monster"
 	end
 	if

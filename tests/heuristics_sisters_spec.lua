@@ -67,13 +67,67 @@ describe("heuristics_sisters", function()
 					{ { num_nearby = 6, allies_in_coherency = 2 }, true, "dauntless_banner_horde" },
 					{ { num_nearby = 6, allies_in_coherency = 0 }, false, "dauntless_banner_hold" },
 					{ { num_nearby = 3, avg_ally_toughness_pct = 0.4 }, true, "dauntless_banner_team_toughness" },
-					{ { num_nearby = 1, target_is_monster = true }, true, "dauntless_banner_monster" },
 				}
 				for i, case in ipairs(cases) do
 					local ok, rule = evaluate("dauntless_banner", ctx(case[1]))
 					assert.equals(case[3], rule, "banner case " .. i)
 					assert.equals(case[2], ok, "banner case " .. i)
 				end
+			end)
+
+			it("banner goes down for a monster only with banner_vs_monsters and within 10 m", function()
+				local talent = { dauntless_ability_banner_vs_monsters = 1 }
+				local cases = {
+					{ { talents = talent, target_enemy_distance = 6 }, true, "dauntless_banner_monster" },
+					{ { talents = talent, target_enemy_distance = 14 }, false, "dauntless_banner_hold" },
+					{ { target_enemy_distance = 6 }, false, "dauntless_banner_hold" },
+				}
+				for i, case in ipairs(cases) do
+					local ok, rule =
+						evaluate("dauntless_banner", merged({ num_nearby = 1, target_is_monster = true }, case[1]))
+					assert.equals(case[3], rule, "banner monster case " .. i)
+					assert.equals(case[2], ok, "banner monster case " .. i)
+				end
+			end)
+
+			it("banner waits while its own banner stands or the team moves on", function()
+				local horde = { num_nearby = 6, allies_in_coherency = 2, target_enemy_distance = 6 }
+				local moving = { sisters_self_moving = true, allies_within_3m_moving = 1 }
+				local cases = {
+					{ { own_banner_alive = true }, false, "dauntless_banner_block_active" },
+					{ { target_enemy_distance = 12 }, false, "dauntless_banner_block_moving" },
+					-- Enemies within 8 m: the fight is here, plant it.
+					{ {}, true, "dauntless_banner_horde" },
+					{ { allies_within_3m_moving = 0, target_enemy_distance = 12 }, true, "dauntless_banner_horde" },
+				}
+				for i, case in ipairs(cases) do
+					local ok, rule = evaluate("dauntless_banner", merged(horde, moving, case[1]))
+					assert.equals(case[3], rule, "banner block case " .. i)
+					assert.equals(case[2], ok, "banner block case " .. i)
+				end
+				-- The block names carry no "_hold": the testing preset cannot flip them.
+				assert.same(
+					{ false, "dauntless_banner_block_active" },
+					{ evaluate("dauntless_banner", merged(horde, { own_banner_alive = true }), { preset = "testing" }) }
+				)
+			end)
+
+			it("prayer is not re-cast while its buff is on the bot", function()
+				local emergency = { num_nearby = 2, melee_count = 2, toughness_pct = 0.2 }
+				local function stacks(count)
+					return function(name)
+						return name == "dauntless_prayer" and count or 0
+					end
+				end
+
+				assert.same(
+					{ false, "dauntless_prayer_block_active" },
+					{ evaluate("dauntless_prayer", merged(emergency, { current_stacks = stacks(1) })) }
+				)
+				assert.same(
+					{ true, "dauntless_prayer_self_emergency" },
+					{ evaluate("dauntless_prayer", merged(emergency, { current_stacks = stacks(0) })) }
+				)
 			end)
 
 			it("drone needs a crowd or an ally rescue", function()
@@ -298,6 +352,24 @@ describe("heuristics_sisters", function()
 					{ false, "dauntless_syringe_block_faith_reserve" },
 					{ evaluate("dauntless_syringe", merged(reserve, hurt)) }
 				)
+				-- Every emergency bypasses the reserve: here drone peel and drone rescue cover.
+				local drone = faith("dauntless_buff_drone", 50, "dauntless_banner", 100, 60)
+				assert.same({ true, "dauntless_buff_drone_peel" }, {
+					evaluate(
+						"dauntless_buff_drone",
+						merged(drone, { num_nearby = 3, melee_count = 3, toughness_pct = 0.2 })
+					),
+				})
+				assert.same({ true, "dauntless_buff_drone_protect_interactor" }, {
+					evaluate(
+						"dauntless_buff_drone",
+						merged(drone, { num_nearby = 3, ally_interacting = true, ally_interaction_type = "revive" })
+					),
+				})
+				assert.same(
+					{ false, "dauntless_buff_drone_block_faith_reserve" },
+					{ evaluate("dauntless_buff_drone", merged(drone, { num_nearby = 5 })) }
+				)
 				-- The banner outranks the syringe, so the banner never waits for it.
 				local banner = faith("dauntless_banner", 100, "dauntless_syringe", 75, 100)
 				assert.is_true(
@@ -409,6 +481,33 @@ describe("heuristics_sisters", function()
 			{ { target_enemy_distance = 2 }, false, "grenade_holy_block_melee_range" },
 			{ { seconds_since_last_grenade_charge = 14 }, false, "grenade_holy_block_cloud_active" },
 			{ { seconds_since_last_grenade_charge = 16 }, true, "grenade_holy_horde" },
+		}
+		for i, case in ipairs(cases) do
+			local ok, rule = Heuristics.evaluate_grenade_heuristic("dauntless_holy_grenade", with(case[1]))
+			assert.equals(case[3], rule, "holy grenade case " .. i)
+			assert.equals(case[2], ok, "holy grenade case " .. i)
+		end
+	end)
+
+	it("holy grenade smoke goes on a ranged group only with holy_grenade_smoke", function()
+		local smoke = { dauntless_ability_holy_grenade_smoke = 1 }
+		local base = { num_nearby = 3, ranged_count = 3, target_enemy_distance = 12 }
+		local function with(overrides)
+			local fields = {}
+			for k, v in pairs(base) do
+				fields[k] = v
+			end
+			for k, v in pairs(overrides) do
+				fields[k] = v
+			end
+			return ctx(fields)
+		end
+		local cases = {
+			{ { talents = smoke }, true, "grenade_holy_smoke" },
+			{ {}, false, "grenade_holy_hold" },
+			{ { talents = smoke, ranged_count = 2 }, false, "grenade_holy_hold" },
+			{ { talents = smoke, target_enemy_distance = 2 }, false, "grenade_holy_block_melee_range" },
+			{ { talents = smoke, seconds_since_last_grenade_charge = 5 }, false, "grenade_holy_block_cloud_active" },
 		}
 		for i, case in ipairs(cases) do
 			local ok, rule = Heuristics.evaluate_grenade_heuristic("dauntless_holy_grenade", with(case[1]))

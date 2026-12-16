@@ -534,6 +534,16 @@ describe("revive cover context", function()
 		assert.equals(1, standing.allies_within_3m)
 		assert.equals(0, standing.allies_within_3m_moving)
 	end)
+
+	it("counts allies inside the 7.5 m drone buff radius only", function()
+		_G.POSITION_LOOKUP[ally] = { x = 7, y = 0, z = 0 }
+		local inside = build({}, { target_ally_needs_aid = false })
+		_G.POSITION_LOOKUP[ally] = { x = 8, y = 0, z = 0 }
+		local outside = build({}, { target_ally_needs_aid = false })
+
+		assert.equals(1, inside.allies_within_drone_radius)
+		assert.equals(0, outside.allies_within_drone_radius)
+	end)
 end)
 
 describe("revive cover and placement rules", function()

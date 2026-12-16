@@ -24,7 +24,7 @@ local _area_placement
 local _is_relic_channel_abort_enabled
 
 local ABILITY_STATE_FAIL_RETRY_S = 0.35
--- #38 (KeystonesA): window after a relic channel abort in which the active lock stays off.
+-- #38: window after a relic channel abort in which the active lock stays off.
 local RELIC_ABORT_UNLOCK_S = 2
 -- Since 1.13.0 weapon templates switch slots through the shared `wield` action input
 -- with the slot's pressed input as raw input (PlayerCharacterConstants
@@ -289,7 +289,7 @@ local function should_lock_weapon_switch(unit)
 	local combat_ability_active = combat_ability_component and combat_ability_component.active == true
 
 	local state = _fallback_state_by_unit[unit]
-	-- #38 (KeystonesA): an aborted relic channel exits through action_unwield_to_previous
+	-- #38: an aborted relic channel exits through action_unwield_to_previous
 	-- (zealot_relic.lua:131-134); the active lock would wield the relic straight back.
 	if state and state.relic_abort_t and _fixed_time() - state.relic_abort_t < RELIC_ABORT_UNLOCK_S then
 		return false
@@ -511,7 +511,7 @@ local function can_use_item_fallback(unit, ability_extension, ability_name, blac
 	return _evaluate_item_heuristic(ability_name, context)
 end
 
--- #38 (KeystonesA): the relic channel takes `cancel_channeling` as its stop input, chainable
+-- #38: the relic channel takes `cancel_channeling` as its stop input, chainable
 -- after 0.5 s (zealot_relic.lua:43-51, :125, :131-134). Abort once per channel when the bot is
 -- near death in a crowd with nobody in coherency to receive the buffs.
 local RELIC_ABILITY_NAME = "zealot_relic"

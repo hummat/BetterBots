@@ -7,7 +7,9 @@
 **Shipped bot templates** (`scripts/mods/BetterBots/bot_profile_templates.lua`; build sources and bot swaps are in the comment above each entry's `talents`; per-key table in `docs/bot/custom-profiles.md`):
 - `adamant_charge`: Break the Line, Forceful, Lone Wolf (no Cyber-Mastiff), Voltaic Shock Mine. Based on "Arby's OP Melee Meta Havoc-40" by B-To-The-Ryan.
 - `adamant_stance`: Castigator's Stance, Execution Order, Whistle with the Cyber-Mastiff. Based on "BUSTED - Havoc 40" by charname.
-- The Nuncio-Aquila drone template (`adamant_drone`) is retired; a saved choice resolves to `adamant_stance` (`RETIRED_PROFILE_CHOICES` in `bot_profiles.lua`). The drone rules below still apply to player-made profiles.
+- `adamant_nuncio` (v2.0): `adamant_area_buff_drone_improved`, `adamant_shock_mine`, Execution Order (`adamant_execution_order`), with the Cyber-Mastiff. Based on "[EXECUTION ORDER] Nuncio-Aquila Arbites" by fatherlyfigure.
+- `adamant_grenade` (v2.0): `adamant_charge`, `adamant_grenade_improved`, Forceful (`adamant_forceful`), `adamant_disable_companion` (no Cyber-Mastiff). Based on "H40 - Crusher BTL + Forceful" by Arthiio0.
+- The old Nuncio-Aquila drone template (`adamant_drone`) is retired; a saved choice still resolves to `adamant_stance` (`RETIRED_PROFILE_CHOICES` in `bot_profiles.lua`).
 
 ## Castigator's Stance (`adamant_stance`)
 
@@ -39,23 +41,32 @@ BLOCK IF sprint_required_to_reach_ally
 ```
 **Confidence:** HIGH. The combat-stance framing replaces the old "defensive panic button" rule. Community 2026 builds describe firing Castigator's Stance on any sustained melee skirmish (community, unverified). Malocator (`adamant_execution_order_cdr`) adds 0.5 resource per second for 8s per marked kill, so with full uptime the recharge drops from 50s to about 33s.
 
-### CURRENT BETTERBOTS RULES (`heuristics_arbites.lua:38-57`)
+### CURRENT BETTERBOTS RULES (`heuristics_arbites.lua:70-112`)
 ```
 IF toughness_pct < low_toughness THEN activate                                   (adamant_stance_low_toughness)
-IF num_nearby >= surrounded_nearby AND toughness_pct < surrounded_toughness THEN activate (adamant_stance_surrounded)
+BLOCK IF hard ally aid (knocked_down/ledge/netted/hogtied) AND ally_dist > 6     (adamant_stance_block_sprint_to_ally)
 IF monster signal allowed AND target_dist < 8 THEN activate                      (adamant_stance_monster_pressure)
+BLOCK IF toughness_pct > 0.70 AND num_nearby == 0                                (adamant_stance_block_idle)
+IF num_nearby >= surrounded_nearby AND toughness_pct < surrounded_toughness THEN activate (adamant_stance_surrounded)
+IF melee_count >= opener_melee AND target_enemy_type == "melee" THEN activate    (adamant_stance_melee_opener)
 IF elite_count >= elite_count AND toughness_pct < elite_toughness THEN activate   (adamant_stance_elite_pressure)
+IF talent adamant_stance_elite_kills_stack_damage AND target_is_elite
+   AND target_dist <= 5 THEN activate                                            (adamant_stance_elite_kill_window)
+IF talent adamant_forceful_ability_damage AND adamant_forceful_stacks >= 10
+   AND melee_count >= 1 THEN activate                                            (adamant_stance_forceful_full_stacks)
 ELSE hold                                                                        (adamant_stance_hold)
 ```
-Per-preset thresholds (`ADAMANT_STANCE_THRESHOLDS`, `heuristics_arbites.lua:1-23`):
+Per-preset thresholds (`ADAMANT_STANCE_THRESHOLDS`, `heuristics_arbites.lua:1-26`):
 
-| Preset | `low_toughness` | `surrounded_nearby` | `surrounded_toughness` | `elite_count` | `elite_toughness` |
-|---|---|---|---|---|---|
-| aggressive | 0.45 | 1 | 0.85 | 1 | 0.65 |
-| balanced | 0.30 | 2 | 0.70 | 2 | 0.50 |
-| conservative | 0.20 | 3 | 0.55 | 3 | 0.35 |
+| Preset | `low_toughness` | `surrounded_nearby` | `surrounded_toughness` | `elite_count` | `elite_toughness` | `opener_melee` |
+|---|---|---|---|---|---|---|
+| aggressive | 0.45 | 1 | 0.85 | 1 | 0.65 | 2 |
+| balanced | 0.30 | 2 | 0.70 | 2 | 0.50 | 2 |
+| conservative | 0.20 | 3 | 0.55 | 3 | 0.35 | 3 |
 
-The proactive melee-opener rule and both BLOCK rules above are not implemented.
+The proposed opener, idle block and sprint block are implemented (`adamant_stance_melee_opener`, `adamant_stance_block_idle`, `adamant_stance_block_sprint_to_ally`). The low-toughness refill fires before every block. The sprint block exists because the stance carries `no_sprint` (`adamant_buff_templates.lua:718`); it stands in for "sprint required" with hard ally aid beyond 6m. The opener has no recent-use check: the 50s recharge already keeps it from re-firing.
+
+**Added in v2.0** (not in the proposed rules): `adamant_stance_elite_kill_window` and `adamant_stance_forceful_full_stacks` (#38, need `enable_talent_aware_abilities`, default on).
 
 ---
 
@@ -88,18 +99,20 @@ BLOCK IF num_nearby == 0
 ```
 **Confidence:** HIGH. "Use liberally" is universal. Short recharge forgives mistakes.
 
-### CURRENT BETTERBOTS RULES (`heuristics_arbites.lua:65-100`)
+### CURRENT BETTERBOTS RULES (`heuristics_arbites.lua:120-163`)
 ```
 BLOCK IF target_dist < 3                                                        (adamant_charge_block_target_too_close)
 BLOCK IF ally_interacting AND ally_interacting_distance <= 12                   (adamant_charge_block_protecting_interactor)
 IF target_ally_needs_aid AND need_type IN {knocked_down, ledge, netted, hogtied} AND ally_dist > 3 THEN activate (adamant_charge_ally_aid)
 BLOCK IF num_nearby == 0 AND no priority_target_enemy AND target not elite/special (adamant_charge_block_no_pressure)
+IF talent adamant_forceful_ability_damage AND adamant_forceful_stacks >= 10
+   AND 3 < target_dist < density_max_dist THEN activate                         (adamant_charge_forceful_full_stacks)
 IF num_nearby >= density_nearby AND 3 < target_dist < density_max_dist THEN activate (adamant_charge_density)
 IF target is elite/special AND 3 < target_dist < density_max_dist THEN activate  (adamant_charge_elite_special)
 IF priority_target_enemy AND target_dist > 3 THEN activate                      (adamant_charge_priority_target)
 ELSE hold                                                                       (adamant_charge_hold)
 ```
-Per-preset thresholds (`ADAMANT_CHARGE_THRESHOLDS`, `heuristics_arbites.lua:59-63`): aggressive 1 enemy / 14m, balanced 2 / 10m, conservative 3 / 7m. The elite rule covers elites as well as specials, and the bot holds the charge while an ally within 12m is interacting.
+Per-preset thresholds (`ADAMANT_CHARGE_THRESHOLDS`, `heuristics_arbites.lua:114-118`): aggressive 1 enemy / 14m, balanced 2 / 10m, conservative 3 / 7m. The elite rule covers elites as well as specials, and the bot holds the charge while an ally within 12m is interacting. **Added in v2.0** (not in the proposed rules): `adamant_charge_forceful_full_stacks` (#38, talent-aware setting) spends a full stack count on the charge, since the ability turns every Forceful stack into a 12s strength stack.
 
 ---
 
@@ -127,16 +140,17 @@ BLOCK IF num_nearby <= 2
 ```
 **Confidence:** MEDIUM. Positioning-dependent, bot can only deploy at feet.
 
-### CURRENT BETTERBOTS RULES (`heuristics_arbites.lua:168-192`)
+### CURRENT BETTERBOTS RULES (`heuristics_arbites.lua:234-266`)
 ```
-BLOCK IF allies_in_coherency == 0                                              (drone_block_no_allies)
-IF monster signal allowed AND allies_in_coherency >= 1 THEN activate           (drone_monster_fight)
+IF revive_cover_target AND num_nearby >= 1 THEN activate                       (drone_revive_cover)
+BLOCK IF allies_within_drone_radius == 0                                       (drone_block_no_allies)
+IF monster signal allowed AND allies_within_drone_radius >= 1 THEN activate    (drone_monster_fight)
 BLOCK IF num_nearby <= block_low_value_enemies                                 (drone_block_low_value)
-IF allies_in_coherency >= 2 AND num_nearby >= team_horde_nearby (-1 while an ally interacts) THEN activate (drone_team_horde)
+IF allies_within_drone_radius >= 2 AND num_nearby >= team_horde_nearby (-1 while an ally interacts) THEN activate (drone_team_horde)
 IF num_nearby >= overwhelmed_nearby AND toughness_pct < overwhelmed_toughness THEN activate (drone_overwhelmed)
 ELSE hold                                                                      (drone_hold)
 ```
-Per-preset thresholds (`DRONE_THRESHOLDS`, `heuristics_arbites.lua:147-166`):
+Per-preset thresholds (`DRONE_THRESHOLDS`, `heuristics_arbites.lua:210-229`):
 
 | Preset | `block_low_value_enemies` | `team_horde_nearby` | `overwhelmed_nearby` | `overwhelmed_toughness` |
 |---|---|---|---|---|
@@ -144,7 +158,11 @@ Per-preset thresholds (`DRONE_THRESHOLDS`, `heuristics_arbites.lua:147-166`):
 | balanced | 2 | 4 | 5 | 0.50 |
 | conservative | 3 | 5 | 6 | 0.35 |
 
-The item sequence tries the aimed deploy (`drone_regular`: `aim_drone` -> `release_drone`) first and rotates to the tap deploy (`drone_instant`) after a failed attempt (`item_profiles.lua:70-89,150`). "Allies" means allies in coherency, not within 8m.
+The item sequence tries the aimed deploy (`drone_regular`: `aim_drone` -> `release_drone`) first and rotates to the tap deploy (`drone_instant`) after a failed attempt (`item_profiles.lua:70-89,150`). "Allies" means allies within the drone's 7.5m buff radius of the bot (`allies_within_drone_radius`, `heuristics_context.lua:939-949`; radius `blitz_ability.drone.range = 7.5`, `talent_settings_adamant.lua:76`, used as the allied `proximity_radius` at `player_projectile_templates.lua:1199`). The proposed 8m is the source radius rounded up; the code uses 7.5m.
+
+**Added in v2.0** (not in the proposed rules): `drone_revive_cover`. Revive cover (#86, `enable_revive_cover`, default on): `revive_cover_target` is set while the bot is heading to a knocked-down, netted, ledge or hogtied ally within 8m and has not started the interaction (`heuristics_context.lua:951-972`). The rule runs before the ally-count block because a downed ally may stand outside the radius; with the Arbites drone talent the buff adds revive speed. A revive-cover cast holds the revive for up to 2.5s so the drone lands first.
+
+Placement (#119, `scripts/mods/BetterBots/area_placement.lua`, `enable_team_area_placement`, default on): the aimed deploy is steered each frame until the charge is spent, onto the downed ally for revive cover, else onto the team centroid (7.5m zone) around the nearest human. The tap deploy (`drone_instant`) follows its owner and keeps the engine aim (log `area placement adamant_area_buff_drone keeps engine aim`). The proposed "deploy at feet only" limitation no longer applies to the aimed deploy.
 
 ---
 
@@ -152,7 +170,7 @@ The item sequence tries the aimed deploy (`drone_regular`: `aim_drone` -> `relea
 
 **Recharge:** 60s (cost 60, regen 1/s) | **Status:** Likely cut content (not in talent tree)
 
-### CURRENT BETTERBOTS RULES (`heuristics_arbites.lua:126-145`)
+### CURRENT BETTERBOTS RULES (`heuristics_arbites.lua:189-208`)
 Rules included defensively in case it becomes available:
 ```
 IF ally_interacting AND num_nearby >= 1 THEN activate                            (adamant_shout_protect_interactor)
@@ -190,7 +208,7 @@ Source: `talent_settings_adamant.lua`, `adamant_talents.lua`, `adamant_buff_temp
 | `adamant_forceful` | Own staggering hits and blocks add stacks (max 10, 5s): +5% impact, 2.5% DR each. Unblocked damage removes one. |
 | `_toughness_regen_per_stack`, `_stun_immune_and_block_all`, `_offensive`, `_ability_damage`, `_stagger_on_low_high` | Tree modifiers; see `docs/classes/arbites.md` Keystones section |
 
-**Bot implication:** `adamant_forceful_ability_damage` turns current stacks into strength stacks when the combat ability fires, so the ability is worth more at 10 stacks.
+**Bot implication:** `adamant_forceful_ability_damage` turns current stacks into strength stacks when the combat ability fires, so the ability is worth more at 10 stacks. BetterBots reads `adamant_forceful_stacks` and fires the stance (`adamant_stance_forceful_full_stacks`, needs a melee enemy) or the charge (`adamant_charge_forceful_full_stacks`, target 3m to `density_max_dist`) at 10 stacks. Both need `enable_talent_aware_abilities`.
 
 ### Execution Order (`adamant_execution_order`)
 
@@ -225,7 +243,7 @@ Source-level: the archetype always has a companion (`companion_breed = "companio
 
 ## Blitz
 
-BetterBots implements all four Arbites blitzes (`heuristics_grenade.lua:885-894`).
+BetterBots implements all four Arbites blitzes (`heuristics_grenade.lua:964-1041`).
 
 | Blitz | USE WHEN | Key note | Confidence |
 |-------|----------|----------|------------|
@@ -234,9 +252,19 @@ BetterBots implements all four Arbites blitzes (`heuristics_grenade.lua:885-894`
 | Shock Mine | Holding position AND `num_nearby >= 5` or 3+ elites | Arms 1s after landing and lasts 15s once triggered; does not stagger mutants, poxbursters, monsters or captains (community, unverified; [Steam 1.14.x mechanics guide](https://steamcommunity.com/sharedfiles/filedetails/?id=3472722314)). Lone Wolf players save mines for emergencies and drop them on Crusher, Mauler and Rager pushes at choke points ([Arby's OP Melee Meta](https://darktide.gameslantern.com/builds/9f6108ec-d547-448f-b847-38fc0e21ccce/arbys-op-melee-meta-havoc-40)). | LOW |
 
 ### CURRENT BETTERBOTS RULES
-- Arbites Grenade and improved variant: `_grenade_horde(context, 4, 2.0, "grenade_adamant", preset)` (`heuristics_grenade.lua:111-126, 885-890`): `num_nearby >= 4` and `challenge_rating_sum >= 2.0`, shifted by the preset, one fewer enemy while an ally interacts. Blocked when the target is closer than 4m (`heuristics_grenade.lua:96-109`).
-- Shock Mine: `_grenade_mine_nonexplosive` (`heuristics_grenade.lua:443-460, 720-732`): fires on 3+ elites (preset offset) or 5+ enemies (preset offset, one fewer while an ally interacts) with `challenge_rating_sum >= 3.0`. Blocked when the target is closer than 4m and shortly after the previous mine (reuse delay per preset).
-- Remote Detonation: `_grenade_whistle` (`heuristics_grenade.lua:462-494`): needs a companion unit, its position and a target enemy; fires on 1+ monster, 3+ elites/specials or 5+ enemies near the companion. A lone elite or special does not fire it. BetterBots also skips grenade pickups for it (`ammo_policy.lua:48-53`).
+- Arbites Grenade and improved variant: `_grenade_horde(context, 4, 2.0, "grenade_adamant", preset)` (`heuristics_grenade.lua:154-169`): `num_nearby >= 4` and `challenge_rating_sum >= 2.0`, shifted by the preset, one fewer enemy while an ally interacts. Blocked when the target is closer than 4m (`heuristics_grenade.lua:138-152`). Grenade tactics family `aoe_lethal`: aims at the densest cluster anchor (5m scoring radius), skips a cluster another bot has claimed, and on the conservative preset keeps one charge in reserve.
+- Shock Mine: `_grenade_mine_nonexplosive` (`heuristics_grenade.lua:486-506, 819-831`): fires on 3+ elites (preset offset) or 5+ enemies (preset offset, one fewer while an ally interacts) with `challenge_rating_sum >= 3.0`. Blocked when the target is closer than 4m and shortly after the previous mine (reuse delay per preset). Grenade tactics family `placeable` places the mine at a world point (`grenade_tactics.lua:470-516`): with a downed, aided or interacting ally within 12m, 2m from that ally toward the threats within 10m (`ally_defense`); else with 3+ enemies within 6m, 1.5m from the bot toward them (`self_feet`); else on the approach path toward enemies within 15m, at 60% of the distance clamped to 3-8m (`choke_path`). A new mine is held when a live mine sits within 6m of the point (`grenade_tactics_block_mine_overlap`, mines are remembered for 15s), unless an ally is in trouble. The conservative reserve applies.
+- Remote Detonation: `_grenade_whistle` (`heuristics_grenade.lua:533-583`): needs a companion unit, its position and a target enemy; fires on 1+ monster, 3+ elites/specials or 5+ enemies near the companion. When a priority, opportunity or urgent target sits more than 5m from the dog, it holds the charge (`grenade_whistle_retask`) and leaves the dog on the companion tag (`companion_tag.lua`, #49) toward that target (log `grenade tactics whistle retask`). With the dog more than 5m from the bot's target it holds (`grenade_whistle_block_companion_far`); with the dog already on that target it holds (`grenade_whistle_hold`). A lone elite or special does not fire it. BetterBots also skips grenade pickups for it (`ammo_policy.lua:48-53`).
+
+---
+
+## Weapon specials (#33)
+
+`enable_extended_weapon_specials` (default on) adds these Arbites families:
+- Shield maul (`powermaul_shield_p1_*`, `powermaul_shield_bash`): `special_action` into the block windup, released by `special_action_release` after 0.4s into a cone shout bash. Fires with 3+ enemies nearby or an elite/special target (not monsters) (`melee_attack_choice.lua:470-484,766-779`).
+- Shotpistol and shield (`shotpistol_shield_p1_m1`, `shield_bash`): `special_action_hold` into `action_bash_start`, released with `special_action_light` against elites, specials, monsters, captains, bosses and armor inside the ranged-bash distance (default 3m) (`ranged_special_action.lua:97-113`).
+
+The shotpistol and shield also needs the reload translation: vanilla `bt_bot_reload_action` re-queues the hard-coded `reload`, but that template only takes `reload_pressed`, so the parser dropped the request every frame and the bot never reloaded. BetterBots translates `reload` to `reload_pressed` for any template that takes `reload_pressed` but not `reload` (`weapon_action.lua:992-1019`, log `translated reload -> reload_pressed (template=, bot=)`; see `docs/bot/input-system.md`).
 
 ---
 

@@ -185,9 +185,9 @@ local function _can_activate_veteran_combat_ability(
 			return true, "veteran_stance_target_elite_special"
 		end
 
-		-- Several outlined targets in reach chain kill refreshes through one cast.
+		-- Any outlined target in reach: each outlined kill refreshes the full window.
 		if
-			(context.elite_count + context.special_count) >= 2
+			(context.elite_count + context.special_count) >= 1
 			and context.target_enemy ~= nil
 			and _talent_rule(context, STANCE_EXECUTIONER)
 		then

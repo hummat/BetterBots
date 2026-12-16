@@ -220,6 +220,43 @@ describe("heuristics_psyker talents", function()
 			assert.is_true(ok)
 			assert.equals("grenade_chain_lightning_empowered", rule)
 		end)
+
+		it("ignores the empowered buff when talent-aware abilities are off", function()
+			local disabled = helper.load_split_heuristics({
+				combat_ability_identity = CombatAbilityIdentity,
+				is_talent_aware_enabled = function()
+					return false
+				end,
+			})
+			local function eval(template_name, values)
+				values.current_stacks = empowered
+				return disabled.evaluate_grenade_heuristic(template_name, ctx(values))
+			end
+
+			local smite_ok, smite_rule = eval("psyker_smite", {
+				num_nearby = 0,
+				peril_pct = 0.7,
+				target_enemy = "elite",
+				target_enemy_distance = 12,
+				target_is_elite = true,
+				target_is_elite_special = true,
+			})
+			local assail_ok, assail_rule = eval("psyker_throwing_knives", {
+				num_nearby = 5,
+				melee_count = 5,
+				challenge_rating_sum = 3,
+				grenade_charges_remaining = 1,
+				target_enemy = "poxwalker",
+				target_enemy_distance = 6,
+				target_enemy_type = "melee",
+			})
+			local chain_ok, chain_rule =
+				eval("psyker_chain_lightning", { num_nearby = 2, peril_pct = 0.2, target_enemy = "poxwalker" })
+
+			assert.same({ false, "grenade_smite_block_peril" }, { smite_ok, smite_rule })
+			assert.same({ false, "grenade_assail_block_low_charges" }, { assail_ok, assail_rule })
+			assert.same({ false, "grenade_chain_lightning_hold" }, { chain_ok, chain_rule })
+		end)
 	end)
 end)
 

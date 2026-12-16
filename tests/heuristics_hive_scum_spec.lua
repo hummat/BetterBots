@@ -471,12 +471,12 @@ describe("pocketable_pickup Chemical Dependency refresh", function()
 		assert.equals(0, #queued_inputs)
 	end)
 
-	it("holds with no enemy nearby", function()
+	it("refreshes out of combat too, since the stacks only lapse on their timer", function()
 		context.num_nearby = 0
 
 		PocketablePickup.try_queue(unit, { perception = {} })
 
-		assert.equals(0, #queued_inputs)
+		assert.equals("wield", queued_inputs[1] and queued_inputs[1].input)
 	end)
 
 	it("holds when talent-aware abilities are off", function()

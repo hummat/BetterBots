@@ -507,6 +507,7 @@ return {
 			is_monster_signal_allowed = _context_module.is_monster_signal_allowed,
 			is_daemonhost_avoidance_enabled = deps.is_daemonhost_avoidance_enabled,
 			warp_weapon_peril_threshold = deps.warp_weapon_peril_threshold,
+			is_talent_aware_enabled = deps.is_talent_aware_enabled,
 		})
 
 		_template_heuristics = {}

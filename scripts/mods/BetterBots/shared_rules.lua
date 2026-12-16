@@ -109,6 +109,28 @@ M.FAITH_ABILITY_TIER = {
 	dauntless_whip = 1,
 }
 
+-- Emergency rules bypass the reserve (sisters-tactics.md, faith reserve): self or team
+-- emergencies, rescues and revive cover. Banner and prayer sit in the top tier, so their
+-- entries only matter if the tiers change.
+M.FAITH_RESERVE_EMERGENCY_RULES = {
+	dauntless_prayer_self_emergency = true,
+	dauntless_prayer_low_health = true,
+	dauntless_prayer_team_emergency = true,
+	dauntless_prayer_protect_interactor = true,
+	dauntless_buff_drone_protect_interactor = true,
+	dauntless_buff_drone_peel = true,
+	dauntless_syringe_revive = true,
+	dauntless_whip_peel = true,
+}
+
+function M.is_faith_emergency_rule(rule)
+	if rule == nil then
+		return false
+	end
+	-- Revive cover (#86): any rule named "<ability>_revive_cover".
+	return M.FAITH_RESERVE_EMERGENCY_RULES[rule] == true or string.sub(rule, -13) == "_revive_cover"
+end
+
 -- May an Act of Faith of own_name spend own_cost while other_name (the other slot, other_cost)
 -- is worth more? A lower tier may spend only what leaves the other slot's cost in the pool,
 -- or from a full pool: a full pool regenerates nothing, so holding it would starve the cheap

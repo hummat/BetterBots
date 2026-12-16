@@ -543,8 +543,8 @@ return {
 		en = "Prioritize rescues",
 	},
 	enable_human_revive_priority_description = {
-		en = "Bots treat downed, netted, ledge-hanging, and captured allies as urgent. "
-			.. "Human players are handled before bot allies.",
+		en = "Bots treat downed, netted, ledge-hanging, grabbed and pounced allies as urgent. "
+			.. "Human players are handled before bot allies. Hogtied allies wait until nearby enemies are dealt with.",
 	},
 	hogtied_rescue_distance = {
 		en = "Rescue hogtied allies within (m)",

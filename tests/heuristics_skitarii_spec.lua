@@ -256,6 +256,29 @@ describe("heuristics_skitarii", function()
 			assert.equals("cryptic_chordclaw_chain", rule)
 		end)
 
+		it("does not chain when talent-aware abilities are off", function()
+			local disabled = helper.load_split_heuristics({
+				combat_ability_identity = CombatAbilityIdentity,
+				is_talent_aware_enabled = function()
+					return false
+				end,
+			})
+
+			local ok, rule = disabled.evaluate_item_heuristic(
+				T,
+				claw_ctx({
+					melee_count = 2,
+					talents = { cryptic_chordclaw_consecutive_bonus = 1 },
+					current_stacks = function(buff_name)
+						return buff_name == "cryptic_chordclaw_consecutive_bonus" and 1 or 0
+					end,
+				})
+			)
+
+			assert.is_false(ok)
+			assert.equals("cryptic_chordclaw_hold", rule)
+		end)
+
 		it("does not chain without the consecutive-bonus talent", function()
 			local ok, rule = evaluate_item(
 				T,

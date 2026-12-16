@@ -708,12 +708,12 @@ The single highest-leverage insight from the 2026-05-17 audit: across **every** 
 
 | Ability | Current bot trigger | 2026 community trigger |
 |---|---|---|
-| Arbites Castigator's Stance | toughness < 30% | any sustained melee engagement |
+| Arbites Castigator's Stance | toughness < 30%, plus the melee opener (2+ melee enemies, melee target) | any sustained melee engagement |
 | Zealot Chorus | team toughness < 40% | monstrosity spawn OR corruption modifier (toughness still secondary) |
 | Ogryn Taunt | ally rescue / panic | Taunt+grenade combo on elite cluster, or boss-recovery window |
-| Psyker Smite | (not yet implemented) | warp_charge < 0.30 AND multi-target arc with high-value single target |
+| Psyker Smite | `_grenade_smite`: super armor beyond 5m, monster or priority/elite target beyond 8m; blocked at peril ≥ 0.55 (balanced) and under melee pressure | warp_charge < 0.30 AND multi-target arc with high-value single target |
 | Veteran VoC | ally toughness broken | elite cluster ≥ 2 in coherency |
-| Hive Scum Desperado | toughness < 40% | ranged-pressure window AND ammo state |
+| Hive Scum Desperado | toughness < 50%, ranged pressure, low secondary reserve (< 25% with 3+ nearby) | ranged-pressure window AND ammo state |
 
 These are tractable tuning changes — most are threshold relaxation, not new module structure. Each per-class tactics doc now reflects the opportunity-gated trigger in its USE WHEN list; the BetterBots heuristics modules currently encode the more conservative reactive triggers and represent the primary follow-up implementation work.
 

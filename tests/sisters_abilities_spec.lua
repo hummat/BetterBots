@@ -196,6 +196,45 @@ describe("sisters_abilities", function()
 			assert.is_nil(context.whip_front_count)
 		end)
 
+		it("reports the bot's own standing banner and its movement", function()
+			equip("dauntless_banner", "dauntless_holy_grenade")
+			local bot_player, other_player = {}, {}
+			-- DauntlessBannerSystem keeps owner players per banner unit (dauntless_banner_system.lua:9, :20-29).
+			local banner_system = { _banner_owner_players_by_banner_unit = { other_banner = other_player } }
+			local side_system = Managers.state.extension
+			_G.Managers.state.extension = {
+				system = function(_, name)
+					if name == "dauntless_banner_system" then
+						return banner_system
+					end
+					return side_system:system(name)
+				end,
+			}
+			_G.Managers.state.player_unit_spawn = {
+				owner = function(_, unit)
+					return unit == "bot" and bot_player or nil
+				end,
+			}
+			local velocity = vec(3.5, 0)
+			extensions.bot.locomotion_system = helper.make_player_locomotion_extension({
+				current_velocity = function()
+					return velocity
+				end,
+			})
+
+			local context = {}
+			SistersAbilities.augment_context("bot", context, POSITION_LOOKUP.bot)
+			assert.is_false(context.own_banner_alive)
+			assert.is_true(context.sisters_self_moving)
+
+			banner_system._banner_owner_players_by_banner_unit.own_banner = bot_player
+			velocity = vec(1, 0)
+			context = {}
+			SistersAbilities.augment_context("bot", context, POSITION_LOOKUP.bot)
+			assert.is_true(context.own_banner_alive)
+			assert.is_false(context.sisters_self_moving)
+		end)
+
 		it("leaves other archetypes untouched", function()
 			equip("veteran_combat_ability_stance", "veteran_frag_grenade")
 			local context = {}

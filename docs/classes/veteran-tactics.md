@@ -2,7 +2,10 @@
 
 > Sources: community guides, Steam discussions, decompiled source checked against Darktide 1.14.2 (`Darktide-Source-Code` `7c1725139`). See bottom for links.
 
-**Shipped bot template** (`scripts/mods/BetterBots/bot_profile_templates.lua`; build source and bot swaps in the comment above the entry's `talents`): `veteran` runs Voice of Command, Focus Target and Shredder Frag with a power sword and plasma gun, based on "Veteran: Squad Leader" by seventhcodex. Executioner's Stance and Infiltrate have no template.
+**Shipped bot template** (`scripts/mods/BetterBots/bot_profile_templates.lua`; build source and bot swaps in the comment above the entry's `talents`): `veteran` runs Voice of Command, Focus Target and Shredder Frag with a power sword and plasma gun, based on "Veteran: Squad Leader" by seventhcodex. Added in v2.0:
+- `veteran_infiltrate`: Infiltrate (`veteran_invisibility_on_combat_ability`), Krak grenade, `veteran_weapon_switch_passive`. Based on "havoc stealth" by metro.
+- `veteran_executioner`: Executioner's Stance with outlines (`veteran_combat_ability_elite_and_special_outlines`), `veteran_grenade_apply_bleed`, `veteran_snipers_focus`. Based on "Veteran Sharpshooter in 2026" by Alexandria38.
+- `veteran_smoke`: Infiltrate, smoke grenade, `veteran_snipers_focus`. Based on "Expedition Smoke/Stealth Vet" by Dizzy. It keeps a pick flagged as bad for bots, because it is the only published build with the smoke grenade.
 
 ## Executioner's Stance (`veteran_combat_ability_stance`, class_tag `ranger`)
 
@@ -37,10 +40,13 @@ BLOCK IF outline_eligible_targets_visible == 0 AND target_kill_time_estimate > 3
 **Confidence:** HIGH for base activation; the ES refresh path is a new threshold and needs in-game validation.
 
 ### CURRENT BETTERBOTS RULES
-`scripts/mods/BetterBots/heuristics_veteran.lua:99-121`, used for class_tag `base` and `ranger`:
+`scripts/mods/BetterBots/heuristics_veteran.lua:171-206`, used for class_tag `base` and `ranger`:
 ```
 BLOCK IF num_nearby > block_surrounded AND target_enemy_type == "melee"   -- veteran_stance_block_surrounded
 IF vanilla _can_activate_veteran_ranger_ability (elite/special target) THEN activate   -- veteran_stance_target_elite_special
+IF talent veteran_combat_ability_elite_and_special_outlines
+   AND elite_count + special_count >= 1 AND target_enemy THEN activate   -- veteran_stance_executioner_refresh
+IF talent veteran_combat_ability_ogryn_outlines AND target_is_monster THEN activate   -- veteran_stance_ogryn_outlines_monster
 IF urgent_target_enemy AND num_nearby <= urgent_max_enemies THEN activate   -- veteran_stance_urgent_target
 ELSE hold   -- veteran_stance_hold
 ```
@@ -50,7 +56,9 @@ ELSE hold   -- veteran_stance_hold
 | balanced | 5 | 2 |
 | conservative | 4 | 1 |
 
-Thresholds: `heuristics_veteran.lua:38-42`. There is no distance gate and no ES or outline rule.
+Thresholds: `heuristics_veteran.lua:82-86`. There is no distance gate. The two talent rules (#38) only run while `enable_talent_aware_abilities` is on (default on); they read `context.talents` and log `talent rule <rule> (talent=, activate=)` at debug level (`heuristics_veteran.lua:23-45`). The proposed ES kill refresh (`outline_eligible_targets_visible >= 1`) is implemented as `veteran_stance_executioner_refresh` (`heuristics_veteran.lua:188-195`); it counts elites and specials within the 5m proximity scan, not outline-eligible breeds, so an ogryn elite counts even though `_can_show_outline` skips it without The Bigger They Are.... The proposed `target_kill_time_estimate` block is not implemented.
+
+**Added in v2.0** (not in the proposed rules): `veteran_stance_ogryn_outlines_monster`.
 
 ### COOLDOWN MANAGEMENT
 Aggressive: 30s is short. Use whenever elites present and a kill is achievable inside the 6s base window. The Executioner's Stance refresh changes this math: with chain-kill maintenance, a single activation can extend through 2-3 elite kills. Overwatch (`veteran_combat_ability_extra_charge`) adds a second charge at +33% cost per charge (about 40s each).
@@ -92,10 +100,18 @@ BLOCK IF toughness_pct > 0.80 AND num_nearby <= 2
 **Confidence:** HIGH. Community consensus is "spam it." 1.11.0 raised the recharge from 30s to 40s (`veteran_3.combat_ability.cooldown`), so the tempo is slightly slower than the old guidance but the playstyle is the same.
 
 ### CURRENT BETTERBOTS RULES
-`scripts/mods/BetterBots/heuristics_veteran.lua:69-97`, used for class_tag `squad_leader`:
+`scripts/mods/BetterBots/heuristics_veteran.lua:112-169`, used for class_tag `squad_leader`:
 ```
 IF in_hazard AND num_nearby >= 1 THEN activate   -- veteran_voc_hazard
 IF ally_interacting AND num_nearby >= 1 THEN activate   -- veteran_voc_protect_interactor
+IF talent veteran_combat_ability_revive_nearby_allies AND ally knocked_down:
+   IF ally_distance <= 6.03 (9m * (1 - 0.33)) THEN activate   -- veteran_voc_revive_talent
+   IF num_nearby == 0 THEN hold   -- veteran_voc_hold_revive_out_of_range
+BLOCK IF toughness_pct > 0.80 AND num_nearby <= 2 AND no ally needs aid
+   AND avg_ally_toughness_pct >= 0.50   -- veteran_voc_block_full_toughness
+IF talent veteran_combat_ability_increase_and_restore_toughness_to_coherency
+   AND allies_in_coherency >= 2 AND avg_ally_toughness_pct < 0.50
+   AND num_nearby >= 1 THEN activate   -- veteran_voc_duty_and_honour_team
 IF num_nearby >= surrounded THEN activate   -- veteran_voc_surrounded
 IF toughness_pct < low_toughness AND num_nearby >= low_toughness_nearby THEN activate   -- veteran_voc_low_toughness
 IF toughness_pct < critical_toughness AND num_nearby >= 1 THEN activate   -- veteran_voc_critical_toughness
@@ -109,7 +125,9 @@ ELSE hold   -- veteran_voc_hold
 | balanced | 3 | 0.50 | 2 | 0.25 | 9 |
 | conservative | 4 | 0.35 | 3 | 0.15 | 6 |
 
-Thresholds: `heuristics_veteran.lua:14-36`; ally check `heuristics_veteran.lua:44-52`. The proposed full-toughness BLOCK is not implemented, and the ally rule does not check for the revive talent or its smaller radius. VoC is in the `aoe_shout` team-stagger category (6s window, `scripts/mods/BetterBots/team_cooldown.lua:11-30`).
+Thresholds: `heuristics_veteran.lua:58-80`; ally check `heuristics_veteran.lua:88-96`. The proposed full-toughness block (`veteran_voc_block_full_toughness`) and revive-radius rule (`veteran_voc_revive_talent`) are implemented. The block also lets the shout through when the team's average toughness is below 0.50. The revive-talent and Duty and Honour rules (#38) only run while `enable_talent_aware_abilities` is on (default on).
+
+**Added in v2.0** (not in the proposed rules): `veteran_voc_hold_revive_out_of_range`, `veteran_voc_duty_and_honour_team`. With the revive talent and a knocked-down ally out of reach, the bot holds only when no enemy is near; otherwise the normal rules run. VoC is in the `aoe_shout` team-stagger category (6s window, `scripts/mods/BetterBots/team_cooldown.lua:11-30`).
 
 **Current BetterBots note:** the shipped Voice of Command + Focus Target path also cares about tag ownership, not just whether an enemy is already tagged. BetterBots allows one narrow override on an already-tagged enemy so the Veteran can still claim `enemy_over_here_veteran` and apply the Focus Target debuff instead of silently yielding the tag forever (`scripts/mods/BetterBots/ping_system.lua:123-135,244-251`). A Focus Target tag lasts 25s and only the Veteran's own `enemy_over_here_veteran` tag counts (`veteran_buff_templates.lua:3193-3485`); players re-tag monsters once stacks are full, since a tag keeps the highest stack count it was applied with (community, unverified; [Squad Leader build](https://darktide.gameslantern.com/builds/9a565016-bd70-4fe0-8c82-1080bc73412e/veteran-squad-leader)).
 
@@ -143,7 +161,7 @@ DEFAULT: do not activate
 **Confidence:** HIGH — community: "save for emergencies."
 
 ### CURRENT BETTERBOTS RULES
-`scripts/mods/BetterBots/heuristics_veteran.lua:147-172`:
+`scripts/mods/BetterBots/heuristics_veteran.lua:232-258`:
 ```
 BLOCK IF num_nearby == 0   -- veteran_stealth_block_no_enemies
 IF toughness_pct < critical_toughness AND num_nearby >= 2 THEN activate   -- veteran_stealth_critical_toughness
@@ -158,7 +176,7 @@ ELSE hold   -- veteran_stealth_hold
 | balanced | 0.25 | 0.40 | 5 | 0.50 |
 | conservative | 0.15 | 0.25 | 6 | 0.35 |
 
-Thresholds: `heuristics_veteran.lua:126-145`. The balanced preset is looser than the proposed rules above (0.25 / 2 enemies instead of 0.15 / 3, health 0.40 / 1 instead of 0.35 / 2, overwhelmed 5 / 0.50 instead of 7 / 0.40).
+Thresholds: `heuristics_veteran.lua:211-230`. The balanced preset is looser than the proposed rules above (0.25 / 2 enemies instead of 0.15 / 3, health 0.40 / 1 instead of 0.35 / 2, overwhelmed 5 / 0.50 instead of 7 / 0.40).
 
 ---
 
@@ -171,10 +189,12 @@ Thresholds: `heuristics_veteran.lua:126-145`. The balanced preset is looser than
 | Smoke | Ranged pressure or ally-aid window. Throw it between the team and the shooters, just past the team, so shooters walk in to regain sight ([Slug Specialist](https://darktide.gameslantern.com/builds/9c05ca86-47b2-474e-b1a6-e8e9ed82646e/slug-specialist)) | Pure melee blobs (smoke does nothing against aggroed melee enemies, community; [Steam guide 1.14.x](https://steamcommunity.com/sharedfiles/filedetails/?id=3094038976)), under the team's own feet, or bad sightline denial | MEDIUM |
 
 ### CURRENT BETTERBOTS RULES
-Dispatch: `scripts/mods/BetterBots/heuristics_grenade.lua:850-859`. Every rule below is blocked when the target is closer than 4m (`heuristics_grenade.lua:96-109`). Values are for the balanced preset.
-- Frag (`heuristics_grenade.lua:128-152`): `num_nearby >= 6` and challenge sum >= 2.5 (`grenade_frag_horde`; aggressive/conservative shift by -1/+1 enemies and -0.5/+0.5 challenge, one enemy fewer while an ally interacts, `:21-25,111-126`); else elites + specials >= 2, `num_nearby >= 3`, challenge >= 4.5 (4.0 with `veteran_grenade_apply_bleed`) and target at 6m or more (`grenade_frag_pressure`).
-- Krak (`heuristics_grenade.lua:246-270`, `:178-244`): target must be super armor, a Bulwark, Crusher or Executioner (`HIGH_ARMOR_BREEDS`, `:61-65`), or a monster; target at 4m or more (3m / 5m for aggressive / conservative); blocked with `num_nearby >= 4` or against a dormant daemonhost.
-- Smoke (`heuristics_grenade.lua:318-345,688-704`): ally needs aid and `num_nearby >= 2`; or ranged enemies >= 2 and toughness < 0.50. Presets shift toughness by ±0.10 and the ranged count by ∓1; an interacting ally lowers it by 1. No rethrow for 8s after the last charge (6s / 10s, `:55-59,650-658`). Smoke skips the melee-crowd branch the other defensive grenades share, because it only blocks the line of sight enemies need to detect a target (`minion_perception_extension.lua:529-546,804-849`).
+Dispatch: `scripts/mods/BetterBots/heuristics_grenade.lua:964-1041`. Every rule below is blocked when the target is closer than 4m (3m on the post-wield re-check, `heuristics_grenade.lua:138-152`). Values are for the balanced preset.
+- Frag (`heuristics_grenade.lua:171-195`): `num_nearby >= 6` and challenge sum >= 2.5 (`grenade_frag_horde`; aggressive/conservative shift by -1/+1 enemies and -0.5/+0.5 challenge, one enemy fewer while an ally interacts, `:34-38,154-169`); else elites + specials >= 2, `num_nearby >= 3`, challenge >= 4.5 (4.0 with `veteran_grenade_apply_bleed`) and target at 6m or more (`grenade_frag_pressure`).
+- Krak (`heuristics_grenade.lua:289-312`, `:221-287`): target must be super armor, a Bulwark, Crusher or Executioner (`HIGH_ARMOR_BREEDS`, `:74-78`), or a monster; target at 4m or more (3m / 5m for aggressive / conservative); blocked with `num_nearby >= 4` or against a dormant daemonhost.
+- Smoke (`heuristics_grenade.lua:790-803,361-388`): ally needs aid and `num_nearby >= 2`; or ranged enemies >= 2 and toughness < 0.50. Presets shift toughness by ±0.10 and the ranged count by ∓1; an interacting ally lowers it by 1. No rethrow for 8s after the last charge (6s / 10s, `:68-72,742-750`). Smoke skips the melee-crowd branch the other defensive grenades share, because it only blocks the line of sight enemies need to detect a target (`minion_perception_extension.lua:529-546,804-849`).
+
+Grenade tactics (#80, `enable_grenade_tactics`, see `docs/classes/grenade-inventory.md`): Krak is `direct_impact` (aims at the best of the bot's target slots); Frag is `aoe_lethal` (aims at the densest cluster anchor); Smoke is `aoe_control`, anchored on the enemy nearest a downed, aided or interacting ally, else on the densest shooter cluster. Frag and Smoke skip a cluster another bot has claimed (`enable_grenade_team_stagger`), and on the conservative preset they keep one charge in reserve.
 
 ---
 

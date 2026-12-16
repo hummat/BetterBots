@@ -27,6 +27,16 @@ local TAUNT_RESTORE_TOUGHNESS = "ogryn_taunt_restore_toughness"
 local TAUNT_DAMAGE_TAKEN = "ogryn_taunt_damage_taken_increase"
 -- Go Again: every stagger the taunt causes cuts its cooldown (ogryn_buff_templates.lua:425-457).
 local TAUNT_STAGGER_CDR = "ogryn_taunt_staggers_reduce_cooldown"
+-- Big Box combo (ogryn-tactics.md): taunt an elite pack while a Big Box of Hurt is in hand, so
+-- the box lands on targets under the +20% Valuable Distraction debuff (15 s,
+-- ogryn_buff_templates.lua:466-474). Without the talent the taunt applies no debuff
+-- (shout_ability.lua:150-167; shout_target_templates.lua:76). Both box variants qualify:
+-- the base box and the ogryn_box_explodes cluster box (ogryn_talents.lua:198-205, :1170-1192).
+local BIG_BOX_ABILITIES = {
+	ogryn_grenade_box = true,
+	ogryn_grenade_box_cluster = true,
+}
+local BIG_BOX_COMBO_ELITES = 2
 
 local function _talent_rule(context, talent_name)
 	if _is_talent_aware_enabled and not _is_talent_aware_enabled() then
@@ -197,6 +207,14 @@ local function _can_activate_ogryn_taunt(context, thresholds)
 	end
 	if context.target_ally_needs_aid and context.num_nearby >= 2 and context.toughness_pct > 0.30 then
 		return true, "ogryn_taunt_ally_aid"
+	end
+	if
+		context.elite_count >= BIG_BOX_COMBO_ELITES
+		and BIG_BOX_ABILITIES[context.grenade_ability_name]
+		and (context.grenade_ability_charges or 0) >= 1
+		and _talent_rule(context, TAUNT_DAMAGE_TAKEN)
+	then
+		return _talent_decision(true, "ogryn_taunt_big_box_combo", TAUNT_DAMAGE_TAKEN)
 	end
 	if
 		context.num_nearby >= thresholds.horde_nearby
