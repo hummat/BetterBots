@@ -76,6 +76,10 @@ local function make_release_sandbox()
 	sandbox.version_file = sandbox.work .. "/scripts/mods/BetterBots/BetterBots.lua"
 	assert(os.execute("mkdir -p " .. shell_quote(sandbox.work .. "/scripts/mods/BetterBots")))
 	write_file(sandbox.version_file, 'local MOD_VERSION = "9.9.9"\n')
+	-- CI publishes the committed release notes, so release.sh refuses a version without them.
+	sandbox.notes_file = sandbox.work .. "/docs/release-notes/v9.9.9.md"
+	assert(os.execute("mkdir -p " .. shell_quote(sandbox.work .. "/docs/release-notes")))
+	write_file(sandbox.notes_file, "- A change players notice.\n")
 
 	function sandbox.git(args)
 		return capture("cd " .. shell_quote(sandbox.work) .. " && " .. RELEASE_ENV .. " git " .. args)
@@ -235,6 +239,18 @@ describe("release script", function()
 			assert.is_truthy(output:find(refusal, 1, true), output)
 			assert.equals("", sandbox.stub_log())
 			assert.is_nil(sandbox.git("tag -l"):find("v9.9.9", 1, true))
+			assert.is_nil(sandbox.remote_tags():find("v9.9.9", 1, true))
+		end)
+
+		it("refuses a version without committed release notes before tagging or pushing", function()
+			local _, rm_code = sandbox.git("rm -q docs/release-notes/v9.9.9.md && git commit -q -m drop-notes")
+			assert.equals(0, rm_code)
+
+			local output, code = sandbox.run_release("9.9.9")
+
+			assert.are_not.equals(0, code)
+			assert.is_truthy(output:find("Missing docs/release-notes/v9.9.9.md", 1, true), output)
+			assert.equals("", sandbox.stub_log())
 			assert.is_nil(sandbox.remote_tags():find("v9.9.9", 1, true))
 		end)
 

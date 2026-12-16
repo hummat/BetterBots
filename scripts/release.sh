@@ -13,6 +13,7 @@ Example:
 
 Notes:
   - Requires: git, zip, gh
+  - Needs docs/release-notes/vVERSION.md committed: CI publishes it as the release notes.
   - Runs: make patch-check-refresh, make check, make package, creates/pushes annotated tag.
   - CI handles GitHub release creation; script uploads ZIP artifact.
 EOF
@@ -33,6 +34,13 @@ fi
 MOD_VERSION_FILE="scripts/mods/BetterBots/BetterBots.lua"
 if ! grep -qxF "local MOD_VERSION = \"$VERSION_ARG\"" "$MOD_VERSION_FILE"; then
   echo "MOD_VERSION in $MOD_VERSION_FILE does not match $VERSION_ARG; bump it and commit first." >&2
+  exit 2
+fi
+
+# CI publishes this file as the GitHub release body (.github/workflows/release.yml).
+RELEASE_NOTES="docs/release-notes/v$VERSION_ARG.md"
+if [[ ! -s "$RELEASE_NOTES" ]]; then
+  echo "Missing $RELEASE_NOTES; write the release notes for players and commit them first." >&2
   exit 2
 fi
 
