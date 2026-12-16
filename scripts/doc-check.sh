@@ -89,26 +89,27 @@ fi
 # ── 3. Module inventory parity ───────────────────────────────────────────────
 
 # Every *.lua file under scripts/mods/BetterBots/ must be mentioned by basename
-# in both README.md (repo layout block) and AGENTS.md (mod file structure block).
-# Catches the drift where new modules ship without being listed in user-facing docs.
+# in both docs/dev/development.md (repo layout block) and AGENTS.md (mod file
+# structure block). Catches the drift where new modules ship without being
+# listed in the developer docs.
 
 actual_module_count=$(find scripts/mods/BetterBots -maxdepth 1 -name '*.lua' | wc -l | tr -d ' ')
 
-missing_in_readme=()
+missing_in_devdoc=()
 missing_in_agents=()
 for module_file in scripts/mods/BetterBots/*.lua; do
   base=$(basename "$module_file")
-  grep -qF "$base" README.md || missing_in_readme+=("$base")
+  grep -qF "$base" docs/dev/development.md || missing_in_devdoc+=("$base")
   grep -qF "$base" AGENTS.md  || missing_in_agents+=("$base")
 done
-if ((${#missing_in_readme[@]} > 0)); then
-  err "README.md repo layout missing modules: ${missing_in_readme[*]}"
+if ((${#missing_in_devdoc[@]} > 0)); then
+  err "docs/dev/development.md repo layout missing modules: ${missing_in_devdoc[*]}"
 fi
 if ((${#missing_in_agents[@]} > 0)); then
   err "AGENTS.md mod file structure missing modules: ${missing_in_agents[*]}"
 fi
 
-ok "module inventory: $actual_module_count files (parity verified across README + AGENTS)"
+ok "module inventory: $actual_module_count files (parity verified across docs/dev/development.md + AGENTS)"
 
 # ── 4. Test spec inventory parity ────────────────────────────────────────────
 

@@ -98,4 +98,4 @@ The commit-msg hook validates this locally; CI also checks on PRs.
 
 ## Project status
 
-The primary maintainer is stepping back after v1.0.0. Issues, PRs, and forks are welcome; review cadence is best-effort. See the [README](../README.md#project-status) for a current overview of open validation gaps and good entry points.
+The primary maintainer is stepping back after v1.0.0. Issues, PRs, and forks are welcome; review cadence is best-effort. See the [development guide](../docs/dev/development.md#project-status) for a current overview of open validation gaps and good entry points.
