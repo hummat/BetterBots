@@ -276,6 +276,7 @@ local function make_bootstrap_harness(module_overrides)
 	}
 	local echoes = {}
 	local warnings = {}
+	local format_errors = {}
 	local commands = {}
 	local hook_registrations = {}
 	local settings = {
@@ -973,11 +974,23 @@ local function make_bootstrap_harness(module_overrides)
 		command = function(_, name, _description, callback)
 			commands[name] = callback
 		end,
-		echo = function(_, message)
-			echoes[#echoes + 1] = message
+		-- DMF runs every log message through string.format and drops it with a
+		-- "(logging) string.format" error when that fails (dmf logging.lua safe_format).
+		echo = function(_, message, ...)
+			local ok, text = pcall(string.format, tostring(message), ...)
+			if ok then
+				echoes[#echoes + 1] = text
+			else
+				format_errors[#format_errors + 1] = text
+			end
 		end,
-		warning = function(_, message)
-			warnings[#warnings + 1] = message
+		warning = function(_, message, ...)
+			local ok, text = pcall(string.format, tostring(message), ...)
+			if ok then
+				warnings[#warnings + 1] = text
+			else
+				format_errors[#format_errors + 1] = text
+			end
 		end,
 		persistent_table = function(_, id, default)
 			if persistent_tables[id] == nil then
@@ -992,6 +1005,7 @@ local function make_bootstrap_harness(module_overrides)
 		modules = modules,
 		echoes = echoes,
 		warnings = warnings,
+		format_errors = format_errors,
 		commands = commands,
 		hook_require_callbacks = hook_require_callbacks,
 		hook_registrations = hook_registrations,
@@ -1332,6 +1346,41 @@ describe("startup regressions", function()
 		local breadcrumb = find_echo(harness.echoes, "fixed_time unavailable during bootstrap")
 		assert.is_not_nil(breadcrumb)
 		assert.equals(1, count_echoes(harness.echoes, "fixed_time unavailable during bootstrap"))
+	end)
+
+	it("keeps percent signs in computed messages that DMF logging formats", function()
+		local module_deps
+		local harness = make_bootstrap_harness({
+			__settings = {
+				enable_debug_logs = 2,
+			},
+			LogLevels = {
+				resolve_setting = function(value)
+					return value
+				end,
+				should_log = function(_current, _level)
+					return true
+				end,
+				level_name = function()
+					return "debug"
+				end,
+			},
+			PocketablePickup = {
+				init = function(deps)
+					module_deps = deps
+				end,
+			},
+		})
+
+		local mod = harness:load()
+		mod:echo("BetterBots: scenario wounded_ally_stim wounded bot2 to 40% health")
+		mod:warning("BetterBots: skipped custom bot profile 100%_mine")
+		module_deps.debug_log("percent", 0, "bot_health=75%, threshold=90%")
+
+		assert.same({}, harness.format_errors)
+		assert.is_not_nil(find_echo(harness.echoes, "wounded bot2 to 40% health"))
+		assert.is_not_nil(find_echo(harness.echoes, "BetterBots DEBUG: bot_health=75%, threshold=90%"))
+		assert.equals("BetterBots: skipped custom bot profile 100%_mine", harness.warnings[#harness.warnings])
 	end)
 
 	it("loads shared helper modules through mod io", function()

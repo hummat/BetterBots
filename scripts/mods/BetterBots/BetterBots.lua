@@ -1,4 +1,21 @@
 local mod = get_mod("BetterBots")
+-- DMF passes every log message through string.format and drops it with a
+-- "(logging) string.format" error when that fails (dmf logging.lua safe_format).
+-- BetterBots builds its messages by concatenation, so a lone message is text, not a
+-- format string. A hot reload that keeps the mod object wraps the wrapper, which passes
+-- the ("%s", message) pair straight through.
+for _, method_name in ipairs({ "echo", "warning", "error", "info", "notify" }) do
+	local dmf_method = mod[method_name]
+	if dmf_method then
+		mod[method_name] = function(self, message, ...)
+			if select("#", ...) == 0 then
+				return dmf_method(self, "%s", message)
+			end
+
+			return dmf_method(self, message, ...)
+		end
+	end
+end
 local FixedFrame = require("scripts/utilities/fixed_frame")
 local ArmorSettings = require("scripts/settings/damage/armor_settings")
 local LogLevels = mod:io_dofile("BetterBots/scripts/mods/BetterBots/log_levels")
@@ -221,7 +238,7 @@ local function _debug_log(key, fixed_t, message, min_interval_s, level)
 	end
 
 	_last_debug_log_t_by_key[key] = t
-	mod:echo("BetterBots DEBUG: " .. message:gsub("%%", "%%%%"))
+	mod:echo("BetterBots DEBUG: " .. message)
 end
 
 local function _fixed_time()

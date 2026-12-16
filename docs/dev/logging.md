@@ -11,6 +11,8 @@ BetterBots logs with `mod:echo(...)`. DMF controls where those lines go:
 
 Use DMF `Logging Mode = Custom` and set `Echo` to `Log` or `Log & Chat`.
 
+**A computed message containing `%` vanished and the log showed `[ERROR] (logging) string.format: invalid option`.** DMF runs every `echo`, `warning`, `error`, `info` and `notify` message through `string.format` (`dmf/scripts/mods/dmf/modules/core/logging.lua`, `safe_format`). `BetterBots.lua` wraps those five methods so a call with a single message passes it as `("%s", message)`; build messages by concatenation and never escape `%` by hand.
+
 ## Log file locations
 
 ### Windows
