@@ -4,7 +4,10 @@
 
 ### December 2026: v2.0 (branch `dev/v2.0`, unreleased)
 
-- All v2.0 slices are implemented with unit specs; none has run in game yet.
+- All v2.0 slices are implemented with unit specs, and seven tower autopilot runs on
+  2026-12-16 showed them in game (`validation-tracker.md`, Run 2026-12-16-tower-autopilot-v2.0).
+  Not seen: #114 servo-skull hacking, the relic channel abort, the opt-in spare healing pickup,
+  the shotpistol shield reload translation, the Sisters faith reserve and a chosen cover spot.
   `MOD_VERSION` is `"2.0.0"` (`BetterBots.lua`; `scripts/release.sh` refuses a tag that
   does not match it). Patch target: Darktide 1.14.3 (`darktide-source.json` 185d23f04).
 - Rescue and support: hogtied ally rescue (#112, `hogtied_rescue_distance`), team-aware
@@ -32,8 +35,7 @@
   changes nothing a player sees and would void every in-game validation) and #28 Tertium
   replacement (per-slot profile selection already ships, Tertium4Or5 26.10.12 is patched
   upstream, and #84 covers custom builds).
-- Next: the in-game validation pass. Scenario expectations are in
-  `docs/dev/debugging.md`; open limits are item 10 under Medium severity in
+- Next: release v2.0.0. Open limits are item 10 under Medium severity in
   `docs/dev/known-issues.md`.
 
 ### December 2026: bot performance records (v1.7.0)
@@ -296,7 +298,7 @@ In-game validation: 2026-03-11, commit 8cce4bd.
 ## Known Blockers
 
 1. **Hive Scum and Skitarii gaps**: see the December 2026 section above. The DLC no longer blocks validation.
-2. **v2.0 is unvalidated in game**: every slice in the v2.0 section above awaits its scenario run.
+2. **v2.0 gaps**: the parts the 2026-12-16 runs did not show are listed in the v2.0 section above.
 
 ## v0.7.0 (2026-03-12)
 
@@ -395,7 +397,7 @@ All post-v1.0 validation items are closed with live evidence:
 
 ## Open post-1.0 issues
 
-- **Post-1.0 "Intelligence Architecture" (milestone `Architecture backlog`)**: #80, #84 and #86 are implemented in v2.0 (pending in-game validation); #22 and #28 were decided against (see the v2.0 section).
+- **Post-1.0 "Intelligence Architecture" (milestone `Architecture backlog`)**: #80, #84 and #86 are implemented in v2.0 and validated in the 2026-12-16 runs; #22 and #28 were decided against (see the v2.0 section).
 - **Broad-scope cuts** (scope-exited under parent issues): v2.0 covers the ally pocketable part of #24, the extended specials of #33, ADS and burst fire of #41 and the static Crusher pin of #92; the dropped specials (flashlights, forcestaff stab, `ogryn_gauntlet`, transonic sword stance, stub pistol twirl, needle pistol chem cycle) stay out.
 - **Validation open**: #8 (Hive Scum) and #113 (Skitarii): core abilities validated 2026-12-03; open for the gaps listed under Current work.
 - **`needs-testing`**: #8, #13, #43 (p1 voidblast), #92, #97, #101 — implemented but awaiting further in-game proof.

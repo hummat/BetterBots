@@ -357,8 +357,34 @@ profiles (0 skipped)`. Load order without FullSolo.
     against the `monster_alive` Plague Ogryn.
   - `ranged_mix` spawned all nine enemies against the wall at the `dm_rise` start, so no
     target stood past 15 m and bursts did not come up.
+- Run F, `705eb44`, `--preset balanced --invulnerable --mission-end run_through`, bots
+  ogryn_gunlugger, dauntless_syringe, psyker_assail, ogryn_carapace, veteran_executioner, scenarios
+  `hogtie_ally`, `ranged_mix`, `crusher_pack`, `distant_grenadier`, `mauler_weakspot`, then 12 min
+  running through the mission until the timeout. Log:
+  `console-2026-12-16-17.34.52-7c610648-1a90-434b-9ca4-72316f3c27cb.log`. Zero `[ERROR]` lines.
+  - Syringe on a tied-up ally (`1d3c964`): `sisters syringe seeded ally bot2 (needs_help=true)`
+    with `rule=dauntless_syringe_revive`, then `charge consumed`. A second attempt 2 s later seeded
+    player1 while bot2 was still tied up, and spent no charge.
+  - Defense specials (#33): five `defense special started (family=slab_brace)` from the Ogryn
+    slab shield against Crushers, a Bulwark and a flamer, and one `family=parry` from the Psyker's
+    sword against a shock trooper. No `defense special ended`; that line marks only a broken brace or
+    a timed-out parry.
+  - No `burst pause started` in 85 heavystubber shots at 15 m or more. Aimed fire took the #43
+    input swap in `_may_fire`, which skipped the burst gate; `97f9b8c` runs the gate on both paths.
+- Run G, `97f9b8c`, the release cold boot: `--load-order first --preset balanced --invulnerable
+  --mission-end run_through`, bots ogryn_gunlugger, psyker_smite, ogryn_indomitable, veteran_smoke,
+  dauntless_prayer, no scenarios, 14 min running through the mission until the timeout. Log:
+  `console-2026-12-16-17.57.22-e0c2b4fd-0446-49c1-9087-77381097e8a0.log`. Zero `[ERROR]` lines.
+  No hook registration changed since Run A (first) and Run B (last), so one ordering covers the
+  release check.
+  - Burst fire (#41): five `burst pause started (family=heavystubber, ...)` at 20 to 46 m.
+  - Shield of Aversion on the balanced preset: three `charge consumed for dauntless_prayer`.
+  - Smoke and Infiltrate again never fired (378 `grenade_smoke_hold`, 136
+    `veteran_stealth_hold`). Both rules wait for low toughness or an ally who needs help;
+    invulnerable bots keep their toughness, and the autopilot frees a disabled player in the same
+    frame. Neither rule changed in v2.0.
 
-All five runs logged `[Log end]` and zero `rehook active`, `lua error`, `CRASH` or BetterBots
+All seven runs logged `[Log end]` and zero `rehook active`, `lua error`, `CRASH` or BetterBots
 warning lines; the `[ERROR]` lines are the ones listed above. `bb-log perf` reads the records with
 hold episodes per rule.
 

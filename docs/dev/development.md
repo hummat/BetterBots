@@ -6,7 +6,7 @@ This is the developer and contributor guide; players should read the [README](..
 
 - The [releases page](https://github.com/hummat/BetterBots/releases) has the latest version and what changed in each one. [`docs/dev/status.md`](status.md) describes the current state and [`docs/dev/roadmap.md`](roadmap.md) the milestones.
 - The primary maintainer is stepping back. The mod is stable and covers its original scope; issues, PRs and forks are welcome, and reviews happen when time allows.
-- Every open issue sits in a GitHub milestone: Validation for shipped code that still needs in-game evidence (some Hive Scum and Skitarii abilities among it, plus the v2.0 features), and Architecture backlog for larger redesigns. The v2.0 slices (rescue, team placement, zones, cover, grenade tactics, ranged engagement, weapon specials, Sisters syringe and whip, user profiles and more) are implemented and pending in-game validation; [`docs/dev/roadmap.md`](roadmap.md) lists them.
+- Every open issue sits in a GitHub milestone: Validation for shipped code that still needs in-game evidence (some Hive Scum and Skitarii abilities among it), and Architecture backlog for larger redesigns. [`docs/dev/roadmap.md`](roadmap.md) lists the v2.0 slices (rescue, team placement, zones, cover, grenade tactics, ranged engagement, weapon specials, Sisters syringe and whip, user profiles and more) and what the 2026-12-16 runs did not show.
 
 ## Project orientation
 

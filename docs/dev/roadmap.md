@@ -8,9 +8,9 @@ Make Darktide bots as capable as VT2's modded bots (Grimalackt's Bot Improvement
 
 Every open issue sits in one GitHub milestone. Version milestones ship in order; `Validation` and `Architecture backlog` carry no version.
 
-### v2.0: implemented on `dev/v2.0`, pending in-game validation
+### v2.0: implemented on `dev/v2.0`, validated in game
 
-v1.7.0 shipped on 2026-12-12 with bot performance records (#125) and the crate, Smite and Stunstorm fixes. v2.0 (the former v1.8.0 scope plus the Architecture backlog's #80, #84 and #86) is implemented with unit specs; none of it has run in game. Each row names the scenario or evidence that would close it (`docs/dev/debugging.md` lists the expected lines).
+v1.7.0 shipped on 2026-12-12 with bot performance records (#125) and the crate, Smite and Stunstorm fixes. v2.0 (the former v1.8.0 scope plus the Architecture backlog's #80, #84 and #86) is implemented with unit specs. Each row names the scenario or evidence that closes it (`docs/dev/debugging.md` lists the expected lines). Seven tower autopilot runs on 2026-12-16 (`validation-tracker.md`, Run 2026-12-16-tower-autopilot-v2.0) showed every row except #114, which no built-in Skitarii build can reach. Not seen within the other rows: the relic channel abort (#38), the opt-in spare healing pickup (#24), the shotpistol shield reload translation (#43), the Sisters faith reserve (#123) and a chosen cover spot.
 
 | # | Issue | Implemented | Validation evidence |
 |---|-------|-------------|---------------------|
