@@ -24,6 +24,11 @@ local _unit_label
 local _fixed_time
 local _formation_spread
 
+-- The fan is recomputed several times a second; log the point count and each bot's
+-- coherency only when they change.
+local _last_points_key
+local _last_coherency_by_unit = setmetatable({}, { __mode = "k" })
+
 local BOT_GROUP_SENTINEL = "__bb_formation_spacing_installed"
 
 -- bot_group.lua:899.
@@ -46,13 +51,17 @@ M.spread = _spread
 local function _log_points(bot_group, spread, found, needed)
 	local t = _fixed_time and _fixed_time() or 0
 
-	_debug_log(
-		"formation_spread:points",
-		t,
-		string.format("formation spread %.1fm: found %d/%d destination points", spread, found, needed),
-		nil,
-		"debug"
-	)
+	local points_key = string.format("%.1f:%d:%d", spread, found, needed)
+	if points_key ~= _last_points_key then
+		_last_points_key = points_key
+		_debug_log(
+			"formation_spread:points:" .. points_key,
+			t,
+			string.format("formation spread %.1fm: found %d/%d destination points", spread, found, needed),
+			nil,
+			"debug"
+		)
+	end
 
 	local bot_data = bot_group._bot_data
 	if not bot_data then
@@ -61,16 +70,13 @@ local function _log_points(bot_group, spread, found, needed)
 
 	for unit in pairs(bot_data) do
 		local coherency_extension = ScriptUnit.has_extension(unit, "coherency_system")
-		if coherency_extension then
+		local members = coherency_extension and coherency_extension:num_units_in_coherency()
+		if members and members ~= _last_coherency_by_unit[unit] then
+			_last_coherency_by_unit[unit] = members
 			_debug_log(
-				"formation_spread:coherency:" .. _unit_label(unit),
+				"formation_spread:coherency:" .. members .. ":" .. _unit_label(unit),
 				t,
-				string.format(
-					"formation spread %.1fm: %s coherency members=%d",
-					spread,
-					_unit_label(unit),
-					coherency_extension:num_units_in_coherency()
-				),
+				string.format("formation spread %.1fm: %s coherency members=%d", spread, _unit_label(unit), members),
 				nil,
 				"debug"
 			)
@@ -112,6 +118,8 @@ function M.init(deps)
 	_unit_label = deps.unit_label
 	_fixed_time = deps.fixed_time
 	_formation_spread = deps.formation_spread
+	_last_points_key = nil
+	_last_coherency_by_unit = setmetatable({}, { __mode = "k" })
 end
 
 -- Called from the consolidated bot_group hook_require in BetterBots.lua.

@@ -132,6 +132,20 @@ describe("formation_spacing", function()
 		assert.is_truthy(find_log("formation spread 5.0m: bot1 coherency members=2"))
 	end)
 
+	it("logs the fan and each bot's coherency only when they change", function()
+		spread = 5
+		found_points = { "p1" }
+
+		bot_group:_find_destination_points("nav", "origin", "rot", 3)
+		bot_group:_find_destination_points("nav", "origin", "rot", 3)
+		assert.are.equal(2, #debug_logs, "an unchanged fan must not log again")
+
+		found_points = { "p1", "p2" }
+		bot_group:_find_destination_points("nav", "origin", "rot", 3)
+		assert.is_truthy(find_log("formation spread 5.0m: found 2/3 destination points"))
+		assert.are.equal(3, #debug_logs)
+	end)
+
 	it("caps the range below the coherency radius", function()
 		spread = 10
 		found_points = { "p1", "p2" }

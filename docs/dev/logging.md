@@ -286,7 +286,7 @@ v2.0 lines (all debug level with the default 2 s throttle unless noted; `<U>` is
 - Friendly zones and formation (#120, #117):
   - `friendly zone detected: <kind> seek_radius=<r>m` (info, once per zone unit; key `zone_detect:<kind>:<U>`)
   - `zone follow entered <kind> (zone_dist=<d>m, from_follow=<d>m)` / `zone follow released <kind> (reason=<r>)` (info, interval 0; reasons `no_leader`, `follow_inside`, `unreachable`, `switch`, `disabled`, `zone_ended`, or the busy reason `hold_position`, `revive`, `combat`, `pickup`; key `zone_follow:<kind>:<U>`)
-  - `formation spread <m>m: found <f>/<needed> destination points` (global key `formation_spread:points`) and `formation spread <m>m: <U> coherency members=<N>` (key `formation_spread:coherency:<U>`)
+  - `formation spread <m>m: found <f>/<needed> destination points` (key `formation_spread:points:<m>:<f>:<needed>`) and `formation spread <m>m: <U> coherency members=<N>` (key `formation_spread:coherency:<N>:<U>`); each logs only when the count changes
 - Cover seeking (`cover_seeking.lua`, `enable_cover_seeking`; keys `cover_seeking:<kind>:<U>`):
   - `cover fallback chosen (reason=<vanilla_too_far|vanilla_out_of_coherency|vanilla_all_failed|no_vanilla_candidate>, blocked=<b>/<shooters>, bot_dist=<d>, leader_dist=<d>, candidates=<N>)` (info)
   - `cover kept vanilla spawn point (bot_dist=<d>, leader_dist=<d>, candidates=<N>)`
