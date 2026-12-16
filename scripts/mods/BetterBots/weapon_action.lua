@@ -726,70 +726,69 @@ function M.register_hooks(deps)
 					return false
 				end
 				local perf_t0 = _perf and _perf.begin()
-				local forced_fire_action_input = _weapon_action_voidblast.forced_fire_input(scratchpad)
-				if not scratchpad or not forced_fire_action_input then
-					local burst_enabled = scratchpad
-						and scratchpad.ranged_ads_policy
-						and scratchpad.ranged_ads_policy.burst
-						and (not _is_burst_fire_enabled or _is_burst_fire_enabled())
-					if burst_enabled and _weapon_action_shoot.burst_paused(scratchpad, t) then
-						if perf_t0 then
-							_perf.finish("weapon_action.may_fire", perf_t0)
-						end
-						return false
-					end
-					local result = func(self, unit, scratchpad, range_squared, t)
-					if not result then
-						_weapon_action_shoot.log_plasma_may_fire_block(scratchpad, range_squared, t)
-					elseif burst_enabled and _weapon_action_shoot.burst_should_pause(scratchpad, range_squared, t) then
-						result = false
-						if _debug_enabled() then
-							local bot_unit = _weapon_action_shoot.scratchpad_player_unit(scratchpad) or unit
-							local target_breed = scratchpad.target_breed
-							_debug_log(
-								"burst_pause:" .. _unit_label(bot_unit),
-								t,
-								"burst pause started (family="
-									.. tostring(scratchpad.ranged_ads_policy.family)
-									.. ", target="
-									.. tostring(target_breed and target_breed.name or "?")
-									.. ", distance="
-									.. string.format("%.1f", math.sqrt(range_squared))
-									.. ")"
-							)
-						end
-					end
+				-- #41 burst cadence covers hip and aimed fire: past the hip-fire
+				-- window the bot aims, so most long-range fire takes the swap below.
+				local burst_enabled = scratchpad
+					and scratchpad.ranged_ads_policy
+					and scratchpad.ranged_ads_policy.burst
+					and (not _is_burst_fire_enabled or _is_burst_fire_enabled())
+				if burst_enabled and _weapon_action_shoot.burst_paused(scratchpad, t) then
 					if perf_t0 then
 						_perf.finish("weapon_action.may_fire", perf_t0)
 					end
-					return result
+					return false
 				end
 
-				if not _may_fire_logged[scratchpad] and _debug_enabled() then
-					_may_fire_logged[scratchpad] = true
-					_debug_log(
-						"may_fire_swap:" .. tostring(forced_fire_action_input),
-						_fixed_time(),
-						"_may_fire swap: fire="
-							.. tostring(scratchpad.fire_action_input)
-							.. " -> aim_fire="
-							.. tostring(forced_fire_action_input)
-					)
+				local forced_fire_action_input = _weapon_action_voidblast.forced_fire_input(scratchpad)
+				local may_fire
+				if not scratchpad or not forced_fire_action_input then
+					may_fire = func(self, unit, scratchpad, range_squared, t)
+				else
+					if not _may_fire_logged[scratchpad] and _debug_enabled() then
+						_may_fire_logged[scratchpad] = true
+						_debug_log(
+							"may_fire_swap:" .. tostring(forced_fire_action_input),
+							_fixed_time(),
+							"_may_fire swap: fire="
+								.. tostring(scratchpad.fire_action_input)
+								.. " -> aim_fire="
+								.. tostring(forced_fire_action_input)
+						)
+					end
+
+					local fire_action_input = scratchpad.fire_action_input
+					scratchpad.fire_action_input = forced_fire_action_input
+
+					-- Restore the swap even when vanilla _may_fire raises; a
+					-- stranded forced input would corrupt every later fire.
+					local call_ok
+					call_ok, may_fire = pcall(func, self, unit, scratchpad, range_squared, t)
+
+					scratchpad.fire_action_input = fire_action_input
+					if not call_ok then
+						error(may_fire, 0)
+					end
 				end
 
-				local fire_action_input = scratchpad.fire_action_input
-				scratchpad.fire_action_input = forced_fire_action_input
-
-				-- Restore the swap even when vanilla _may_fire raises; a
-				-- stranded forced input would corrupt every later fire.
-				local call_ok, may_fire = pcall(func, self, unit, scratchpad, range_squared, t)
-
-				scratchpad.fire_action_input = fire_action_input
-				if not call_ok then
-					error(may_fire, 0)
-				end
 				if not may_fire then
 					_weapon_action_shoot.log_plasma_may_fire_block(scratchpad, range_squared, t)
+				elseif burst_enabled and _weapon_action_shoot.burst_should_pause(scratchpad, range_squared, t) then
+					may_fire = false
+					if _debug_enabled() then
+						local bot_unit = _weapon_action_shoot.scratchpad_player_unit(scratchpad) or unit
+						local target_breed = scratchpad.target_breed
+						_debug_log(
+							"burst_pause:" .. _unit_label(bot_unit),
+							t,
+							"burst pause started (family="
+								.. tostring(scratchpad.ranged_ads_policy.family)
+								.. ", target="
+								.. tostring(target_breed and target_breed.name or "?")
+								.. ", distance="
+								.. string.format("%.1f", math.sqrt(range_squared))
+								.. ")"
+						)
+					end
 				end
 				if perf_t0 then
 					_perf.finish("weapon_action.may_fire", perf_t0)

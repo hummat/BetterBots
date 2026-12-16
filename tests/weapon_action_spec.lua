@@ -3678,6 +3678,23 @@ describe("weapon_action", function()
 		assert.equals("burst_pause:bot_1", log.key)
 	end)
 
+	it("pauses aimed full-auto fire between bursts at range", function()
+		local BtBotShootAction = install_shoot_action_for(AUTOGUN_P1)
+		local scratchpad = make_ads_scratchpad(GUNNER, 20)
+
+		BtBotShootAction.enter({}, "bot_1", nil, nil, scratchpad)
+		-- Past the hip-fire window the bot aims, and _fire queues the aimed input
+		-- (bt_bot_shoot_action.lua:620-623), so _may_fire runs through the #43 input swap.
+		scratchpad.aiming_shot = true
+		scratchpad.aim_done_t = 0
+		scratchpad.fire_action_input = "shoot_pressed"
+		scratchpad.aim_fire_action_input = "zoom_shoot"
+		local results = run_may_fire_sequence(BtBotShootAction, scratchpad, 400, { 0, 0.3, 0.6, 0.9, 1.21 })
+
+		assert.same({ true, true, false, false, true }, results, "aimed fire must burst like hip fire")
+		assert.equals("shoot_pressed", scratchpad.fire_action_input, "the validation swap must be undone")
+	end)
+
 	it("keeps sustained fire inside the burst distance and on monsters", function()
 		local BtBotShootAction = install_shoot_action_for(AUTOGUN_P1)
 		local close_scratchpad = make_ads_scratchpad(GUNNER, 10)
