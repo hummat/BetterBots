@@ -2,7 +2,7 @@
 
 ## Current work
 
-### December 2026: v2.0 (branch `dev/v2.0`, unreleased)
+### December 2026: v2.0.0 (released 2026-12-16)
 
 - All v2.0 slices are implemented with unit specs, and seven tower autopilot runs on
   2026-12-16 showed them in game (`validation-tracker.md`, Run 2026-12-16-tower-autopilot-v2.0).
@@ -35,8 +35,8 @@
   changes nothing a player sees and would void every in-game validation) and #28 Tertium
   replacement (per-slot profile selection already ships, Tertium4Or5 26.10.12 is patched
   upstream, and #84 covers custom builds).
-- Next: release v2.0.0. Open limits are item 10 under Medium severity in
-  `docs/dev/known-issues.md`.
+- Released v2.0.0 on 2026-12-16; the release closed the v2.0.0 milestone and moved #114 to
+  Validation. Open limits are item 10 under Medium severity in `docs/dev/known-issues.md`.
 
 ### December 2026: bot performance records (v1.7.0)
 
