@@ -45,7 +45,7 @@ Expected v1.2.3 coordination markers when the collision paths occur:
 | A | `--load-order first --preset balanced` (mortal host) | veteran_infiltrate, adamant_nuncio, broker_adrenaline, psyker_assail, dauntless_syringe | down_ally, hogtie_ally, net_ally, wounded_ally_stim, medcrate_deployed, medical_crate_carry, request_health, grenade_cluster, fight_then_calm |
 | B | `--load-order last --preset testing --invulnerable` | veteran_executioner, zealot_shroudfield, ogryn_carapace, cryptic_precision, dauntless_whip | close_horde, crusher_close, monster_alive, bulwark_pack, ranged_mix, distant_grenadier, fight_then_calm |
 | C | `--preset balanced --invulnerable --bb-set enable_zone_seeking=true --bb-set enable_cover_seeking=true --bb-set formation_spread_m=5 --bb-set ranged_engagement_distance=40` | veteran_smoke, psyker_voidblast, adamant_grenade, broker_vulture, psyker_dome | zone_idle, down_ally, ranged_mix, distant_grenadier, grenade_cluster, monster_alive, crusher_close, close_horde |
-| D | `--preset balanced --invulnerable`, `betterbots_profiles.json` from the hadrons-blessing exporter (`05-zealot-meta-havoc40`) | user_zealot_meta_havoc40, psyker_smite, ogryn_indomitable, broker_desperado, dauntless_banner | ammo_refill_knives, close_horde, bulwark_pack, crusher_close, monster_alive, ranged_mix, grenade_cluster, distant_grenadier |
+| D | `--preset balanced --invulnerable`, `betterbots_profiles.json` from the hadrons-blessing exporter (`05-zealot-meta-havoc40`) | user_zealot_meta_havoc40, psyker_smite, ogryn_indomitable, broker_desperado, dauntless_banner | ammo_refill_knives, close_horde, bulwark_pack, crusher_close, monster_alive, ranged_mix, grenade_cluster, distant_grenadier, request_health |
 
 Expected markers (each needs at least one hit in the run that covers it):
 
@@ -53,7 +53,7 @@ Expected markers (each needs at least one hit in the run that covers it):
 - #112 hogtied rescue (A): `rescue priority assigned ... need_type=hogtied`, then `rescue interaction started`.
 - #119/#86 placement (A, C): `area placement <ability> mode=`, `revive cover: ... cast` around a revive in `down_ally`.
 - #97 knife refill (D): `grenade refill from ammo pickup` after `ammo_refill_knives`.
-- #24/#97 healing (A): `pocketable ally use completed` in `wounded_ally_stim`, `medical crate permitted` or `medical crate reached` in `medcrate_deployed`, and `pocketable handed over` after `request_health`.
+- #24/#97 healing (A, D): `pocketable ally use completed` in `wounded_ally_stim`, `medical crate permitted` or `medical crate reached` in `medcrate_deployed`, and `pocketable handed over` after `request_health`. `request_health` drops its own crate beside the player: in run A the crate from `medical_crate_carry` was already placed when the request came, so nothing was handed over.
 - #38 talent rules (all): `talent rule <rule> (talent=..., activate=...)` lines for the class keystones; Precision Stance toggles off after `fight_then_calm` (B).
 - #41/#115/#92 ranged (B, C, D): ADS policy and burst lines from `logging.md` in `ranged_mix` and `distant_grenadier`; no burst fire at a monster.
 - #33/#43 weapon specials (B, D): `ranged special <windup|queued|released>`, a parry or defense special against crushers, and a Voidblast charged shot (C).

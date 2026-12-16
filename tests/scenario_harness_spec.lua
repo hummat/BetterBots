@@ -349,13 +349,14 @@ describe("scenario_harness", function()
 	end)
 
 	it("gives a bot a medical crate, then wounds the player and sends Need Health", function()
-		local damage_log, pickups, orders, vo_events = {}, {}, {}, {}
+		local damage_log, pickups, pickup_positions, orders, vo_events = {}, {}, {}, {}, {}
 		mock_script_unit({ player_unit = { health_system = health_extension(200, damage_log) } })
 		_G.Managers.state.extension = {
 			system = function()
 				return {
-					spawn_pickup = function(_system, pickup_name)
+					spawn_pickup = function(_system, pickup_name, position)
 						pickups[#pickups + 1] = pickup_name
+						pickup_positions[#pickup_positions + 1] = position
 						return "crate_unit"
 					end,
 				}
@@ -379,11 +380,15 @@ describe("scenario_harness", function()
 
 		assert.is_true(ScenarioHarness.run("request_health"))
 		assert.same({ { amount = 120, permanent = 0 } }, damage_log)
+		-- The second crate lands 1 m ahead of the player (10, 20, 3), so the bot that
+		-- fetches it ends within the 3 m hand-over reach of the requester.
+		assert.same({ "medical_crate_pocketable", "medical_crate_pocketable" }, pickups)
+		assert_vec(vec(11, 20, 3), pickup_positions[2])
+		assert.same({ bot_unit = _bot_unit, pickup_unit = "crate_unit" }, orders[2])
 		assert.same(
 			{ unit = "player_unit", concept = "on_demand_com_wheel", trigger_id = "com_need_health" },
 			vo_events[1]
 		)
-		assert.equals(1, #pickups)
 	end)
 
 	for _, case in ipairs({

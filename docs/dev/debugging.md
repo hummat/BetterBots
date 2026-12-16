@@ -339,8 +339,8 @@ These are implemented and intended for targeted diagnostics, not constant spam.
      | `monster_alive` | One `chaos_plague_ogryn` 25 m ahead | `grenade_missile_block_reserve_monster`, `zealot_relic_monster` | A Boom Bringer bot and a relic Zealot (#38, #80) |
      | `crusher_close` | 3 Crushers 6 m ahead (the autopilot form of `/bb_scenario crusher_pack 6`) | `grenade_missile_armored_pack` | A Boom Bringer bot (#80) |
      | `fight_then_calm` | 4 `renegade_melee` 10 m ahead; the calm is the scenario interval | `precision stance toggled off after` | Skitarii with Precision Stance, `--interval` of at least 20 s (#38) |
-     | `medical_crate_carry` | Drops a `medical_crate_pocketable` 2 m ahead of a bot and orders it picked up | `mule pickup success: medical_crate_pocketable` | Run before `request_health` |
-     | `request_health` | Wounds the player to 40 % (bypasses `--invulnerable`) and sends `com_need_health` | `need health request noted`, `pocketable handed over` | A bot already carrying the crate (`enable_pocketable_handover`, #97) |
+     | `medical_crate_carry` | Drops a `medical_crate_pocketable` 2 m ahead of a bot and orders it picked up | `mule pickup success: medical_crate_pocketable` | A hurt team: the bot places the crate (`team_health`) |
+     | `request_health` | Wounds the player to 40 % (bypasses `--invulnerable`), drops a `medical_crate_pocketable` 1 m ahead of the player, orders a bot to fetch it, and sends `com_need_health` | `need health request noted`, `pocketable handed over` | `enable_pocketable_handover` (#97); the bot must reach the crate inside the 10 s request window |
 
    - `/bb_scenario_clear` despawns units created by the scenario harness via `MinionSpawnManager:despawn_minion`.
    - Scenario start/spawn/result rows go to JSONL with requested and resolved distance/count fields and are summarized by `bb-log events scenarios`. Spawns are clamped to the navmesh between the anchor and the requested point, so a wall ahead shortens the distance; `placement=nav_clamped` marks those rows and the chat line ends with `N stopped at a wall`.

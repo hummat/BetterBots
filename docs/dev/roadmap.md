@@ -27,7 +27,7 @@ v1.7.0 shipped on 2026-12-12 with bot performance records (#125) and the crate, 
 | 43 | Force staff charged fire | Voidblast charge cycle with `voidblast_min_charge`, shotpistol shield reload translation | `voidblast charge ready` plus a charged release |
 | 38 | Talent-aware behavior | Keystone-aware rules for all classes, Precision Stance idle toggle-off, relic channel abort, peril talent vent window | `fight_then_calm`, `monster_alive`, `talent rule` lines |
 | 80 | Grenade/blitz tactical evaluator | `grenade_tactics.lua` | `grenade_cluster`, `crusher_close`, `monster_alive` |
-| 24 | Healing item management | Corruption syringe on allies, com-wheel hand-over, spare healing pickup (off by default) | `wounded_ally_stim`, `medical_crate_carry` then `request_health` |
+| 24 | Healing item management | Corruption syringe on allies, com-wheel hand-over, spare healing pickup (off by default) | `wounded_ally_stim`, `medical_crate_carry`, `request_health` |
 | 97 | Non-book resource arbitration | Medical crate and grenade refill markers | `medcrate_deployed`, `ammo_refill_knives` |
 | 114 | Skitarii servo-skull objective hacking | `servo_skull_hack.lua` | A decoder mission (`--mission km_station` or `dm_rise`) with a Skitarii bot that has `cryptic_servo_skull_order` |
 | 84 | User-authored bot profiles | `user_profiles.lua`, `/bb_profiles`, hadrons-blessing exporter | A `Custom:` slot spawning its build |

@@ -310,7 +310,7 @@ local SCENARIOS = {
 			"precision stance toggled off after",
 		},
 	},
-	-- Run before request_health: a bot must carry the crate when the request arrives.
+	-- A carried crate goes down for a hurt team (pocketable_pickup.lua team_health).
 	medical_crate_carry = {
 		description = "drop a medical crate 2m ahead of a bot and order it picked up",
 		pickup = { name = "medical_crate_pocketable", forward = 2 },
@@ -320,9 +320,13 @@ local SCENARIOS = {
 	},
 	-- The human's Need Health request: com_wheel_response.lua hooks Vo.on_demand_vo_event,
 	-- which the HUD calls with "com_need_health" (hud_element_smart_tagging.lua:368).
+	-- A bot fetches a crate dropped beside the player, so it carries one inside the
+	-- 10 s request window and within the 3 m hand-over reach (pocketable_pickup.lua
+	-- _ally_in_range); a crate carried from an earlier scenario is already placed.
 	request_health = {
-		description = "wound the local player and send the Need Health com-wheel request",
+		description = "wound the local player, drop a medical crate beside them for a bot, send Need Health",
 		wound = { target = "player", health = 0.4 },
+		pickup = { name = "medical_crate_pocketable", forward = 1, near_player = true },
 		com_wheel = "com_need_health",
 		expect = {
 			"need health request noted",
@@ -773,19 +777,20 @@ local function _run_deployable(name, deployable, player_unit, run_id, fixed_t)
 	return true
 end
 
--- Spawns the pickup ahead of a bot and, unless pickup.order is false, orders that bot to
--- take it, as a player's smart-tag order does (BotOrder.pickup, bot_order.lua:64-106).
--- empty_grenades spends the bot's grenade charges first (set_ability_charges,
--- player_unit_ability_extension.lua:941-953).
-local function _run_pickup_scenario(name, scenario, run_id, fixed_t)
+-- Spawns the pickup ahead of a bot (ahead of the player with near_player) and, unless
+-- pickup.order is false, orders that bot to take it, as a player's smart-tag order does
+-- (BotOrder.pickup, bot_order.lua:64-106). empty_grenades spends the bot's grenade
+-- charges first (set_ability_charges, player_unit_ability_extension.lua:941-953).
+local function _run_pickup_scenario(name, scenario, player_unit, run_id, fixed_t)
 	local pickup = scenario.pickup
 	local bot_unit = _pickup_bot(pickup)
 	if bot_unit then
 		if pickup.empty_grenades then
 			ScriptUnit.extension(bot_unit, "ability_system"):set_ability_charges("grenade_ability", 0)
 		end
-		local origin = Unit.local_position(bot_unit, 1)
-		local wanted_position = _relative_position(origin, Unit.local_rotation(bot_unit, 1), pickup.forward, 0)
+		local anchor_unit = pickup.near_player and player_unit or bot_unit
+		local origin = Unit.local_position(anchor_unit, 1)
+		local wanted_position = _relative_position(origin, Unit.local_rotation(anchor_unit, 1), pickup.forward, 0)
 		local position = _place_on_nav_mesh(origin, wanted_position)
 		local pickup_system = Managers.state.extension:system("pickup_system")
 		local pickup_unit = pickup_system:spawn_pickup(pickup.name, position, Quaternion.identity())
@@ -891,7 +896,10 @@ local function _run_scenario(name, options)
 		return false
 	end
 	if scenario.pickup then
-		return _run_pickup_scenario(name, scenario, run_id, fixed_t)
+		local picked_up = _run_pickup_scenario(name, scenario, player_unit, run_id, fixed_t)
+		if not (picked_up and scenario.com_wheel) then
+			return picked_up
+		end
 	end
 	if scenario.com_wheel then
 		return _run_com_wheel_scenario(name, scenario, player_unit, run_id, fixed_t)
