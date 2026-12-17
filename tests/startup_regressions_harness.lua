@@ -326,6 +326,7 @@ local function make_bootstrap_harness(module_overrides)
 		end,
 		sync_all = function() end,
 	})
+	modules.MeleeSpecialPolicies = { SPECIAL_WEAPON_POLICIES = {}, DIRECT_SPECIAL_KINDS = {} }
 	modules.MeleeAttackChoice = make_runtime_module("MeleeAttackChoice", install_calls, {
 		install_melee_hooks = function(target)
 			record_install("MeleeAttackChoice", "install_melee_hooks", target)
@@ -691,6 +692,7 @@ local function make_bootstrap_harness(module_overrides)
 		["BetterBots/scripts/mods/BetterBots/perf"] = modules.Perf,
 		["BetterBots/scripts/mods/BetterBots/sprint"] = modules.Sprint,
 		["BetterBots/scripts/mods/BetterBots/melee_meta_data"] = modules.MeleeMetaData,
+		["BetterBots/scripts/mods/BetterBots/melee_special_policies"] = modules.MeleeSpecialPolicies,
 		["BetterBots/scripts/mods/BetterBots/melee_attack_choice"] = modules.MeleeAttackChoice,
 		["BetterBots/scripts/mods/BetterBots/ranged_meta_data"] = modules.RangedMetaData,
 		["BetterBots/scripts/mods/BetterBots/target_selection"] = modules.TargetSelection,

@@ -7,6 +7,7 @@ local test_helper = require("tests.test_helper")
 local function load_module()
 	local ok, mod = pcall(dofile, "scripts/mods/BetterBots/melee_attack_choice.lua")
 	assert.is_true(ok, "melee_attack_choice.lua should load")
+	mod.wire({ special_policies = dofile("scripts/mods/BetterBots/melee_special_policies.lua") })
 	return mod
 end
 

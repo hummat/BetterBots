@@ -695,7 +695,7 @@ Vanilla `BtBotShootAction` queues `charge` only from `_start_aiming` on a target
 
 ### BetterBots Melee and Ranged Weapon Specials (#33)
 
-Melee specials go through `scripts/mods/BetterBots/melee_attack_choice.lua` (`SPECIAL_WEAPON_POLICIES`); the extended families need `enable_extended_weapon_specials` (default on). Each family names its `special_action` / `special_action_hold` start input and any follow-up input (for example the shield maul's `special_action_release` after 0.4 s).
+Melee specials go through `scripts/mods/BetterBots/melee_attack_choice.lua`, with the families in `melee_special_policies.lua` (`SPECIAL_WEAPON_POLICIES`); the extended families need `enable_extended_weapon_specials` (default on). Each family names its `special_action` / `special_action_hold` start input and any follow-up input (for example the shield maul's `special_action_release` after 0.4 s).
 
 Defense specials replace the vanilla block while an elite, special, monster, captain or boss in proximity is mid-attack on the bot (setting `enable_parry_specials`, default on). Hooks on `BtBotMeleeAction._update_start_defend` and `_stop_defend` start and stop them instead of the vanilla block; `_choose_attack` runs first and settles the window.
 - `parry`: `special_action` into a `parry_block` action (1.5 s) that ripostes through the `parry` input once it blocks.

@@ -254,6 +254,7 @@ scripts/mods/BetterBots/          # Mod source
   ranged_engagement.lua           #   Combat utility floor that keeps long guns shooting at range (#115)
   melee_meta_data.lua             #   Armor-aware melee attack_meta_data injection
   melee_attack_choice.lua         #   Melee attack-choice: light bias into unarmored hordes
+  melee_special_policies.lua      #   Weapon families and action kinds that get melee special preludes (#33)
   ranged_meta_data.lua            #   Per-family ranged attack_meta_data injection
   weapon_action.lua               #   Weapon-action hook owner: overheat, vent, peril, ADS, queue rewrites
   weapon_action_logging.lua       #   Weapon-action debug contexts and one-shot queue logging

@@ -86,6 +86,7 @@ function M.load_and_init(ctx)
 	modules.Perf = load_module(mod, "perf")
 	modules.Sprint = load_module(mod, "sprint")
 	modules.MeleeMetaData = load_module(mod, "melee_meta_data")
+	modules.MeleeSpecialPolicies = load_module(mod, "melee_special_policies")
 	modules.MeleeAttackChoice = load_module(mod, "melee_attack_choice")
 	modules.RangedMetaData = load_module(mod, "ranged_meta_data")
 	modules.TargetSelection = load_module(mod, "target_selection")
@@ -710,6 +711,9 @@ function M.load_and_init(ctx)
 		is_parry_specials_enabled = function()
 			return Settings.is_feature_enabled("parry_specials")
 		end,
+	})
+	MeleeAttackChoice.wire({
+		special_policies = modules.MeleeSpecialPolicies,
 	})
 
 	TimedDodge.init({
