@@ -345,6 +345,9 @@ local function make_bootstrap_harness(module_overrides)
 		end,
 	})
 	modules.Settings = make_runtime_module("Settings", install_calls, {
+		migrate_legacy_slot_defaults = function()
+			return false
+		end,
 		resolve_human_timing_config = function()
 			return {}
 		end,

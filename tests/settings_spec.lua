@@ -560,6 +560,43 @@ describe("settings", function()
 			}, config)
 		end)
 
+		it("moves untouched old slot defaults to Random once and keeps deliberate picks", function()
+			local function run(stored)
+				local mod = mock_mod(stored)
+				mod.mod.set = function(_, setting_id, value)
+					stored[setting_id] = value
+				end
+				Settings.init(mod)
+				return Settings.migrate_legacy_slot_defaults()
+			end
+			local function legacy()
+				return {
+					bot_slot_1_profile = "zealot",
+					bot_slot_2_profile = "psyker",
+					bot_slot_3_profile = "ogryn",
+					bot_slot_4_profile = "none",
+					bot_slot_5_profile = "none",
+				}
+			end
+
+			local stored = legacy()
+			assert.is_true(run(stored))
+			for slot = 1, 5 do
+				assert.equals("random", stored["bot_slot_" .. slot .. "_profile"])
+			end
+
+			stored.bot_slot_1_profile, stored.bot_slot_2_profile, stored.bot_slot_3_profile =
+				"zealot", "psyker", "ogryn"
+			stored.bot_slot_4_profile, stored.bot_slot_5_profile = "none", "none"
+			assert.is_false(run(stored), "a later pick of the old builds stays")
+			assert.equals("zealot", stored.bot_slot_1_profile)
+
+			stored = legacy()
+			stored.bot_slot_2_profile = "psyker_dome"
+			assert.is_false(run(stored), "a changed slot means the user chose")
+			assert.equals("zealot", stored.bot_slot_1_profile)
+		end)
+
 		it("scales the precision chance with the timing profile", function()
 			local cases = {
 				{ settings = { human_timing_profile = "off" }, expected = 1 },

@@ -236,6 +236,9 @@ function M.load_and_init(ctx)
 		mod = mod,
 		combat_ability_identity = CombatAbilityIdentity,
 	})
+	if Settings.migrate_legacy_slot_defaults() then
+		mod:echo("BetterBots: bot slots now pick random builds. Choose fixed builds in the mod options.")
+	end
 
 	-- User-authored bot profiles (#84): read and checked once at load, warnings for invalid ones.
 	local user_profiles_mods_lua = rawget(_G, "Mods")

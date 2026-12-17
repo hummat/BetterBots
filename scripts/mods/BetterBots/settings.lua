@@ -320,6 +320,35 @@ function M.wire(refs)
 	_behavior_profile_override = refs and refs.behavior_profile_override or nil
 end
 
+-- DMF stores every default the first time a mod loads (dmf options.lua:720-721), so slots
+-- nobody touched still hold the old defaults. Move that exact set to the Random default once;
+-- the marker keeps a later deliberate pick of the same builds.
+local LEGACY_SLOT_DEFAULTS = { "zealot", "psyker", "ogryn", "none", "none" }
+local SLOT_MIGRATION_MARKER = "bot_slot_random_default_migrated"
+
+function M.migrate_legacy_slot_defaults()
+	if not _mod or _mod:get(SLOT_MIGRATION_MARKER) then
+		return false
+	end
+
+	local legacy = true
+	for slot, value in ipairs(LEGACY_SLOT_DEFAULTS) do
+		if _mod:get("bot_slot_" .. slot .. "_profile") ~= value then
+			legacy = false
+			break
+		end
+	end
+	if legacy then
+		for slot = 1, #LEGACY_SLOT_DEFAULTS do
+			local setting_id = "bot_slot_" .. slot .. "_profile"
+			_mod:set(setting_id, M.DEFAULTS[setting_id])
+		end
+	end
+	_mod:set(SLOT_MIGRATION_MARKER, true)
+
+	return legacy
+end
+
 function M.resolve_preset()
 	if not _mod then
 		return "balanced"
