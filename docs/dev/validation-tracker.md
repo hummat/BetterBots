@@ -259,6 +259,30 @@ Conclusion:
 
 ## Recorded Runs
 
+### Run 2026-12-17-tower-autopilot-op-train-nav-join
+
+Tower, the `616fd5e` tree (dodge ledge check joins gwnav's async update first), `op_train`,
+installed load order with FullSoloOffline first, timed dodges and hazard avoidance on, cover
+seeking off, `enable_debug_logs = trace`. Runs 1 and 2 used `scripts/autopilot.sh --mission
+op_train --mission-end run_through --invulnerable --duration 20`; run 2 added `--interval 60` and
+crusher_pack, mixed_horde_pressure, close_horde, mauler_weakspot and crusher_close in turn.
+
+| Run | Log | Join lines | `aoe_threat consumed` | Timed dodges | Result |
+| --- | --- | --- | --- | --- | --- |
+| 1 | `console-2026-12-17-19.33.52-bc7329b7-dfbf-4cfb-8009-d86d6cda9f65.log` | 48 | 62 | 19 | no crash, `[Log end]` |
+| 2 | `console-2026-12-17-19.47.27-aa272262-6d99-4cd7-9c7b-6cbaed8d1109.log` | 84 | 119 | 44 | no crash, `[Log end]` |
+
+- The 12-16 and 12-17 worker crashes came after 40 and 90 consumed threats in their missions; the hang
+  session logged 192 over two missions. The two runs took 181 without a crash. Each join line
+  marks a check that ran while gwnav's async update was still running; the line is throttled to
+  one per bot every 2 s, so the count is a lower bound.
+- `--mission-end run_through` starts after `--duration`, and the player starts in an aircraft,
+  so a long duration leaves everyone standing there. The run-through left the aircraft about 40 s
+  after the mission start and covered the 382-unit main path in about 4 minutes. Bots then got
+  stuck on the train and the autopilot teleported them forward until it forced the completion,
+  which `op_train` counts as lost (`quitting (failed: mission lost)`), a property of the forced end.
+- Not covered: a played mission (with a vulnerable player and no teleports).
+
 ### Run 2026-12-17-tower-played-random-slots
 
 Tower, the `32eeb34` tree, two missions played by the user on a fresh level 1 character, Solo Play,
@@ -561,14 +585,15 @@ Cover seeking crashes on `op_train`, both with `enable_cover_seeking = true`:
 
 Two more `op_train` failures on 2026-12-17, both played missions (FullSolo offline, user):
 - `console-2026-12-17-17.58.17-1795e907-daee-4fb2-86c8-4279713634e0.log`, cover seeking on:
-  access violation reading `0xFFFFFFFFFFFFFFFF` in a gwnav worker thread at 18:05:25, on an
-  atomic reference count increment through a garbage pointer.
+  access violation in a gwnav worker thread at 18:05:25, on a locked reference count increment
+  at `[RCX+8]` through a noncanonical pointer (the crash report gives `0xFFFFFFFFFFFFFFFF`).
 - `console-2026-12-17-18.08.33-1346abfc-a073-4874-a113-c556c37df666.log`, cover seeking off:
   `Deadlock detected while waiting on main thread` at 18:30:56. In the minidump a gwnav worker
   sits in the call chain of both worker crashes, and the main thread waits in the same gwnav
   binding as in the 12-16 dump.
 - In all three logs the last `aoe_threat consumed` line comes at most 0.16 s before the log goes
-  silent; the crash, or in the hang the last main-thread update, follows 1.4 to 2.2 s after it.
+  silent. The crash reports are stamped about 2.1 s later and the deadlock report 17.5 s later;
+  these are report times, not fault times.
 
 Likely cause, from source and dumps, not yet confirmed in game: while a bot dodges,
 `_unsafe_movement_endpoint` in `hazard_avoidance.lua` calls `NavQueries.ray_can_go` from the
@@ -577,10 +602,15 @@ Likely cause, from source and dumps, not yet confirmed in game: while a bot dodg
 `NavigationSystem.update` joins it (`navigation_system.lua:36`), and Stingray's
 `GwNavWorld.kick_async_update` reference forbids any navigation call in between. The check now
 joins the update first and logs `movement safety joined async nav update before endpoint check`.
-A source guard in `startup_regressions_source_guards_spec.lua` lists every BetterBots navmesh
-query with its update phase. Why only `op_train` failed is unknown: `cm_archives` logged 225
-consumed threats without a crash. Still needed: a long `op_train` mission with timed dodges and
-hazard avoidance on that logs the join line and does not crash.
+A source guard in `startup_regressions_source_guards_spec.lua` lists BetterBots' direct navmesh
+calls and the engine helpers known to reach gwnav, each with its update phase. A cross-model
+review (Astra) reached the same cause independently from the dumps and the DLL: the main-thread
+projection and the worker's agent avoidance and path following take scratch storage from the
+navmesh database's default workspace, whose slot claim is not atomic, and the 18:05 crash
+dereferences a bad pointer from that storage. Nothing shows both threads in the same slot, so
+this stays circumstantial. Why only `op_train` failed is unknown: `cm_archives` logged 225
+consumed threats without a crash. Two autopilot `op_train` runs with the fix finished without a
+crash (`Run 2026-12-17-tower-autopilot-op-train-nav-join`); a played mission is still needed.
 
 ### Run 2026-12-12-tower-autopilot-release-fixes
 

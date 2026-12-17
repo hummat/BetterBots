@@ -315,13 +315,21 @@ describe("startup regressions", function()
 		assert.same({}, duplicates)
 	end)
 
-	it("reviews every navmesh query's update phase against gwnav's async update window", function()
+	it("lists each direct navmesh call and gwnav-reaching engine helper with its update phase", function()
 		-- GwNavWorld.kick_async_update: "No Navigation related functions must be called before calling
 		-- join_update(), otherwise crashes or other undefined behavior will occur" (Stingray GwNavWorld Lua
 		-- reference). BehaviorSystem.update kicks (behavior_system.lua:70) and NavigationSystem.update joins
 		-- (navigation_system.lua:36), so the input, character state and ability systems run inside the
-		-- window. Each query is listed by file, name and count with its phase, so a new one fails here
-		-- until its phase is reviewed; a "window" query must follow a join_async_update call.
+		-- window. Each call is listed by file, name and count with its phase, so a new one fails here
+		-- until its phase is reviewed. Only direct spellings and the helpers below are seen, not aliases
+		-- or other engine helpers; hazard_avoidance_spec.lua covers the one "window" call's join.
+		local gwnav_helpers = {
+			_find_points = true, -- BotGroup._raycast -> GwNavQueries.raycast (bot_group.lua:722-814)
+			-- PathTypeLinear._information_from_position -> SpawnPointQueries.group_from_position
+			-- (path_type_linear.lua:104-112).
+			travel_distance_from_position = true,
+			aoe_threat_created = true, -- BotAoeThreat.detect_* -> NavQueries.ray_can_go (bot_aoe_threat.lua:27)
+		}
 		local reviewed = {
 			-- ability_queue.try_queue from the BotBehaviorExtension.update hook.
 			["charge_nav_validation.lua raycast x1"] = "behavior",
@@ -329,36 +337,42 @@ describe("startup regressions", function()
 			-- BotBehaviorExtension._update_cover and _find_cover hooks.
 			["cover_seeking.lua position_on_mesh x1"] = "behavior",
 			["cover_seeking.lua group_from_position x1"] = "behavior",
+			-- BotGroup._find_destination_points hook (GroupSystem.update, before the kick).
+			["formation_spacing.lua _find_points x1"] = "group",
 			-- BotGroup._update_move_targets hook (GroupSystem.update).
 			["friendly_zones.lua position_on_mesh x1"] = "group",
 			["friendly_zones.lua ray_can_go x1"] = "group",
+			-- HazardPropExtension.set_current_state hook, where the damage that triggers the barrel lands;
+			-- vanilla emits its own threat there (hazard_prop_extension.lua:160-177).
+			["hazard_avoidance.lua aoe_threat_created x1"] = "damage",
 			-- BotUnitInput._update_movement hook (input_system).
 			["hazard_avoidance.lua ray_can_go x1"] = "window",
-			-- Chat commands, outside the extension systems' update.
-			["scenario_harness.lua position_on_mesh_guaranteed x1"] = "command",
-			["scenario_harness.lua raycast x2"] = "command",
+			-- BotGroup._update_pickups hook (GroupSystem.update).
+			["material_pickup.lua travel_distance_from_position x1"] = "group",
+			-- Chat commands and the autopilot (mod.update), outside the extension systems' update.
+			["scenario_harness.lua position_on_mesh_guaranteed x1"] = "mod_update",
+			["scenario_harness.lua raycast x2"] = "mod_update",
 			-- BtMeleeAttackAction.run hook (minion brains in BehaviorSystem.update, before the kick).
 			["timed_dodge.lua ray_can_go x1"] = "behavior",
 		}
-		local found, unjoined = {}, {}
+		local found = {}
 
 		each_mod_source_file(function(path)
 			local source = read_file(path):gsub("%-%-%[%[.-%]%]", ""):gsub("%-%-[^\n]*", "")
 			local file = path:match("[^/]+$")
-			local counts, first_positions = {}, {}
-			for qualifier, name, position in source:gmatch('([%w_]+)"?%)?%.([%w_]+)%s*[%(,]()') do
+			local counts = {}
+			for qualifier, name in source:gmatch('([%w_]+)"?%)?%.([%w_]+)%s*[%(,]') do
 				if qualifier:find("^_?GwNav") or qualifier:lower():find("queries$") then
 					counts[name] = (counts[name] or 0) + 1
-					first_positions[name] = first_positions[name] or position
+				end
+			end
+			for name in source:gmatch(":([%w_]+)%(") do
+				if gwnav_helpers[name] then
+					counts[name] = (counts[name] or 0) + 1
 				end
 			end
 			for name, count in pairs(counts) do
-				local key = string.format("%s %s x%d", file, name, count)
-				found[#found + 1] = key
-				local join_position = source:find(":join_async_update()", 1, true)
-				if reviewed[key] == "window" and not (join_position and join_position < first_positions[name]) then
-					unjoined[#unjoined + 1] = key
-				end
+				found[#found + 1] = string.format("%s %s x%d", file, name, count)
 			end
 		end)
 
@@ -369,7 +383,6 @@ describe("startup regressions", function()
 		table.sort(expected)
 		table.sort(found)
 		assert.same(expected, found)
-		assert.same({}, unjoined)
 	end)
 
 	it("keeps mod-local helper loading in BetterBots.lua instead of leaf modules", function()

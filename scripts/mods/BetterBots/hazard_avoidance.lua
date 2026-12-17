@@ -450,9 +450,10 @@ local function _unsafe_movement_endpoint(self, unit)
 	-- update (behavior_system.lua:70) and before NavigationSystem.update joins it
 	-- (navigation_system.lua:36; system order in extension_system_configuration.lua). gwnav allows
 	-- no navigation call until the join ("otherwise crashes or other undefined behavior will
-	-- occur", Stingray GwNavWorld.kick_async_update); this query crashed or hung the worker on
-	-- op_train (known-issues.md). Finish the update first, as NavMeshManager.set_async_paused does
-	-- (nav_mesh_manager.lua:711-717); NavigationSystem's join is then a no-op.
+	-- occur", Stingray GwNavWorld.kick_async_update); this query likely raced the worker into the
+	-- op_train crashes and hang (known-issues.md). Finish the update first, as
+	-- NavMeshManager.set_async_paused does (nav_mesh_manager.lua:711-717); NavigationSystem's join
+	-- is then a no-op.
 	local nav_mesh_manager = Managers.state.nav_mesh
 	local async_update_running = nav_mesh_manager._async_update_running
 	nav_mesh_manager:join_async_update()

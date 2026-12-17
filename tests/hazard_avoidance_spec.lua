@@ -528,57 +528,66 @@ describe("hazard_avoidance diagnostics", function()
 		assert.is_truthy(logs[1]:find("reason=ledge_no_mesh", 1, true))
 	end)
 
-	it("joins the async nav update, then keeps a dodge whose endpoint projects onto level navmesh", function()
-		local logs = {}
-		local calls = {}
-		-- NavMeshManager.join_async_update (nav_mesh_manager.lua:703-709).
-		local nav_mesh = _G.Managers.state.nav_mesh
-		nav_mesh._async_update_running = true
-		nav_mesh.join_async_update = function(self)
-			calls[#calls + 1] = "join"
-			self._async_update_running = false
-		end
-		local unit = { slot = "bot_1" }
-		_G.POSITION_LOOKUP[unit] = vector(0, 0, 0)
-		_G.Quaternion = {
-			right = function()
-				return vector(1, 0, 0)
-			end,
-			forward = function()
-				return vector(0, 1, 0)
-			end,
-		}
-		_G.Vector3 = function(x, y, z)
-			return vector(x, y, z)
-		end
-		local instance = {
-			_betterbots_player_unit = unit,
-			_dodge = true,
-			_bb_movement_safety_blocked = "ledge_no_mesh",
-			_move = { x = 0, y = 1 },
-			_first_person_component = {
-				rotation = "rotation",
-			},
-			_navigation_extension = {
-				_nav_world = "nav",
-				_traverse_logic = "traverse",
-			},
-		}
-
-		init_module(logs, {
-			nav_queries = {
-				ray_can_go = function()
-					calls[#calls + 1] = "ray"
-					return true, vector(0, 0, 0), vector(0, 1.75, 0)
+	for _, case in ipairs({
+		{ name = "while it runs, with debug logs on", running = true, debug = true, logs = 1 },
+		{ name = "with debug logs off and no update reported running", running = nil, debug = false, logs = 0 },
+	}) do
+		it("joins the async nav update " .. case.name .. ", then keeps a dodge on level navmesh", function()
+			local logs = {}
+			local calls = {}
+			-- NavMeshManager.join_async_update (nav_mesh_manager.lua:703-709).
+			local nav_mesh = _G.Managers.state.nav_mesh
+			nav_mesh._async_update_running = case.running
+			nav_mesh.join_async_update = function(self)
+				calls[#calls + 1] = "join"
+				self._async_update_running = false
+			end
+			local unit = { slot = "bot_1" }
+			_G.POSITION_LOOKUP[unit] = vector(0, 0, 0)
+			_G.Quaternion = {
+				right = function()
+					return vector(1, 0, 0)
 				end,
-			},
-		})
-		HazardAvoidance.on_bot_input_movement_updated(instance, unit)
+				forward = function()
+					return vector(0, 1, 0)
+				end,
+			}
+			_G.Vector3 = function(x, y, z)
+				return vector(x, y, z)
+			end
+			local instance = {
+				_betterbots_player_unit = unit,
+				_dodge = true,
+				_bb_movement_safety_blocked = "ledge_no_mesh",
+				_move = { x = 0, y = 1 },
+				_first_person_component = {
+					rotation = "rotation",
+				},
+				_navigation_extension = {
+					_nav_world = "nav",
+					_traverse_logic = "traverse",
+				},
+			}
 
-		assert.same({ "join", "ray" }, calls, "bot input runs while gwnav's async update may still be running")
-		assert.is_true(instance._dodge)
-		assert.is_nil(instance._bb_movement_safety_blocked)
-		assert.equals(1, #logs)
-		assert.is_truthy(logs[1]:find("joined async nav update before endpoint check unit=bot_1", 1, true))
-	end)
+			init_module(logs, {
+				debug_enabled = case.debug,
+				nav_queries = {
+					ray_can_go = function()
+						calls[#calls + 1] = "ray"
+						return true, vector(0, 0, 0), vector(0, 1.75, 0)
+					end,
+				},
+			})
+			HazardAvoidance.on_bot_input_movement_updated(instance, unit)
+
+			-- The join must not depend on the private flag or the log level: it is what keeps the query safe.
+			assert.same({ "join", "ray" }, calls, "bot input runs while gwnav's async update may still be running")
+			assert.is_true(instance._dodge)
+			assert.is_nil(instance._bb_movement_safety_blocked)
+			assert.equals(case.logs, #logs)
+			if case.logs > 0 then
+				assert.is_truthy(logs[1]:find("joined async nav update before endpoint check unit=bot_1", 1, true))
+			end
+		end)
+	end
 end)

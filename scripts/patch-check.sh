@@ -132,10 +132,14 @@ check_anchor \
 	"scripts/extension_systems/navigation/navigation_system.lua" \
 	"Managers.state.nav_mesh:join_async_update()" \
 	"NavigationSystem.update ends gwnav's async world update after bot input ran"
-check_anchor \
+check_anchor_multiline \
+	"scripts/extension_systems/extension_system_configuration.lua" \
+	'"behavior_system",[\s\S]*?"input_system",[\s\S]*?"navigation_system",' \
+	"system update order puts bot input between the async nav kick and join"
+check_anchor_multiline \
 	"scripts/managers/nav_mesh/nav_mesh_manager.lua" \
-	"NavMeshManager.join_async_update = function (self)" \
-	"hazard endpoint check joins the async nav update before its navmesh query"
+	'NavMeshManager\.join_async_update = function \(self\)\s*if self\._async_update_running then\s*GwNavWorld\.join_async_update\(self\._nav_world\)\s*self\._async_update_running = false' \
+	"hazard endpoint check's early join leaves NavigationSystem's join a no-op"
 check_anchor \
 	"scripts/utilities/nav_queries.lua" \
 	"NavQueries.position_on_mesh_guaranteed = function (nav_world, position, above, below, traverse_logic, horizontal_search, distance_from_obstacle)" \

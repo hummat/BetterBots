@@ -61,8 +61,9 @@
   every group; `cover_seeking.lua` now calls vanilla only when the group exists. The cold-boot
   check of that fix crashed again in async gwnav work with no Lua stack
   (`validation-tracker.md`, after the v2.0 runs), so cover seeking is marked experimental.
-  On 2026-12-17 the likely cause turned out to be hazard avoidance's dodge ledge check, which
-  queried the navmesh between gwnav's async kick and join; the check now joins first.
+  On 2026-12-17 the likely cause was found in hazard avoidance's dodge ledge check, which
+  queried the navmesh between gwnav's async kick and join; the check now joins first. Two
+  autopilot `op_train` runs with the fix finished without a crash; a played mission is pending.
 
 ### December 2026: bot performance records (v1.7.0)
 
