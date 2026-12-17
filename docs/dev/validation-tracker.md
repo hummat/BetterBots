@@ -282,7 +282,14 @@ head aim and the ranged head-aim roll.
     and a Mauler swing still lands inside 2.4 m (`minion_attack.lua:1358-1399`), so the lead
     for weapon-reach and oobb swings moved to 0.3-0.4 s.
   - The Ogryn's blocks: timed 3/3 perfect, other 3/4.
-- Both runs: no Lua error, crash, rehook or BetterBots warning line.
+- Run 3, `5b574f6` (0.3-0.4 s lead), bots ogryn, zealot, veteran, scenarios mauler_weakspot,
+  crusher_close, mixed_horde_pressure, crusher_pack, mauler_weakspot, crusher_close at 70 s
+  intervals for 450 s. Log: `console-2026-12-17-11.00.02-cc56aecd-067c-4ddc-9c60-91db60b1bfa4.log`.
+  - Two timed dodges against Crushers by the Ogryn (`lead=0.33`); the first evaded at 3.6 m, the
+    second logged no outcome. One dodge of a Poxwalker outside the block angle (`no_block`, no
+    outcome). No timed dodge against a Mauler. Too few dodges to compare rates.
+  - Ogryn blocks: timed 1/1 perfect.
+- All three runs: no Lua error, crash, rehook or BetterBots warning line.
 
 ### Run 2026-12-17-tower-fullsolo-mortis-boons
 
