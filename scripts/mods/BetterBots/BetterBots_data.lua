@@ -3,6 +3,7 @@ local Settings = mod:io_dofile("BetterBots/scripts/mods/BetterBots/settings")
 local DEFAULTS = Settings.DEFAULTS
 
 local BOT_PROFILE_OPTIONS = {
+	{ text = "bot_profile_random", value = "random" },
 	{ text = "bot_profile_none", value = "none" },
 	{ text = "bot_profile_veteran", value = "veteran" },
 	{ text = "bot_profile_veteran_infiltrate", value = "veteran_infiltrate" },
@@ -33,10 +34,13 @@ local BOT_PROFILE_OPTIONS = {
 	{ text = "bot_profile_cryptic_discharge", value = "cryptic_discharge" },
 	{ text = "bot_profile_cryptic_chordclaw", value = "cryptic_chordclaw" },
 	{ text = "bot_profile_cryptic_precision", value = "cryptic_precision" },
+	{ text = "bot_profile_cryptic_arc_grenade", value = "cryptic_arc_grenade" },
+	{ text = "bot_profile_cryptic_hack", value = "cryptic_hack" },
 	{ text = "bot_profile_dauntless_banner", value = "dauntless_banner" },
 	{ text = "bot_profile_dauntless_prayer", value = "dauntless_prayer" },
 	{ text = "bot_profile_dauntless_syringe", value = "dauntless_syringe" },
 	{ text = "bot_profile_dauntless_whip", value = "dauntless_whip" },
+	{ text = "bot_profile_dauntless_drone", value = "dauntless_drone" },
 }
 
 -- Custom bot profiles (#84): user_profiles.lua reads and checks the profile file here, because

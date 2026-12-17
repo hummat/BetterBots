@@ -570,7 +570,7 @@ describe("BetterBots_data slot dropdowns with user profiles", function()
 			local last = options[#options]
 			assert.equals("user_my_vet", last.value)
 			assert.equals("Custom: My Vet", last.text)
-			assert.equals("none", options[1].value)
+			assert.equals("random", options[1].value)
 			assert.is_nil(options[1].text:match("^<"))
 			for _, option in ipairs(options) do
 				assert.not_equals("user_bad", option.value)

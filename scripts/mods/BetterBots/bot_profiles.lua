@@ -46,6 +46,12 @@ local RETIRED_PROFILE_CHOICES = {
 	adamant_drone = "adamant_stance",
 }
 
+-- Slot value "random": a built-in template of a class no bot has had this mission (any class
+-- once every class has one), each such class and then each of its templates equally likely.
+local RANDOM_CHOICE = "random"
+-- Classes of the built-in templates handed out this mission, random or chosen.
+local _used_classes = {}
+
 local ATTACHMENT_SLOT_NAMES = {
 	"slot_attachment_1",
 	"slot_attachment_2",
@@ -192,6 +198,30 @@ local function _get_slot_profile_choice(slot_index)
 
 	local choice = _mod:get(setting_id) or "none"
 	return RETIRED_PROFILE_CHOICES[choice] or choice
+end
+
+local function _pick_random_template()
+	local keys_by_class, fresh_classes, all_classes = {}, {}, {}
+	for key, template in pairs(_profile_templates.DEFAULT_PROFILE_TEMPLATES) do
+		local class_name = template.archetype
+		local keys = keys_by_class[class_name]
+		if not keys then
+			keys = {}
+			keys_by_class[class_name] = keys
+			all_classes[#all_classes + 1] = class_name
+			if not _used_classes[class_name] then
+				fresh_classes[#fresh_classes + 1] = class_name
+			end
+		end
+		keys[#keys + 1] = key
+	end
+
+	-- Sorted so a seeded math.random gives the same pick whatever the table order.
+	local classes = #fresh_classes > 0 and fresh_classes or all_classes
+	table.sort(classes)
+	local keys = keys_by_class[classes[math.random(#classes)]]
+	table.sort(keys)
+	return keys[math.random(#keys)]
 end
 
 local function _deep_copy_profile(source)
@@ -863,6 +893,14 @@ local function resolve_profile(profile)
 	if choice == "none" then
 		return profile, false
 	end
+	local is_random = choice == RANDOM_CHOICE
+	if is_random then
+		choice = _pick_random_template()
+	end
+	local builtin_template = _profile_templates.DEFAULT_PROFILE_TEMPLATES[choice]
+	if builtin_template then
+		_used_classes[builtin_template.archetype] = true
+	end
 
 	local resolved = _resolve_profile_template(choice)
 	if not resolved then
@@ -1002,6 +1040,7 @@ local function resolve_profile(profile)
 				.. tostring(slot_index)
 				.. " → "
 				.. tostring(choice)
+				.. (is_random and " (random)" or "")
 				.. (
 					profile.companion
 						and (" (companion " .. tostring(profile.companion.name) .. ", gear " .. tostring(
@@ -1161,6 +1200,9 @@ local function reset()
 	end
 	for k in pairs(_used_fallback_names) do
 		_used_fallback_names[k] = nil
+	end
+	for k in pairs(_used_classes) do
+		_used_classes[k] = nil
 	end
 	-- Let resolution warnings fire again after a reset so a fresh mission surfaces
 	-- regressions that appeared between mission loads.

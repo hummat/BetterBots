@@ -47,6 +47,10 @@ Every built-in template follows a published [Games Lantern](https://darktide.gam
 source build and lists every talent the bot swaps out, in the comment above its `talents` table. Most swaps replace
 talents that pay off on dodges, backstabs, weakspot hits or block timing, which bots rarely trigger.
 
+The slot value `random`, every slot's default, picks a built-in template for each bot at the start of a mission: a
+class no other bot has that mission (any class once all eight are taken), then one of that class's templates, each
+equally likely. Templates chosen explicitly in other slots count as taken. Custom profiles are never picked.
+
 | Key | Ability, blitz, keystone | Weapons | Source build |
 | --- | --- | --- | --- |
 | `veteran` | Voice of Command, Focus Target, Shredder Frag | Power Sword, Plasma Gun | "Veteran: Squad Leader" by seventhcodex |
@@ -74,13 +78,16 @@ talents that pay off on dodges, backstabs, weakspot hits or block timing, which 
 | `broker_adrenaline` | Rampage, Adrenaline Frenzy, Chem Grenade | Devil's Claw Sword, Needle Pistol | "Stim Melee" by merphistopheles |
 | `broker_vulture` | Desperado, Vulture's Mark, Boom Bringer | Shivs, Dual Stub Pistols | "Crackhead John Wick build" by Sanloms |
 | `cryptic_precision` | Precision Stance, Dissector, Force Field | Power Falchion, Plasma Gun | "The Sunfire Fusilier - Plasma Build" by Migstar117 |
+| `cryptic_arc_grenade` | Voltaic Emitter, Arc Grenades, Flensing Protocols | Arc Maul, Galvanic Rifle | "Arc Maul" by ZDO |
+| `cryptic_hack` | Chordclaw Strike, base servo-skull (hacks decoders), Redline | Devil's Claw Sword, Phosphor Blast Pistol | "Dual Claw Skitarius" by Effigy |
 | `dauntless_syringe` | Syringe (combat slot), Banner (blitz slot), Sainted Reliquae | Mace of the Righteous, Stakethrower | "The Immortality Provider" by Randomkils666 |
 | `dauntless_whip` | Whip (combat slot), Holy Grenade (blitz slot), Sainted Reliquae | Penitent Eviscerator, Stakethrower | "Sister Exactor" by jeficus, no swaps |
+| `dauntless_drone` | Auto-Broadcaster (combat slot), Holy Grenade (blitz slot), Sainted Reliquae | Penitent Eviscerator, Stakethrower | "Unyielding Saint" by ShapeshifterOS |
 
 The pre-v2.0 Hive Scum, Skitarii and Sisters Novitiate templates (`broker_rage`, `broker_stimm`, `cryptic_discharge`,
 `cryptic_chordclaw`, `dauntless_banner`, `dauntless_prayer`) cite their Games Lantern sources the same way.
-No published build carries the Arc Grenade, `cryptic_servo_skull_order`, the Sisters buff drone or the plain
-(unimproved) Nuncio drone, so no template carries them.
+`cryptic_hack` takes no blitz node, so the bot keeps the base talent `cryptic_servo_skull_order`, the only servo-skull
+talent that hacks decoding devices. No template carries the plain (unimproved) Nuncio drone.
 
 `adamant_drone` (the old Nuncio-Aquila build; v2.0's `adamant_nuncio` is a separate key) is retired. A slot saved with
 that value loads `adamant_stance` through `RETIRED_PROFILE_CHOICES` in `bot_profiles.lua`, but the mod settings menu

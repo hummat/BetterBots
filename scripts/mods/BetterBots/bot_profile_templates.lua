@@ -89,10 +89,13 @@ end
 --   cryptic_discharge: Voltaic Emitter + Artificer skull + Foe-Render + Power Overload + arc maul + arc rifle
 --   cryptic_chordclaw: Chordclaw Strike + Artificer skull + Foe-Render + Redline + transonic blades + phosphor pistol
 --   cryptic_precision: Advanced Combat Doctrines + force field + Flensing Protocols + power falchion + plasma gun
+--   cryptic_arc_grenade: Voltaic Emitter + Arc Grenades + Foe-Render + Flensing Protocols + arc maul + galvanic rifle
+--   cryptic_hack:   Chordclaw Strike + base (hacking) skull + Foe-Render + Redline + claw sword + phosphor pistol
 --   dauntless_banner: Icon of Purity + holy grenade + God-Emperor's Beacon + Mace of the Righteous + meltagun
 --   dauntless_prayer: Shield of Aversion + Auto-Chastise + tactical axe + stakethrower
 --   dauntless_syringe: Chirurgeon's Tools + Icon of Purity + Sainted Reliquae + mace + stakethrower
 --   dauntless_whip: Neural Whip + holy grenade + Sainted Reliquae + penitent eviscerator + stakethrower
+--   dauntless_drone: Auto-Broadcaster + holy grenade + Sainted Reliquae + penitent eviscerator + stakethrower
 -- Template keys are slot dropdown values; `archetype` names the class. A saved
 -- `adamant_drone` slot (the retired Nuncio-Aquila build) resolves to `adamant_stance`
 -- (bot_profiles.lua). Every entry follows the published Games Lantern build it cites, taken
@@ -101,7 +104,8 @@ end
 -- name (High Voltage is `damage_bonus_vs_electrocuded`); MasterItems drops unknown ids, and
 -- bot_profiles warns about each one. `make profile-item-check` checks every item id
 -- here against the catalog the game caches.
--- All talent keys verified against the decompiled tree layouts at 1.13.4 (Sisters at 1.14.1); the
+-- All talent keys verified against the decompiled tree layouts at 1.13.4 (Sisters at 1.14.1;
+-- cryptic_arc_grenade, cryptic_hack and dauntless_drone at 1.14.3); the
 -- engine applies any defined talent by name, on the tree or not
 -- (character_sheet.lua:322-330), so `make patch-check` checks keys, budget and
 -- reachability against the layouts, the resulting combat ability and blitz against
@@ -3703,12 +3707,6 @@ M.DEFAULT_PROFILE_TEMPLATES = {
 			cryptic_redline_toughness = 1,
 		},
 	},
-	-- Sisters Novitiate (archetype `dauntless`). Each ability is an ability_choice node with a
-	-- combat and a blitz choice (dauntless_tree.lua); `talent_slots` names the slot of each pick
-	-- (bot_profiles.lua _node_choice; profile_template_check.lua requires an entry per pick).
-	-- Both slots spend one faith pool (docs/classes/sisters.md). Body slots are the base-game
-	-- bot_dauntless_a ones (ingame_bot_profiles.lua:1400-1411); face and hair from
-	-- character_creator_presets_dauntless.lua; gear is the default Sister set.
 	cryptic_precision = {
 		archetype = "cryptic",
 		current_level = 30,
@@ -3860,6 +3858,302 @@ M.DEFAULT_PROFILE_TEMPLATES = {
 			cryptic_precision_stance_damage_on_elite_kill = 1,
 		},
 	},
+	cryptic_arc_grenade = {
+		archetype = "cryptic",
+		current_level = 30,
+		gender = "male",
+		selected_voice = "cryptic_b",
+		loadout = {
+			slot_primary = "content/items/weapons/player/melee/powermaul_p3_m1",
+			slot_secondary = "content/items/weapons/player/ranged/galvanic_rifle_p1_m1",
+		},
+		-- Body from the base-game bot_cryptic_a profile with red lenses. Gear mixes the two sets above
+		-- (Alpha Primus Helm, Omicron Carapace and Undersuit, Voltaic Pack, VX-754 Alpha skull), so the
+		-- outfit differs from the other Skitarius templates.
+		companion = { name = "Iota-5" },
+		voice_effects = {
+			vox_effect_01 = 50,
+			vox_effect_02 = 40,
+			vox_effect_03 = 35,
+		},
+		cosmetic_overrides = {
+			slot_body_arms = "content/items/characters/player/human/cryptic_base_arms/base_arms_01",
+			slot_body_eye_color = _player_item("lens_primary_colors", "lens_primary_color_red_01"),
+			slot_body_eye_color_secondary = _player_item("lens_secondary_colors", "lens_secondary_color_red_01"),
+			slot_body_face = "content/items/characters/player/human/faces/empty_face",
+			slot_body_face_hair = "content/items/characters/player/human/face_hair/empty_face_hair",
+			slot_body_face_makeup = "content/items/characters/player/human/face_makeup/empty_face_makeup",
+			slot_body_face_scar = "content/items/characters/player/human/face_scars/empty_face_scar",
+			slot_body_face_tattoo = "content/items/characters/player/human/face_tattoo/empty_face_tattoo",
+			slot_body_hair = "content/items/characters/player/human/hair/empty_hair",
+			slot_body_hair_color = "content/items/characters/player/hair_colors/hair_color_empty",
+			slot_body_legs = "content/items/characters/player/human/cryptic_base_legs/base_legs_01",
+			slot_body_skin_color = "content/items/characters/player/metal_primary_colors/cryptic_metal_primary_color_steel_01",
+			slot_body_skin_color_secondary = _player_item(
+				"metal_secondary_colors",
+				"cryptic_metal_secondary_color_brass_01"
+			),
+			slot_body_skin_discoloration = _player_item("metal_oxidation_level", "cryptic_metal_oxidation_level_01"),
+			slot_body_tattoo = "content/items/characters/player/human/body_tattoo/empty_body_tattoo",
+			slot_body_torso = "content/items/characters/player/human/gear_torso/empty_torso",
+			slot_companion_gear_full = _servo_skull_item("gear_full", "cryptic_servo_skull_scanning_var_02"),
+			slot_gear_extra_cosmetic = _human_item("backpacks", "cryptic_backpack_b_var_01"),
+			slot_gear_head = _human_item("gear_head", "cryptic_headgear_04_var_01"),
+			slot_gear_lowerbody = _human_item("gear_lowerbody", "cryptic_lowerbody_c_var_02"),
+			slot_gear_material_override_decal = _human_item(
+				"gear_material_override_decal",
+				"empty_material_override_decal"
+			),
+			slot_gear_upperbody = _human_item("gear_upperbody", "cryptic_upperbody_c_var_02"),
+		},
+		bot_gestalts = {
+			melee = "linesman",
+			ranged = "killshot",
+		},
+		weapon_overrides = {
+			slot_primary = {
+				traits = {
+					-- All or Nothing and Enhanced Voltaic Arcs
+					_trait_override(_trait_id("powermaul_p3", "power_bonus_scaled_on_stamina")),
+					_trait_override(_trait_id("powermaul_p3", "enhanced_arc_jumps_angle")),
+				},
+				perks = {
+					_perk_override(_perk_id("melee_common", "wield_increase_armored_damage")),
+					_perk_override(_perk_id("melee_common", "wield_increase_berserker_damage")),
+				},
+			},
+			slot_secondary = {
+				traits = {
+					-- Trickshooter and Opening Salvo
+					_trait_override(_trait_id("galvanic_rifle_p1", "power_bonus_on_chained_weakspot_hits")),
+					_trait_override(_trait_id("galvanic_rifle_p1", "power_bonus_on_first_shot")),
+				},
+				perks = {
+					_perk_override(_perk_id("ranged_common", "wield_increase_resistant_damage")),
+					_perk_override(_perk_id("ranged_common", "wield_increase_armored_damage")),
+				},
+			},
+		},
+		curios = {
+			_curio_entry(BLESSED_BULLET_DISPLAY_NAME, BLESSED_BULLET_GADGET_ID, {
+				_trait_override("content/items/traits/gadget_inate_trait/trait_inate_gadget_toughness"),
+			}, {
+				_perk_override(_perk_id("gadget_common", "trait_gadget_cooldown")),
+				_perk_override(_perk_id("gadget_common", "trait_gadget_stamina_regeneration")),
+				_perk_override(_perk_id("gadget_common", "trait_gadget_revive_speed")),
+			}),
+			_curio_entry(BLESSED_BULLET_DISPLAY_NAME, BLESSED_BULLET_GADGET_ID, {
+				_trait_override("content/items/traits/gadget_inate_trait/trait_inate_gadget_toughness"),
+			}, {
+				_perk_override(_perk_id("gadget_common", "trait_gadget_cooldown")),
+				_perk_override(_perk_id("gadget_common", "trait_gadget_stamina_regeneration")),
+				_perk_override(_perk_id("gadget_common", "trait_gadget_revive_speed")),
+			}),
+			_curio_entry(BLESSED_BULLET_DISPLAY_NAME, BLESSED_BULLET_GADGET_ID, {
+				_trait_override("content/items/traits/gadget_inate_trait/trait_inate_gadget_health"),
+			}, {
+				_perk_override(_perk_id("gadget_common", "trait_gadget_cooldown")),
+				_perk_override(_perk_id("gadget_common", "trait_gadget_stamina_regeneration")),
+				_perk_override(_perk_id("gadget_common", "trait_gadget_revive_speed")),
+			}),
+		},
+		-- Games Lantern "Arc Maul" by ZDO, published 2026-08-06 (1.12.3):
+		-- https://darktide.gameslantern.com/builds/a270bd22-09ab-4f09-a794-dc43fd8b4ca3/arc-maul
+		-- Branx Mk III Arc Maul (All or Nothing, Enhanced Voltaic Arcs), Branx Mk CV Galvanic Rifle
+		-- (Trickshooter, Opening Salvo), perks and curios as published.
+		-- Bot swaps (replacement keeps the tree linked):
+		--   Evasive Servo Recovery (stamina on dodge) -> Omnissian Recharge Litany
+		-- The weakspot talents stay: BetterBots aims the Galvanic Rifle at the head or the spine of each
+		-- target (ranged_meta_data.lua WEAKSPOT_AIM_NODES).
+		talents = {
+			-- Combat ability, blitz, aura, keystone
+			cryptic_discharge = 1,
+			cryptic_grenade_ability_arc_grenade = 1,
+			cryptic_aura_weapon_improved = 1,
+			cryptic_dissector = 1,
+			-- Class talents
+			cryptic_crits_grant_tdr = 1,
+			cryptic_dr_on_toughness_break = 1,
+			cryptic_multi_hits_restore_toughness = 1,
+			cryptic_stamina_increases_damage = 1,
+			cryptic_electrocution_toughness = 1,
+			cryptic_weakspot_damage = 1,
+			cryptic_stacking_tdr = 1,
+			cryptic_damage_vs_electrocuted_scaling_on_charge = 1,
+			cryptic_toughness_per_charge = 1,
+			cryptic_crit_chance_based_on_charge = 1,
+			cryptic_afflicted_increased_damage = 1,
+			cryptic_elite_kills_toughness = 1,
+			cryptic_melee_attacks_give_melee_attack_speed = 1,
+			cryptic_auto_reload = 1,
+			cryptic_electrocution_applies_brittleness = 1,
+			cryptic_ammo_reserve = 1,
+			cryptic_stacking_melee_damage = 1,
+			cryptic_stun_dr_power = 1,
+			cryptic_damage_on_ability = 1,
+			cryptic_weakspot_kills_restore_toughness = 1,
+			-- Ability, blitz and keystone modifiers
+			cryptic_discharge_toughness = 1,
+			cryptic_dissector_crit_attack_speed = 1,
+			cryptic_crits_grant_power = 1,
+			cryptic_weakspot_kills_grant_power = 1,
+			cryptic_dissector_ability_stacks = 1,
+			cryptic_dissector_power = 1,
+		},
+	},
+	cryptic_hack = {
+		archetype = "cryptic",
+		current_level = 30,
+		gender = "male",
+		selected_voice = "cryptic_d",
+		loadout = {
+			slot_primary = "content/items/weapons/player/melee/combatsword_p1_m3",
+			slot_secondary = "content/items/weapons/player/ranged/phosphor_pistol_p1_m1",
+		},
+		-- Body from the base-game bot_cryptic_a profile with iron/copper plating. Gear mixes the two sets
+		-- above (Vanguard Helm, Omega Carapace and Undersuit, Vanguard Pack Alpha, Dorian GH-9 skull), so
+		-- the outfit differs from the other Skitarius templates.
+		companion = { name = "Mu-19" },
+		voice_effects = {
+			vox_effect_01 = 25,
+			vox_effect_02 = 70,
+			vox_effect_03 = 45,
+		},
+		cosmetic_overrides = {
+			slot_body_arms = "content/items/characters/player/human/cryptic_base_arms/base_arms_01",
+			slot_body_eye_color = "content/items/characters/player/lens_primary_colors/lens_primary_color_blue_01",
+			slot_body_eye_color_secondary = "content/items/characters/player/lens_secondary_colors/lens_secondary_color_blue_01",
+			slot_body_face = "content/items/characters/player/human/faces/empty_face",
+			slot_body_face_hair = "content/items/characters/player/human/face_hair/empty_face_hair",
+			slot_body_face_makeup = "content/items/characters/player/human/face_makeup/empty_face_makeup",
+			slot_body_face_scar = "content/items/characters/player/human/face_scars/empty_face_scar",
+			slot_body_face_tattoo = "content/items/characters/player/human/face_tattoo/empty_face_tattoo",
+			slot_body_hair = "content/items/characters/player/human/hair/empty_hair",
+			slot_body_hair_color = "content/items/characters/player/hair_colors/hair_color_empty",
+			slot_body_legs = "content/items/characters/player/human/cryptic_base_legs/base_legs_01",
+			slot_body_skin_color = _player_item("metal_primary_colors", "cryptic_metal_primary_color_iron_01"),
+			slot_body_skin_color_secondary = _player_item(
+				"metal_secondary_colors",
+				"cryptic_metal_secondary_color_copper_01"
+			),
+			slot_body_skin_discoloration = _player_item("metal_oxidation_level", "cryptic_metal_oxidation_level_02"),
+			slot_body_tattoo = "content/items/characters/player/human/body_tattoo/empty_body_tattoo",
+			slot_body_torso = "content/items/characters/player/human/gear_torso/empty_torso",
+			slot_companion_gear_full = _servo_skull_item("gear_full", "cryptic_servo_skull_scanning_var_03"),
+			slot_gear_extra_cosmetic = _human_item("backpacks", "cryptic_backpack_f_var_01"),
+			slot_gear_head = _human_item("gear_head", "cryptic_headgear_06_var_02"),
+			slot_gear_lowerbody = _human_item("gear_lowerbody", "cryptic_lowerbody_d_var_01"),
+			slot_gear_material_override_decal = _human_item(
+				"gear_material_override_decal",
+				"empty_material_override_decal"
+			),
+			slot_gear_upperbody = _human_item("gear_upperbody", "cryptic_upperbody_d_var_01"),
+		},
+		bot_gestalts = {
+			melee = "linesman",
+			ranged = "killshot",
+		},
+		weapon_overrides = {
+			slot_primary = {
+				traits = {
+					-- Shred and Skullcrusher
+					_trait_override(_trait_id("combatsword_p1", "chained_hits_increases_crit_chance")),
+					_trait_override(_trait_id("combatsword_p1", "staggered_targets_receive_increased_damage_debuff")),
+				},
+				perks = {
+					_perk_override(_perk_id("melee_common", "wield_increase_armored_damage")),
+					_perk_override(_perk_id("melee_common", "wield_increase_resistant_damage")),
+				},
+			},
+			slot_secondary = {
+				traits = {
+					-- Man-Stopper and Surgical
+					_trait_override(_trait_id("phosphor_pistol_p1", "cleave_on_crit")),
+					_trait_override(_trait_id("phosphor_pistol_p1", "crit_chance_based_on_aim_time")),
+				},
+				perks = {
+					_perk_override(_perk_id("ranged_common", "wield_increase_armored_damage")),
+					_perk_override(_perk_id("ranged_common", "wield_increase_berserker_damage")),
+				},
+			},
+		},
+		curios = {
+			_curio_entry(BLESSED_BULLET_DISPLAY_NAME, BLESSED_BULLET_GADGET_ID, {
+				_trait_override("content/items/traits/gadget_inate_trait/trait_inate_gadget_stamina"),
+			}, {
+				_perk_override(_perk_id("gadget_common", "trait_gadget_revive_speed")),
+				_perk_override(_perk_id("gadget_common", "trait_gadget_stamina_regeneration")),
+				_perk_override(_perk_id("gadget_common", "trait_gadget_toughness_increase")),
+			}),
+			_curio_entry(BLESSED_BULLET_DISPLAY_NAME, BLESSED_BULLET_GADGET_ID, {
+				_trait_override("content/items/traits/gadget_inate_trait/trait_inate_gadget_toughness"),
+			}, {
+				_perk_override(_perk_id("gadget_common", "trait_gadget_revive_speed")),
+				_perk_override(_perk_id("gadget_common", "trait_gadget_stamina_regeneration")),
+				_perk_override(_perk_id("gadget_common", "trait_gadget_toughness_increase")),
+			}),
+			_curio_entry(BLESSED_BULLET_DISPLAY_NAME, BLESSED_BULLET_GADGET_ID, {
+				_trait_override("content/items/traits/gadget_inate_trait/trait_inate_gadget_toughness"),
+			}, {
+				_perk_override(_perk_id("gadget_common", "trait_gadget_revive_speed")),
+				_perk_override(_perk_id("gadget_common", "trait_gadget_stamina_regeneration")),
+				_perk_override(_perk_id("gadget_common", "trait_gadget_toughness_increase")),
+			}),
+		},
+		-- Games Lantern "Dual Claw Skitarius" by Effigy, published 2026-06-20, updated 2026-11 (1.13.4):
+		-- https://darktide.gameslantern.com/builds/a211edca-e2f1-4c0a-b22b-aad6bc6862f4/dual-claw-skitarius
+		-- Catachan Mk VII "Devil's Claw" Sword (Shred, Skullcrusher), Branx Mk XI Phosphor Blast Pistol
+		-- (Man-Stopper, Surgical), perks and curios as published. The build takes no blitz node, so the
+		-- bot keeps the base servo-skull talent, the only one whose skull hacks decoding devices
+		-- (cryptic_talents.lua:568-626 special rule cryptic_servo_skull_hack; servo_skull_hack.lua).
+		-- hadrons-blessing flags the missing blitz node as BOT:ABILITY_MISSING.
+		-- Bot swaps (replacement keeps the tree linked):
+		--   Evasive Servo Recovery (stamina on dodge) -> Omnissian Recharge Litany
+		--   Sureshot Cogitator Sync (weakspot kills; BetterBots aims neither weapon at weakspots) ->
+		--   Weakness Analysis Doctrine
+		--   Reactor Coil Recharge (weakspot kills) -> Capacitor Reclamation Loop
+		talents = {
+			-- Combat ability, blitz, aura, keystone
+			cryptic_chordclaw = 1,
+			cryptic_aura_weapon_improved = 1,
+			cryptic_redline = 1,
+			-- Class talents
+			cryptic_crits_grant_tdr = 1,
+			cryptic_multi_hits_restore_toughness = 1,
+			cryptic_stamina_increases_damage = 1,
+			cryptic_afflicted_increased_damage = 1,
+			cryptic_pushing_grants_cleave = 1,
+			cryptic_stacking_tdr = 1,
+			cryptic_toughness_per_charge = 1,
+			cryptic_crit_chance_based_on_charge = 1,
+			cryptic_better_heavies = 1,
+			cryptic_melee_attacks_give_melee_attack_speed = 1,
+			cryptic_melee_crits_electrocute_first = 1,
+			cryptic_coherency_toughness_on_ability = 1,
+			cryptic_stacking_melee_damage = 1,
+			cryptic_stun_dr_power = 1,
+			cryptic_damage_on_ability = 1,
+			cryptic_cleave_and_impact = 1,
+			cryptic_tdr_based_on_charge = 1,
+			cryptic_ally_coherency_defenses = 1,
+			cryptic_strength_on_charge_gain = 1,
+			-- Ability, blitz and keystone modifiers
+			cryptic_chordclaw_horizontal_swipe = 1,
+			cryptic_redline_strength = 1,
+			cryptic_redline_rending = 1,
+			cryptic_redline_extra_max_stacks = 1,
+			cryptic_crits_grant_power = 1,
+			cryptic_multi_hits_grant_power = 1,
+			cryptic_increased_passive_cooldown_regen = 1,
+			cryptic_chordclaw_capacitance_restoration = 1,
+		},
+	},
+	-- Sisters Novitiate (archetype `dauntless`). Each ability is an ability_choice node with a
+	-- combat and a blitz choice (dauntless_tree.lua); `talent_slots` names the slot of each pick
+	-- (bot_profiles.lua _node_choice; profile_template_check.lua requires an entry per pick).
+	-- Both slots spend one faith pool (docs/classes/sisters.md). Body slots are the base-game
+	-- bot_dauntless_a ones (ingame_bot_profiles.lua:1400-1411); face and hair from
+	-- character_creator_presets_dauntless.lua; gear is the default Sister set.
 	dauntless_banner = {
 		archetype = "dauntless",
 		current_level = 30,
@@ -4350,6 +4644,134 @@ M.DEFAULT_PROFILE_TEMPLATES = {
 			dauntless_ability_holy_grenade_cleanse = 1,
 			dauntless_ability_holy_grenade_condemning = 1,
 			dauntless_ability_holy_grenade_smoke = 1,
+			dauntless_keystone_spell_slinger_shout_on_trigger = 1,
+		},
+	},
+	dauntless_drone = {
+		archetype = "dauntless",
+		current_level = 30,
+		gender = "female",
+		selected_voice = "dauntless_c",
+		loadout = {
+			slot_primary = "content/items/weapons/player/melee/chainsword_2h_p2_m1",
+			slot_secondary = "content/items/weapons/player/ranged/crossbow_p1_m1",
+		},
+		-- Face and hair from preset_3 (character_creator_presets_dauntless.lua:40-56). Gear mixes the
+		-- banner and prayer outfits, so this one differs from both.
+		cosmetic_overrides = {
+			slot_body_arms = _human_item("attachment_base", "female_arms"),
+			slot_body_eye_color = _player_item("eye_colors", "eye_color_green_01"),
+			slot_body_face = _human_item("faces", "female_dauntless_face_03"),
+			slot_body_face_hair = _human_item("face_hair", "empty_face_hair"),
+			slot_body_face_scar = _human_item("face_scars", "empty_face_scar"),
+			slot_body_face_tattoo = _human_item("face_tattoo", "face_tattoo_dauntless_03"),
+			slot_body_hair = _human_item("hair", "hair_dauntless_03"),
+			slot_body_hair_color = _player_item("hair_colors", "hair_color_brown_01"),
+			slot_body_hair_color_secondary = _player_item("hair_secondary_colors", "hair_secondary_color_gray_02"),
+			slot_body_legs = _human_item("gear_legs", "empty_legs"),
+			slot_body_skin_color = _player_item("skin_colors", "skin_color_caucasian_01"),
+			slot_body_tattoo = _human_item("body_tattoo", "empty_body_tattoo"),
+			slot_body_torso = _human_item("gear_torso", "empty_torso"),
+			slot_gear_head = _human_item("gear_head", "dauntless_headgear_01"),
+			slot_gear_lowerbody = _human_item("gear_lowerbody", "dauntless_lowerbody_a_var_02"),
+			slot_gear_upperbody = _human_item("gear_upperbody", "dauntless_upperbody_b"),
+		},
+		bot_gestalts = {
+			melee = "linesman",
+			ranged = "killshot",
+		},
+		weapon_overrides = {
+			slot_primary = {
+				traits = {
+					-- Rampage and Savage Sweep
+					_trait_override(_trait_id("chainsword_2h_p2", "increased_melee_damage_on_multiple_hits")),
+					_trait_override(_trait_id("chainsword_2h_p2", "increased_attack_cleave_on_multiple_hits")),
+				},
+				perks = {
+					_perk_override(_perk_id("melee_common", "wield_increase_armored_damage")),
+					_perk_override(_perk_id("melee_common", "wield_increase_berserker_damage")),
+				},
+			},
+			slot_secondary = {
+				traits = {
+					-- Blaze Away and Surgical
+					_trait_override(_trait_id("crossbow_p1", "power_bonus_on_continuous_fire")),
+					_trait_override(_trait_id("crossbow_p1", "crit_chance_based_on_aim_time")),
+				},
+				perks = {
+					_perk_override(_perk_id("ranged_common", "wield_increase_armored_damage")),
+					_perk_override(_perk_id("ranged_common", "wield_increase_super_armor_damage")),
+				},
+			},
+		},
+		curios = {
+			_curio_entry(BLESSED_BULLET_DISPLAY_NAME, BLESSED_BULLET_GADGET_ID, {
+				_trait_override("content/items/traits/gadget_inate_trait/trait_inate_gadget_toughness"),
+			}, {
+				_perk_override(_perk_id("gadget_common", "trait_gadget_cooldown")),
+				_perk_override(_perk_id("gadget_common", "trait_gadget_revive_speed")),
+				_perk_override(_perk_id("gadget_common", "trait_gadget_toughness_increase")),
+			}),
+			_curio_entry(BLESSED_BULLET_DISPLAY_NAME, BLESSED_BULLET_GADGET_ID, {
+				_trait_override("content/items/traits/gadget_inate_trait/trait_inate_gadget_toughness"),
+			}, {
+				_perk_override(_perk_id("gadget_common", "trait_gadget_cooldown")),
+				_perk_override(_perk_id("gadget_common", "trait_gadget_revive_speed")),
+				_perk_override(_perk_id("gadget_common", "trait_gadget_toughness_increase")),
+			}),
+			_curio_entry(BLESSED_BULLET_DISPLAY_NAME, BLESSED_BULLET_GADGET_ID, {
+				_trait_override("content/items/traits/gadget_inate_trait/trait_inate_gadget_health"),
+			}, {
+				_perk_override(_perk_id("gadget_common", "trait_gadget_cooldown")),
+				_perk_override(_perk_id("gadget_common", "trait_gadget_revive_speed")),
+				_perk_override(_perk_id("gadget_common", "trait_gadget_toughness_increase")),
+			}),
+		},
+		talent_slots = {
+			dauntless_ability_buff_drone = "slot_combat_ability",
+			dauntless_ability_holy_grenade = "slot_grenade_ability",
+		},
+		-- Games Lantern "Unyielding Saint" by ShapeshifterOS, published 2026-12-04 (1.14):
+		-- https://darktide.gameslantern.com/builds/a362259d-b396-498d-9e23-e90329495549/unyielding-saint
+		-- Gloriana MkIII Penitent Eviscerator (Rampage, Savage Sweep), Banisher MkVII Stakethrower
+		-- (Blaze Away, Surgical), perks and curios as published.
+		-- Bot swaps (replacement keeps the tree linked):
+		--   Unburdened (toughness on dodge) -> dauntless_passive_stamina_on_melee_kill, which keeps
+		--   Path of the Penitent linked
+		--   Press the Advantage (rending on melee weakspot hits) -> Punishing Strike
+		talents = {
+			-- Combat ability, blitz, aura, keystone
+			dauntless_ability_buff_drone = 1,
+			dauntless_ability_holy_grenade = 1,
+			dauntless_keystone_spell_slinger = 1,
+			-- Class talents
+			dauntless_passive_toughness_on_hit = 1,
+			dauntless_passive_toughness_share = 1,
+			dauntless_keystone_increased_ability_resource = 1,
+			dauntless_passive_allies_get_toughness_replenishment_and_corruption_resistance = 1,
+			dauntless_passive_aoe_push_and_attack_speed_on_resource_consumption = 1,
+			dauntless_passive_melee_kills_increase_ability_resource_restored = 1,
+			dauntless_passive_damage_on_melee_multi_hit = 1,
+			dauntless_keystone_increased_ability_resource_regen_health_scaling = 1,
+			dauntless_passive_heavy_attacks_increases_heavy_attacks_damage = 1,
+			dauntless_passive_windup_is_uninterruptible = 1,
+			dauntless_passive_stamina_on_melee_kill = 1,
+			dauntless_passive_melee_faith_scaling = 1,
+			dauntless_passive_ally_ranged_on_ability = 1,
+			dauntless_passive_ranged_specials_and_elite_kills_give_tdr = 1,
+			dauntless_passive_monster_faith = 1,
+			dauntless_passive_suppression_immune = 1,
+			dauntless_passive_stun_immunity = 1,
+			dauntless_passive_increased_melee_damage_on_first_target = 1,
+			dauntless_passive_melee_hits_dmg = 1,
+			dauntless_passive_sanctification_toughness = 1,
+			dauntless_passive_ranged_defense_while_sprinting = 1,
+			dauntless_passive_toughness_sharing = 1,
+			-- Ability, blitz and keystone modifiers
+			dauntless_keystone_spell_slinger_extra_ability_resource = 1,
+			dauntless_keystone_spell_slinger_lingering_modes = 1,
+			dauntless_ability_holy_grenade_smoke = 1,
+			dauntless_ability_buff_drone_brittleness = 1,
 			dauntless_keystone_spell_slinger_shout_on_trigger = 1,
 		},
 	},

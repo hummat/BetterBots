@@ -6,7 +6,8 @@
 - `cryptic_discharge`: Discharge, improved servo skull, Overload (`cryptic_overload_keystone`). Based on "META Voltaic Mauler" by Wolfnacht.
 - `cryptic_chordclaw`: Chordclaw, improved servo skull, Redline (`cryptic_redline`). Based on "The Alpha Primus (v5)" by Reginald.
 - `cryptic_precision` (v2.0): Precision Stance, Force Field (`cryptic_grenade_ability_force_field`), Dissector (`cryptic_dissector`). Based on "The Sunfire Fusilier - Plasma Build" by Migstar117.
-- No published build takes Arc Grenade or the base servo-skull order (`cryptic_servo_skull_order`): every scraped Skitarii build takes a tactical node.
+- `cryptic_arc_grenade`: Discharge, Arc Grenade (`cryptic_grenade_ability_arc_grenade`), Dissector. Based on "Arc Maul" by ZDO.
+- `cryptic_hack`: Chordclaw, no blitz node, so the base servo-skull order (`cryptic_servo_skull_order`) and its hacking (#114) stay; Redline. Based on "Dual Claw Skitarius" by Effigy.
 
 ## Key Class Traits: Charge Banking, Companion Skull
 

@@ -720,6 +720,7 @@ return {
 	bot_slot_1_profile_description = {
 		en = "Chooses the class for this slot. "
 			.. "If a Tertium bot fills it, that takes priority. "
+			.. "Random picks a built-in build of a class no other bot has. "
 			.. "None keeps the base-game Veteran bot.",
 	},
 	bot_slot_2_profile = {
@@ -728,6 +729,7 @@ return {
 	bot_slot_2_profile_description = {
 		en = "Chooses the class for this slot. "
 			.. "If a Tertium bot fills it, that takes priority. "
+			.. "Random picks a built-in build of a class no other bot has. "
 			.. "None keeps the base-game Veteran bot.",
 	},
 	bot_slot_3_profile = {
@@ -736,19 +738,27 @@ return {
 	bot_slot_3_profile_description = {
 		en = "Chooses the class for this slot. "
 			.. "If a Tertium bot fills it, that takes priority. "
+			.. "Random picks a built-in build of a class no other bot has. "
 			.. "None keeps the base-game Veteran bot.",
 	},
 	bot_slot_4_profile = {
 		en = "Bot slot 4 (Tertium)",
 	},
 	bot_slot_4_profile_description = {
-		en = "Only used when a Tertium mod adds a fourth bot. None keeps the base-game Veteran bot.",
+		en = "Only used when a Tertium mod adds a fourth bot. "
+			.. "Random picks a built-in build of a class no other bot has. "
+			.. "None keeps the base-game Veteran bot.",
 	},
 	bot_slot_5_profile = {
 		en = "Bot slot 5 (Tertium)",
 	},
 	bot_slot_5_profile_description = {
-		en = "Only used when a Tertium mod adds a fifth bot. None keeps the base-game Veteran bot.",
+		en = "Only used when a Tertium mod adds a fifth bot. "
+			.. "Random picks a built-in build of a class no other bot has. "
+			.. "None keeps the base-game Veteran bot.",
+	},
+	bot_profile_random = {
+		en = "Random (each bot a different class)",
 	},
 	bot_profile_none = {
 		en = "None (base-game Veteran)",
@@ -840,6 +850,12 @@ return {
 	bot_profile_cryptic_precision = {
 		en = "Skitarius (Advanced Combat Doctrines) - Plasma Gun + Power Falchion",
 	},
+	bot_profile_cryptic_arc_grenade = {
+		en = "Skitarius (Voltaic Emitter, Arc Grenades) - Galvanic Rifle + Arc Maul",
+	},
+	bot_profile_cryptic_hack = {
+		en = "Skitarius (Chordclaw Strike, hacking Servo-Skull) - Phosphor Blast Pistol + Devil's Claw Sword",
+	},
 	bot_profile_dauntless_banner = {
 		en = "Sister (Icon of Purity) - Meltagun + Mace of the Righteous",
 	},
@@ -851,6 +867,9 @@ return {
 	},
 	bot_profile_dauntless_whip = {
 		en = "Sister (Neural Whip) - Stakethrower + Penitent Eviscerator",
+	},
+	bot_profile_dauntless_drone = {
+		en = "Sister (Auto-Broadcaster) - Stakethrower + Penitent Eviscerator",
 	},
 	-- Custom bot profiles (#84): prefix; BetterBots_data.lua appends the profile's name
 	-- from betterbots_profiles.json.

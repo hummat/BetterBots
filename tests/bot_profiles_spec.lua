@@ -200,6 +200,9 @@ for _, class_name in ipairs({
 	"broker_vulture",
 	"dauntless_syringe",
 	"dauntless_whip",
+	"cryptic_arc_grenade",
+	"cryptic_hack",
+	"dauntless_drone",
 }) do
 	EXPECTED_CURIOS_BY_CLASS[class_name] = EXPECTED_CURIOS_BY_CLASS.adamant_charge
 end
@@ -417,8 +420,11 @@ describe("bot_profiles", function()
 					"cryptic_dissector",
 					"cryptic_dissector_ability_stacks",
 				},
+				cryptic_arc_grenade = { "cryptic_discharge", "cryptic_grenade_ability_arc_grenade" },
+				cryptic_hack = { "cryptic_chordclaw", "cryptic_redline" },
 				dauntless_syringe = { "dauntless_ability_syringe", "dauntless_keystone_spell_slinger" },
 				dauntless_whip = { "dauntless_ability_whip", "dauntless_keystone_spell_slinger" },
+				dauntless_drone = { "dauntless_ability_buff_drone", "dauntless_ability_holy_grenade" },
 			}
 
 			for key, picks in pairs(coverage) do
@@ -433,12 +439,27 @@ describe("bot_profiles", function()
 			assert.equals("slot_grenade_ability", profiles.dauntless_syringe.talent_slots.dauntless_ability_banner)
 			assert.equals("slot_combat_ability", profiles.dauntless_whip.talent_slots.dauntless_ability_whip)
 			assert.equals("slot_grenade_ability", profiles.dauntless_whip.talent_slots.dauntless_ability_holy_grenade)
+			assert.equals("slot_combat_ability", profiles.dauntless_drone.talent_slots.dauntless_ability_buff_drone)
+			assert.equals("slot_grenade_ability", profiles.dauntless_drone.talent_slots.dauntless_ability_holy_grenade)
+
+			-- Only the base servo-skull talent hacks (cryptic_talents.lua:568-626), and any blitz node
+			-- replaces it.
+			for _, blitz in ipairs({
+				"cryptic_servo_skull_improved",
+				"cryptic_grenade_ability_arc_grenade",
+				"cryptic_grenade_ability_force_field",
+			}) do
+				assert.is_nil(profiles.cryptic_hack.talents[blitz], "cryptic_hack must keep the hacking skull")
+			end
 
 			-- Bot swaps: talents a bot cannot trigger are replaced, not kept.
 			assert.is_nil(profiles.veteran_infiltrate.talents.veteran_dodging_grants_crit)
 			assert.is_nil(profiles.broker_desperado.talents.broker_passive_improved_dodges)
 			assert.is_nil(profiles.cryptic_precision.talents.cryptic_weakspot_damage)
 			assert.is_nil(profiles.dauntless_syringe.talents.dauntless_passive_dodge_toughness)
+			assert.is_nil(profiles.cryptic_arc_grenade.talents.cryptic_successful_dodge_stamina)
+			assert.is_nil(profiles.cryptic_hack.talents.cryptic_weakspot_kills_grant_power)
+			assert.is_nil(profiles.dauntless_drone.talents.dauntless_passive_dodge_toughness)
 		end)
 
 		it("keeps the non-veteran profiles aligned with the latest build dumps", function()
@@ -968,6 +989,38 @@ describe("bot_profiles", function()
 			-- but MasterItems is nil in test → returns (profile, false)
 			local _, swapped = BotProfiles.resolve_profile(VANILLA_PROFILE)
 			assert.is_false(swapped) -- can't resolve without game items, but counter did reset
+		end)
+	end)
+
+	describe("random slot choice", function()
+		it("gives each bot a built-in template of a class no other bot has", function()
+			local templates = BotProfiles._get_profiles()
+			_debug_enabled_result = true
+			for _ = 1, 20 do
+				BotProfiles.reset()
+				_debug_logs = {}
+				_mock_settings.bot_slot_1_profile = "zealot"
+				for i = 2, 5 do
+					_mock_settings["bot_slot_" .. i .. "_profile"] = "random"
+				end
+				for _ = 1, 5 do
+					BotProfiles.resolve_profile(VANILLA_PROFILE)
+				end
+
+				-- Resolution fails without game items, so each slot's failure log names its template.
+				local drawn = {}
+				for _, entry in ipairs(_debug_logs) do
+					drawn[#drawn + 1] = entry.message:match("failed to resolve profile for ([%w_]+)$")
+				end
+				assert.equals(5, #drawn, "every slot must draw a template")
+				local seen = {}
+				for _, key in ipairs(drawn) do
+					local template = templates[key]
+					assert.is_table(template, key .. " is not a built-in template")
+					assert.is_nil(seen[template.archetype], "two bots got class " .. template.archetype)
+					seen[template.archetype] = true
+				end
+			end
 		end)
 	end)
 

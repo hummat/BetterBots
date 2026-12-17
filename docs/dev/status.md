@@ -2,6 +2,15 @@
 
 ## Current work
 
+### Unreleased (after v2.0.0)
+
+- Bot slots: the new slot value `random` is every slot's default. Each bot gets a built-in
+  template of a class no other bot has that mission (`bot_profiles.lua` `_pick_random_template`).
+  DMF keeps a saved slot value, so existing installs keep their old picks.
+- New templates `cryptic_arc_grenade` (Arc Grenade), `cryptic_hack` (no blitz node, so the base
+  servo skull hacks decoders, #114) and `dauntless_drone` (Auto-Broadcaster), 36 keys in all.
+  None has run in game yet.
+
 ### December 2026: v2.0.0 (released 2026-12-16)
 
 - All v2.0 slices are implemented with unit specs, and seven tower autopilot runs on
