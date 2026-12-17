@@ -156,7 +156,7 @@ return {
 							make_numeric("human_timing_defensive_jitter_max_ms", { 0, 1000 }, 25),
 							make_numeric("human_timing_opportunistic_jitter_min_ms", { 0, 1500 }, 25),
 							make_numeric("human_timing_opportunistic_jitter_max_ms", { 0, 1500 }, 25),
-							make_numeric("human_timing_head_aim_percent", { 0, 100 }, 5),
+							make_numeric("human_timing_precision_percent", { 0, 100 }, 5),
 						},
 					},
 					make_slot_dropdown(1, DEFAULTS.bot_slot_1_profile),
@@ -262,6 +262,7 @@ return {
 					make_checkbox("enable_extended_weapon_specials"),
 					make_checkbox("enable_parry_specials"),
 					make_checkbox("enable_timed_dodge"),
+					make_checkbox("enable_perfect_block_timing"),
 					make_checkbox("enable_voidblast_charged_fire", {
 						make_numeric("voidblast_min_charge", { 0, 100 }, 5),
 					}),

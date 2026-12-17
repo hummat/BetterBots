@@ -19,6 +19,11 @@
 -- random dodge and its aoe threat for the targeted bot are switched off; other bots near
 -- the swing still get vanilla's threat.
 --
+-- The same hook records each swing's hit time per targeted bot, which perfect_block.lua reads
+-- to time the bot's block. Only BtMeleeAttackAction registers melee attackers
+-- (bt_melee_attack_action.lua:524-528, attack_intensity.lua:45), so every attacker a bot
+-- blocks against has a recorded hit time.
+--
 -- A dodge in the window shortens the attacker's reach and cone for weapon-reach swings
 -- (minion_attack.lua:1384-1395); sweeps check Dodge.is_dodging on every hit
 -- (minion_attack.lua:1024-1046). A dodge runs 0.35-0.4 s plus 0-0.25 s linger
@@ -32,6 +37,7 @@ local _debug_log
 local _unit_label
 local _debug_enabled
 local _is_enabled
+local _is_tracking_enabled
 local _defense_special_covers
 local _random = math.random
 
@@ -65,6 +71,14 @@ local _engine_modules = {}
 -- The attacker whose run() is in progress, so the aoe threat hook knows the swing.
 local _running_unit
 local _running_target
+
+-- bot unit -> { [attacker unit] = hit time } for the swings aimed at that bot.
+local _incoming = setmetatable({}, { __mode = "k" })
+-- A recorded hit this far in the past still counts as landing now; sweeps keep
+-- start_sweep_t while they sweep (bt_melee_attack_action.lua:534-578).
+local IN_PROGRESS_S = 1
+-- Evaded and total timed dodges per bot, for the outcome log.
+local _outcomes = setmetatable({}, { __mode = "k" })
 
 local function _engine(name)
 	local module = _engine_modules[name]
@@ -311,7 +325,18 @@ local function _log_outcome(scratchpad, breed, t)
 	end
 
 	local target_unit = scratchpad.perception_component.target_unit
-	local outcome = scratchpad.successful_dodge and "evaded" or "not evaded"
+	local evaded = scratchpad.successful_dodge
+	local outcome = evaded and "evaded" or "not evaded"
+	local counts = _outcomes[target_unit]
+	if not counts then
+		counts = { evaded = 0, total = 0 }
+		_outcomes[target_unit] = counts
+	end
+	counts.total = counts.total + 1
+	if evaded then
+		counts.evaded = counts.evaded + 1
+	end
+
 	_debug_log(
 		"timed_dodge_outcome:" .. outcome .. ":" .. _unit_label(target_unit),
 		t,
@@ -321,12 +346,70 @@ local function _log_outcome(scratchpad, breed, t)
 			.. tostring(breed.name)
 			.. ", bot="
 			.. _unit_label(target_unit)
+			.. ", evaded "
+			.. counts.evaded
+			.. "/"
+			.. counts.total
 			.. ")"
 	)
 end
 
+local function _track_incoming(attacker_unit, scratchpad, hit_t, target_unit)
+	local tracked_target = scratchpad.__bb_td_in_target
+	local hits = tracked_target and _incoming[tracked_target]
+	if hits then
+		hits[attacker_unit] = nil
+	end
+
+	scratchpad.__bb_td_in_target = target_unit
+	scratchpad.__bb_td_in_hit_t = hit_t
+	if not hit_t or not target_unit or not _is_bot(target_unit) then
+		return
+	end
+
+	hits = _incoming[target_unit]
+	if not hits then
+		hits = {}
+		_incoming[target_unit] = hits
+	end
+	hits[attacker_unit] = hit_t
+end
+
+-- Earliest hit time of the swings aimed at bot_unit that have not landed more than
+-- IN_PROGRESS_S ago, and its attacker; nil when none is known.
+function M.next_incoming_hit_t(bot_unit, t)
+	local hits = _incoming[bot_unit]
+	if not hits then
+		return nil
+	end
+
+	local best_t, best_attacker
+	for attacker_unit, hit_t in pairs(hits) do
+		if hit_t < t - IN_PROGRESS_S then
+			hits[attacker_unit] = nil
+		elseif not best_t or hit_t < best_t then
+			best_t, best_attacker = hit_t, attacker_unit
+		end
+	end
+
+	return best_t, best_attacker
+end
+
+function M.on_attack_leave(attacker_unit, scratchpad)
+	_track_incoming(attacker_unit, scratchpad, nil, nil)
+end
+
+M.is_bot = _is_bot
+
 function M.on_attack_run(self, unit, breed, scratchpad, action_data, t)
-	if action_data.ignore_dodge then
+	local is_sweep = action_data.attack_type == "sweep"
+	local hit_t = is_sweep and scratchpad.start_sweep_t or scratchpad.attack_timing
+	local target_unit = scratchpad.perception_component.target_unit
+	if hit_t ~= scratchpad.__bb_td_in_hit_t or target_unit ~= scratchpad.__bb_td_in_target then
+		_track_incoming(unit, scratchpad, hit_t, target_unit)
+	end
+
+	if action_data.ignore_dodge or not _is_enabled() then
 		return
 	end
 
@@ -335,8 +418,6 @@ function M.on_attack_run(self, unit, breed, scratchpad, action_data, t)
 		_log_outcome(scratchpad, breed, t)
 	end
 
-	local is_sweep = action_data.attack_type == "sweep"
-	local hit_t = is_sweep and scratchpad.start_sweep_t or scratchpad.attack_timing
 	if not hit_t then
 		return
 	end
@@ -359,7 +440,6 @@ function M.on_attack_run(self, unit, breed, scratchpad, action_data, t)
 	end
 
 	scratchpad.__bb_td_decided = true
-	local target_unit = scratchpad.perception_component.target_unit
 	if _is_bot(target_unit) then
 		_try_dodge(self, unit, breed, scratchpad, action_data, target_unit, t)
 	end
@@ -371,6 +451,7 @@ function M.init(deps)
 	_unit_label = deps.unit_label
 	_debug_enabled = deps.debug_enabled
 	_is_enabled = deps.is_enabled
+	_is_tracking_enabled = deps.is_tracking_enabled or deps.is_enabled
 	_defense_special_covers = deps.defense_special_covers
 	_random = deps.random or math.random
 	_engine_modules = {
@@ -390,17 +471,23 @@ function M.install_minion_attack_hooks(BtMeleeAttackAction)
 	BtMeleeAttackAction[MINION_HOOK_SENTINEL] = M
 
 	_mod:hook(BtMeleeAttackAction, "run", function(func, self, unit, breed, blackboard, scratchpad, action_data, dt, t)
-		if not _is_enabled() then
+		if not _is_tracking_enabled() then
 			return func(self, unit, breed, blackboard, scratchpad, action_data, dt, t)
 		end
 
-		_running_unit = unit
-		_running_target = scratchpad.perception_component.target_unit
+		if _is_enabled() then
+			_running_unit = unit
+			_running_target = scratchpad.perception_component.target_unit
+		end
 		local result, extra = func(self, unit, breed, blackboard, scratchpad, action_data, dt, t)
 		_running_unit, _running_target = nil, nil
 		M.on_attack_run(self, unit, breed, scratchpad, action_data, t)
 
 		return result, extra
+	end)
+
+	_mod:hook_safe(BtMeleeAttackAction, "leave", function(_self, unit, _breed, _blackboard, scratchpad)
+		M.on_attack_leave(unit, scratchpad)
 	end)
 
 	-- The swing's own target gets the timed dodge instead of vanilla's random-timed one.

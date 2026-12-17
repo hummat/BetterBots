@@ -425,7 +425,7 @@ local SkillHistory = Modules.SkillHistory
 local WeakspotAim = Modules.WeakspotAim
 local RangedEngagement = Modules.RangedEngagement
 local EngagementLeash, ReviveAbility = Modules.EngagementLeash, Modules.ReviveAbility
-local TimedDodge = Modules.TimedDodge
+local TimedDodge, PerfectBlock = Modules.TimedDodge, Modules.PerfectBlock
 local SistersAbilities = Modules.SistersAbilities
 local SkillDashboard = Modules.SkillDashboard
 local AreaPlacement = Modules.AreaPlacement
@@ -813,7 +813,7 @@ mod:hook_require_now(
 	_install_bot_perception_extension_hooks
 )
 
--- Consolidated bt_bot_melee_action hook_require: five modules hook this path.
+-- Consolidated bt_bot_melee_action hook_require: six modules hook this path.
 -- DMF hook_require is keyed by (path, mod_name) — multiple calls from the same mod
 -- on the same path silently clobber each other (#67). Single callback installs all hooks.
 local BT_BOT_MELEE_ACTION_PATH = "scripts/extension_systems/behavior/nodes/actions/bot/bt_bot_melee_action"
@@ -839,6 +839,10 @@ local function _install_bt_bot_melee_action_hooks(BtBotMeleeAction)
 	if not ok then
 		mod:warning("BetterBots: timed_dodge bot melee hook install failed: " .. tostring(err))
 	end
+	ok, err = pcall(PerfectBlock.install_bot_melee_hooks, BtBotMeleeAction)
+	if not ok then
+		mod:warning("BetterBots: perfect_block bot melee hook install failed: " .. tostring(err))
+	end
 	ok, err = pcall(WeakspotAim.install_melee_hooks, BtBotMeleeAction)
 	if not ok then
 		mod:warning("BetterBots: weakspot_aim melee hook install failed: " .. tostring(err))
@@ -848,7 +852,7 @@ local function _install_bt_bot_melee_action_hooks(BtBotMeleeAction)
 			"hook_require:bt_bot_melee_action",
 			0,
 			"installed consolidated bt_bot_melee_action hooks "
-				.. "(melee_attack_choice, poxburster, engagement_leash, timed_dodge, weakspot_aim)",
+				.. "(melee_attack_choice, poxburster, engagement_leash, timed_dodge, perfect_block, weakspot_aim)",
 			nil,
 			"info"
 		)
@@ -1042,6 +1046,7 @@ mod:hook_require_now("scripts/extension_systems/weapon/actions/action_zealot_cha
 end)
 
 -- BT node exits stop the running weapon action; keep BetterBots item abilities (relic channel).
+-- Blocks feed perfect_block's outcome counts.
 local WEAPON_EXTENSION_STOP_SENTINEL = "__bb_weapon_extension_stop_installed"
 mod:hook_require_now(
 	"scripts/extension_systems/weapon/player_unit_weapon_extension",
@@ -1059,6 +1064,22 @@ mod:hook_require_now(
 			"stop_action",
 			function(func, self, reason, data, t, allow_reason_chain_action)
 				return ItemFallback.on_weapon_stop_action(func, self, reason, data, t, allow_reason_chain_action)
+			end
+		)
+		mod:hook_safe(
+			PlayerUnitWeaponExtension,
+			"blocked_attack",
+			function(
+				self,
+				attacking_unit,
+				_hit_world_position,
+				_block_broken,
+				_weapon_template,
+				attack_type,
+				_block_cost,
+				is_perfect_block
+			)
+				PerfectBlock.on_blocked_attack(self._unit, attacking_unit, attack_type, is_perfect_block)
 			end
 		)
 	end

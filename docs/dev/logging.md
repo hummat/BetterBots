@@ -326,7 +326,10 @@ v2.0 lines (all debug level with the default 2 s throttle unless noted; `<U>` is
 - Timed dodge (`timed_dodge.lua`, `enable_timed_dodge`):
   - `timed dodge (reason=<unblockable|no_block|block_break>, attacker=<breed>, lead=<s>, dir=<side|away|back_side|back>, bot=<U>)` (key `timed_dodge:<U>`)
   - `timed dodge skipped: no clear escape (reason=<r>, attacker=<breed>, bot=<U>)` (key `timed_dodge_blocked:<U>`)
-  - `timed dodge <evaded|not evaded> (attacker=<breed>, bot=<U>)`, from the attack's `successful_dodge` after the hit (key `timed_dodge_outcome:<outcome>:<U>`)
+  - `timed dodge <evaded|not evaded> (attacker=<breed>, bot=<U>, evaded <n>/<total>)`, from the attack's `successful_dodge` after the hit (key `timed_dodge_outcome:<outcome>:<U>`)
+- Perfect-block timing (`perfect_block.lua`, `enable_perfect_block_timing`):
+  - `perfect block timed (lead=<s>, bot=<U>)` when a held block goes up (key `perfect_block_timed:<U>`)
+  - `melee blocks perfect: timed <p>/<n>, other <p>/<n> (bot=<U>)`, running counts of the bot's melee blocks and perfect ones (key `perfect_block_stats:<U>`, every 5 s at most)
 - Skitarii servo-skull (#114, keys `servo_skull_hack:<kind>:<U>`):
   - `servo-skull hack ordered on <device> (source=<human_tag|autonomous>, dist=<d>)`, `servo-skull hack started on <device> (source=<s>)`, `servo-skull hack ended on <device> (<device_gone|decode_finished|decode_resumed|device_still_stalled>)`, `servo-skull hack tag on <device> never started`
   - `servo-skull hack held on <device> (<claimed_tag|claimed_skull|human_decoding|engine_rejects>)` (deduped per bot and device)

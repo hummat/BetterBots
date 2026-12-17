@@ -269,6 +269,7 @@ scripts/mods/BetterBots/          # Mod source
   skill_dashboard_definitions.lua #   Skill dashboard widget/scenegraph definitions
   engagement_leash.lua            #   Coherency-anchored melee engagement range
   timed_dodge.lua                 #   Timed dodges against enemy swings a bot cannot block
+  perfect_block.lua               #   Blocks timed for the perfect-block window
   friendly_zones.lua              #   Bot follow-point override API + friendly zone seeking (#120)
   formation_spacing.lua           #   Wider idle follow fan around the leader (#117)
   cover_seeking.lua               #   Cover from shooters: fills vanilla's empty threat list + fallback search

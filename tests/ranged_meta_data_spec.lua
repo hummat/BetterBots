@@ -354,31 +354,35 @@ describe("ranged_meta_data", function()
 	end)
 
 	describe("supports_weakspot_aim", function()
-		it("covers the finesse families, anti-armor ranged families, pistols, crossbow and arc rifle", function()
-			local supported = {
-				{ name = "lasgun_p1_m1", keywords = { "ranged", "lasgun", "p1" } },
-				{ name = "autogun_p1_m1", keywords = { "ranged", "autogun", "p1" } },
-				{ name = "bolter_p1_m2", keywords = { "ranged", "bolter", "p1" } },
-				{ name = "stubrevolver_p1_m2", keywords = { "ranged", "stub_pistol", "p1" } },
-				{ name = "plasmagun_p1_m1", keywords = { "ranged", "plasmagun", "p1" } },
-				{ name = "boltpistol_p1_m1", keywords = { "ranged", "boltpistol", "p1" } },
-				{ name = "ogryn_heavystubber_p1_m1", keywords = { "ranged", "heavystubber", "p1" } },
-				{ name = "ogryn_heavystubber_p2_m2", keywords = { "ranged", "heavystubber", "p2" } },
-				{ name = "laspistol_p1_m1", keywords = { "ranged", "laspistol", "p1" } },
-				{ name = "autopistol_p1_m1", keywords = { "ranged", "autopistol", "p1" } },
-				{ name = "needlepistol_p1_m1", keywords = { "ranged", "needlepistol", "p1" } },
-				{ name = "crossbow_p1_m1", keywords = { "ranged", "crossbow", "p1" } },
-				{ name = "arc_rifle_p1_m1", keywords = { "ranged", "arc_rifle", "p1" } },
-				{ name = "phosphor_pistol_p1_m1", keywords = { "ranged", "phosphor_pistol", "p1" } },
-			}
+		it(
+			"covers the finesse families, anti-armor ranged families, pistols, crossbow, arc rifle and meltagun",
+			function()
+				local supported = {
+					{ name = "lasgun_p1_m1", keywords = { "ranged", "lasgun", "p1" } },
+					{ name = "autogun_p1_m1", keywords = { "ranged", "autogun", "p1" } },
+					{ name = "bolter_p1_m2", keywords = { "ranged", "bolter", "p1" } },
+					{ name = "stubrevolver_p1_m2", keywords = { "ranged", "stub_pistol", "p1" } },
+					{ name = "plasmagun_p1_m1", keywords = { "ranged", "plasmagun", "p1" } },
+					{ name = "boltpistol_p1_m1", keywords = { "ranged", "boltpistol", "p1" } },
+					{ name = "ogryn_heavystubber_p1_m1", keywords = { "ranged", "heavystubber", "p1" } },
+					{ name = "ogryn_heavystubber_p2_m2", keywords = { "ranged", "heavystubber", "p2" } },
+					{ name = "laspistol_p1_m1", keywords = { "ranged", "laspistol", "p1" } },
+					{ name = "autopistol_p1_m1", keywords = { "ranged", "autopistol", "p1" } },
+					{ name = "needlepistol_p1_m1", keywords = { "ranged", "needlepistol", "p1" } },
+					{ name = "crossbow_p1_m1", keywords = { "ranged", "crossbow", "p1" } },
+					{ name = "arc_rifle_p1_m1", keywords = { "ranged", "arc_rifle", "p1" } },
+					{ name = "phosphor_pistol_p1_m1", keywords = { "ranged", "phosphor_pistol", "p1" } },
+					{ name = "meltagun_p1_m1", keywords = { "ranged", "melta_gun", "p1" } },
+				}
 
-			for i = 1, #supported do
-				assert.is_true(
-					RangedMetaData.supports_weakspot_aim(supported[i]),
-					supported[i].name .. " should support weakspot aim"
-				)
+				for i = 1, #supported do
+					assert.is_true(
+						RangedMetaData.supports_weakspot_aim(supported[i]),
+						supported[i].name .. " should support weakspot aim"
+					)
+				end
 			end
-		end)
+		)
 
 		it("still excludes spread and blast families", function()
 			local excluded = {

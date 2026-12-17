@@ -137,6 +137,7 @@ function M.load_and_init(ctx)
 	modules.ChargeNavValidation = load_module(mod, "charge_nav_validation")
 	modules.EngagementLeash = load_module(mod, "engagement_leash")
 	modules.TimedDodge = load_module(mod, "timed_dodge")
+	modules.PerfectBlock = load_module(mod, "perfect_block")
 	modules.FriendlyZones = load_module(mod, "friendly_zones")
 	modules.CoverSeeking = load_module(mod, "cover_seeking")
 	modules.FormationSpacing = load_module(mod, "formation_spacing")
@@ -221,6 +222,7 @@ function M.load_and_init(ctx)
 	local ChargeNavValidation = modules.ChargeNavValidation
 	local EngagementLeash = modules.EngagementLeash
 	local TimedDodge = modules.TimedDodge
+	local PerfectBlock = modules.PerfectBlock
 	local ReviveAbility = modules.ReviveAbility
 	local SistersAbilities = modules.SistersAbilities
 
@@ -409,7 +411,7 @@ function M.load_and_init(ctx)
 			return Settings.is_feature_enabled("melee_head_aim")
 		end,
 		head_aim_chance = function(kind)
-			return SkillAdaptation.player_weakspot_rate(kind) or Settings.head_aim_chance()
+			return SkillAdaptation.player_weakspot_rate(kind) or Settings.precision_chance()
 		end,
 	})
 
@@ -713,7 +715,23 @@ function M.load_and_init(ctx)
 		is_enabled = function()
 			return Settings.is_feature_enabled("timed_dodge")
 		end,
+		is_tracking_enabled = function()
+			return Settings.is_feature_enabled("timed_dodge") or Settings.is_feature_enabled("perfect_block_timing")
+		end,
 		defense_special_covers = MeleeAttackChoice.defense_special_covers,
+	})
+
+	PerfectBlock.init({
+		mod = mod,
+		debug_log = ctx.debug_log,
+		unit_label = Debug.unit_label,
+		debug_enabled = ctx.debug_enabled,
+		is_enabled = function()
+			return Settings.is_feature_enabled("perfect_block_timing")
+		end,
+		next_incoming_hit_t = TimedDodge.next_incoming_hit_t,
+		precision_chance = Settings.precision_chance,
+		is_bot = TimedDodge.is_bot,
 	})
 
 	RangedMetaData.init({
@@ -756,7 +774,11 @@ function M.load_and_init(ctx)
 		is_enabled = function()
 			return Settings.is_feature_enabled("poxburster")
 		end,
-		should_suppress_defend = MeleeAttackChoice.should_suppress_defend,
+		-- Poxburster owns BetterBots' _should_defend hook; a committed swing wins over a held block.
+		should_suppress_defend = function(self, unit, target_unit, scratchpad)
+			return MeleeAttackChoice.should_suppress_defend(self, unit, target_unit, scratchpad)
+				or PerfectBlock.should_hold_defend(self, unit, target_unit, scratchpad)
+		end,
 	})
 
 	AnimationGuard.init({

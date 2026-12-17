@@ -4,6 +4,7 @@ local BOT = { _test_id = "bot" }
 local OTHER_BOT = { _test_id = "other_bot" }
 local HUMAN = { _test_id = "human" }
 local ATTACKER = { _test_id = "attacker" }
+local OTHER_ATTACKER = { _test_id = "other_attacker" }
 
 local SWORD = {
 	name = "sword",
@@ -97,6 +98,7 @@ local function setup(opts)
 		other_threat = make_threat(),
 		human_threat = make_threat(),
 		enabled = true,
+		tracking = true,
 		parry_covers = opts.parry_covers or false,
 		nav_blocked = opts.nav_blocked or function()
 			return false
@@ -157,6 +159,13 @@ local function setup(opts)
 					return handler(original, ...)
 				end
 			end,
+			hook_safe = function(_, target, method, handler)
+				local original = assert(target[method], "missing hook target " .. method)
+				target[method] = function(...)
+					original(...)
+					handler(...)
+				end
+			end,
 		},
 		debug_log = function() end,
 		unit_label = function(unit)
@@ -167,6 +176,9 @@ local function setup(opts)
 		end,
 		is_enabled = function()
 			return state.enabled
+		end,
+		is_tracking_enabled = function()
+			return state.tracking
 		end,
 		defense_special_covers = function()
 			return state.parry_covers
@@ -221,6 +233,7 @@ local function make_attack_action()
 				self:_create_bot_aoe_threat(unit, action_data, 0.5)
 			end
 		end,
+		leave = function() end,
 	}
 	TimedDodge.install_minion_attack_hooks(action)
 
@@ -386,6 +399,42 @@ describe("timed_dodge", function()
 		state.enabled = false
 		run_at(action, make_scratchpad(BOT, { raise_vanilla_threat = true }), BLOCKABLE, 9.1)
 		assert.equals(9.6, state.threat.expires, "vanilla threat returns with the feature off")
+	end)
+
+	it("records each swing's hit time for the bot it targets until the swing ends", function()
+		setup()
+		state.enabled = false
+		local action = make_attack_action()
+		local scratchpad = make_scratchpad(BOT)
+		local other_scratchpad = make_scratchpad(BOT, { attack_timing = 9.6 })
+		local function run_other(t)
+			action:run(OTHER_ATTACKER, { name = "renegade_berzerker" }, {}, other_scratchpad, BLOCKABLE, 0.016, t)
+		end
+
+		run_at(action, scratchpad, BLOCKABLE, 9.0)
+		assert.same({ 10, ATTACKER }, { TimedDodge.next_incoming_hit_t(BOT, 9.0) })
+
+		run_other(9.1)
+		assert.same({ 9.6, OTHER_ATTACKER }, { TimedDodge.next_incoming_hit_t(BOT, 9.1) }, "earliest hit first")
+		assert.same(
+			{ 9.6, OTHER_ATTACKER },
+			{ TimedDodge.next_incoming_hit_t(BOT, 9.7) },
+			"a hit that just landed still counts"
+		)
+
+		action:leave(OTHER_ATTACKER, {}, {}, other_scratchpad)
+		assert.same({ 10, ATTACKER }, { TimedDodge.next_incoming_hit_t(BOT, 9.7) }, "left attackers drop out")
+
+		scratchpad.attack_timing = nil
+		run_at(action, scratchpad, BLOCKABLE, 10.1)
+		assert.is_nil(TimedDodge.next_incoming_hit_t(BOT, 10.1), "finished swings drop out")
+
+		run_at(action, make_scratchpad(HUMAN), BLOCKABLE, 10.2)
+		assert.is_nil(TimedDodge.next_incoming_hit_t(HUMAN, 10.2), "human targets are not tracked")
+
+		state.tracking = false
+		run_at(action, make_scratchpad(BOT), BLOCKABLE, 10.3)
+		assert.is_nil(TimedDodge.next_incoming_hit_t(BOT, 10.3), "nothing is tracked with both features off")
 	end)
 
 	it("switches off vanilla's random dodge only while enabled", function()

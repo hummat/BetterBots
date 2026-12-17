@@ -825,6 +825,11 @@ local function make_bootstrap_harness(module_overrides)
 			record_install("TimedDodge", "install_bot_melee_hooks", target)
 		end,
 	})
+	modules.PerfectBlock = make_runtime_module("PerfectBlock", install_calls, {
+		install_bot_melee_hooks = function(target)
+			record_install("PerfectBlock", "install_bot_melee_hooks", target)
+		end,
+	})
 	modules.ReviveAbility = make_runtime_module("ReviveAbility", install_calls, {
 		install_behavior_ext_hooks = function(target)
 			record_install("ReviveAbility", "install_behavior_ext_hooks", target)
@@ -949,6 +954,7 @@ local function make_bootstrap_harness(module_overrides)
 		["BetterBots/scripts/mods/BetterBots/charge_nav_validation"] = modules.ChargeNavValidation,
 		["BetterBots/scripts/mods/BetterBots/engagement_leash"] = modules.EngagementLeash,
 		["BetterBots/scripts/mods/BetterBots/timed_dodge"] = modules.TimedDodge,
+		["BetterBots/scripts/mods/BetterBots/perfect_block"] = modules.PerfectBlock,
 		["BetterBots/scripts/mods/BetterBots/revive_ability"] = modules.ReviveAbility,
 		["BetterBots/scripts/mods/BetterBots/skill_dashboard_definitions"] = modules.SkillDashboardDefinitions,
 		["BetterBots/scripts/mods/BetterBots/skill_dashboard"] = modules.SkillDashboard,
@@ -1683,6 +1689,7 @@ describe("startup regressions", function()
 		assert.is_truthy(find_install_call(harness.install_calls, "Poxburster", "install_melee_hooks"))
 		assert.is_truthy(find_install_call(harness.install_calls, "EngagementLeash", "install_melee_hooks"))
 		assert.is_truthy(find_install_call(harness.install_calls, "TimedDodge", "install_bot_melee_hooks"))
+		assert.is_truthy(find_install_call(harness.install_calls, "PerfectBlock", "install_bot_melee_hooks"))
 		assert.is_truthy(find_install_call(harness.install_calls, "WeakspotAim", "install_melee_hooks"))
 		assert.is_truthy(find_install_call(harness.install_calls, "TimedDodge", "install_minion_attack_hooks"))
 		assert.is_truthy(find_install_call(harness.install_calls, "SustainedFire", "install_bot_unit_input_hooks"))

@@ -637,11 +637,14 @@ local function should_inject_weakspot_aim(weapon_template)
 	-- Start with the original finesse set, then include the explicit
 	-- anti-armor ranged families so the weakspot and Mauler-range policies
 	-- stay aligned when new hard-target guns are added. Also pistols, the
-	-- crossbow and the arc rifle
+	-- crossbow, the arc rifle and the meltagun
 	-- (keywords in laspistol_p1_m1/m3, autopistol_p1_m1,
 	-- dual_autopistols_p1_m1, needlepistol_p1_m1-m3, crossbow_p1_m1,
-	-- arc_rifle_p1_m1, phosphor_pistol_p1_m1). Spread guns (shotguns,
-	-- ripperguns, flamers) and staffs keep vanilla aim.
+	-- arc_rifle_p1_m1, phosphor_pistol_p1_m1, meltagun_p1_m1:858-862). The
+	-- melta beam hits with a 0.1 m sphere sweep and takes the hit zone of the
+	-- actor it hits (beam_templates.lua:5, 27-33; action_shoot_beam.lua:48-70,
+	-- 219-225). Spread guns (shotguns, ripperguns, flamers) and staffs keep
+	-- vanilla aim.
 	return anti_armor_ranged_policy(weapon_template) ~= nil
 		or has_any_keyword(weapon_template, {
 			"lasgun",
@@ -654,6 +657,7 @@ local function should_inject_weakspot_aim(weapon_template)
 			"crossbow",
 			"arc_rifle",
 			"phosphor_pistol",
+			"melta_gun",
 		})
 end
 

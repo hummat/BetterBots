@@ -410,13 +410,14 @@ return {
 	human_timing_opportunistic_jitter_max_ms_description = {
 		en = "Longest opportunistic hesitation in milliseconds, used when an ability can wait.",
 	},
-	human_timing_head_aim_percent = {
-		en = "Head aim chance (%%)",
+	human_timing_precision_percent = {
+		en = "Precision (%%)",
 	},
-	human_timing_head_aim_percent_description = {
-		en = "How often a bot picks the head of a new target, for guns and melee swings. "
-			.. "Fast aims at 70%% of heads, Medium at 50%%, Slow at 30%%. In skill match mode "
-			.. "bots follow your own weakspot rate instead.",
+	human_timing_precision_percent_description = {
+		en = "How often a bot picks the head of a new target, for guns and melee swings, and how often "
+			.. "it waits to block a swing until the last moment for a perfect block. Fast does it 70%% "
+			.. "of the time, Medium 50%%, Slow 30%%. In skill match mode bots aim at heads as often "
+			.. "as you hit weakspots.",
 	},
 	pressure_leash_profile = {
 		en = "Pressure leash profile",
@@ -647,6 +648,14 @@ return {
 		en = "Bots dodge an enemy swing just before it lands when they can't block it: unblockable "
 			.. "attacks, a gun in hand, or too little stamina to take the block. They block everything "
 			.. "else and no longer dodge at random.",
+	},
+	enable_perfect_block_timing = {
+		en = "Perfect blocks",
+	},
+	enable_perfect_block_timing_description = {
+		en = "Bots wait to raise their block until just before a swing lands, so the block counts as "
+			.. "perfect and talents that need one can trigger. How often they try follows the timing "
+			.. "profile's precision.",
 	},
 	enable_voidblast_charged_fire = {
 		en = "Voidblast charged blasts",
