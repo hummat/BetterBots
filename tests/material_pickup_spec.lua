@@ -30,6 +30,8 @@ describe("material_pickup", function()
 	local human
 	local bot_slots
 	local hooked
+	-- When set, main-path travel distance runs along +x.
+	local travel_along_x
 
 	local function vec(x, y, z)
 		return { x = x, y = y or 0, z = z or 0 }
@@ -106,6 +108,7 @@ describe("material_pickup", function()
 		bot_data = {}
 		bot_slots = {}
 		hooked = {}
+		travel_along_x = false
 
 		human = { label = "player1" }
 		POSITION_LOOKUP[human] = vec(0)
@@ -186,6 +189,10 @@ describe("material_pickup", function()
 			blackboard_write_component = function(blackboard, component_name)
 				blackboard[component_name] = blackboard[component_name] or {}
 				return blackboard[component_name]
+			end,
+			-- MainPathManager.travel_distance_from_position (main_path_manager.lua:274).
+			travel_distance = function(position)
+				return travel_along_x and position.x or nil
 			end,
 		})
 	end)
@@ -283,6 +290,40 @@ describe("material_pickup", function()
 		update(10)
 
 		assert.is_nil(data.pickup_component.mule_pickup)
+	end)
+
+	it("leaves materials the team has walked past but takes ones beside it", function()
+		travel_along_x = true
+		POSITION_LOOKUP[human] = vec(10)
+		local _, data_a = add_bot("bot1", vec(8), 1)
+		local _, data_b = add_bot("bot2", vec(9), 2)
+		local passed = add_pickup("small_metal", vec(3))
+		local beside = add_pickup("small_platinum", vec(7, 4))
+
+		update(10)
+
+		local taken = {}
+		for _, data in ipairs({ data_a, data_b }) do
+			local unit = data.pickup_component.mule_pickup
+			if unit then
+				taken[unit] = true
+			end
+		end
+		assert.is_true(taken[beside], "a material 3 m behind the human lies beside the path")
+		assert.is_nil(taken[passed], "a material 7 m behind the human has been walked past")
+		assert.is_not_nil(find_log("material pickup skipped small_metal behind the team (7.0 m behind"))
+	end)
+
+	it("only scans materials near the bot's follow position, but takes a tagged one farther out", function()
+		local bot, data = add_bot("bot1", vec(0), 1)
+		data.follow_position = vec(0)
+		local pickup = add_pickup("small_metal", vec(12))
+
+		update(10)
+		assert.is_nil(data.pickup_component.mule_pickup)
+
+		assert.is_true((MaterialPickup.assign_tagged(bot, pickup)))
+		assert.equals(pickup, data.pickup_component.mule_pickup)
 	end)
 
 	it("ignores non-material pickups", function()

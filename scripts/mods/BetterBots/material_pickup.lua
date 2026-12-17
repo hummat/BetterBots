@@ -49,6 +49,7 @@ local _pickup_recently_tagged
 local _unit_get_data
 local _unit_is_alive
 local _broadphase_query
+local _travel_distance
 local _write_blackboard_component
 local _blackboard_module
 
@@ -78,6 +79,14 @@ local HUMAN_LEASH_DISTANCE = 15
 -- Vanilla drops a mule_pickup farther than 20 m from the bot's follow position
 -- (MULE_PICKUP_MAX_DISTANCE_SQ, bot_group.lua:1370, 1424); never assign one it would clear.
 local FOLLOW_MAX_DISTANCE_SQ = 400
+-- The scan only takes materials within half that window, so the team can walk on 10 m
+-- before vanilla drops the pickup and turns the bot around mid-walk. Human tags keep the full window.
+local FOLLOW_SCAN_DISTANCE_SQ = 100
+-- A material lying this far behind the leading human on the main path has been walked past.
+-- Linear main-path travel distance resolves through spawn-point groups 10 m apart
+-- (path_type_linear.lua:110-122, main_path_settings.lua:10), so half a group covers
+-- materials beside the path.
+local BEHIND_LEADER_MARGIN = 5
 -- A target enemy closer than this counts as combat. bot_target_selection_template.lua:108
 -- stores target_enemy_distance in metres.
 local COMBAT_TARGET_DISTANCE = 10
@@ -261,10 +270,63 @@ local function _bot_eligible(unit, data, own_pickup_unit)
 	return true, nil
 end
 
-local function _follow_position_ok(data, pickup_position)
+local function _follow_position_ok(data, pickup_position, max_distance_sq)
 	local follow_position = data.follow_position
 
-	return not follow_position or _distance_squared(follow_position, pickup_position) <= FOLLOW_MAX_DISTANCE_SQ
+	return not follow_position or _distance_squared(follow_position, pickup_position) <= max_distance_sq
+end
+
+-- Main-path progress of a position (main_path_manager.lua:274). nil on the "open" path type
+-- of expedition and horde missions (expedition_mission_templates.lua:19), where progress is
+-- distance from the team rather than along a route, and outside every spawn-point group
+-- (return_on_no_index, path_type_linear.lua:110-115).
+local function _default_travel_distance(position)
+	local main_path_manager = Managers.state and Managers.state.main_path
+	if
+		not (
+			main_path_manager
+			and main_path_manager:is_main_path_available()
+			and main_path_manager:path_type() == "linear"
+		)
+	then
+		return nil
+	end
+
+	return main_path_manager:travel_distance_from_position(position, true)
+end
+
+local function _leader_travel_distance(side)
+	local human_units = side and side.valid_human_units
+	local leader
+	for i = 1, human_units and #human_units or 0 do
+		local human_position = POSITION_LOOKUP[human_units[i]]
+		local travel = human_position and _travel_distance(human_position)
+		if travel and (not leader or travel > leader) then
+			leader = travel
+		end
+	end
+
+	return leader
+end
+
+local function _behind_leader(pickup_unit, pickup_position, leader_travel)
+	local travel = leader_travel and _travel_distance(pickup_position)
+	if not (travel and travel < leader_travel - BEHIND_LEADER_MARGIN) then
+		return false
+	end
+
+	if _debug_on() then
+		_log(
+			"material_pickup_behind:" .. _unit_label(pickup_unit),
+			string.format(
+				"material pickup skipped %s behind the team (%.1f m behind the lead human)",
+				tostring(_candidate_pickups[pickup_unit]),
+				leader_travel - travel
+			)
+		)
+	end
+
+	return true
 end
 
 local function _release(bot_unit)
@@ -463,15 +525,20 @@ local function _scan(bot_group, bot_data, side, t)
 
 	local radius = _radius()
 	local radius_sq = radius * radius
+	local leader_travel = _leader_travel_distance(side)
 	local num_pairs = 0
 	for i = 1, #_candidate_order do
 		local pickup_unit = _candidate_order[i]
 		local pickup_position = POSITION_LOOKUP[pickup_unit]
+		local passed = _behind_leader(pickup_unit, pickup_position, leader_travel)
 
-		for k = 1, #_eligible_bots do
+		for k = 1, passed and 0 or #_eligible_bots do
 			local bot_unit = _eligible_bots[k]
 			local distance_sq = _distance_squared(POSITION_LOOKUP[bot_unit], pickup_position)
-			if distance_sq <= radius_sq and _follow_position_ok(bot_data[bot_unit], pickup_position) then
+			if
+				distance_sq <= radius_sq
+				and _follow_position_ok(bot_data[bot_unit], pickup_position, FOLLOW_SCAN_DISTANCE_SQ)
+			then
 				num_pairs = num_pairs + 1
 				local pair = _pairs_buffer[num_pairs]
 				if not pair then
@@ -572,7 +639,7 @@ local function _tag_context(bot_unit, pickup_unit)
 		return nil, "no_position"
 	end
 
-	if not _follow_position_ok(data, pickup_position) then
+	if not _follow_position_ok(data, pickup_position, FOLLOW_MAX_DISTANCE_SQ) then
 		return nil, "too_far_from_follow_position"
 	end
 
@@ -688,6 +755,7 @@ function M.init(deps)
 		or function(broadphase, position, radius, results, categories)
 			return Broadphase.query(broadphase, position, radius, results, categories)
 		end
+	_travel_distance = deps.travel_distance or _default_travel_distance
 	_write_blackboard_component = deps.blackboard_write_component or _default_write_blackboard_component
 	_blackboard_module = nil
 
