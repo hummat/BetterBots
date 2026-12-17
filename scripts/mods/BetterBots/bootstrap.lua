@@ -115,6 +115,7 @@ function M.load_and_init(ctx)
 	modules.ComWheelResponse = load_module(mod, "com_wheel_response")
 	modules.MulePickup = load_module(mod, "mule_pickup")
 	modules.MaterialPickup = load_module(mod, "material_pickup")
+	modules.BotTeammates = load_module(mod, "bot_teammates")
 	modules.PocketablePickup = load_module(mod, "pocketable_pickup")
 	modules.ServoSkullOrder = load_module(mod, "servo_skull_order")
 	modules.ServoSkullHack = load_module(mod, "servo_skull_hack")
@@ -203,6 +204,7 @@ function M.load_and_init(ctx)
 	local ComWheelResponse = modules.ComWheelResponse
 	local MulePickup = modules.MulePickup
 	local MaterialPickup = modules.MaterialPickup
+	local BotTeammates = modules.BotTeammates
 	local PocketablePickup = modules.PocketablePickup
 	local ServoSkullOrder = modules.ServoSkullOrder
 	local ServoSkullHack = modules.ServoSkullHack
@@ -1122,6 +1124,23 @@ function M.load_and_init(ctx)
 		end,
 		pickups_require_tag = Settings.pickups_require_tag,
 		pickup_recently_tagged = SmartTagOrders.pickup_recently_tagged,
+		is_host_singleplay = function()
+			return local_solo_session()
+		end,
+	})
+
+	BotTeammates.init({
+		mod = mod,
+		debug_log = ctx.debug_log,
+		unit_label = Debug.unit_label,
+		debug_enabled = ctx.debug_enabled,
+		fixed_time = ctx.fixed_time,
+		capture_zones_enabled = function()
+			return Settings.is_feature_enabled("bot_capture_zones")
+		end,
+		mortis_boons_enabled = function()
+			return Settings.is_feature_enabled("bot_mortis_boons")
+		end,
 		is_host_singleplay = function()
 			return local_solo_session()
 		end,

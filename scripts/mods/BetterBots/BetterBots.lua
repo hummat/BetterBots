@@ -416,7 +416,7 @@ local RangedSpecialAction, SustainedFire, ConditionPatch =
 	Modules.RangedSpecialAction, Modules.SustainedFire, Modules.ConditionPatch
 local GrenadeFallback, HealingDeferral = Modules.GrenadeFallback, Modules.HealingDeferral
 local AmmoPolicy, ComWheelResponse, MulePickup = Modules.AmmoPolicy, Modules.ComWheelResponse, Modules.MulePickup
-local MaterialPickup = Modules.MaterialPickup
+local MaterialPickup, BotTeammates = Modules.MaterialPickup, Modules.BotTeammates
 local PocketablePickup, SmartTagOrders, BotProfiles =
 	Modules.PocketablePickup, Modules.SmartTagOrders, Modules.BotProfiles
 local BotCompensation, HumanLikeness = Modules.BotCompensation, Modules.HumanLikeness
@@ -715,6 +715,7 @@ ComWheelResponse.register_hooks()
 PocketablePickup.register_hooks()
 MulePickup.register_hooks()
 MaterialPickup.register_hooks()
+BotTeammates.register_hooks()
 SmartTagOrders.register_hooks()
 BotProfiles.register_hooks()
 EngagementLeash.register_hooks()

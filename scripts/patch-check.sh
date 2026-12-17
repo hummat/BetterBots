@@ -957,6 +957,100 @@ check_anchor_multiline \
 	'SmartTagExtension\.register_tag = function \(self, tag_id\)[\s\S]*?tag_ids\[#tag_ids \+ 1\] = tag_id\s+end\s+SmartTagExtension\.unregister_tag = function \(self, tag_id\)[\s\S]*?table\.remove\(tag_ids, remove_index\)\s+end\s+SmartTagExtension\.tag_ids = function \(self\)\s+return self\._tag_ids' \
 	"smart tag IDs are appended and removed in place"
 
+# bot_teammates.lua reimplements players_inside_status without the human filter and caps the
+# in-zone count at the speed table's length; a changed body or table needs the hook redone.
+check_anchor_multiline \
+	"scripts/extension_systems/mission_objective_zone/mission_objective_zone_capture_extension.lua" \
+	'MissionObjectiveZoneCaptureExtension\.players_inside_status = function \(self\)\s+local players_in_zone = 0\s+local total_players = 0\s+local player_manager = Managers\.player\s+local players = player_manager:players\(\)\s+for _, player in pairs\(players\) do\s+local valid_player = player:is_human_controlled\(\)\s+local player_unit = player\.player_unit\s+if valid_player and player_unit and ALIVE\[player_unit\] then\s+local player_position = POSITION_LOOKUP\[player_unit\]\s+local dead = false\s+local unit_data_extension = ScriptUnit\.has_extension\(player_unit, "unit_data_system"\)\s+if unit_data_extension then\s+local character_state_component = unit_data_extension:read_component\("character_state"\)\s+if PlayerUnitStatus\.is_dead_for_mission_failure\(character_state_component\) then\s+dead = true\s+end\s+end\s+if not dead then\s+if self:point_in_zone\(player_position\) then\s+players_in_zone = players_in_zone \+ 1\s+end\s+total_players = total_players \+ 1\s+end\s+end\s+end\s+local num_players_needed = self\._required_number_of_players\s+if self\._require_half_playes then\s+num_players_needed = math\.max\(num_players_needed, math\.ceil\(total_players / 2\)\)\s+end\s+return num_players_needed <= players_in_zone, players_in_zone, num_players_needed\s+end' \
+	"capture zone status counts living humans only (bot_teammates.lua reimplements it)"
+check_anchor_multiline \
+	"scripts/extension_systems/mission_objective_zone/mission_objective_zone_capture_extension.lua" \
+	'local PROGRESSION_PER_PLAYER_AMOUNT = \{\s+0\.4,\s+0\.6,\s+0\.8,\s+1,\s+\}' \
+	"capture zone speed table has four steps (bot_teammates.lua caps the count at 4)"
+check_anchor \
+	"scripts/extension_systems/mission_objective_zone/mission_objective_zone_capture_extension.lua" \
+	"math.min(PROGRESSION_PER_PLAYER_AMOUNT[players_in_zone], #PROGRESSION_PER_PLAYER_AMOUNT)" \
+	"capture zone speed indexes the table with the in-zone count"
+check_anchor \
+	"scripts/extension_systems/mission_objective_zone/mission_objective_zone_system.lua" \
+	"return extension:players_inside_status()" \
+	"capture zone HUD counter reads the hooked status"
+
+# bot_teammates.lua runs bots through the Mortis Trials buff code as proxies with their own
+# account key. These pin the human-only loops and gates it extends, the account keying, and
+# the host-peer UI branches it skips for proxies.
+check_anchor \
+	"scripts/bot/bot_synchronizer_host.lua" \
+	"player_manager:add_bot_player(BotPlayer, nil, self._peer_id" \
+	"bots join without an account id"
+check_anchor \
+	"scripts/managers/game_mode/game_modes/game_mode_survival.lua" \
+	"HordeMissionBuffsManager:new(self._is_server, self, game_mode_name, network_event_delegate)" \
+	"survival builds the horde mission buffs manager"
+check_anchor \
+	"scripts/managers/mission_buffs/horde_mission_buffs_manager.lua" \
+	'local HordeMissionBuffsManager = class("HordeMissionBuffsManager", "MissionBuffsManager")' \
+	"horde mission buffs manager class name"
+check_anchor_multiline \
+	"scripts/managers/mission_buffs/mission_buffs_persistent_data.lua" \
+	'MissionBuffsPersistentData\._get_player_data = function \(self, player\)\s+local persistent_data = self\._persistent_data\s+local players_data = persistent_data\.players_data\s+local player_account_id = player:account_id\(\)\s+return players_data\[player_account_id\]' \
+	"mission buffs player data is keyed by account id"
+check_anchor_multiline \
+	"scripts/managers/mission_buffs/mission_buffs_persistent_data.lua" \
+	'MissionBuffsPersistentData\.have_all_players_chosen_family = function \(self\)\s+local players = Managers\.player:human_players\(\)' \
+	"wave-one family gate checks humans only"
+check_anchor_multiline \
+	"scripts/managers/mission_buffs/horde_mission_buffs_manager.lua" \
+	'HordeMissionBuffsManager\._manage_player_spawn = function \(self, player, is_respawn\)\s+local is_human = player:is_human_controlled\(\)\s+if not is_human or not self:_is_server_or_host\(\) then\s+return\s+end' \
+	"horde player spawn skips bots"
+check_anchor_multiline \
+	"scripts/managers/mission_buffs/horde_mission_buffs_manager.lua" \
+	'HordeMissionBuffsManager\._notify_buff_family_given_to_player = function \(self, player, buff_family_name\)[\s\S]*?elseif self:_is_hosting_client\(\) and is_player_hosting_client then\s+self\._local_player_active_buff_family = buff_family_name' \
+	"family notification sets the host's active family"
+check_anchor_multiline \
+	"scripts/managers/mission_buffs/horde_mission_buffs_manager.lua" \
+	'HordeMissionBuffsManager\.send_choice_options_to_player = function \(self, player, current_choice\)[\s\S]*?elseif self:_is_hosting_client\(\) and is_player_hosting_client then\s+self\._mission_buffs_ui_manager:queue_choice_selection_ui\(is_buff_family_choice, options, wave_num\)' \
+	"choice options for the host peer open the host's choice UI"
+for selector_loop in \
+	'give_family_buff_to_all = function \(self, skip_notification\)' \
+	'create_buff_family_choice_for_all = function \(self, num_choices\)' \
+	'create_legendary_buff_choice_for_all = function \(self, wave_num, num_choices\)'; do
+	check_anchor_multiline \
+		"scripts/managers/mission_buffs/mission_buffs_selector.lua" \
+		"MissionBuffsSelector\\.$selector_loop\\s+local players = Managers\\.player:human_players\\(\\)" \
+		"selector loop walks humans only: ${selector_loop%% =*}"
+done
+for handler_loop in give_buff_to_all remove_buff_from_all; do
+	check_anchor_multiline \
+		"scripts/managers/mission_buffs/mission_buffs_handler.lua" \
+		"MissionBuffsHandler\\.$handler_loop = function \\(self, buff_name\\)\\s+local players = Managers\\.player:human_players\\(\\)" \
+		"handler loop walks humans only: $handler_loop"
+done
+check_anchor_multiline \
+	"scripts/managers/mission_buffs/mission_buffs_selector.lua" \
+	'self:create_legendary_buff_choice_for_player\(player, wave_num, num_choices\)\s+self:try_start_new_buff_choice_for_player\(player\)' \
+	"legendary choice for all starts each player's choice"
+check_anchor_multiline \
+	"scripts/managers/mission_buffs/mission_buffs_selector.lua" \
+	'MissionBuffsSelector\._get_player_key = function \(player\)\s+if player\.unique_id then\s+return player:unique_id\(\)' \
+	"selector keys its start guard by unique id"
+check_anchor_multiline \
+	"scripts/managers/mission_buffs/mission_buffs_selector.lua" \
+	'if num_options ~= 1 then\s+self\._mission_buffs_manager:send_choice_options_to_player\(player, new_choice\)' \
+	"selector sends multi-option choices through the manager"
+check_anchor_multiline \
+	"scripts/managers/mission_buffs/mission_buffs_selector.lua" \
+	'MissionBuffsSelector\.player_selected_buff_choice = function \(self, player, choice_index\)[\s\S]*?if is_buff_family_choice then\s+self:set_buff_family_for_player\(player, selected_choice_name, true\)\s+self:give_family_buff_to_player\(player\)\s+self\._mission_buffs_manager:check_catchup_for_new_player\(player\)\s+self\._mission_buffs_handler:check_if_all_players_chosen_family\(\)' \
+	"family pick grants a family buff and catch-up"
+check_anchor_multiline \
+	"scripts/managers/mission_buffs/mission_buffs_handler.lua" \
+	'MissionBuffsHandler\.check_if_all_players_chosen_family = function \(self\)\s+local all_players_have_chosen_family = self\._persistent_data:have_all_players_chosen_family\(\)' \
+	"wave-one gate reads the human-only family check"
+check_anchor_multiline \
+	"scripts/managers/mission_buffs/mission_buffs_handler.lua" \
+	'MissionBuffsHandler\.give_buff_to_player = function \(self, player, buff_name, skip_notification, skip_saving_buff_in_player_data\)\s+local player_unit = player\.player_unit\s+local is_human = player:is_human_controlled\(\)[\s\S]*?buff_extension:add_externally_controlled_buff\(buff_name, current_time\)' \
+	"handler applies boons to the player's own unit for humans only"
+
 check_minion_attack_damage_hooks
 
 # Bot profile templates against the decompiled source: unknown or off-tree talents,

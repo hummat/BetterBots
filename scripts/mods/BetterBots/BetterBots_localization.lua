@@ -974,6 +974,22 @@ return {
 		en = "Base-game default: some enemy attacks deal less damage to bot targets. "
 			.. "Disable to make bots take normal player-target damage from those attacks.",
 	},
+	enable_bot_capture_zones = {
+		en = "Bots count in capture zones",
+	},
+	enable_bot_capture_zones_description = {
+		en = "Capture and hold-the-area zones count bots like players. With you and three bots inside, a zone "
+			.. "fills two and a half times as fast as with you alone, and zones that need half the team accept bots. "
+			.. "Off: only humans count, as in the base game. Solo Play host only.",
+	},
+	enable_bot_mortis_boons = {
+		en = "Bots get Mortis Trials boons",
+	},
+	enable_bot_mortis_boons_description = {
+		en = "In Mortis Trials each bot gets its own boon family, family boons and legendary boons, the same "
+			.. "number you get. Bots pick at random; their choices and boons never show on your screen. "
+			.. "Off: bots get no boons, as in the base game. Solo Play host only.",
+	},
 	-- Diagnostics
 	enable_debug_logs = {
 		en = "Debug logging",

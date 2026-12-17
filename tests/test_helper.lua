@@ -557,6 +557,10 @@ function M.make_player_buff_extension(opts)
 
 	_apply_audited_overrides("make_player_buff_extension", ext, opts.overrides, {
 		current_stacks = true,
+		-- player_unit_buff_extension.lua:230 (buff_extension_base.lua:472)
+		add_externally_controlled_buff = true,
+		-- player_unit_buff_extension.lua:342
+		remove_externally_controlled_buff = true,
 		remove_externally_controlled_buff_with_linger = true,
 		_buffs = true,
 	})

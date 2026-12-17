@@ -658,6 +658,7 @@ local function make_bootstrap_harness(module_overrides)
 			record_install("MaterialPickup", "install_bot_group_hooks", target)
 		end,
 	})
+	modules.BotTeammates = make_runtime_module("BotTeammates", install_calls)
 	modules.PocketablePickup = make_runtime_module("PocketablePickup", install_calls, {
 		patch_pickups = function() end,
 		register_ally_seed = function() end,
@@ -910,6 +911,7 @@ local function make_bootstrap_harness(module_overrides)
 		["BetterBots/scripts/mods/BetterBots/com_wheel_response"] = modules.ComWheelResponse,
 		["BetterBots/scripts/mods/BetterBots/mule_pickup"] = modules.MulePickup,
 		["BetterBots/scripts/mods/BetterBots/material_pickup"] = modules.MaterialPickup,
+		["BetterBots/scripts/mods/BetterBots/bot_teammates"] = modules.BotTeammates,
 		["BetterBots/scripts/mods/BetterBots/pocketable_pickup"] = modules.PocketablePickup,
 		["BetterBots/scripts/mods/BetterBots/friendly_zones"] = modules.FriendlyZones,
 		["BetterBots/scripts/mods/BetterBots/cover_seeking"] = modules.CoverSeeking,

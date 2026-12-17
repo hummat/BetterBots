@@ -187,6 +187,8 @@ return {
 						},
 					},
 					make_checkbox("enable_bot_incoming_damage_reduction"),
+					make_checkbox("enable_bot_capture_zones"),
+					make_checkbox("enable_bot_mortis_boons"),
 				},
 			},
 			{

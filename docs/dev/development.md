@@ -276,6 +276,7 @@ scripts/mods/BetterBots/          # Mod source
   com_wheel_response.lua          #   Communication-wheel aggression/resource overrides
   mule_pickup.lua                 #   Book mule pickup + grimoire opt-in guard
   material_pickup.lua             #   Plasteel/diamantine pickup between fights
+  bot_teammates.lua               #   Bots count in capture zones; Mortis Trials boons for bots
   pocketable_pickup.lua           #   Pocketable carry policy + stim/crate use/deploy
   smart_tag_orders.lua            #   Explicit smart-tag pickup orders + resource permission pings
   team_cooldown.lua               #   Team-level ability cooldown staggering
