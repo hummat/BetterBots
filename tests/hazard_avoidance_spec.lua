@@ -68,6 +68,7 @@ describe("hazard_avoidance diagnostics", function()
 		saved_hazard_settings = package.loaded["scripts/settings/hazard_prop/hazard_prop_settings"]
 
 		_G.POSITION_LOOKUP = {}
+		_G.Managers = { state = { nav_mesh = { join_async_update = function() end } } }
 		_G.Unit = {
 			has_node = function(_unit, node_name)
 				return node_name == "c_explosion"
@@ -527,8 +528,16 @@ describe("hazard_avoidance diagnostics", function()
 		assert.is_truthy(logs[1]:find("reason=ledge_no_mesh", 1, true))
 	end)
 
-	it("keeps a dodge whose endpoint projects onto level navmesh", function()
+	it("joins the async nav update, then keeps a dodge whose endpoint projects onto level navmesh", function()
 		local logs = {}
+		local calls = {}
+		-- NavMeshManager.join_async_update (nav_mesh_manager.lua:703-709).
+		local nav_mesh = _G.Managers.state.nav_mesh
+		nav_mesh._async_update_running = true
+		nav_mesh.join_async_update = function(self)
+			calls[#calls + 1] = "join"
+			self._async_update_running = false
+		end
 		local unit = { slot = "bot_1" }
 		_G.POSITION_LOOKUP[unit] = vector(0, 0, 0)
 		_G.Quaternion = {
@@ -559,14 +568,17 @@ describe("hazard_avoidance diagnostics", function()
 		init_module(logs, {
 			nav_queries = {
 				ray_can_go = function()
+					calls[#calls + 1] = "ray"
 					return true, vector(0, 0, 0), vector(0, 1.75, 0)
 				end,
 			},
 		})
 		HazardAvoidance.on_bot_input_movement_updated(instance, unit)
 
+		assert.same({ "join", "ray" }, calls, "bot input runs while gwnav's async update may still be running")
 		assert.is_true(instance._dodge)
 		assert.is_nil(instance._bb_movement_safety_blocked)
-		assert.equals(0, #logs)
+		assert.equals(1, #logs)
+		assert.is_truthy(logs[1]:find("joined async nav update before endpoint check unit=bot_1", 1, true))
 	end)
 end)

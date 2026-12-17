@@ -59,8 +59,10 @@
   played `op_train` mission with cover seeking on crashed natively because vanilla `_find_cover`
   passes a nil spawn point group to `GwNavSpawnPoints.get_occluded_points` when the bot stands off
   every group; `cover_seeking.lua` now calls vanilla only when the group exists. The cold-boot
-  check of that fix crashed again in async gwnav work with no Lua stack, cause unknown
+  check of that fix crashed again in async gwnav work with no Lua stack
   (`validation-tracker.md`, after the v2.0 runs), so cover seeking is marked experimental.
+  On 2026-12-17 the likely cause turned out to be hazard avoidance's dodge ledge check, which
+  queried the navmesh between gwnav's async kick and join; the check now joins first.
 
 ### December 2026: bot performance records (v1.7.0)
 

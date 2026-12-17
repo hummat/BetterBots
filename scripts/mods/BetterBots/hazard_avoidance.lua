@@ -446,6 +446,24 @@ local function _unsafe_movement_endpoint(self, unit)
 		_vec_component(position, "z", 3)
 	)
 
+	-- Bot input updates in input_system, after BehaviorSystem.update kicks gwnav's async world
+	-- update (behavior_system.lua:70) and before NavigationSystem.update joins it
+	-- (navigation_system.lua:36; system order in extension_system_configuration.lua). gwnav allows
+	-- no navigation call until the join ("otherwise crashes or other undefined behavior will
+	-- occur", Stingray GwNavWorld.kick_async_update); this query crashed or hung the worker on
+	-- op_train (known-issues.md). Finish the update first, as NavMeshManager.set_async_paused does
+	-- (nav_mesh_manager.lua:711-717); NavigationSystem's join is then a no-op.
+	local nav_mesh_manager = Managers.state.nav_mesh
+	local async_update_running = nav_mesh_manager._async_update_running
+	nav_mesh_manager:join_async_update()
+	if async_update_running and _is_debug_enabled() then
+		_debug_log(
+			"movement_safety_nav_join:" .. _unit_label(unit),
+			_fixed_time(),
+			"movement safety joined async nav update before endpoint check unit=" .. _unit_name(unit)
+		)
+	end
+
 	local ok, ray_can_go, projected_start, projected_end =
 		pcall(_NavQueries.ray_can_go, nav_world, position, endpoint, traverse_logic, NAV_CHECK_ABOVE, NAV_CHECK_BELOW)
 	if not ok or not projected_start then

@@ -315,6 +315,63 @@ describe("startup regressions", function()
 		assert.same({}, duplicates)
 	end)
 
+	it("reviews every navmesh query's update phase against gwnav's async update window", function()
+		-- GwNavWorld.kick_async_update: "No Navigation related functions must be called before calling
+		-- join_update(), otherwise crashes or other undefined behavior will occur" (Stingray GwNavWorld Lua
+		-- reference). BehaviorSystem.update kicks (behavior_system.lua:70) and NavigationSystem.update joins
+		-- (navigation_system.lua:36), so the input, character state and ability systems run inside the
+		-- window. Each query is listed by file, name and count with its phase, so a new one fails here
+		-- until its phase is reviewed; a "window" query must follow a join_async_update call.
+		local reviewed = {
+			-- ability_queue.try_queue from the BotBehaviorExtension.update hook.
+			["charge_nav_validation.lua raycast x1"] = "behavior",
+			["charge_nav_validation.lua ray_can_go x1"] = "behavior",
+			-- BotBehaviorExtension._update_cover and _find_cover hooks.
+			["cover_seeking.lua position_on_mesh x1"] = "behavior",
+			["cover_seeking.lua group_from_position x1"] = "behavior",
+			-- BotGroup._update_move_targets hook (GroupSystem.update).
+			["friendly_zones.lua position_on_mesh x1"] = "group",
+			["friendly_zones.lua ray_can_go x1"] = "group",
+			-- BotUnitInput._update_movement hook (input_system).
+			["hazard_avoidance.lua ray_can_go x1"] = "window",
+			-- Chat commands, outside the extension systems' update.
+			["scenario_harness.lua position_on_mesh_guaranteed x1"] = "command",
+			["scenario_harness.lua raycast x2"] = "command",
+			-- BtMeleeAttackAction.run hook (minion brains in BehaviorSystem.update, before the kick).
+			["timed_dodge.lua ray_can_go x1"] = "behavior",
+		}
+		local found, unjoined = {}, {}
+
+		each_mod_source_file(function(path)
+			local source = read_file(path):gsub("%-%-%[%[.-%]%]", ""):gsub("%-%-[^\n]*", "")
+			local file = path:match("[^/]+$")
+			local counts, first_positions = {}, {}
+			for qualifier, name, position in source:gmatch('([%w_]+)"?%)?%.([%w_]+)%s*[%(,]()') do
+				if qualifier:find("^_?GwNav") or qualifier:lower():find("queries$") then
+					counts[name] = (counts[name] or 0) + 1
+					first_positions[name] = first_positions[name] or position
+				end
+			end
+			for name, count in pairs(counts) do
+				local key = string.format("%s %s x%d", file, name, count)
+				found[#found + 1] = key
+				local join_position = source:find(":join_async_update()", 1, true)
+				if reviewed[key] == "window" and not (join_position and join_position < first_positions[name]) then
+					unjoined[#unjoined + 1] = key
+				end
+			end
+		end)
+
+		local expected = {}
+		for key in pairs(reviewed) do
+			expected[#expected + 1] = key
+		end
+		table.sort(expected)
+		table.sort(found)
+		assert.same(expected, found)
+		assert.same({}, unjoined)
+	end)
+
 	it("keeps mod-local helper loading in BetterBots.lua instead of leaf modules", function()
 		each_mod_source_file(function(path)
 			if path ~= "scripts/mods/BetterBots/BetterBots.lua" then

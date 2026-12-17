@@ -559,6 +559,29 @@ Cover seeking crashes on `op_train`, both with `enable_cover_seeking = true`:
   as path searches. The last cover pick was 14 s earlier. Cause unknown; no earlier crash log on
   this machine involves gwnav. Cover seeking stays opt-in and is marked experimental.
 
+Two more `op_train` failures on 2026-12-17, both played missions (FullSolo offline, user):
+- `console-2026-12-17-17.58.17-1795e907-daee-4fb2-86c8-4279713634e0.log`, cover seeking on:
+  access violation reading `0xFFFFFFFFFFFFFFFF` in a gwnav worker thread at 18:05:25, on an
+  atomic reference count increment through a garbage pointer.
+- `console-2026-12-17-18.08.33-1346abfc-a073-4874-a113-c556c37df666.log`, cover seeking off:
+  `Deadlock detected while waiting on main thread` at 18:30:56. In the minidump a gwnav worker
+  sits in the call chain of both worker crashes, and the main thread waits in the same gwnav
+  binding as in the 12-16 dump.
+- In all three logs the last `aoe_threat consumed` line comes at most 0.16 s before the log goes
+  silent; the crash, or in the hang the last main-thread update, follows 1.4 to 2.2 s after it.
+
+Likely cause, from source and dumps, not yet confirmed in game: while a bot dodges,
+`_unsafe_movement_endpoint` in `hazard_avoidance.lua` calls `NavQueries.ray_can_go` from the
+`BotUnitInput._update_movement` hook. Bot input runs in `input_system`, after
+`BehaviorSystem.update` kicks gwnav's async update (`behavior_system.lua:70`) and before
+`NavigationSystem.update` joins it (`navigation_system.lua:36`), and Stingray's
+`GwNavWorld.kick_async_update` reference forbids any navigation call in between. The check now
+joins the update first and logs `movement safety joined async nav update before endpoint check`.
+A source guard in `startup_regressions_source_guards_spec.lua` lists every BetterBots navmesh
+query with its update phase. Why only `op_train` failed is unknown: `cm_archives` logged 225
+consumed threats without a crash. Still needed: a long `op_train` mission with timed dodges and
+hazard avoidance on that logs the join line and does not crash.
+
 ### Run 2026-12-12-tower-autopilot-release-fixes
 
 Tower, `dm_rise`, balanced preset, `scripts/autopilot.sh --invulnerable --interval 40`,

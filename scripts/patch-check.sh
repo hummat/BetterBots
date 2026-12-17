@@ -125,6 +125,18 @@ check_anchor \
 	"NavMeshManager.client_traverse_logic = function (self)" \
 	"scenario spawn traverse logic"
 check_anchor \
+	"scripts/extension_systems/behavior/behavior_system.lua" \
+	"Managers.state.nav_mesh:kick_async_update(dt)" \
+	"BehaviorSystem.update starts gwnav's async world update before bot input runs"
+check_anchor \
+	"scripts/extension_systems/navigation/navigation_system.lua" \
+	"Managers.state.nav_mesh:join_async_update()" \
+	"NavigationSystem.update ends gwnav's async world update after bot input ran"
+check_anchor \
+	"scripts/managers/nav_mesh/nav_mesh_manager.lua" \
+	"NavMeshManager.join_async_update = function (self)" \
+	"hazard endpoint check joins the async nav update before its navmesh query"
+check_anchor \
 	"scripts/utilities/nav_queries.lua" \
 	"NavQueries.position_on_mesh_guaranteed = function (nav_world, position, above, below, traverse_logic, horizontal_search, distance_from_obstacle)" \
 	"scenario spawn anchor projection"
