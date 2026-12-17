@@ -405,6 +405,9 @@ function M.load_and_init(ctx)
 		is_stance_retention_enabled = function()
 			return Settings.is_combat_template_enabled("cryptic_precision_stance")
 		end,
+		is_conserve_ammo_on_trash_enabled = function()
+			return Settings.is_feature_enabled("conserve_ammo_on_trash")
+		end,
 		is_enabled = function()
 			return Settings.is_feature_enabled("target_type_hysteresis")
 		end,

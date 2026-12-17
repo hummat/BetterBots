@@ -88,6 +88,7 @@ tail -f "<path>/console_logs/console-*.log" | grep --line-buffered "BetterBots\|
 | `type flip ` | Target-type hysteresis allowed a real melee/ranged transition at the perception/math layer (#90) |
 | `type hold ` | Target-type hysteresis actively suppressed a raw type flip at the perception/math layer (#90) |
 | `close-range ranged family kept ranged target type` | Supported close-range ranged family overrode the normal melee fallback and kept the bot in ranged mode (#41 narrow) |
+| `ammo conservation kept melee target type on trash (breed=<breed>, distance=<d>)` | `enable_conserve_ammo_on_trash` turned a ranged pick on melee-only trash into melee, so the bot holds fire. Key: `ammo_conserve_trash:<unit>` |
 | `anti-armor ranged family kept ranged target type` | Mauler/Bulwark/Crusher target was kept ranged for an explicit anti-armor secondary family (plasma, bolter/bolt pistol, helbore, stub revolver, heavy stubber, galvanic rifle) despite vanilla `killshot`'s armored-elite ranged penalty (#92 validation path) |
 | `anti-armor ranged target skipped` | Mauler/Bulwark/Crusher did not qualify for the anti-armor ranged lift; includes reason, secondary weapon resolution status, distance/min-distance, chosen type, and melee/ranged scores (#92 diagnostic path) |
 | `close-range hipfire suppressed ADS` | Supported close-range ranged family stayed in hipfire instead of ADS inside the close-range window (#41 narrow) |

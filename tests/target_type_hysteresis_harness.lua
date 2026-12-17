@@ -203,6 +203,9 @@ local function run_hooked_selection(opts)
 		},
 		immediate_melee_pressure_distance = opts.immediate_melee_pressure_distance,
 		is_stance_retention_enabled = opts.is_stance_retention_enabled,
+		is_conserve_ammo_on_trash_enabled = opts.conserve_ammo_on_trash ~= nil and function()
+			return opts.conserve_ammo_on_trash
+		end or nil,
 		anti_armor_ranged_policy = opts.anti_armor_ranged_policy,
 		close_range_ranged_policy = opts.close_range_ranged_policy or function(weapon_template)
 			local keywords = weapon_template and weapon_template.keywords or {}

@@ -303,6 +303,7 @@ return {
 					},
 					make_checkbox("enable_target_type_hysteresis", {
 						make_numeric("immediate_melee_pressure_distance", { 1, 6 }, 0.5),
+						make_checkbox("enable_conserve_ammo_on_trash"),
 					}),
 					make_numeric("sprint_follow_distance", { 0, 30 }, 2),
 					make_checkbox("enable_poxburster"),

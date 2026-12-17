@@ -846,6 +846,82 @@ describe("target_type_hysteresis", function()
 		end
 	end)
 
+	it("saves ammo on melee trash but keeps shooting shooters, with staffs and crowd weapons up close", function()
+		-- Breed tags from chaos_poxwalker_breed.lua and renegade_rifleman_breed.lua; ammo_template
+		-- from lasgun_p1_m1.lua:509, flamer_p1_m1.lua:533 and forcestaff_p1_m1.lua:1011.
+		local poxwalker = {
+			name = "chaos_poxwalker",
+			not_bot_target = false,
+			tags = { horde = true, melee = true, minion = true, poxwalker = true },
+		}
+		local rifleman = {
+			name = "renegade_rifleman",
+			not_bot_target = false,
+			tags = { roamer = true, far = true, minion = true },
+		}
+		local lasgun =
+			{ name = "lasgun_p1_m1", keywords = { "ranged", "lasgun", "p1" }, ammo_template = "lasgun_p1_m1" }
+		local flamer =
+			{ name = "flamer_p1_m1", keywords = { "ranged", "flamer", "p1" }, ammo_template = "flamer_p1_m1" }
+		local staff = { name = "forcestaff_p1_m1", keywords = { "ranged", "staff", "p1" }, ammo_template = "no_ammo" }
+		local cases = {
+			{
+				label = "lasgun on far poxwalker",
+				breed = poxwalker,
+				weapon = lasgun,
+				distance_sq = 225,
+				type = "melee",
+			},
+			{ label = "toggle off", conserve = false, breed = poxwalker, weapon = lasgun, distance_sq = 225 },
+			{ label = "lasgun on rifleman", breed = rifleman, weapon = lasgun, distance_sq = 225 },
+			{ label = "staff on poxwalker", breed = poxwalker, weapon = staff, distance_sq = 225 },
+			{ label = "flamer inside its 12 m window", breed = poxwalker, weapon = flamer, distance_sq = 81 },
+			{
+				label = "flamer beyond its window",
+				breed = poxwalker,
+				weapon = flamer,
+				distance_sq = 225,
+				type = "melee",
+			},
+		}
+
+		for i = 1, #cases do
+			local case = cases[i]
+			local result = run_hooked_selection({
+				t = 1,
+				debug_enabled = true,
+				previous_target_type = "ranged",
+				target_distance_sq = case.distance_sq,
+				target_breed = case.breed,
+				bot_secondary_weapon_template = case.weapon,
+				conserve_ammo_on_trash = case.conserve ~= false,
+				close_range_ranged_policy = RangedMetaData.close_range_ranged_policy,
+				-- Vanilla far-target weights: ranged wins on distance and line of sight.
+				bot_selection = {
+					gestalt_weight = function()
+						return 5
+					end,
+					ranged_distance_weight = function()
+						return 1
+					end,
+					line_of_sight_weight = function()
+						return 1
+					end,
+				},
+			})
+
+			local expected = case.type or "ranged"
+			assert.equals(expected, result.perception_component.target_enemy_type, case.label)
+			local log = find_debug_log(result.debug_logs, "ammo conservation kept melee target type on trash")
+			if expected == "melee" then
+				assert.is_truthy(log, case.label .. " should log the conservation")
+				assert.matches("breed=chaos_poxwalker, distance=15.00", log.message, 1, true)
+			else
+				assert.is_nil(log, case.label .. " should not log the conservation")
+			end
+		end
+	end)
+
 	it("does not re-lock an invulnerable target that vanilla just moved off", function()
 		local result = run_hooked_selection({
 			t = 1,

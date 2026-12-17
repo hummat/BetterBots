@@ -12,6 +12,9 @@ local ANTI_ARMOR_RANGED_TARGET_BREEDS = {
 	renegade_executor = true,
 }
 local PRECISION_STANCE_TEMPLATE = "cryptic_precision_stance"
+-- Force staffs are the only ranged weapons without ammo (weapon_template.ammo_template,
+-- e.g. forcestaff_p1_m1.lua:1011); they spend peril instead, so trash conservation skips them.
+local NO_AMMO_TEMPLATE = "no_ammo"
 
 local _mod
 
@@ -41,6 +44,7 @@ local _anti_armor_ranged_policy
 local _close_range_ranged_policy
 local _immediate_melee_pressure_distance
 local _is_stance_retention_enabled
+local _is_conserve_ammo_on_trash_enabled
 local _warned_errors = {}
 local INVENTORY_SWITCH_PATCH_SENTINEL = "__bb_target_type_hysteresis_inventory_switch_installed"
 
@@ -159,6 +163,14 @@ local function _weapon_template_name(weapon_template)
 	return type(weapon_template) == "table" and weapon_template.name or nil
 end
 
+-- Melee-only trash: horde or roamer breeds tagged melee, e.g. chaos_poxwalker (horde, melee),
+-- renegade_melee and cultist_melee (roamer, melee). Gunner roamers carry far/close instead of
+-- melee (renegade_rifleman: roamer, far), and elites are never horde or roamer.
+local function _is_melee_trash(target_breed)
+	local tags = target_breed and target_breed.tags
+	return tags ~= nil and tags.melee == true and (tags.horde == true or tags.roamer == true)
+end
+
 local function _is_immediate_melee_pressure(target_breed, target_distance_sq)
 	if target_distance_sq == nil then
 		return false
@@ -272,8 +284,22 @@ local function _calculate_score(
 	local policy = nil
 	local weapon_template
 	local secondary_status
-	if (_close_range_ranged_policy or _anti_armor_ranged_policy) and target_distance_sq ~= nil then
+	local conserve_ammo = _is_conserve_ammo_on_trash_enabled ~= nil
+		and _is_melee_trash(target_breed)
+		and _is_conserve_ammo_on_trash_enabled()
+	if (_close_range_ranged_policy or _anti_armor_ranged_policy or conserve_ammo) and target_distance_sq ~= nil then
 		weapon_template, secondary_status = _secondary_weapon_template(unit)
+	end
+
+	-- Human players melee trash and keep ammo for elites, specials and shooters. Sink the
+	-- ranged score below melee by more than the flip margin plus momentum; the close-range
+	-- hold below lifts it again inside a crowd weapon's window.
+	if conserve_ammo and weapon_template and weapon_template.ammo_template ~= NO_AMMO_TEMPLATE then
+		local scale = _max3(_abs(melee_score), _abs(ranged_score), 1)
+		if ranged_score >= melee_score then
+			policy = { ammo_conserved_trash_breed = target_breed.name }
+		end
+		ranged_score = math.min(ranged_score, melee_score - scale * 0.25 - 1)
 	end
 
 	local anti_armor_policy, anti_armor_diagnostic =
@@ -309,6 +335,7 @@ local function _calculate_score(
 			ranged_score = melee_score + scale * 0.25 + 1
 			policy = policy or {}
 			policy.close_range_ranged_family = close_range_policy.family
+			policy.ammo_conserved_trash_breed = nil
 		elseif close_range_diagnostic and immediate_melee_pressure then
 			close_range_diagnostic.reason = "immediate_melee_pressure"
 			policy = policy or {}
@@ -364,6 +391,7 @@ local function _collect_stabilized_choice(
 	local best_ranged_policy = nil
 	local best_ranged_anti_armor_diagnostic = nil
 	local best_melee_close_range_diagnostic = nil
+	local best_melee_ammo_conserved_breed = nil
 	local best_ranged_close_range_diagnostic = nil
 
 	local should_fully_reevaluate = not current_target_enemy or t > perception_component.target_enemy_reevaluation_t
@@ -406,6 +434,7 @@ local function _collect_stabilized_choice(
 						melee_score, target_unit, target_distance_sq
 					best_melee_close_range_diagnostic = ranged_policy and ranged_policy.close_range_ranged_diagnostic
 						or nil
+					best_melee_ammo_conserved_breed = ranged_policy and ranged_policy.ammo_conserved_trash_breed or nil
 				end
 
 				if best_ranged_score < ranged_score then
@@ -440,6 +469,7 @@ local function _collect_stabilized_choice(
 				ranged_score = best_ranged_score,
 				anti_armor_ranged_diagnostic = best_ranged_anti_armor_diagnostic,
 				close_range_ranged_diagnostic = best_melee_close_range_diagnostic,
+				ammo_conserved_trash_breed = best_melee_ammo_conserved_breed,
 			}
 		end
 
@@ -504,6 +534,7 @@ local function _collect_stabilized_choice(
 			anti_armor_ranged_breed = ranged_policy and ranged_policy.anti_armor_ranged_breed or nil,
 			anti_armor_ranged_family = ranged_policy and ranged_policy.anti_armor_ranged_family or nil,
 			anti_armor_ranged_diagnostic = anti_armor_diagnostic,
+			ammo_conserved_trash_breed = ranged_policy and ranged_policy.ammo_conserved_trash_breed or nil,
 		}
 	end
 
@@ -523,6 +554,7 @@ function M.init(deps)
 	_anti_armor_ranged_policy = deps.anti_armor_ranged_policy
 	_immediate_melee_pressure_distance = deps.immediate_melee_pressure_distance
 	_is_stance_retention_enabled = deps.is_stance_retention_enabled
+	_is_conserve_ammo_on_trash_enabled = deps.is_conserve_ammo_on_trash_enabled
 end
 
 function M.analyze_target_type_choice(current_type, melee_score, ranged_score)
@@ -823,6 +855,25 @@ local function _stabilize_target_type(
 					.. tostring(stabilized.anti_armor_ranged_family)
 					.. ", breed="
 					.. tostring(stabilized.anti_armor_ranged_breed)
+					.. ", distance="
+					.. string.format("%.2f", stabilized.target_enemy_distance or 0)
+					.. ")",
+				nil,
+				"debug"
+			)
+		end
+
+		if
+			stabilized.ammo_conserved_trash_breed
+			and stabilized.target_enemy_type == "melee"
+			and _debug_enabled
+			and _debug_enabled()
+		then
+			_debug_log(
+				"ammo_conserve_trash:" .. _unit_label(self_unit),
+				_fixed_time and _fixed_time() or t or 0,
+				"ammo conservation kept melee target type on trash (breed="
+					.. tostring(stabilized.ammo_conserved_trash_breed)
 					.. ", distance="
 					.. string.format("%.2f", stabilized.target_enemy_distance or 0)
 					.. ")",

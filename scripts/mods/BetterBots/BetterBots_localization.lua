@@ -296,6 +296,14 @@ return {
 	enable_target_type_hysteresis_description = {
 		en = "Bots are less likely to keep flipping between melee and ranged when both choices are close.",
 	},
+	enable_conserve_ammo_on_trash = {
+		en = "Save ammo on trash",
+	},
+	enable_conserve_ammo_on_trash_description = {
+		en = "Bots melee poxwalkers and other melee trash instead of shooting them, and keep their ammo "
+			.. "for elites, specials and shooters. Flamers, shotguns, stubbers, autopistols and ripper guns "
+			.. "still fire at trash up close; force staffs use no ammo and are not affected.",
+	},
 	immediate_melee_pressure_distance = {
 		en = "Melee danger cutoff (m)",
 	},
