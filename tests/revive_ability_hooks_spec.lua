@@ -39,6 +39,7 @@ describe("revive_ability", function()
 
 		local function init_with_mod(fake_mod, opts)
 			ReviveAbility.init({
+				revive_priority = dofile("scripts/mods/BetterBots/revive_priority.lua"),
 				mod = fake_mod,
 				unit_label = tostring,
 				debug_log = function(key, fixed_t, message)
@@ -223,6 +224,7 @@ describe("revive_ability", function()
 			local function load_and_install()
 				local Reloaded = dofile("scripts/mods/BetterBots/revive_ability.lua")
 				Reloaded.init({
+					revive_priority = dofile("scripts/mods/BetterBots/revive_priority.lua"),
 					mod = make_hooking_mod(),
 					unit_label = tostring,
 					debug_log = function() end,

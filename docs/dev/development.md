@@ -293,7 +293,8 @@ scripts/mods/BetterBots/          # Mod source
   pocketable_pickup.lua           #   Pocketable carry policy + stim/crate use/deploy
   smart_tag_orders.lua            #   Explicit smart-tag pickup orders + resource permission pings
   team_cooldown.lua               #   Team-level ability cooldown staggering
-  revive_ability.lua              #   Pre-revive defensive ability activation + rescue priority
+  revive_ability.lua              #   Pre-revive defensive ability activation + rescue success hooks
+  revive_priority.lua             #   Rescue priority: nearest bot to downed/disabled/hogtied allies (#108)
   vfx_suppression.lua             #   Bot VFX/SFX bleed suppression
   animation_guard.lua             #   Animation crash guard for bot-only item paths
   airlock_guard.lua               #   Airlock teleport crash guard

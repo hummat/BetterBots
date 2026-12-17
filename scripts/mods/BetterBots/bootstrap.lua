@@ -147,6 +147,7 @@ function M.load_and_init(ctx)
 	modules.CoverSeeking = load_module(mod, "cover_seeking")
 	modules.FormationSpacing = load_module(mod, "formation_spacing")
 	modules.ReviveAbility = load_module(mod, "revive_ability")
+	modules.RevivePriority = load_module(mod, "revive_priority")
 	modules.SistersAbilities = load_module(mod, "sisters_abilities")
 	modules.SkillDashboardDefinitions = load_module(mod, "skill_dashboard_definitions")
 	modules.SkillDashboard = load_module(mod, "skill_dashboard")
@@ -947,6 +948,7 @@ function M.load_and_init(ctx)
 
 	ReviveAbility.init({
 		mod = mod,
+		revive_priority = modules.RevivePriority,
 		debug_log = ctx.debug_log,
 		unit_label = Debug.unit_label,
 		debug_enabled = ctx.debug_enabled,

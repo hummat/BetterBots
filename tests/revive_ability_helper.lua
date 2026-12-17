@@ -38,6 +38,7 @@ end
 local SharedRules = dofile("scripts/mods/BetterBots/shared_rules.lua")
 local CombatAbilityIdentity = dofile("scripts/mods/BetterBots/combat_ability_identity.lua")
 local ReviveAbility = dofile("scripts/mods/BetterBots/revive_ability.lua")
+local RevivePriority = dofile("scripts/mods/BetterBots/revive_priority.lua")
 
 local function install_globals()
 	_saved_globals.ScriptUnit = rawget(_G, "ScriptUnit")
@@ -215,6 +216,7 @@ local function init_module(opts)
 		}
 
 	ReviveAbility.init({
+		revive_priority = RevivePriority,
 		mod = {
 			echo = function() end,
 			hook = function() end,

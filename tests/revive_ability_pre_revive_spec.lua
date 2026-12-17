@@ -302,6 +302,7 @@ describe("revive_ability", function()
 					S.recorded_inputs = {}
 					S.fallback_state = {}
 					ReviveAbility.init({
+						revive_priority = dofile("scripts/mods/BetterBots/revive_priority.lua"),
 						mod = { echo = function() end, hook = function() end, hook_require = function() end },
 						unit_label = tostring,
 						debug_log = function() end,

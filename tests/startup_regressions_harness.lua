@@ -625,6 +625,7 @@ local function make_bootstrap_harness(module_overrides)
 			record_install("PerfectBlock", "install_bot_melee_hooks", target)
 		end,
 	})
+	modules.RevivePriority = {}
 	modules.ReviveAbility = make_runtime_module("ReviveAbility", install_calls, {
 		install_behavior_ext_hooks = function(target)
 			record_install("ReviveAbility", "install_behavior_ext_hooks", target)
@@ -762,6 +763,7 @@ local function make_bootstrap_harness(module_overrides)
 		["BetterBots/scripts/mods/BetterBots/timed_dodge"] = modules.TimedDodge,
 		["BetterBots/scripts/mods/BetterBots/perfect_block"] = modules.PerfectBlock,
 		["BetterBots/scripts/mods/BetterBots/revive_ability"] = modules.ReviveAbility,
+		["BetterBots/scripts/mods/BetterBots/revive_priority"] = modules.RevivePriority,
 		["BetterBots/scripts/mods/BetterBots/skill_dashboard_definitions"] = modules.SkillDashboardDefinitions,
 		["BetterBots/scripts/mods/BetterBots/skill_dashboard"] = modules.SkillDashboard,
 	}

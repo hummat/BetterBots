@@ -80,7 +80,7 @@ This mod targets bot ability activation in three paths:
 
       | Setting | Default | Range | Consumer |
       |---|---|---|---|
-      | `hogtied_rescue_distance` (under `enable_human_revive_priority`) | 30 | 0-60 m, step 5, 0 = off | `revive_ability.lua` hogtied scan |
+      | `hogtied_rescue_distance` (under `enable_human_revive_priority`) | 30 | 0-60 m, step 5, 0 = off | `revive_priority.lua` hogtied scan |
       | `enable_team_area_placement`, `enable_revive_cover` | on | | `area_placement.lua`, `heuristics_context.lua` |
       | `enable_talent_aware_abilities`, `enable_relic_channel_abort` | on | | heuristics, `item_fallback.lua` |
       | `enable_grenade_tactics`, `enable_grenade_team_stagger` | on | | `grenade_tactics.lua` |
@@ -122,7 +122,7 @@ This mod targets bot ability activation in three paths:
 13. Revive/interaction protection (#20):
     - blocks ability activation when `blackboard.behavior.current_interaction_unit ~= nil`
     - applied in the `ability_queue.lua` path (after in-progress state machines), for both template and item abilities
-13a. Rescue priority (#108, via `revive_ability.lua`):
+13a. Rescue priority (#108, via `revive_priority.lua`, which `revive_ability.lua` inits and forwards `apply_human_revive_priority` to; the rescue-success hooks stay in `revive_ability.lua`):
     - hook `BotBehaviorExtension._verify_target_ally_aid_destination` (post-process): before BT evaluation and movement refresh, detects rescue-critical allies on the bot side and assigns the nearest available bot, with a short per-target owner lease so close bots do not churn the assignment every frame; if the current owner drifts more than 3m worse than another available bot, ownership is released so the closer bot can take over
     - direct interaction rescues use the vanilla ally-aid seam: `perception.target_ally`, `target_ally_needs_aid`, `target_ally_need_type` (`knocked_down`, `netted`, `ledge`, `hogtied`), `behavior.revive_with_urgent_target = true`, `perception.force_aid = true`, and `follow.needs_destination_refresh = true`; stale combat targets are cleared while the rescue assignment is active so the generated tree does not fall back into ordinary priority-target combat before reaching the ally
     - hogtied rescue (#112, `hogtied_rescue_distance`, default 30 m, 0 = off): allies respawned tied up at a beacon stay in `side.player_units` but `SideSystem` drops them from `valid_player_units`, which vanilla perception and the BetterBots selector read, so the vanilla `hogtied` need type and `do_rescue_hogtied` node never fired. `_select_hogtied_rescues` scans `side.player_units` for the nearest hogtied human and bot within the cap and skips an ally with `reason=liquid` (`LiquidAreaSystem.is_bots_allowed_to_assist_at_position`), `reason=path_failed` (`ally_path_status`) or `reason=interaction_unavailable` (`can_interact(ally, "rescue")`). Order: disabled humans, hogtied humans, disabled bots, hogtied bots. A hogtied ally takes no damage from ordinary attacks and vanilla leaves `hogtied` out of `PRIORITY_AID_TYPES`, so the assignment is non-urgent (`mode=non_urgent_interaction`): combat targets stay, `revive_with_urgent_target` and `force_aid` stay false, and the bot clears the beacon guards first, then paths through the non-urgent ally-aid branch of `_refresh_destination`. No new hooks; the rescue `stop(...)` hooks add `rescue_interaction`
