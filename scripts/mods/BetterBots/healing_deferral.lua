@@ -24,6 +24,7 @@ local _health
 local _perf
 local _com_wheel
 local _health_station_recently_tagged
+local _station_team_distance
 local _bot_slot_for_unit
 local _position_lookup
 local _vector3
@@ -48,6 +49,12 @@ local DEFERRAL_THRESHOLD = 0.9
 local EMERGENCY_THRESHOLD = 0.25
 local BOT_HEALTH_STATION_PRIORITY_MARGIN = 0.15
 local DEFAULT_MAX_INTERACTION_DISTANCE = 2.5
+-- Vanilla sends a bot to the closest health station within 20 m straight-line of the
+-- bot (health_station_system.lua get_closest_health_station, bot_behavior_extension.lua:652,
+-- :720) and never checks the walk, so a station a floor below can pull a bot down the
+-- stairs and back. Bots only go for a station a human stands near on the same floor.
+local DEFAULT_STATION_TEAM_DISTANCE = 10
+local STATION_SAME_FLOOR_HEIGHT = 2.5
 -- A placed med-crate heals players inside its proximity radius
 -- (settings/deployables/templates/medical_crate.lua:9), so standing within it is the use.
 local MEDICAL_CRATE_PROXIMITY_RADIUS_SQ = 3 * 3
@@ -690,6 +697,7 @@ function M.init(deps)
 	_perf = deps.perf
 	_com_wheel = deps.com_wheel
 	_health_station_recently_tagged = deps.health_station_recently_tagged
+	_station_team_distance = deps.station_team_distance
 	_bot_slot_for_unit = deps.bot_slot_for_unit
 	_position_lookup = deps.position_lookup
 	_vector3 = deps.vector3
@@ -763,216 +771,200 @@ function M.reserve_tagged_health_station(unit, station_unit)
 	return true, nil
 end
 
--- Called from the consolidated bot_behavior_extension hook_require in BetterBots.lua.
-function M.install_behavior_ext_hooks(BotBehaviorExtension)
-	_mod:hook_safe(BotBehaviorExtension, "_update_health_stations", function(self, unit)
-		local perf_t0 = _perf and _perf.begin()
-		if not (_health and _health.current_health_percent) then
-			_warn_missing_health_once()
-			if perf_t0 then
-				_perf.finish("healing_deferral.health_stations", perf_t0)
-			end
-			return
-		end
+-- Returns true when a human stands within max_distance of the station on the same floor,
+-- false plus the nearest human's flat distance and height offset when none does, and nil
+-- when no positions are known.
+local function _station_near_human(station_unit, human_units, max_distance)
+	local station_position = _unit_position(station_unit)
+	if not (station_position and human_units) then
+		return nil
+	end
 
-		local settings = _resolve_settings()
-		if not _mode_allows_resource(settings.mode, "health_station") then
-			if perf_t0 then
-				_perf.finish("healing_deferral.health_stations", perf_t0)
+	local max_distance_sq = max_distance * max_distance
+	local nearest_sq, nearest_dz
+	for i = 1, #human_units do
+		local human_position = _unit_position(human_units[i])
+		if human_position then
+			local dx = human_position.x - station_position.x
+			local dy = human_position.y - station_position.y
+			local dz = human_position.z - station_position.z
+			local flat_sq = dx * dx + dy * dy
+			if flat_sq <= max_distance_sq and math.abs(dz) <= STATION_SAME_FLOOR_HEIGHT then
+				return true
 			end
-			return
-		end
-
-		local health_station_component = self._health_station_component
-		if not health_station_component then
-			if perf_t0 then
-				_perf.finish("healing_deferral.health_stations", perf_t0)
+			if not nearest_sq or flat_sq < nearest_sq then
+				nearest_sq, nearest_dz = flat_sq, dz
 			end
-			return
 		end
+	end
 
-		local perception_component = self._perception_component
-		local reserved_station = _reserved_health_station(unit)
-		local target_level_unit = perception_component and perception_component.target_level_unit or nil
-		local health_station_extension
+	if not nearest_sq then
+		return nil
+	end
+
+	return false, math.sqrt(nearest_sq), nearest_dz
+end
+
+-- Keeps bots off health stations away from the team. Runs before the deferral rules and
+-- whatever healing_deferral_mode says, so it also bounds vanilla's own station demand.
+-- Returns true when it cleared the demand.
+local function _apply_health_station_team_leash(self, unit)
+	local health_station_component = self._health_station_component
+	local perception_component = self._perception_component
+	local station_unit = perception_component and perception_component.target_level_unit
+	if not (health_station_component and _health_station_extension(station_unit)) then
+		return false
+	end
+	-- A human's tag or tag reservation is an order to use that station.
+	if
+		_reserved_health_station(unit)
+		or (_health_station_recently_tagged and _health_station_recently_tagged(station_unit))
+	then
+		return false
+	end
+
+	local max_distance = _station_team_distance and _station_team_distance() or DEFAULT_STATION_TEAM_DISTANCE
+	local human_units = self._side and self._side.valid_human_units
+	local near_human, nearest_distance, nearest_dz = _station_near_human(station_unit, human_units, max_distance)
+	if near_human ~= false then
+		return false
+	end
+
+	_apply_health_station_deferral(health_station_component)
+	-- The state change is when a station walk may be under way, so turn the bot back then.
+	if _health_station_log_state_changed(unit, "far_from_team") then
+		_mark_destination_refresh(self)
+		_log(
+			"healing_station_far:" .. _unit_label(unit),
+			string.format(
+				"deferred health station: no human within %.0fm on the same floor (nearest %.1fm away, %+.1fm height)",
+				max_distance,
+				nearest_distance,
+				nearest_dz
+			)
+		)
+	end
+
+	return true
+end
+
+-- Post-processes vanilla's station demand with the healing deferral rules.
+local function _update_health_station_demand(self, unit)
+	if not (_health and _health.current_health_percent) then
+		_warn_missing_health_once()
+		return
+	end
+
+	local settings = _resolve_settings()
+	if not _mode_allows_resource(settings.mode, "health_station") then
+		return
+	end
+
+	local health_station_component = self._health_station_component
+	if not health_station_component then
+		return
+	end
+
+	local perception_component = self._perception_component
+	local reserved_station = _reserved_health_station(unit)
+	local target_level_unit = perception_component and perception_component.target_level_unit or nil
+	local health_station_extension
+	if reserved_station then
+		health_station_extension = _health_station_extension(reserved_station)
+		if health_station_extension then
+			target_level_unit = reserved_station
+			_apply_reserved_health_station_target(unit, perception_component, reserved_station)
+		else
+			_clear_reserved_health_station(unit, reserved_station)
+			reserved_station = nil
+		end
+	end
+	if not health_station_extension then
+		health_station_extension = _health_station_extension(target_level_unit)
+	end
+	if not health_station_extension then
+		return
+	end
+	local human_units = self._side and self._side.valid_human_units or nil
+	local bot_health_pct = _health.current_health_percent(unit)
+	local total_damage_pct = math.max(1 - bot_health_pct, 0)
+	local permanent_damage_pct = _health.permanent_damage_taken_percent and _health.permanent_damage_taken_percent(unit)
+		or 0
+	local charge_amount = _health_station_charge_amount(health_station_extension)
+	if charge_amount <= 0 then
 		if reserved_station then
-			health_station_extension = _health_station_extension(reserved_station)
-			if health_station_extension then
-				target_level_unit = reserved_station
-				_apply_reserved_health_station_target(unit, perception_component, reserved_station)
-			else
-				_clear_reserved_health_station(unit, reserved_station)
-				reserved_station = nil
-			end
+			_clear_reserved_health_station(unit, reserved_station)
 		end
-		if not health_station_extension then
-			health_station_extension = _health_station_extension(target_level_unit)
-		end
-		if not health_station_extension then
-			if perf_t0 then
-				_perf.finish("healing_deferral.health_stations", perf_t0)
-			end
-			return
-		end
-		local human_units = self._side and self._side.valid_human_units or nil
-		local bot_health_pct = _health.current_health_percent(unit)
-		local total_damage_pct = math.max(1 - bot_health_pct, 0)
-		local permanent_damage_pct = _health.permanent_damage_taken_percent
-				and _health.permanent_damage_taken_percent(unit)
-			or 0
-		local charge_amount = _health_station_charge_amount(health_station_extension)
-		if charge_amount <= 0 then
-			if reserved_station then
-				_clear_reserved_health_station(unit, reserved_station)
-			end
-			_apply_health_station_deferral(health_station_component)
-			if _health_station_log_state_changed(unit, "reserved_station_empty") then
-				_log(
-					"healing_station:" .. _unit_label(unit),
-					reserved_station
-							and "released explicit health station smart-tag order because the station has no charges"
-						or "deferred health station because the station has no charges"
-				)
-			end
-			if perf_t0 then
-				_perf.finish("healing_deferral.health_stations", perf_t0)
-			end
-			return
-		end
-		local skip_station_use, skip_reason = _should_skip_health_station_use(
-			bot_health_pct,
-			total_damage_pct,
-			permanent_damage_pct,
-			charge_amount,
-			human_units and #human_units > 0
-		)
-
-		if skip_station_use then
-			if reserved_station then
-				_clear_reserved_health_station(unit, reserved_station)
-			end
-			_apply_health_station_deferral(health_station_component)
-			if skip_reason == "full_health" and _health_station_log_state_changed(unit, "full_health") then
-				_log("healing_station:" .. _unit_label(unit), "deferred health station because bot is already full")
-			end
-			if perf_t0 then
-				_perf.finish("healing_deferral.health_stations", perf_t0)
-			end
-			return
-		end
-
-		local station_was_tagged = settings.require_station_tag
-			and _health_station_recently_tagged
-			and _health_station_recently_tagged(target_level_unit)
-		local explicit_station_order = reserved_station == target_level_unit
-		if settings.require_station_tag and not (station_was_tagged or explicit_station_order) then
-			_apply_health_station_deferral(health_station_component)
-			if _health_station_log_state_changed(unit, "station_tag_required") then
-				_log("healing_station:" .. _unit_label(unit), "deferred health station until a human smart-tags it")
-			end
-			if perf_t0 then
-				_perf.finish("healing_deferral.health_stations", perf_t0)
-			end
-			return
-		end
-
-		local human_request_active = _com_wheel
-				and _com_wheel.has_recent_health_request
-				and _com_wheel.has_recent_health_request(human_units)
-			or false
-		local human_needs_healing = _any_human_needs_healing(
-			human_units,
-			settings.human_threshold,
-			nil,
-			_com_wheel and _com_wheel.has_recent_health_request,
-			settings.emergency_threshold
-		)
-		local preserve_wounded_state = _unit_preserves_wounded_state(unit)
-
-		if
-			_should_defer_resource(
-				"health_station",
-				bot_health_pct,
-				human_needs_healing,
-				settings,
-				preserve_wounded_state
-			)
-		then
-			_apply_health_station_deferral(health_station_component)
-			if preserve_wounded_state and reserved_station then
-				_clear_reserved_health_station(unit, reserved_station)
-			end
-			if preserve_wounded_state then
-				_log(
-					"healing_station:" .. _unit_label(unit),
-					"deferred health station to preserve Martyrdom wounded state"
-				)
-			elseif human_request_active then
-				_log("healing_station:" .. _unit_label(unit), "deferred health station to human request")
-			else
-				_log(
-					"healing_station:" .. _unit_label(unit),
-					"deferred health station to human player"
-						.. _debug_health_reserve_detail(
-							bot_health_pct,
-							human_units,
-							settings.human_threshold,
-							_health.current_health_percent
-						)
-				)
-			end
-			if perf_t0 then
-				_perf.finish("healing_deferral.health_stations", perf_t0)
-			end
-			return
-		end
-
-		local bot_units = _collect_bot_group_units(self._bot_group, _bot_group_units_scratch)
-
-		if
-			_should_defer_to_more_injured_bot(
-				unit,
-				bot_units,
-				bot_health_pct,
-				charge_amount,
-				_health.current_health_percent
-			)
-		then
-			_apply_health_station_deferral(health_station_component)
-			if _health_station_log_state_changed(unit, "bot_priority") then
-				_log("healing_station:" .. _unit_label(unit), "deferred health station to more injured bot")
-			end
-			if perf_t0 then
-				_perf.finish("healing_deferral.health_stations", perf_t0)
-			end
-			return
-		end
-
-		health_station_component.needs_health = true
-		health_station_component.needs_health_queue_number = 1
-		local interaction_opened = _open_reachable_health_station_interaction(
-			unit,
-			self._behavior_component,
-			perception_component,
-			target_level_unit
-		)
-		if
-			(station_was_tagged or explicit_station_order)
-			and not interaction_opened
-			and _mark_destination_refresh(self)
-		then
+		_apply_health_station_deferral(health_station_component)
+		if _health_station_log_state_changed(unit, "reserved_station_empty") then
 			_log(
-				"healing_station_tag_refresh:" .. _unit_label(unit),
-				"health station destination refresh requested from human smart-tag"
+				"healing_station:" .. _unit_label(unit),
+				reserved_station
+						and "released explicit health station smart-tag order because the station has no charges"
+					or "deferred health station because the station has no charges"
 			)
 		end
-		local allow_state = explicit_station_order and "allow_explicit:" .. _unit_label(target_level_unit) or "allow"
-		if _health_station_log_state_changed(unit, allow_state) then
-			local allow_message = explicit_station_order and "health station permitted: explicit human smart-tag order"
-				or "health station permitted: humans above reserve and bot not full"
+		return
+	end
+	local skip_station_use, skip_reason = _should_skip_health_station_use(
+		bot_health_pct,
+		total_damage_pct,
+		permanent_damage_pct,
+		charge_amount,
+		human_units and #human_units > 0
+	)
+
+	if skip_station_use then
+		if reserved_station then
+			_clear_reserved_health_station(unit, reserved_station)
+		end
+		_apply_health_station_deferral(health_station_component)
+		if skip_reason == "full_health" and _health_station_log_state_changed(unit, "full_health") then
+			_log("healing_station:" .. _unit_label(unit), "deferred health station because bot is already full")
+		end
+		return
+	end
+
+	local station_was_tagged = settings.require_station_tag
+		and _health_station_recently_tagged
+		and _health_station_recently_tagged(target_level_unit)
+	local explicit_station_order = reserved_station == target_level_unit
+	if settings.require_station_tag and not (station_was_tagged or explicit_station_order) then
+		_apply_health_station_deferral(health_station_component)
+		if _health_station_log_state_changed(unit, "station_tag_required") then
+			_log("healing_station:" .. _unit_label(unit), "deferred health station until a human smart-tags it")
+		end
+		return
+	end
+
+	local human_request_active = _com_wheel
+			and _com_wheel.has_recent_health_request
+			and _com_wheel.has_recent_health_request(human_units)
+		or false
+	local human_needs_healing = _any_human_needs_healing(
+		human_units,
+		settings.human_threshold,
+		nil,
+		_com_wheel and _com_wheel.has_recent_health_request,
+		settings.emergency_threshold
+	)
+	local preserve_wounded_state = _unit_preserves_wounded_state(unit)
+
+	if
+		_should_defer_resource("health_station", bot_health_pct, human_needs_healing, settings, preserve_wounded_state)
+	then
+		_apply_health_station_deferral(health_station_component)
+		if preserve_wounded_state and reserved_station then
+			_clear_reserved_health_station(unit, reserved_station)
+		end
+		if preserve_wounded_state then
+			_log("healing_station:" .. _unit_label(unit), "deferred health station to preserve Martyrdom wounded state")
+		elseif human_request_active then
+			_log("healing_station:" .. _unit_label(unit), "deferred health station to human request")
+		else
 			_log(
-				"healing_station_allow:" .. _unit_label(unit),
-				allow_message
+				"healing_station:" .. _unit_label(unit),
+				"deferred health station to human player"
 					.. _debug_health_reserve_detail(
 						bot_health_pct,
 						human_units,
@@ -980,6 +972,69 @@ function M.install_behavior_ext_hooks(BotBehaviorExtension)
 						_health.current_health_percent
 					)
 			)
+		end
+		return
+	end
+
+	local bot_units = _collect_bot_group_units(self._bot_group, _bot_group_units_scratch)
+
+	if
+		_should_defer_to_more_injured_bot(
+			unit,
+			bot_units,
+			bot_health_pct,
+			charge_amount,
+			_health.current_health_percent
+		)
+	then
+		_apply_health_station_deferral(health_station_component)
+		if _health_station_log_state_changed(unit, "bot_priority") then
+			_log("healing_station:" .. _unit_label(unit), "deferred health station to more injured bot")
+		end
+		return
+	end
+
+	health_station_component.needs_health = true
+	health_station_component.needs_health_queue_number = 1
+	local interaction_opened = _open_reachable_health_station_interaction(
+		unit,
+		self._behavior_component,
+		perception_component,
+		target_level_unit
+	)
+	if
+		(station_was_tagged or explicit_station_order)
+		and not interaction_opened
+		and _mark_destination_refresh(self)
+	then
+		_log(
+			"healing_station_tag_refresh:" .. _unit_label(unit),
+			"health station destination refresh requested from human smart-tag"
+		)
+	end
+	local allow_state = explicit_station_order and "allow_explicit:" .. _unit_label(target_level_unit) or "allow"
+	if _health_station_log_state_changed(unit, allow_state) then
+		local allow_message = explicit_station_order and "health station permitted: explicit human smart-tag order"
+			or "health station permitted: humans above reserve and bot not full"
+		_log(
+			"healing_station_allow:" .. _unit_label(unit),
+			allow_message
+				.. _debug_health_reserve_detail(
+					bot_health_pct,
+					human_units,
+					settings.human_threshold,
+					_health.current_health_percent
+				)
+		)
+	end
+end
+
+-- Called from the consolidated bot_behavior_extension hook_require in BetterBots.lua.
+function M.install_behavior_ext_hooks(BotBehaviorExtension)
+	_mod:hook_safe(BotBehaviorExtension, "_update_health_stations", function(self, unit)
+		local perf_t0 = _perf and _perf.begin()
+		if not _apply_health_station_team_leash(self, unit) then
+			_update_health_station_demand(self, unit)
 		end
 		if perf_t0 then
 			_perf.finish("healing_deferral.health_stations", perf_t0)

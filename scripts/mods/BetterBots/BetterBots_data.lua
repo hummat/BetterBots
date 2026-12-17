@@ -355,6 +355,7 @@ return {
 							},
 						},
 					},
+					make_numeric("health_station_team_distance", { 5, 30 }, 1),
 					make_checkbox("enable_human_revive_priority", {
 						make_numeric("hogtied_rescue_distance", { 0, 60 }, 5),
 					}),

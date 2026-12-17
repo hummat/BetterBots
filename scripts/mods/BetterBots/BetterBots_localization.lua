@@ -755,6 +755,13 @@ return {
 	healing_deferral_require_station_tag_description = {
 		en = "Bots use health stations only after a human smart-tags the station. Med-crates and stims are unchanged.",
 	},
+	health_station_team_distance = {
+		en = "Health station range from you (m)",
+	},
+	health_station_team_distance_description = {
+		en = "Bots walk to a health station only while you stand this close to it on the same floor. "
+			.. "A station you smart-tag is always allowed.",
+	},
 	-- Bot profiles
 	bot_slot_1_profile = {
 		en = "Bot slot 1 (Solo Play)",

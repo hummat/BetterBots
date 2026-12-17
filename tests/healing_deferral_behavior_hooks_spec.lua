@@ -99,7 +99,7 @@ describe("healing_deferral", function()
 				mod = {
 					get = function(_, setting_id)
 						if setting_id == "healing_deferral_mode" then
-							return "stations_and_deployables"
+							return opts.mode or "stations_and_deployables"
 						end
 						if setting_id == "healing_deferral_human_threshold" then
 							return opts.human_threshold or 90
@@ -183,6 +183,59 @@ describe("healing_deferral", function()
 
 			assert.is_true(self._health_station_component.needs_health)
 			assert.are.equal(1, self._health_station_component.needs_health_queue_number)
+		end)
+
+		local function leash_case(opts)
+			local station = {}
+			install_hook_fixture({
+				mode = opts.mode,
+				bot_health_pct = opts.bot_health_pct or 0.3,
+				human_health_pct = 1,
+				charge_amount = 4,
+				station_units = { station },
+				health_station_recently_tagged = opts.tagged and function(unit)
+					return unit == station
+				end or nil,
+				position_lookup = {
+					bot1 = { x = 1, y = 0, z = 0 },
+					human1 = { x = 0, y = 0, z = 0 },
+					[station] = opts.station_position,
+				},
+			})
+			local self = {
+				-- Vanilla already raised demand: the bot is badly hurt and the station is in its 20 m.
+				_health_station_component = { needs_health = true, needs_health_queue_number = 1 },
+				_perception_component = { target_level_unit = station },
+				_side = { valid_human_units = { "human1" } },
+				_follow_component = { needs_destination_refresh = false },
+			}
+
+			update_health_stations_hook(self, "bot1")
+
+			return self
+		end
+
+		it("keeps bots off health stations no human stands near on the same floor", function()
+			local cases = {
+				{ name = "15 m away on the same floor", station_position = { x = 15, y = 0, z = 0 } },
+				{ name = "a floor below the human", station_position = { x = 3, y = 0, z = -4 } },
+				{ name = "15 m away, deferral off", station_position = { x = 15, y = 0, z = 0 }, mode = "off" },
+			}
+
+			for _, case in ipairs(cases) do
+				local self = leash_case(case)
+
+				assert.is_false(self._health_station_component.needs_health, case.name)
+				assert.is_true(self._follow_component.needs_destination_refresh, case.name .. ": bot turns back")
+			end
+		end)
+
+		it("still sends bots to a station next to a human or one a human tagged", function()
+			local near = leash_case({ station_position = { x = 6, y = 0, z = 0.5 }, bot_health_pct = 0.95 })
+			local tagged = leash_case({ station_position = { x = 15, y = 0, z = -4 }, tagged = true })
+
+			assert.is_true(near._health_station_component.needs_health, "station 6 m from the human")
+			assert.is_true(tagged._health_station_component.needs_health, "tagged station")
 		end)
 
 		it("promotes corruption-only damage into health-station demand when humans are above reserve", function()

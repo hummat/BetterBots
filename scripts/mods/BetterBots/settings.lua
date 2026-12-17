@@ -262,6 +262,7 @@ M.DEFAULTS = {
 	healing_deferral_human_threshold = 90,
 	healing_deferral_emergency_threshold = 25,
 	healing_deferral_require_station_tag = false,
+	health_station_team_distance = 10,
 	bot_slot_1_profile = "random",
 	bot_slot_2_profile = "random",
 	bot_slot_3_profile = "random",
@@ -709,6 +710,10 @@ end
 
 function M.material_pickup_radius()
 	return _read_numeric_setting("material_pickup_radius", M.DEFAULTS.material_pickup_radius, 5, 40)
+end
+
+function M.health_station_team_distance()
+	return _read_numeric_setting("health_station_team_distance", M.DEFAULTS.health_station_team_distance, 5, 30)
 end
 
 local ADAPT_PLAYER_SKILL_MODES = {

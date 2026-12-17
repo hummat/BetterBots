@@ -1074,6 +1074,7 @@ function M.load_and_init(ctx)
 		perf = Perf,
 		com_wheel = ComWheelResponse,
 		health_station_recently_tagged = SmartTagOrders.health_station_recently_tagged,
+		station_team_distance = Settings.health_station_team_distance,
 		bot_slot_for_unit = Debug.bot_slot_for_unit,
 	})
 
