@@ -2795,11 +2795,11 @@ M.DEFAULT_PROFILE_TEMPLATES = {
 		},
 		-- Games Lantern "Reginald's Melee Build (v2 update)" by Reginald, modified 2026-09-29 (1.13):
 		-- https://darktide.gameslantern.com/builds/a07c16c1-4370-4657-9f6b-33e714ca67c5/reginalds-melee-build-v2-update
-		-- Bone Saw (Decimator, Shock & Awe), Dual Stub Pistols (Pinning Fire, Run 'n' Gun), perks, curios
-		-- and Stimm Lab picks as published. Float Like a Butterfly procs on on_successful_dodge or
-		-- on_perfect_block (broker_buff_templates.lua:1054-1070, dodge.lua:210), Nimble adds dodge speed
-		-- and linger (:1104-1111) and Jittery speeds dodge recovery at high stamina (:1803-1825); the bot
-		-- dodges the swings it cannot block (timed_dodge.lua:151-198).
+		-- Bone Saw (Decimator, Shock & Awe), Dual Stub Pistols (Pinning Fire, Run 'n' Gun), talents, perks,
+		-- curios and Stimm Lab picks as published; no bot swaps. Float Like a Butterfly procs on
+		-- on_successful_dodge or on_perfect_block (broker_buff_templates.lua:1054-1070, dodge.lua:210),
+		-- Nimble adds dodge speed and linger (:1104-1111) and Jittery speeds dodge recovery at high stamina
+		-- (:1803-1825); the bot dodges the swings it cannot block (timed_dodge.lua:151-198).
 		-- Any Stimm Lab talent also grants the cartel syringe (broker_archetype.lua:72-90).
 		talents = {
 			-- Combat ability, blitz, aura, keystone
@@ -2821,7 +2821,7 @@ M.DEFAULT_PROFILE_TEMPLATES = {
 			broker_passive_stimm_cleanse_on_kill = 1,
 			broker_passive_stun_immunity_on_toughness_broken = 1,
 			broker_passive_low_ammo_regen = 1,
-			broker_passive_knockback_on_taking_melee_damage = 1,
+			broker_passive_first_target_damage = 1,
 			broker_passive_toxin_spread_on_kills = 1,
 			broker_passive_ninja_grants_crit_chance = 1,
 			broker_passive_improved_dodges = 1,
@@ -2846,6 +2846,7 @@ M.DEFAULT_PROFILE_TEMPLATES = {
 			broker_stimm_concentration_2 = 1,
 			broker_stimm_concentration_3 = 1,
 			broker_stimm_celerity_1 = 1,
+			broker_stimm_celerity_2 = 1,
 		},
 	},
 	broker_stimm = {
@@ -3625,7 +3626,7 @@ M.DEFAULT_PROFILE_TEMPLATES = {
 			slot_secondary = {
 				traits = {
 					_trait_override(_trait_id("phosphor_pistol_p1", "cleave_on_crit")),
-					_trait_override(_trait_id("phosphor_pistol_p1", "crit_chance_based_on_ammo_left")),
+					_trait_override(_trait_id("phosphor_pistol_p1", "crit_chance_based_on_aim_time")),
 				},
 				perks = {
 					_perk_override(_perk_id("ranged_common", "wield_increase_armored_damage")),
@@ -3658,12 +3659,16 @@ M.DEFAULT_PROFILE_TEMPLATES = {
 		},
 		-- Games Lantern "The Alpha Primus (v5)" by Reginald, modified 2026-09-29 (1.13):
 		-- https://darktide.gameslantern.com/builds/a212115b-2592-4d29-917b-1e9354aeaef9/the-alpha-primus-v5
-		-- Paired Transonic Blades (Riposte, Shred), Phosphor Blast Pistol (Man-Stopper), perks and curios as
-		-- published. Bot swaps follow Wolfnacht's CHUDCLAW (modified 2026-10-18), the same skeleton without
-		-- aim time and skull orders:
+		-- Paired Transonic Blades (Riposte, Shred), Phosphor Blast Pistol (Man-Stopper, Surgical), perks and
+		-- curios as published. Bot swap follows Wolfnacht's CHUDCLAW (modified 2026-10-18), the same skeleton
+		-- without skull orders:
 		-- https://darktide.gameslantern.com/builds/a211a234-8612-430d-b331-3c4cf03b0e8b/chudclaw
-		--   Surgical (crit chance while aiming; bot aim time with the pistol unverified) -> Crucian Roulette
 		--   Noospheric Command (manual skull attack orders) -> Surge-Extension
+		-- Surgical adds 10% crit per 0.325 s aimed since aiming started or the last shot
+		-- (base_weapon_trait_buff_templates.lua:2771-2813, weapon_traits_bespoke_phosphor_pistol_p1.lua:393-398).
+		-- The bot aims past 4 m (ranged_meta_data.lua RANGED_ADS_POLICIES.phosphor_pistol), holds the aim between
+		-- shots (bt_bot_shoot_action.lua:142-172) and refires once the 0.5 s chain allows
+		-- (phosphor_pistol_p1_m1.lua:313-316), so each aimed follow-up shot carries one step.
 		-- Riposte procs on on_successful_dodge with the blades wielded (base_weapon_trait_buff_templates.lua:
 		-- 2468-2480, dodge.lua:210), which the bot's timed dodges produce (timed_dodge.lua:151-198).
 		-- Sureshot Cogitator Sync (cryptic_buff_templates.lua:2231-2237), Reactor Coil Recharge (:2007-2027)
