@@ -346,7 +346,7 @@ check_anchor_multiline \
 	"prayer wield chains channel into the pray action on its own"
 # bot_profiles sets selected_nodes and the tree point budgets before parse_profile, which
 # keeps preset values; the Cartel Special recharge lerps on them, and
-# tests/bot_profiles_spec.lua transcribes the lerp.
+# tests/bot_profiles_overrides_talents_spec.lua transcribes the lerp.
 check_anchor_multiline \
 	"scripts/utilities/local_profile_backend_parser.lua" \
 	'if not profile\.selected_nodes then\s+profile\.selected_nodes = \{\}\s+end\s+profile\.talent_points = profile\.talent_points or 0\s+profile\.expertise_points = profile\.expertise_points or 0[\s\S]*?if not profile\.runtime_talents then\s+profile\.runtime_talents = \{\}' \
