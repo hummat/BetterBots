@@ -1,5 +1,9 @@
 local test_helper = require("tests.test_helper")
 local Localization = dofile("scripts/mods/BetterBots/BetterBots_localization.lua")
+local BOT_PROFILE_TEMPLATE_CLASS_MODULES = dofile("scripts/mods/BetterBots/bot_profile_templates.lua").CLASS_MODULES
+local function BOT_PROFILE_TEMPLATE_CLASS()
+	return {}
+end
 local unpack_results = unpack
 if table and table.unpack then -- luacheck: ignore 143
 	unpack_results = table.unpack -- luacheck: ignore 143
@@ -703,6 +707,13 @@ local function make_bootstrap_harness(module_overrides)
 	modules.SmartTagOrders = make_runtime_module("SmartTagOrders", install_calls)
 	modules.BotProfileTemplates = make_runtime_module("BotProfileTemplates", install_calls, {
 		DEFAULT_PROFILE_TEMPLATES = {},
+		CLASS_MODULES = BOT_PROFILE_TEMPLATE_CLASS_MODULES,
+		load = function(load_file)
+			for _, filename in ipairs(BOT_PROFILE_TEMPLATE_CLASS_MODULES) do
+				load_file(filename)
+			end
+			return modules.BotProfileTemplates
+		end,
 	})
 	modules.PlayerAdaptation = {
 		snapshot = function()
@@ -941,6 +952,14 @@ local function make_bootstrap_harness(module_overrides)
 		["BetterBots/scripts/mods/BetterBots/servo_skull_hack"] = modules.ServoSkullHack,
 		["BetterBots/scripts/mods/BetterBots/smart_tag_orders"] = modules.SmartTagOrders,
 		["BetterBots/scripts/mods/BetterBots/bot_profile_templates"] = modules.BotProfileTemplates,
+		["BetterBots/scripts/mods/BetterBots/bot_profile_templates_veteran"] = BOT_PROFILE_TEMPLATE_CLASS,
+		["BetterBots/scripts/mods/BetterBots/bot_profile_templates_zealot"] = BOT_PROFILE_TEMPLATE_CLASS,
+		["BetterBots/scripts/mods/BetterBots/bot_profile_templates_psyker"] = BOT_PROFILE_TEMPLATE_CLASS,
+		["BetterBots/scripts/mods/BetterBots/bot_profile_templates_ogryn"] = BOT_PROFILE_TEMPLATE_CLASS,
+		["BetterBots/scripts/mods/BetterBots/bot_profile_templates_adamant"] = BOT_PROFILE_TEMPLATE_CLASS,
+		["BetterBots/scripts/mods/BetterBots/bot_profile_templates_broker"] = BOT_PROFILE_TEMPLATE_CLASS,
+		["BetterBots/scripts/mods/BetterBots/bot_profile_templates_cryptic"] = BOT_PROFILE_TEMPLATE_CLASS,
+		["BetterBots/scripts/mods/BetterBots/bot_profile_templates_dauntless"] = BOT_PROFILE_TEMPLATE_CLASS,
 		["BetterBots/scripts/mods/BetterBots/player_adaptation"] = modules.PlayerAdaptation,
 		["BetterBots/scripts/mods/BetterBots/outfit_tiers"] = modules.OutfitTiers,
 		["BetterBots/scripts/mods/BetterBots/user_profiles"] = modules.UserProfiles,

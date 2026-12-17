@@ -149,8 +149,8 @@ if [[ -n "$bots" ]]; then
 		# user_<id> keys name custom profiles from betterbots_profiles.json; BetterBots checks
 		# those at load and warns on an unknown id.
 		[[ "$bot" =~ ^user_[A-Za-z0-9_]+$ ]] && continue
-		if ! awk -v key="$bot" '$1 == key && $2 == "=" && $3 == "{" && /^\t[^\t]/ { found = 1 } END { exit !found }' \
-			"$REPO_DIR/scripts/mods/BetterBots/bot_profile_templates.lua"; then
+		if ! awk -v key="T.$bot" '$1 == key && $2 == "=" && $3 == "{" && /^\t[^\t]/ { found = 1 } END { exit !found }' \
+			"$REPO_DIR"/scripts/mods/BetterBots/bot_profile_templates_*.lua; then
 			echo "--bots: unknown profile '$bot' (see DEFAULT_PROFILE_TEMPLATES in bot_profile_templates.lua)" >&2
 			exit 2
 		fi

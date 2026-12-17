@@ -4,7 +4,7 @@
 >
 > Since 1.14.0 abilities spend a resource instead of going on cooldown: every Arbites ability regenerates 1 resource per second, so the recharge time below equals `resource_cost_per_charge` (`settings/ability/player_abilities/abilities/adamant_abilities.lua`).
 
-**Shipped bot templates** (`scripts/mods/BetterBots/bot_profile_templates.lua`; build sources and bot swaps are in the comment above each entry's `talents`; per-key table in `docs/bot/custom-profiles.md`):
+**Shipped bot templates** (`scripts/mods/BetterBots/bot_profile_templates_adamant.lua`; build sources and bot swaps are in the comment above each entry's `talents`; per-key table in `docs/bot/custom-profiles.md`):
 - `adamant_charge`: Break the Line, Forceful, Lone Wolf (no Cyber-Mastiff), Voltaic Shock Mine. Based on "Arby's OP Melee Meta Havoc-40" by B-To-The-Ryan.
 - `adamant_stance`: Castigator's Stance, Execution Order, Whistle with the Cyber-Mastiff. Based on "BUSTED - Havoc 40" by charname.
 - `adamant_nuncio` (v2.0): `adamant_area_buff_drone_improved`, `adamant_shock_mine`, Execution Order (`adamant_execution_order`), with the Cyber-Mastiff. Based on "[EXECUTION ORDER] Nuncio-Aquila Arbites" by fatherlyfigure.

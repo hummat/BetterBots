@@ -55,7 +55,10 @@ local function user_profile_options()
 		io = mods_lua and mods_lua.lua and mods_lua.lua.io,
 		os = mods_lua and mods_lua.lua and mods_lua.lua.os,
 		json_decode = cjson and cjson.decode,
-		profile_templates = mod:io_dofile("BetterBots/scripts/mods/BetterBots/bot_profile_templates"),
+		profile_templates = mod:io_dofile("BetterBots/scripts/mods/BetterBots/bot_profile_templates")
+			.load(function(filename)
+				return mod:io_dofile("BetterBots/scripts/mods/BetterBots/" .. filename)
+			end),
 	})
 	local ok, options = pcall(UserProfiles.dropdown_options)
 	return ok and options or {}

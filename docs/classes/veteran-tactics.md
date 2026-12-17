@@ -2,7 +2,7 @@
 
 > Sources: community guides, Steam discussions, decompiled source checked against Darktide 1.14.2 (`Darktide-Source-Code` `7c1725139`). See bottom for links.
 
-**Shipped bot template** (`scripts/mods/BetterBots/bot_profile_templates.lua`; build source and bot swaps in the comment above the entry's `talents`): `veteran` runs Voice of Command, Focus Target and Shredder Frag with a power sword and plasma gun, based on "Veteran: Squad Leader" by seventhcodex. Added in v2.0:
+**Shipped bot template** (`scripts/mods/BetterBots/bot_profile_templates_veteran.lua`; build source and bot swaps in the comment above the entry's `talents`): `veteran` runs Voice of Command, Focus Target and Shredder Frag with a power sword and plasma gun, based on "Veteran: Squad Leader" by seventhcodex. Added in v2.0:
 - `veteran_infiltrate`: Infiltrate (`veteran_invisibility_on_combat_ability`), Krak grenade, `veteran_weapon_switch_passive`. Based on "havoc stealth" by metro.
 - `veteran_executioner`: Executioner's Stance with outlines (`veteran_combat_ability_elite_and_special_outlines`), `veteran_grenade_apply_bleed`, `veteran_snipers_focus`. Based on "Veteran Sharpshooter in 2026" by Alexandria38.
 - `veteran_smoke`: Infiltrate, smoke grenade, `veteran_snipers_focus`. Based on "Expedition Smoke/Stealth Vet" by Dizzy. It keeps a pick flagged as bad for bots, because it is the only published build with the smoke grenade.

@@ -2,7 +2,7 @@
 
 > Sources: community guides, Steam discussions, decompiled source checked against 1.14.2 (`Darktide-Source-Code` `7c1725139`). See bottom for links.
 
-**Shipped bot templates** (`scripts/mods/BetterBots/bot_profile_templates.lua`; build sources and bot swaps in the comment above each entry's `talents`):
+**Shipped bot templates** (`scripts/mods/BetterBots/bot_profile_templates_zealot.lua`; build sources and bot swaps in the comment above each entry's `talents`):
 - `zealot`: Fury of the Faithful (Redoubled Zeal), Martyrdom, Stunstorm Grenade, heavy eviscerator and bolt pistol. Based on "Holy Gains - Havoc 40" by charname.
 - `zealot_chorus`: Chorus of Spiritual Fortitude, Blazing Piety, Blades of Faith, relic blade and purgation flamer. Based on "SPICY'S META HAVOC 40 ZEALOT" by randomspicy.
 - `zealot_shroudfield` (v2.0): Shroudfield (`zealot_stealth`), `zealot_flame_grenade`, Martyrdom (`zealot_martyrdom`) with `zealot_resist_death`. Based on "Go Go Gadget Daemonhost Impregnator" by Harelike abhuman.

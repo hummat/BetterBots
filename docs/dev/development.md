@@ -231,7 +231,15 @@ scripts/mods/BetterBots/          # Mod source
   autopilot.lua                   #   Scenarios during a darktide-devkit autopilot run (scripts/autopilot.sh)
   hazard_avoidance.lua            #   Fused-barrel, AoE, and dodge ledge safety
   settings.lua                    #   Presets, category/feature gates, slider readers
-  bot_profile_templates.lua       #   Authored bot class loadout/talent templates
+  bot_profile_templates.lua       #   Assembles the authored templates; item-id helpers
+  bot_profile_templates_veteran.lua #   Authored Veteran loadout/talent templates
+  bot_profile_templates_zealot.lua #   Authored Zealot loadout/talent templates
+  bot_profile_templates_psyker.lua #   Authored Psyker loadout/talent templates
+  bot_profile_templates_ogryn.lua #   Authored Ogryn loadout/talent templates
+  bot_profile_templates_adamant.lua #   Authored Arbites loadout/talent templates
+  bot_profile_templates_broker.lua #   Authored Hive Scum loadout/talent templates
+  bot_profile_templates_cryptic.lua #   Authored Skitarii loadout/talent templates
+  bot_profile_templates_dauntless.lua #   Authored Sisters Novitiate loadout/talent templates
   bot_profiles.lua                #   Bot-optimized class profiles per slot
   user_profiles.lua               #   User-authored bot profiles from betterbots_profiles.json + /bb_profiles (#84)
   player_adaptation.lua           #   Player snapshot (level, gear) + talent trimming for profile adaptation

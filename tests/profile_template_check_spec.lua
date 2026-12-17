@@ -300,9 +300,10 @@ describe("profile_template_check", function()
 		write_file(
 			repo_root,
 			"scripts/mods/BetterBots/bot_profile_templates.lua",
-			"return { DEFAULT_PROFILE_TEMPLATES = { test_build = { archetype = 'test', "
+			"local M = { DEFAULT_PROFILE_TEMPLATES = { test_build = { archetype = 'test', "
 				.. "loadout = { slot_primary = 'content/items/weapons/player/melee/gone_p1_m1' }, "
-				.. "talents = { test_a = 1, stale_talent = 1 } } } }"
+				.. "talents = { test_a = 1, stale_talent = 1 } } } } "
+				.. "function M.load() return M end return M"
 		)
 		for _, suffix in ipairs(ProfileTemplateCheck.HEURISTICS_MODULES) do
 			write_file(repo_root, "scripts/mods/BetterBots/heuristics_" .. suffix .. ".lua", "return {}")

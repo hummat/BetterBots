@@ -140,7 +140,7 @@ Blessings that appear on multiple weapons (key for understanding the system):
 | `bleed_on_ranged` | 4 bleed stacks (1/2/3/4, `boltpistol_p1:349`) | |
 | `crit_chance_bonus_on_melee_kills` | +20% ranged crit, 3.5s (`:10`) | Melee-kill → shot crit |
 
-## Bot Template Weapons (`bot_profile_templates.lua`)
+## Bot Template Weapons (`bot_profile_templates_*.lua`)
 
 Built-in profiles reference blessings by item id `content/items/traits/bespoke_<file>/<effect>`. Item definitions are not in the decompiled scripts, so the item-id → trait-template mapping is unverified; names below are trait templates. Example mismatch: profiles name `elite_kills_grants_stackable_power` for transonic; the template is `..._stackable_melee_power` (`transonic_sword_transonic_knife_p1:164`).
 

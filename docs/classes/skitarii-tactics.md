@@ -2,7 +2,7 @@
 
 > Sources: decompiled source v1.14.2 (`Darktide-Source-Code` `7c1725139`). Engine paths are relative to `scripts/` in that repo; BetterBots paths start with `scripts/mods/BetterBots/`. Mechanics, inputs and coverage per ability: `docs/classes/skitarii.md`. See bottom for links.
 
-**Shipped bot templates** (`scripts/mods/BetterBots/bot_profile_templates.lua`; build sources and bot swaps in the comment above each entry's `talents`):
+**Shipped bot templates** (`scripts/mods/BetterBots/bot_profile_templates_cryptic.lua`; build sources and bot swaps in the comment above each entry's `talents`):
 - `cryptic_discharge`: Discharge, improved servo skull, Overload (`cryptic_overload_keystone`). Based on "META Voltaic Mauler" by Wolfnacht.
 - `cryptic_chordclaw`: Chordclaw, improved servo skull, Redline (`cryptic_redline`). Based on "The Alpha Primus (v5)" by Reginald.
 - `cryptic_precision` (v2.0): Precision Stance, Force Field (`cryptic_grenade_ability_force_field`), Dissector (`cryptic_dissector`). Based on "The Sunfire Fusilier - Plasma Build" by Migstar117.

@@ -10,7 +10,8 @@ or write the JSON yourself. The [file format](../../scripts/mods/BetterBots/user
 requires `"version": 1` and a `profiles` array. Give each profile a unique ID, class, melee and ranged
 weapons and a talent list. Omit `curios` to keep the base build's curios.
 
-The rest of this guide covers editing the built-in profiles in `scripts/mods/BetterBots/bot_profile_templates.lua`.
+The rest of this guide covers editing the built-in profiles in `scripts/mods/BetterBots/bot_profile_templates_<class>.lua`
+(one file per archetype: `veteran`, `zealot`, `psyker`, `ogryn`, `adamant`, `broker`, `cryptic`, `dauntless`).
 
 This is still source editing, so it is easy to break with a typo. A bad weapon path usually falls back to the vanilla
 bot profile with a warning. A bad perk or blessing path costs only that perk or blessing, with a `dropped ... (not in
@@ -21,7 +22,8 @@ exist for that class. Copy exact strings from the generated reference instead of
 
 | File | Purpose |
 | --- | --- |
-| `scripts/mods/BetterBots/bot_profile_templates.lua` | The actual bot class templates used at runtime. |
+| `scripts/mods/BetterBots/bot_profile_templates_<class>.lua` | The actual bot class templates used at runtime, one file per archetype. |
+| `scripts/mods/BetterBots/bot_profile_templates.lua` | Item-id helpers, and the list that assembles the class files into `DEFAULT_PROFILE_TEMPLATES`. |
 | `docs/bot/profile-authoring-reference.md` | Generated lookup tables for weapon paths, talent keys, perk paths, and blessing paths. |
 | `scripts/profile-authoring-reference.py` | Regenerates the lookup tables from a local [`hadrons-blessing`](https://github.com/hummat/hadrons-blessing) checkout and an item catalog JSON exported by [`darktide-devkit`](https://github.com/hummat/darktide-devkit). |
 
@@ -95,12 +97,13 @@ shows the saved value as "Unavailable" until you pick a profile again.
 
 ## Editing A Profile
 
-1. Open `scripts/mods/BetterBots/bot_profile_templates.lua`.
-2. Pick an entry under `M.DEFAULT_PROFILE_TEMPLATES`. Entries are keyed by their slot dropdown value (`veteran`,
+1. Open the class file, e.g. `scripts/mods/BetterBots/bot_profile_templates_zealot.lua`.
+2. Pick an entry (`T.<key> = {`). Entries are keyed by their slot dropdown value (`veteran`,
    `zealot`, `zealot_chorus`, `psyker`, `psyker_dome`, `psyker_shriek`, `ogryn`, `ogryn_gunlugger`, `adamant_charge`,
    `adamant_stance`, `broker_rage`, `broker_stimm`, `cryptic_discharge`, `cryptic_chordclaw`, `dauntless_banner`,
    `dauntless_prayer`, and the v2.0 keys in the table above); `archetype` names the class. A new entry also needs an
-   option in `BetterBots_data.lua` and a label in `BetterBots_localization.lua`.
+   line in the `DEFAULT_PROFILE_TEMPLATES` constructor in `bot_profile_templates.lua`, an option in
+   `BetterBots_data.lua` and a label in `BetterBots_localization.lua`.
 3. Change only one part at a time: weapons, weapon overrides, or talents.
 4. Copy exact paths and keys from `docs/bot/profile-authoring-reference.md`.
 5. If you are editing from a source checkout, run the local checks before launching. `make patch-check` fails when a
@@ -193,7 +196,7 @@ matching are on by default; skill mode is off.
 | Adapt bot skill to player (`adapt_player_skill_mode`, off) | Changes reaction time and ability timing, and leaves the profile alone. See `docs/dev/architecture.md` (skill adaptation). It only scales the human-likeness timing profile, so it does nothing while that profile is off. |
 | Track player skill (`enable_skill_tracking`, on) | Records a skill score for each real mission you play, whatever the skill mode, plus your aim, melee hit rate, dodges, blocks, toughness breaks and special clear time. `/bb_skill` (or the Skill dashboard keybind) shows it in game, and `/bb_skill_report` opens the full HTML report in your browser. It does not change the bots. |
 
-Adaptation only applies to the BetterBots templates in `bot_profile_templates.lua`. A slot that keeps a Tertium or
+Adaptation only applies to the BetterBots templates in `bot_profile_templates_*.lua`. A slot that keeps a Tertium or
 other real character profile is left as it is. BetterBots reads your character once per mission, when the first bot
 spawns, so a changed setting or a new loadout applies from the next mission. `make patch-check` validates the
 templates as written; BetterBots derives the trimmed builds from them at runtime.

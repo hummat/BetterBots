@@ -96,7 +96,9 @@ local mock_mod = {
 }
 
 local BotProfiles = dofile("scripts/mods/BetterBots/bot_profiles.lua")
-local BotProfileTemplates = dofile("scripts/mods/BetterBots/bot_profile_templates.lua")
+local BotProfileTemplates = dofile("scripts/mods/BetterBots/bot_profile_templates.lua").load(function(filename)
+	return dofile("scripts/mods/BetterBots/" .. filename .. ".lua")
+end)
 local Localization = dofile("scripts/mods/BetterBots/BetterBots_localization.lua")
 
 BotProfiles.init({

@@ -1,4 +1,5 @@
--- Checks every template in bot_profile_templates.lua against the decompiled source and,
+-- Checks every template in bot_profile_templates.lua (and the per-archetype modules it
+-- assembles) against the decompiled source and,
 -- when given one, the game's item catalog. The game accepts each of these mistakes
 -- without an error, so a template that outlives a game patch keeps spawning weaker bots:
 -- * talents: the engine applies any talent defined for the archetype by name, on the
@@ -658,7 +659,9 @@ end
 
 function M.run(repo_root, decompile_root, catalog_path)
 	local errors, summaries = {}, {}
-	local templates = dofile(repo_root .. "/" .. TEMPLATES_FILE).DEFAULT_PROFILE_TEMPLATES or {}
+	local templates = dofile(repo_root .. "/" .. TEMPLATES_FILE).load(function(filename)
+		return dofile(repo_root .. "/" .. MODULES_DIR .. "/" .. filename .. ".lua")
+	end).DEFAULT_PROFILE_TEMPLATES
 
 	local rules, rules_err = load_rules(repo_root)
 	local registry = read_file(decompile_root .. "/" .. WEAPON_REGISTRY_FILE)

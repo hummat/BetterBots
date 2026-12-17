@@ -2,7 +2,7 @@
 
 > Sources: community guides, Steam discussions, decompiled source v1.14.2 (`Darktide-Source-Code` `7c1725139`). Engine paths are relative to `scripts/` in that repo; BetterBots paths start with `scripts/mods/BetterBots/`. Mechanics, inputs and coverage per ability: `docs/classes/hive-scum.md`. See bottom for links.
 
-**Shipped bot templates** (`scripts/mods/BetterBots/bot_profile_templates.lua`; build sources and bot swaps in the comment above each entry's `talents`):
+**Shipped bot templates** (`scripts/mods/BetterBots/bot_profile_templates_broker.lua`; build sources and bot swaps in the comment above each entry's `talents`):
 - `broker_rage`: Rampage, Chem Grenade, Chemical Dependency. Based on "Reginald's Melee Build (v2 update)" by Reginald.
 - `broker_stimm`: Stimm Supply, Boom Bringer, Chemical Dependency. Based on "The Chemist (v5)" by Reginald.
 - `broker_desperado` (v2.0): Desperado (`broker_ability_focus_improved`), Blinder (`broker_blitz_flash_grenade_improved`), Chemical Dependency. Based on "Doom Slayer (Double Barrel Build) [Beyond the Hive Updated]" by jayalriik.

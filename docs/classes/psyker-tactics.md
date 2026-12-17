@@ -2,7 +2,7 @@
 
 > Sources: community guides, Steam discussions, decompiled source checked against 1.14.2 (`Darktide-Source-Code` `7c1725139`). See bottom for links.
 
-**Shipped bot templates** (`scripts/mods/BetterBots/bot_profile_templates.lua`; build sources and bot swaps in the comment above each entry's `talents`):
+**Shipped bot templates** (`scripts/mods/BetterBots/bot_profile_templates_psyker.lua`; build sources and bot swaps in the comment above each entry's `talents`):
 - `psyker`: Scrier's Gaze with Warp Unbound, Empowered Psionics, Smite (internal `psyker_chain_lightning`), force greatsword and electrokinetic staff. Based on "[Newcomer friendly] Unlimited Power" by IVCrusader.
 - `psyker_dome`: Telekine Dome, Warp Siphon, Brain Rupture, force sword and inferno staff. Based on "Novice's Havoc 40 build: All-rounder" by krjpnovice.
 - `psyker_shriek`: Venting Shriek, Warp Siphon, Brain Rupture, force greatsword and electrokinetic staff. Based on "Electro Shriek! Big Damage!" by Mizumelon.
