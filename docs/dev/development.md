@@ -228,6 +228,7 @@ scripts/mods/BetterBots/          # Mod source
   area_placement.lua              #   Team-aware aim for force field/drone placement + revive cover hold (#119, #86)
   update_dispatcher.lua           #   BotBehaviorExtension.update dispatcher ordering and gating
   scenario_harness.lua            #   /bb_scenario scripted validation spawns + JSONL markers
+  scenario_definitions.lua        #   What each /bb_scenario name spawns, and the listing order
   autopilot.lua                   #   Scenarios during a darktide-devkit autopilot run (scripts/autopilot.sh)
   hazard_avoidance.lua            #   Fused-barrel, AoE, and dodge ledge safety
   settings.lua                    #   Presets, category/feature gates, slider readers

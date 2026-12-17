@@ -583,7 +583,7 @@ Analysis via `bb-log events [summary|rules|holds|items|scenarios|trace|raw]`. Se
 
 ## Scripted validation scenarios
 
-`scenario_harness.lua` registers `/bb_scenarios`, `/bb_scenario <name> [distance] [count]`, and `/bb_scenario_clear` for controlled live validation runs. The harness is only available while the local client is the server and `Managers.state.minion_spawn` is ready.
+`scenario_harness.lua` registers `/bb_scenarios`, `/bb_scenario <name> [distance] [count]`, and `/bb_scenario_clear` for controlled live validation runs. The scenario table lives in `scenario_definitions.lua`, which `bootstrap.lua` passes to `ScenarioHarness.init` as `definitions`. The harness is only available while the local client is the server and `Managers.state.minion_spawn` is ready.
 
 It uses the same raw spawn path as Creature Spawner: `Managers.state.minion_spawn:spawn_minion(breed_name, position, rotation, side_id, spawn_params)`. Most scenarios spawn aggroed enemies with `optional_target_unit` set to the local player or first live bot; `poxburster_push` anchors on the first live bot when available so the burster targets a bot rather than the player. `daemonhost_passive_near` passes `optional_aggro_state = "passive"` and omits `optional_target_unit` so the daemonhost starts from the passive path, while `daemonhost_aggroed_control` forces the opposite control case. Scenario spawns can carry per-entry counts for mixed compositions; command-level repeat count is capped per scenario so mixed hordes cannot accidentally turn into very large stress tests.
 

@@ -273,6 +273,7 @@ local function make_bootstrap_harness(module_overrides)
 		end,
 		emit = function() end,
 	})
+	modules.ScenarioDefinitions = { SCENARIOS = {}, SCENARIO_ORDER = {} }
 	modules.ScenarioHarness = make_runtime_module("ScenarioHarness", install_calls, {
 		register_commands = function()
 			install_calls.register_calls[#install_calls.register_calls + 1] = {
@@ -687,6 +688,7 @@ local function make_bootstrap_harness(module_overrides)
 		["BetterBots/scripts/mods/BetterBots/update_dispatcher"] = modules.UpdateDispatcher,
 		["BetterBots/scripts/mods/BetterBots/debug"] = modules.Debug,
 		["BetterBots/scripts/mods/BetterBots/event_log"] = modules.EventLog,
+		["BetterBots/scripts/mods/BetterBots/scenario_definitions"] = modules.ScenarioDefinitions,
 		["BetterBots/scripts/mods/BetterBots/scenario_harness"] = modules.ScenarioHarness,
 		["BetterBots/scripts/mods/BetterBots/autopilot"] = modules.Autopilot,
 		["BetterBots/scripts/mods/BetterBots/hazard_avoidance"] = modules.HazardAvoidance,

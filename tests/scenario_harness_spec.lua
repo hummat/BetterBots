@@ -167,6 +167,7 @@ local function reset()
 	end
 
 	ScenarioHarness.init({
+		definitions = dofile("scripts/mods/BetterBots/scenario_definitions.lua"),
 		mod = {
 			command = function(_self, name, description, callback)
 				_commands[name] = { description = description, callback = callback }

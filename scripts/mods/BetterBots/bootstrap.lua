@@ -80,6 +80,7 @@ function M.load_and_init(ctx)
 	modules.UpdateDispatcher = load_module(mod, "update_dispatcher")
 	modules.Debug = load_module(mod, "debug")
 	modules.EventLog = load_module(mod, "event_log")
+	modules.ScenarioDefinitions = load_module(mod, "scenario_definitions")
 	modules.ScenarioHarness = load_module(mod, "scenario_harness")
 	modules.Autopilot = load_module(mod, "autopilot")
 	modules.HazardAvoidance = load_module(mod, "hazard_avoidance")
@@ -588,6 +589,7 @@ function M.load_and_init(ctx)
 		event_log = EventLog,
 		fixed_time = ctx.fixed_time,
 		debug = Debug,
+		definitions = modules.ScenarioDefinitions,
 	})
 
 	Autopilot.init({
