@@ -481,7 +481,12 @@ The sub-module split (`heuristics.lua` dispatcher, `heuristics_context.lua`, the
 ```
 tests/
   test_helper.lua           # make_context(), mock factories, engine stubs
-  heuristics_spec.lua       # rules for 14 combat templates (Veteran to Hive Scum) + 4 item templates, grenade/blitz rules, build_context, presets, interaction and daemonhost guards
+  heuristics_helper.lua     # shared setup for the heuristics_<topic>_spec.lua files below
+  heuristics_combat_*_spec.lua # rules for 14 combat templates (Veteran to Hive Scum)
+  heuristics_items_and_interaction_spec.lua # 4 item templates, interaction protection, unknown templates
+  heuristics_grenade_spec.lua, heuristics_blitz_spec.lua, heuristics_grenade_presets_spec.lua # grenade/blitz rules
+  heuristics_build_context_spec.lua # build_context
+  heuristics_profiles_spec.lua # behavior profiles, preset thresholds, daemonhost guards
   heuristics_sisters_spec.lua # Sisters banner, buff drone, prayer, syringe and whip rules in both slots, faith reserve; holy grenade rule
   heuristics_skitarii_spec.lua # Skitarii Discharge, Precision Stance, Chordclaw rules
   meta_data_spec.lua        # injection, overrides, idempotency

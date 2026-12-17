@@ -102,7 +102,7 @@ CI runs `make check-ci` through darktide-devkit's shared `darktide-check.yml` wo
 
 All new features and fixes should ship with busted coverage under `tests/`. The suite runs offline against stubbed engine globals; there is no Darktide runtime in CI.
 
-- `tests/test_helper.lua` and per-spec `before_each` hooks set up the fake engine. Before inventing new fields on existing stubs, cross-check the decompiled source — `docs/dev/mock-api-audit.md` tracks known mock/real drift.
+- `tests/test_helper.lua` and per-spec `before_each` hooks set up the fake engine. Specs split from one large spec share their setup through `tests/<module>_helper.lua` (for example `grenade_fallback_helper.lua`); per-test mutable state lives in the helper's `state` table, which its `reset()` reinitializes. Before inventing new fields on existing stubs, cross-check the decompiled source — `docs/dev/mock-api-audit.md` tracks known mock/real drift.
 - Prefer one red-green cycle per behavior. The codebase has a strong TDD pattern; batching multiple changes before a green run hides bugs.
 
 ### Patch-day workflow

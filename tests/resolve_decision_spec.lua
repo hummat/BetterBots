@@ -484,7 +484,7 @@ describe("resolve_decision", function()
 
 	-- Issue #17: Verify build_context actually populates the
 	-- target_is_dormant_daemonhost flag from the target perception blackboard.
-	-- The heuristic carve-out tests in heuristics_spec.lua inject the flag
+	-- The heuristic carve-out tests in heuristics_profiles_spec.lua inject the flag
 	-- directly via make_context overrides; this test exercises the real
 	-- BLACKBOARDS + perception read that runs in-game.
 	describe("build_context dormant daemonhost flag (#17)", function()

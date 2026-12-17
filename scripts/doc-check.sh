@@ -135,27 +135,34 @@ ok "test spec inventory: $actual_spec_count files (parity verified in AGENTS)"
 # ad-hoc table literals. This catches regressions where impossible engine APIs
 # get reintroduced into the suite.
 
+# Shared setup split out of large specs (tests/<module>_helper.lua) is held to
+# the same rules; tests/test_helper.lua is the builder module itself.
+audited_test_files=(tests/*_spec.lua)
+for helper_file in tests/*_helper.lua; do
+  [[ "$helper_file" == tests/test_helper.lua ]] || audited_test_files+=("$helper_file")
+done
+
 audited_extension_regex='unit_data_system|locomotion_system|ability_system|action_input_system|input_system|perception_system|smart_tag_system|companion_spawner_system|coherency_system|talent_system|buff_system|behavior_system'
 
-direct_assignment_matches=$(rg -nP "\b(${audited_extension_regex})\s*=\s*\{" tests/*_spec.lua 2>/dev/null || true)
+direct_assignment_matches=$(rg -nP "\b(${audited_extension_regex})\s*=\s*\{" "${audited_test_files[@]}" 2>/dev/null || true)
 if [[ -n "$direct_assignment_matches" ]]; then
   err "audited ScriptUnit extension mocks must use tests/test_helper.lua builders, found ad-hoc table literals:
 $direct_assignment_matches"
 fi
 
-direct_return_matches=$(rg -nUP "has_extension\\s*=\\s*function[\\s\\S]{0,220}\"(${audited_extension_regex})\"[^\\n]*then\\s*\\n\\s*return\\s*\\{" tests/*_spec.lua 2>/dev/null || true)
+direct_return_matches=$(rg -nUP "has_extension\\s*=\\s*function[\\s\\S]{0,220}\"(${audited_extension_regex})\"[^\\n]*then\\s*\\n\\s*return\\s*\\{" "${audited_test_files[@]}" 2>/dev/null || true)
 if [[ -n "$direct_return_matches" ]]; then
   err "audited ScriptUnit.has_extension mocks must not return raw table literals for audited systems:
 $direct_return_matches"
 fi
 
-extension_return_matches=$(rg -nUP "extension\\s*=\\s*function[\\s\\S]{0,220}\"(${audited_extension_regex})\"[^\\n]*then\\s*\\n\\s*return\\s*\\{" tests/*_spec.lua 2>/dev/null || true)
+extension_return_matches=$(rg -nUP "extension\\s*=\\s*function[\\s\\S]{0,220}\"(${audited_extension_regex})\"[^\\n]*then\\s*\\n\\s*return\\s*\\{" "${audited_test_files[@]}" 2>/dev/null || true)
 if [[ -n "$extension_return_matches" ]]; then
   err "audited ScriptUnit.extension mocks must not return raw table literals for audited systems:
 $extension_return_matches"
 fi
 
-bare_unit_data_return_matches=$(rg -nUP "has_extension\\s*=\\s*function[^\\n]*\\n\\s*return\\s*\\{[\\s\\S]{0,160}(read_component\\s*=\\s*function|breed\\s*=\\s*function|faction_name\\s*=\\s*function|is_companion\\s*=\\s*function|breed_name\\s*=\\s*function)" tests/*_spec.lua 2>/dev/null || true)
+bare_unit_data_return_matches=$(rg -nUP "has_extension\\s*=\\s*function[^\\n]*\\n\\s*return\\s*\\{[\\s\\S]{0,160}(read_component\\s*=\\s*function|breed\\s*=\\s*function|faction_name\\s*=\\s*function|is_companion\\s*=\\s*function|breed_name\\s*=\\s*function)" "${audited_test_files[@]}" 2>/dev/null || true)
 if [[ -n "$bare_unit_data_return_matches" ]]; then
   err "bare ScriptUnit.has_extension mocks for unit_data-style APIs must use tests/test_helper.lua builders:
 $bare_unit_data_return_matches"
@@ -167,10 +174,10 @@ ok "audited ScriptUnit extension mocks route through shared builders"
 
 audited_manager_regex='side_system|liquid_area_system|group_system'
 
-manager_ad_hoc_matches=$(rg -nUP ":system\\(\"(${audited_manager_regex})\"\\)[^\\n]*\\n\\s*return\\s*\\{" tests/*_spec.lua 2>/dev/null || true)
-manager_variable_matches=$(rg -nP "\\b[[:alnum:]_]*(${audited_manager_regex})[[:alnum:]_]*\\s*=\\s*\\{" tests/*_spec.lua 2>/dev/null || true)
-manager_dynamic_return_matches=$(rg -nUP "(name|system_name)\\s*==\\s*\"(${audited_manager_regex})\"[\\s\\S]{0,220}return\\s*\\{" tests/*_spec.lua 2>/dev/null || true)
-manager_inverted_return_matches=$(rg -nUP "(name|system_name)\\s*~=\\s*\"(${audited_manager_regex})\"[\\s\\S]{0,220}return\\s*\\{" tests/*_spec.lua 2>/dev/null || true)
+manager_ad_hoc_matches=$(rg -nUP ":system\\(\"(${audited_manager_regex})\"\\)[^\\n]*\\n\\s*return\\s*\\{" "${audited_test_files[@]}" 2>/dev/null || true)
+manager_variable_matches=$(rg -nP "\\b[[:alnum:]_]*(${audited_manager_regex})[[:alnum:]_]*\\s*=\\s*\\{" "${audited_test_files[@]}" 2>/dev/null || true)
+manager_dynamic_return_matches=$(rg -nUP "(name|system_name)\\s*==\\s*\"(${audited_manager_regex})\"[\\s\\S]{0,220}return\\s*\\{" "${audited_test_files[@]}" 2>/dev/null || true)
+manager_inverted_return_matches=$(rg -nUP "(name|system_name)\\s*~=\\s*\"(${audited_manager_regex})\"[\\s\\S]{0,220}return\\s*\\{" "${audited_test_files[@]}" 2>/dev/null || true)
 
 manager_matches=""
 if [[ -n "$manager_ad_hoc_matches" ]]; then
