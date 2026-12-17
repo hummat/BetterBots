@@ -135,10 +135,11 @@ ok "test spec inventory: $actual_spec_count files (parity verified in AGENTS)"
 # ad-hoc table literals. This catches regressions where impossible engine APIs
 # get reintroduced into the suite.
 
-# Shared setup split out of large specs (tests/<module>_helper.lua) is held to
-# the same rules; tests/test_helper.lua is the builder module itself.
+# Shared setup split out of large specs (tests/<module>_helper.lua and
+# tests/<module>_harness.lua) is held to the same rules; tests/test_helper.lua
+# is the builder module itself.
 audited_test_files=(tests/*_spec.lua)
-for helper_file in tests/*_helper.lua; do
+for helper_file in tests/*_helper.lua tests/*_harness.lua; do
   [[ "$helper_file" == tests/test_helper.lua ]] || audited_test_files+=("$helper_file")
 done
 
