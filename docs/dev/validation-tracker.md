@@ -66,6 +66,12 @@ Expected markers (each needs at least one hit in the run that covers it):
 
 Not reachable by autopilot: #114 objective hacking needs `cryptic_servo_skull_order`, which no published build takes and so no template carries, and the devkit's `run_through` solves decoders itself. Hacking stays unvalidated in game unless a human plays a decoder mission with a custom Skitarii profile.
 
+11. Bots as teammates (`bot_teammates.lua`). Run 2026-12-17-tower-fullsolo-mortis-boons covered the Mortis Trials family choice and the wave 1 boons. Still open:
+
+- capture zones: no run has reached one yet. The Mortis Trials void and rooftop zones come between waves (`psykhanium_objective_template.lua`), after the point where the FullSolo autopilot's `--horde-first-wave` quits, so a human has to play a trial past wave 1, or an expedition has to reach a capture zone (`exp_wastes_objective_template.lua:108-135`). Expect `capture zone <objective> counts <n> players (<b> bots, needed <m>)` when bots step in, a HUD counter that includes them, and a faster fill.
+- legendary boons for bots at waves 3, 6 and 9 (`hordes_mode_settings.lua:12-16`): expect `mortis boons: <bot> got <buff>` for each bot and no bot choice card on the human's screen.
+- a bot that dies and respawns during a trial gets its boons back.
+
 **v1.2.4 #118 candidate (2026-10-11)**: branch `fix/118-slot-wield-input`, commit
 `78a6fda4a864a4f588699f7bcdbb8ed9d2c5060e`; `BetterBots.zip` SHA-256
 `9c9b3db0928da3a3d0330338d31615407bac33778ee8e8c13870fe42844bfc31`.
@@ -252,6 +258,38 @@ Conclusion:
 ```
 
 ## Recorded Runs
+
+### Run 2026-12-17-tower-fullsolo-mortis-boons
+
+Tower, BetterBots `530d3f0`, the first commit with `bot_teammates.lua`. The FullSolo autopilot
+played it in a blocked offline run (FullSolo `964bb7e`):
+`tools/fullsolo-run.sh offline --label bots-horde2 --select-archetype psyker --stop-at hub_mission --horde-mission --horde-first-wave --mission-end quit --duration 900 --timeout 1500 --user-mods`.
+Load order FullSoloOffline, FullSoloProbe, autopilot, SoloPlay, then the user's mods, Tertium4Or5
+and BetterBots among them. BetterBots ran on the user's settings with debug logs at `trace`;
+`user_settings.config` did not hold the two new options, so both were on by default. Log:
+`console-2026-12-17-08.57.33-9f314947-2d3a-420a-8e07-702b3a7ad674.log` (copy and save in
+`~/git/FullSolo/evidence/2026-12-17-bots-horde2/`).
+
+- Trial: Psykhanium, challenge 5, resistance 4, island `island_machine`, 08:58:39 to 09:00:05. A
+  psyker host and three bots: bot2 Arbites, bot3 Skitarii, bot4 Sister. The autopilot picked the
+  host's family on the card and quit once the level flow had completed wave 1.
+- Boon data: each bot got its own record (`AccountID[bb_bot_<peer>:2:2]`, `:3:3`, `:4:4`) with
+  its own class's legendary pool (adamant, cryptic, dauntless).
+- Family choice: when the game queued the host's family card (08:58:46.003), each bot picked at
+  once. bot2 took elementalist, bot3 unkillable and bot4 electric (`mortis boons: <bot> chose
+  family <family>`, matching the game's `Setting Buff Family` lines), and each got that family's
+  priority boon. The host's card showed only its own three families; the host picked electric at
+  08:58:46.421.
+- Wave 1 boons (09:00:05): bot2 `hordes_buff_damage_vs_electrocuted`, bot3
+  `hordes_buff_combat_ability_cooldown_on_damage_taken`, bot4
+  `hordes_buff_shock_closest_enemy_on_interval`, each from its own family's list
+  (`mission_buffs_allowed_buffs.lua:324-376`). The game queued one `Buff Received` card, the
+  host's.
+- Errors: no Lua error, crash, rehook or BetterBots warning line. The game logged `Tried
+  triggering catchup on player without family selected!` once per player at spawn, the bots
+  included; it logs the same line for the host in every recorded FullSolo horde run
+  (`~/git/FullSolo/evidence/2026-12-16-horde-*`).
+- Not reached: capture zones and legendary boons (Active Scope item 11).
 
 ### Run 2026-12-16-tower-autopilot-v2.0
 
