@@ -1388,6 +1388,20 @@ local function _parry_specials_enabled()
 	return (not _is_enabled or _is_enabled()) and _is_parry_specials_enabled ~= nil and _is_parry_specials_enabled()
 end
 
+local function _is_dangerous_breed(breed)
+	local tags = breed and breed.tags or nil
+
+	return breed ~= nil and (breed.is_boss or (tags and (tags.elite or tags.special or tags.monster or tags.captain)))
+		or false
+end
+
+-- timed_dodge.lua leaves a swing to the defense special when the bot would answer it with one.
+function M.defense_special_covers(weapon_template, attacker_breed)
+	return _is_dangerous_breed(attacker_breed)
+		and _parry_specials_enabled()
+		and _resolve_defense_special(weapon_template) ~= nil
+end
+
 -- The special replaces the block only when a dangerous swing is coming: an
 -- elite, special, monster, captain or boss in the proximity list that is
 -- mid-attack on the bot (same sources as _other_attackers_allow_commit).
@@ -1402,8 +1416,7 @@ local function _dangerous_attacker(self, unit, scratchpad)
 		local enemy_unit = enemies[i]
 		if _target_is_attacking_me(self, unit, enemy_unit) then
 			local breed = _target_breed(enemy_unit)
-			local tags = breed and breed.tags or nil
-			if breed and (breed.is_boss or (tags and (tags.elite or tags.special or tags.monster or tags.captain))) then
+			if _is_dangerous_breed(breed) then
 				return breed
 			end
 		end

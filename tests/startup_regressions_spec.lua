@@ -786,7 +786,11 @@ local function make_bootstrap_harness(module_overrides)
 	modules.TargetTypeHysteresis = make_runtime_module("TargetTypeHysteresis", install_calls, {
 		post_update_target_enemy = function() end,
 	})
-	modules.WeakspotAim = make_runtime_module("WeakspotAim", install_calls, {})
+	modules.WeakspotAim = make_runtime_module("WeakspotAim", install_calls, {
+		install_melee_hooks = function(target)
+			record_install("WeakspotAim", "install_melee_hooks", target)
+		end,
+	})
 	modules.RangedEngagement = make_runtime_module("RangedEngagement", install_calls, {
 		is_active = function()
 			return false
@@ -812,6 +816,14 @@ local function make_bootstrap_harness(module_overrides)
 			return false
 		end,
 		record_charge = function() end,
+	})
+	modules.TimedDodge = make_runtime_module("TimedDodge", install_calls, {
+		install_minion_attack_hooks = function(target)
+			record_install("TimedDodge", "install_minion_attack_hooks", target)
+		end,
+		install_bot_melee_hooks = function(target)
+			record_install("TimedDodge", "install_bot_melee_hooks", target)
+		end,
 	})
 	modules.ReviveAbility = make_runtime_module("ReviveAbility", install_calls, {
 		install_behavior_ext_hooks = function(target)
@@ -936,6 +948,7 @@ local function make_bootstrap_harness(module_overrides)
 		["BetterBots/scripts/mods/BetterBots/ranged_engagement"] = modules.RangedEngagement,
 		["BetterBots/scripts/mods/BetterBots/charge_nav_validation"] = modules.ChargeNavValidation,
 		["BetterBots/scripts/mods/BetterBots/engagement_leash"] = modules.EngagementLeash,
+		["BetterBots/scripts/mods/BetterBots/timed_dodge"] = modules.TimedDodge,
 		["BetterBots/scripts/mods/BetterBots/revive_ability"] = modules.ReviveAbility,
 		["BetterBots/scripts/mods/BetterBots/skill_dashboard_definitions"] = modules.SkillDashboardDefinitions,
 		["BetterBots/scripts/mods/BetterBots/skill_dashboard"] = modules.SkillDashboard,
@@ -1652,6 +1665,9 @@ describe("startup regressions", function()
 		harness:invoke_hook_require("scripts/extension_systems/behavior/nodes/actions/bot/bt_bot_melee_action", {
 			attack = function() end,
 		})
+		harness:invoke_hook_require("scripts/extension_systems/behavior/nodes/actions/bt_melee_attack_action", {
+			run = function() end,
+		})
 		harness:invoke_hook_require("scripts/extension_systems/perception/bot_perception_extension", {
 			_update_target_enemy = function() end,
 		})
@@ -1666,6 +1682,9 @@ describe("startup regressions", function()
 		assert.is_truthy(find_install_call(harness.install_calls, "MeleeAttackChoice", "install_melee_hooks"))
 		assert.is_truthy(find_install_call(harness.install_calls, "Poxburster", "install_melee_hooks"))
 		assert.is_truthy(find_install_call(harness.install_calls, "EngagementLeash", "install_melee_hooks"))
+		assert.is_truthy(find_install_call(harness.install_calls, "TimedDodge", "install_bot_melee_hooks"))
+		assert.is_truthy(find_install_call(harness.install_calls, "WeakspotAim", "install_melee_hooks"))
+		assert.is_truthy(find_install_call(harness.install_calls, "TimedDodge", "install_minion_attack_hooks"))
 		assert.is_truthy(find_install_call(harness.install_calls, "SustainedFire", "install_bot_unit_input_hooks"))
 		assert.is_truthy(find_install_call(harness.install_calls, "Sprint", "install_bot_unit_input_hooks"))
 		assert.is_truthy(find_install_call(harness.install_calls, "HealingDeferral", "install_bot_group_hooks"))
@@ -1749,6 +1768,7 @@ describe("startup regressions", function()
 			"scripts/extension_systems/ability/player_unit_ability_extension",
 			"scripts/extension_systems/behavior/bot_behavior_extension",
 			"scripts/extension_systems/behavior/nodes/actions/bot/bt_bot_melee_action",
+			"scripts/extension_systems/behavior/nodes/actions/bt_melee_attack_action",
 			"scripts/extension_systems/behavior/nodes/bt_random_utility_node",
 			"scripts/extension_systems/group/bot_group",
 			"scripts/extension_systems/hazard_prop/hazard_prop_extension",
@@ -3370,7 +3390,7 @@ describe("startup regressions", function()
 			assert.is_truthy(data_source:find('text = "human_timing_profile_auto", value = "auto"', 1, true))
 			assert.is_truthy(data_source:find('text = "pressure_leash_profile_auto", value = "auto"', 1, true))
 			assert.is_nil(data_source:find('setting_id = "enable_human_likeness"', 1, true))
-			assert.is_truthy(data_source:find("show_widgets = { 1, 2, 3, 4, 5, 6 }", 1, true))
+			assert.is_truthy(data_source:find("show_widgets = { 1, 2, 3, 4, 5, 6, 7 }", 1, true))
 			assert.is_truthy(data_source:find("show_widgets = { 1, 2, 3, 4 }", 1, true))
 			assert.is_truthy(localization_source:find("human_timing_profile = {", 1, true))
 			assert.is_truthy(localization_source:find("human_timing_profile_description = {", 1, true))

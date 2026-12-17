@@ -636,13 +636,24 @@ end
 local function should_inject_weakspot_aim(weapon_template)
 	-- Start with the original finesse set, then include the explicit
 	-- anti-armor ranged families so the weakspot and Mauler-range policies
-	-- stay aligned when new hard-target guns are added.
+	-- stay aligned when new hard-target guns are added. Also pistols, the
+	-- crossbow and the arc rifle
+	-- (keywords in laspistol_p1_m1/m3, autopistol_p1_m1,
+	-- dual_autopistols_p1_m1, needlepistol_p1_m1-m3, crossbow_p1_m1,
+	-- arc_rifle_p1_m1, phosphor_pistol_p1_m1). Spread guns (shotguns,
+	-- ripperguns, flamers) and staffs keep vanilla aim.
 	return anti_armor_ranged_policy(weapon_template) ~= nil
 		or has_any_keyword(weapon_template, {
 			"lasgun",
 			"autogun",
 			"bolter",
 			"stub_pistol",
+			"laspistol",
+			"autopistol",
+			"needlepistol",
+			"crossbow",
+			"arc_rifle",
+			"phosphor_pistol",
 		})
 end
 

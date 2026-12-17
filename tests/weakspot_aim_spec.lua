@@ -963,4 +963,175 @@ describe("weakspot_aim", function()
 			assert.equals("j_spine", scratchpad.aim_at_node_charged)
 		end)
 	end)
+
+	describe("head aim chance", function()
+		-- renegade_rifleman_breed.lua:491-493
+		local HEAD_WEAKSPOT_BREED = { name = "renegade_rifleman", hit_zone_weakspot_types = { head = "headshot" } }
+		local rolls
+		local chances
+
+		local function init_head_aim(opts)
+			rolls = opts.rolls
+			chances = {}
+			WeakspotAim.init({
+				mod = opts.mod or { echo = function() end },
+				unit_label = tostring,
+				debug_log = function() end,
+				debug_enabled = function()
+					return false
+				end,
+				is_enabled = function()
+					return true
+				end,
+				is_melee_enabled = function()
+					return opts.melee_enabled ~= false
+				end,
+				head_aim_chance = function(kind)
+					chances[#chances + 1] = kind
+					return 0.7
+				end,
+				random = function()
+					return table.remove(rolls, 1)
+				end,
+			})
+		end
+
+		after_each(function()
+			WeakspotAim.init({
+				mod = { echo = function() end },
+				unit_label = tostring,
+				debug_log = function() end,
+				debug_enabled = function()
+					return false
+				end,
+				is_enabled = function()
+					return true
+				end,
+			})
+		end)
+
+		it("picks the head with the chance on guns that list it, once per target", function()
+			local breeds = { rifleman = HEAD_WEAKSPOT_BREED, poxwalker_like = { name = "test_no_weakspot" } }
+			install_minion_breed_mock(function(unit)
+				return unit == "no_weakspot_unit" and breeds.poxwalker_like or breeds.rifleman
+			end)
+			init_head_aim({ rolls = { 0.6, 0.9, 0 } })
+			-- bt_bot_shoot_action.lua:54-63
+			local attack_meta_data = { aim_at_node = { "j_spine", "j_head" } }
+			local scratchpad = {
+				aim_at_node = "j_spine",
+				aim_at_node_charged = "j_spine",
+				attack_meta_data = attack_meta_data,
+			}
+
+			WeakspotAim.apply_override("target_a", scratchpad, "bot")
+			assert.equals("j_head", scratchpad.aim_at_node, "roll 0.6 under chance 0.7")
+			assert.equals("j_head", scratchpad.aim_at_node_charged)
+			WeakspotAim.apply_override("target_a", scratchpad, "bot")
+			assert.equals("j_head", scratchpad.aim_at_node, "same target keeps its pick")
+
+			WeakspotAim.apply_override("target_b", scratchpad, "bot")
+			assert.equals("j_spine", scratchpad.aim_at_node, "roll 0.9 over chance 0.7")
+
+			WeakspotAim.apply_override("no_weakspot_unit", scratchpad, "bot")
+			assert.equals("j_spine", scratchpad.aim_at_node, "no head weakspot, even on roll 0")
+			assert.same({ "ranged", "ranged" }, chances)
+		end)
+
+		it("leaves single-node guns and charged-node overrides to the weapon", function()
+			install_minion_breed_mock(HEAD_WEAKSPOT_BREED)
+			init_head_aim({ rolls = { 0, 0 } })
+
+			local single = {
+				aim_at_node = "j_spine",
+				aim_at_node_charged = "j_spine",
+				attack_meta_data = { aim_at_node = "j_spine" },
+			}
+			WeakspotAim.apply_override("target_a", single, "bot")
+			assert.equals("j_spine", single.aim_at_node)
+
+			local charged = {
+				aim_at_node = "j_spine",
+				aim_at_node_charged = "j_spine",
+				attack_meta_data = { aim_at_node = { "j_head", "j_spine" }, aim_at_node_charged = "j_spine" },
+			}
+			WeakspotAim.apply_override("target_a", charged, "bot")
+			assert.equals("j_head", charged.aim_at_node)
+			assert.equals("j_spine", charged.aim_at_node_charged)
+		end)
+
+		it("swings at the head with the chance, always on head-pinned breeds, never on the Bulwark", function()
+			local breeds = {
+				rifleman = HEAD_WEAKSPOT_BREED,
+				gunner = { name = "renegade_gunner", hit_zone_weakspot_types = { head = "headshot" } },
+				-- BREED_WEAKSPOT_OVERRIDE pins the Crusher to j_head.
+				crusher = { name = "chaos_ogryn_executor" },
+				bulwark = { name = "chaos_ogryn_bulwark", hit_zone_weakspot_types = { head = "headshot" } },
+			}
+			install_minion_breed_mock(function(unit)
+				return breeds[unit]
+			end)
+			local aimed = {}
+			_G.Unit = {
+				has_node = function(_, node)
+					return node == "j_head"
+				end,
+				node = function(unit, node)
+					return unit .. ":" .. node
+				end,
+				world_position = function(_, node_index)
+					return node_index
+				end,
+			}
+			local hooks = {}
+			init_head_aim({
+				rolls = { 0.6, 0.9 },
+				mod = {
+					hook = function(_, target, method, handler)
+						hooks[method] = { target = target, handler = handler }
+					end,
+				},
+			})
+			local melee_action = {}
+			WeakspotAim.install_melee_hooks(melee_action)
+			local target, target_dead = nil, false
+			local function update(bot)
+				return hooks._update_melee.handler(
+					function()
+						if target_dead then
+							return true
+						end
+						return false, 1
+					end,
+					melee_action,
+					bot,
+					{
+						perception_component = { target_enemy = target },
+						bot_unit_input = {
+							set_aim_position = function(_, position)
+								aimed[#aimed + 1] = position
+							end,
+						},
+					},
+					{},
+					0
+				)
+			end
+
+			-- Fresh scratchpad per call, so each call picks again.
+			target = "rifleman"
+			update("bot_a")
+			target = "gunner"
+			update("bot_a")
+			target = "crusher"
+			update("bot_a")
+			target = "bulwark"
+			update("bot_a")
+			target_dead = true
+			assert.is_true(update("bot_a"))
+
+			assert.same({ "rifleman:j_head", "crusher:j_head" }, aimed)
+			assert.same({ "melee", "melee" }, chances)
+		end)
+	end)
 end)

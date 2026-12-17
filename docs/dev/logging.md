@@ -297,6 +297,8 @@ v2.0 lines (all debug level with the default 2 s throttle unless noted; `<U>` is
 - Ranged (#115, #92):
   - `combat utility floored for ranged target (distance=<d>, vanilla=<u>, floor=<f>, max=<m>)` (`ranged_engagement.lua`; only with `ranged_engagement_distance` > 0; key `ranged_engagement:<U>`)
   - `weakspot override applied (breed=<breed>, node=<node>)` (interval 0; key `weakspot_aim:<target>:<U>`), `weakspot shield API missing; leaving Bulwark on vanilla aim`, `weakspot override node missing; leaving vanilla aim (breed=<breed>, node=<node>)` (one-shot)
+  - `ranged aim node <j_head|j_spine> (breed=<breed>, chance=<c>, bot=<U>)` (the head-aim roll on a gun that lists both nodes; once per bot, key `weakspot_head_chance:<U>`)
+  - `melee head aim (target=<unit>, bot=<U>)` (`enable_melee_head_aim`; once per bot, key `melee_head_aim:<U>`)
   - `translated reload -> reload_pressed (template=<template>, bot=<U>)` (shotpistol_shield vanilla bug: the bot BT queues `reload`, the template only accepts `reload_pressed`; key `reload_translate:<template>:<U>`)
 - Peril and vent (#38):
   - `vent held for peril talent <talent> (peril=<p>, vent_start=<p>, vent_stop=<p>)` (`enable_peril_talent_vent_window`; key `peril_talent_vent_hold:<U>`)
@@ -321,6 +323,10 @@ v2.0 lines (all debug level with the default 2 s throttle unless noted; `<U>` is
   - `ranged special <windup|queued|released> (family=<stock_bash|shove|pistol_whip|bayonet|shield_bash>, weapon=<template>, target=<breed|unknown>, bot=<slot>, fire_input=<input>)` (`enable_extended_weapon_specials`; key `ranged_special:<family>:<stage>:<U>`)
   - `defense special started (family=<parry|slab_brace>, input=<input>, attacker=<breed>, bot=<U>)` / `defense special ended (family=<f>, action=<action>, bot=<U>)` (`enable_parry_specials`)
   - `voidblast charge queued (start=<forced_start|rearm>, bot=<U>, peril=<N>%)`, `voidblast charge ready (level=<l>, min=<m>, bot=<U>)` (once per charge), `voidblast anchor locked (lead=<l>, bot=<U>, target=<unit>, pos=<x,y,z>)` (`enable_voidblast_charged_fire`, `voidblast_min_charge`)
+- Timed dodge (`timed_dodge.lua`, `enable_timed_dodge`):
+  - `timed dodge (reason=<unblockable|no_block|block_break>, attacker=<breed>, lead=<s>, dir=<side|away|back_side|back>, bot=<U>)` (key `timed_dodge:<U>`)
+  - `timed dodge skipped: no clear escape (reason=<r>, attacker=<breed>, bot=<U>)` (key `timed_dodge_blocked:<U>`)
+  - `timed dodge <evaded|not evaded> (attacker=<breed>, bot=<U>)`, from the attack's `successful_dodge` after the hit (key `timed_dodge_outcome:<outcome>:<U>`)
 - Skitarii servo-skull (#114, keys `servo_skull_hack:<kind>:<U>`):
   - `servo-skull hack ordered on <device> (source=<human_tag|autonomous>, dist=<d>)`, `servo-skull hack started on <device> (source=<s>)`, `servo-skull hack ended on <device> (<device_gone|decode_finished|decode_resumed|device_still_stalled>)`, `servo-skull hack tag on <device> never started`
   - `servo-skull hack held on <device> (<claimed_tag|claimed_skull|human_decoding|engine_rejects>)` (deduped per bot and device)

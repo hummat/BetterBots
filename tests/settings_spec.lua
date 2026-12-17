@@ -560,6 +560,30 @@ describe("settings", function()
 			}, config)
 		end)
 
+		it("scales the head aim chance with the timing profile", function()
+			local cases = {
+				{ settings = { human_timing_profile = "off" }, expected = 1 },
+				{ settings = { human_timing_profile = "slow" }, expected = 0.3 },
+				{ settings = { human_timing_profile = "auto" }, challenge = 5, expected = 0.7 },
+				{ settings = { human_timing_profile = "auto" }, challenge = 1, expected = 0.3 },
+				{
+					settings = { human_timing_profile = "custom", human_timing_head_aim_percent = 85 },
+					expected = 0.85,
+				},
+				{
+					settings = { human_timing_profile = "custom", human_timing_head_aim_percent = 140 },
+					expected = 0.5,
+				},
+			}
+
+			for _, case in ipairs(cases) do
+				set_challenge(case.challenge or 3)
+				Settings.init(mock_mod(case.settings))
+
+				assert.equals(case.expected, Settings.head_aim_chance())
+			end
+		end)
+
 		it("resolves strong pressure leash config", function()
 			Settings.init(mock_mod({ pressure_leash_profile = "strong" }))
 

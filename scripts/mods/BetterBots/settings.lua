@@ -135,6 +135,8 @@ local FEATURE_GATES = {
 	peril_talent_vent_window = "enable_peril_talent_vent_window",
 	extended_weapon_specials = "enable_extended_weapon_specials",
 	parry_specials = "enable_parry_specials",
+	timed_dodge = "enable_timed_dodge",
+	melee_head_aim = "enable_melee_head_aim",
 	voidblast_charged_fire = "enable_voidblast_charged_fire",
 }
 
@@ -200,6 +202,7 @@ M.DEFAULTS = {
 	hogtied_rescue_distance = 30,
 	enable_bot_tome_pickup = true,
 	enable_weakspot_aim = true,
+	enable_melee_head_aim = true,
 	enable_ranged_ads_policy = true,
 	enable_ranged_burst_fire = true,
 	ranged_engagement_distance = 0,
@@ -216,6 +219,7 @@ M.DEFAULTS = {
 	human_timing_defensive_jitter_max_ms = 250,
 	human_timing_opportunistic_jitter_min_ms = 250,
 	human_timing_opportunistic_jitter_max_ms = 700,
+	human_timing_head_aim_percent = 50,
 	pressure_leash_start_rating = 12,
 	pressure_leash_full_rating = 30,
 	pressure_leash_scale_percent = 65,
@@ -240,6 +244,7 @@ M.DEFAULTS = {
 	ranged_bash_distance = 3,
 	enable_extended_weapon_specials = true,
 	enable_parry_specials = true,
+	enable_timed_dodge = true,
 	enable_voidblast_charged_fire = true,
 	voidblast_min_charge = 75,
 	immediate_melee_pressure_distance = 2.5,
@@ -445,6 +450,15 @@ local AUTO_HUMAN_TIMING_PROFILE_BY_CHALLENGE = {
 	[3] = "medium",
 	[4] = "fast",
 	[5] = "fast",
+}
+
+-- Chance a bot aims at the head of a target (weakspot_aim.lua). Medium matches
+-- vanilla's even head/spine pick (bt_bot_shoot_action.lua:53-57).
+local HEAD_AIM_CHANCE_BY_TIMING_PROFILE = {
+	off = 1,
+	fast = 0.7,
+	medium = 0.5,
+	slow = 0.3,
 }
 
 local AUTO_PRESSURE_LEASH_PROFILE_BY_CHALLENGE = {
@@ -776,6 +790,19 @@ function M.resolve_human_timing_config()
 		opportunistic_jitter_min_s = opportunistic_min_ms / 1000,
 		opportunistic_jitter_max_s = opportunistic_max_ms / 1000,
 	}
+end
+
+function M.head_aim_chance()
+	local profile = M.human_timing_profile()
+	if profile == "auto" then
+		profile = _resolve_auto_profile(AUTO_HUMAN_TIMING_PROFILE_BY_CHALLENGE, "medium")
+	end
+	if profile == "custom" then
+		local percent = _read_custom_numeric_setting("human_timing_head_aim_percent", 0, 100)
+		return (percent or M.DEFAULTS.human_timing_head_aim_percent) / 100
+	end
+
+	return HEAD_AIM_CHANCE_BY_TIMING_PROFILE[profile] or HEAD_AIM_CHANCE_BY_TIMING_PROFILE.medium
 end
 
 function M.resolve_pressure_leash_config()

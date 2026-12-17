@@ -340,7 +340,7 @@ These are implemented and intended for targeted diagnostics, not constant spam.
      | `close_horde` | 12 poxwalkers in rows of 4 at 3, 4.5 and 6 m | `hipfire instead of ADS` | `--invulnerable` (#41) |
      | `grenade_cluster` | 1 poxwalker 6 m ahead, 6 more at 15-16 m | `grenade tactics commit`, `placement=cluster` | A bot with an area grenade (#80) |
      | `monster_alive` | One `chaos_plague_ogryn` 25 m ahead | `grenade_missile_block_reserve_monster`, `zealot_relic_monster` | A Boom Bringer bot and a relic Zealot (#38, #80) |
-     | `crusher_close` | 3 Crushers 6 m ahead (the autopilot form of `/bb_scenario crusher_pack 6`) | `grenade_missile_armored_pack` | A Boom Bringer bot (#80) |
+     | `crusher_close` | 3 Crushers 6 m ahead (the autopilot form of `/bb_scenario crusher_pack 6`) | `grenade_missile_armored_pack`, `timed dodge (reason=unblockable`, `melee head aim` | A Boom Bringer bot (#80); the Crusher overhead (`chaos_ogryn_executor_cleave`) is unblockable |
      | `fight_then_calm` | 4 `renegade_melee` 10 m ahead; the calm is the scenario interval | `precision stance toggled off after` | Skitarii with Precision Stance, `--interval` of at least 20 s (#38) |
      | `medical_crate_carry` | Drops a `medical_crate_pocketable` 2 m ahead of a bot and orders it picked up | `mule pickup success: medical_crate_pocketable` | A hurt team: the bot places the crate (`team_health`) |
      | `request_health` | Wounds the player to 40 % (bypasses `--invulnerable`), drops a `medical_crate_pocketable` 1 m ahead of the player, orders a bot to fetch it, and sends `com_need_health` | `need health request noted`, `pocketable handed over` | `enable_pocketable_handover` (#97); the bot must reach the crate inside the 10 s request window |

@@ -146,7 +146,7 @@ return {
 							{
 								text = "human_timing_profile_custom",
 								value = "custom",
-								show_widgets = { 1, 2, 3, 4, 5, 6 },
+								show_widgets = { 1, 2, 3, 4, 5, 6, 7 },
 							},
 						},
 						sub_widgets = {
@@ -156,6 +156,7 @@ return {
 							make_numeric("human_timing_defensive_jitter_max_ms", { 0, 1000 }, 25),
 							make_numeric("human_timing_opportunistic_jitter_min_ms", { 0, 1500 }, 25),
 							make_numeric("human_timing_opportunistic_jitter_max_ms", { 0, 1500 }, 25),
+							make_numeric("human_timing_head_aim_percent", { 0, 100 }, 5),
 						},
 					},
 					make_slot_dropdown(1, DEFAULTS.bot_slot_1_profile),
@@ -260,6 +261,7 @@ return {
 					}),
 					make_checkbox("enable_extended_weapon_specials"),
 					make_checkbox("enable_parry_specials"),
+					make_checkbox("enable_timed_dodge"),
 					make_checkbox("enable_voidblast_charged_fire", {
 						make_numeric("voidblast_min_charge", { 0, 100 }, 5),
 					}),
@@ -311,6 +313,7 @@ return {
 					make_checkbox("enable_cover_seeking"),
 					make_numeric("formation_spread_m", { 3, 6 }, 0.5),
 					make_checkbox("enable_weakspot_aim"),
+					make_checkbox("enable_melee_head_aim"),
 					make_checkbox("enable_ranged_ads_policy"),
 					make_checkbox("enable_ranged_burst_fire"),
 					make_numeric("ranged_engagement_distance", { 0, 50 }, 5),

@@ -601,6 +601,11 @@ describe("skill_adaptation", function()
 			assert.equals(20, status.melee_enemies_hit)
 			assert.is_near(10 / 12, status.melee_hit_rate, 1e-9)
 			assert.is_near(0.4, status.melee_weakspot_rate, 1e-9)
+			assert.is_near(0.4, SkillAdaptation.player_weakspot_rate("melee"), 1e-9, "bot head aim in match mode")
+			assert.is_nil(SkillAdaptation.player_weakspot_rate("ranged"), "below 10 hits")
+			mode = "compensate"
+			assert.is_nil(SkillAdaptation.player_weakspot_rate("melee"), "only match mode copies the player")
+			mode = "match"
 
 			-- A miss after the last tick still counts at the mission end.
 			stat("hook_ranged_attack_concluded", human, false, false, false, true)

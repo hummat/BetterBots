@@ -136,6 +136,7 @@ function M.load_and_init(ctx)
 	modules.RangedEngagement = load_module(mod, "ranged_engagement")
 	modules.ChargeNavValidation = load_module(mod, "charge_nav_validation")
 	modules.EngagementLeash = load_module(mod, "engagement_leash")
+	modules.TimedDodge = load_module(mod, "timed_dodge")
 	modules.FriendlyZones = load_module(mod, "friendly_zones")
 	modules.CoverSeeking = load_module(mod, "cover_seeking")
 	modules.FormationSpacing = load_module(mod, "formation_spacing")
@@ -219,6 +220,7 @@ function M.load_and_init(ctx)
 	local RangedEngagement = modules.RangedEngagement
 	local ChargeNavValidation = modules.ChargeNavValidation
 	local EngagementLeash = modules.EngagementLeash
+	local TimedDodge = modules.TimedDodge
 	local ReviveAbility = modules.ReviveAbility
 	local SistersAbilities = modules.SistersAbilities
 
@@ -402,6 +404,12 @@ function M.load_and_init(ctx)
 		debug_enabled = ctx.debug_enabled,
 		is_enabled = function()
 			return Settings.is_feature_enabled("weakspot_aim")
+		end,
+		is_melee_enabled = function()
+			return Settings.is_feature_enabled("melee_head_aim")
+		end,
+		head_aim_chance = function(kind)
+			return SkillAdaptation.player_weakspot_rate(kind) or Settings.head_aim_chance()
 		end,
 	})
 
@@ -695,6 +703,17 @@ function M.load_and_init(ctx)
 		is_parry_specials_enabled = function()
 			return Settings.is_feature_enabled("parry_specials")
 		end,
+	})
+
+	TimedDodge.init({
+		mod = mod,
+		debug_log = ctx.debug_log,
+		unit_label = Debug.unit_label,
+		debug_enabled = ctx.debug_enabled,
+		is_enabled = function()
+			return Settings.is_feature_enabled("timed_dodge")
+		end,
+		defense_special_covers = MeleeAttackChoice.defense_special_covers,
 	})
 
 	RangedMetaData.init({

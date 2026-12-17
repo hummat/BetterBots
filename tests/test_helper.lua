@@ -212,6 +212,8 @@ function M.make_player_unit_data_extension(components, overrides)
 		read_component = true,
 		-- player_unit_data_extension.lua:711
 		write_component = true,
+		-- player_unit_data_extension.lua:812
+		archetype = true,
 		archetype_name = true,
 		breed = true,
 		breed_name = true,
@@ -563,6 +565,10 @@ function M.make_player_buff_extension(opts)
 		remove_externally_controlled_buff = true,
 		remove_externally_controlled_buff_with_linger = true,
 		_buffs = true,
+		-- buff_extension_base.lua:954
+		has_keyword = true,
+		-- buff_extension_base.lua:988
+		stat_buffs = true,
 	})
 
 	return ext

@@ -303,6 +303,14 @@ return {
 		en = "Inside this distance, bots stop preserving close-range guns such as shotguns and flamers "
 			.. "and let melee targeting win again.",
 	},
+	enable_melee_head_aim = {
+		en = "Melee head aim",
+	},
+	enable_melee_head_aim_description = {
+		en = "Bots swing at the head instead of the chest on enemies whose head is a weakspot, "
+			.. "as often as the timing profile's head aim chance says. Crushers, Ragers and other "
+			.. "enemies armored below the neck always take it on the head.",
+	},
 	enable_weakspot_aim = {
 		en = "Aim for real weakspots on armored elites",
 	},
@@ -344,8 +352,9 @@ return {
 		en = "Timing profile",
 	},
 	human_timing_profile_description = {
-		en = "Controls how quickly bots react to opportunities and how much they hesitate "
-			.. "before non-urgent ability casts. Auto scales with mission difficulty.",
+		en = "Controls how quickly bots react to opportunities, how much they hesitate "
+			.. "before non-urgent ability casts and how often they aim at heads. "
+			.. "Auto scales with mission difficulty.",
 	},
 	human_timing_profile_auto = {
 		en = "Auto (scales with difficulty)",
@@ -400,6 +409,14 @@ return {
 	},
 	human_timing_opportunistic_jitter_max_ms_description = {
 		en = "Longest opportunistic hesitation in milliseconds, used when an ability can wait.",
+	},
+	human_timing_head_aim_percent = {
+		en = "Head aim chance (%%)",
+	},
+	human_timing_head_aim_percent_description = {
+		en = "How often a bot picks the head of a new target, for guns and melee swings. "
+			.. "Fast aims at 70%% of heads, Medium at 50%%, Slow at 30%%. In skill match mode "
+			.. "bots follow your own weakspot rate instead.",
 	},
 	pressure_leash_profile = {
 		en = "Pressure leash profile",
@@ -622,6 +639,14 @@ return {
 	enable_parry_specials_description = {
 		en = "Bots with a parry special (some swords) or the slab shield brace use it instead of a normal block "
 			.. "when an elite, special or monster swings at them.",
+	},
+	enable_timed_dodge = {
+		en = "Timed dodges",
+	},
+	enable_timed_dodge_description = {
+		en = "Bots dodge an enemy swing just before it lands when they can't block it: unblockable "
+			.. "attacks, a gun in hand, or too little stamina to take the block. They block everything "
+			.. "else and no longer dodge at random.",
 	},
 	enable_voidblast_charged_fire = {
 		en = "Voidblast charged blasts",

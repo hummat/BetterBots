@@ -872,6 +872,20 @@ local function _ratio(part, total)
 	return part / total
 end
 
+-- The player's share of weakspot hits this mission, "melee" or "ranged", for bot
+-- head aim in match mode (weakspot_aim.lua). nil in other modes and below
+-- RATIO_MIN_SAMPLES hits.
+function M.player_weakspot_rate(kind)
+	if not _active or _mode() ~= "match" then
+		return nil
+	end
+	if kind == "melee" then
+		return _ratio(_totals.swings_weakspot, _totals.swings_hit)
+	end
+
+	return _ratio(_totals.shots_weakspot, _totals.shots_hit)
+end
+
 local function _special_clear_median()
 	local n = #_special_clear_s
 	if n < SPECIAL_CLEAR_MIN_N then

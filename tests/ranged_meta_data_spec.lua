@@ -354,7 +354,7 @@ describe("ranged_meta_data", function()
 	end)
 
 	describe("supports_weakspot_aim", function()
-		it("covers the original finesse families plus anti-armor ranged families", function()
+		it("covers the finesse families, anti-armor ranged families, pistols, crossbow and arc rifle", function()
 			local supported = {
 				{ name = "lasgun_p1_m1", keywords = { "ranged", "lasgun", "p1" } },
 				{ name = "autogun_p1_m1", keywords = { "ranged", "autogun", "p1" } },
@@ -364,6 +364,12 @@ describe("ranged_meta_data", function()
 				{ name = "boltpistol_p1_m1", keywords = { "ranged", "boltpistol", "p1" } },
 				{ name = "ogryn_heavystubber_p1_m1", keywords = { "ranged", "heavystubber", "p1" } },
 				{ name = "ogryn_heavystubber_p2_m2", keywords = { "ranged", "heavystubber", "p2" } },
+				{ name = "laspistol_p1_m1", keywords = { "ranged", "laspistol", "p1" } },
+				{ name = "autopistol_p1_m1", keywords = { "ranged", "autopistol", "p1" } },
+				{ name = "needlepistol_p1_m1", keywords = { "ranged", "needlepistol", "p1" } },
+				{ name = "crossbow_p1_m1", keywords = { "ranged", "crossbow", "p1" } },
+				{ name = "arc_rifle_p1_m1", keywords = { "ranged", "arc_rifle", "p1" } },
+				{ name = "phosphor_pistol_p1_m1", keywords = { "ranged", "phosphor_pistol", "p1" } },
 			}
 
 			for i = 1, #supported do
@@ -374,9 +380,8 @@ describe("ranged_meta_data", function()
 			end
 		end)
 
-		it("still excludes close-range spray and blast families", function()
+		it("still excludes spread and blast families", function()
 			local excluded = {
-				{ name = "autopistol_p1_m1", keywords = { "ranged", "autopistol", "p1" } },
 				{ name = "shotgun_p1_m1", keywords = { "ranged", "shotgun", "p1" } },
 				{ name = "flamer_p1_m1", keywords = { "ranged", "flamer", "p1" } },
 				{ name = "ogryn_rippergun_p1_m1", keywords = { "ranged", "rippergun", "p1" } },
@@ -893,8 +898,8 @@ describe("ranged_meta_data", function()
 
 		it("skips non-allowlisted weapons where vanilla fallback is valid", function()
 			local templates = {
-				autopistol = make_ranged_template({
-					keywords = { "ranged", "autopistol", "p1" },
+				shotgun = make_ranged_template({
+					keywords = { "ranged", "shotgun", "p1" },
 					action_inputs = {
 						shoot_pressed = {
 							input_sequence = {
@@ -920,7 +925,7 @@ describe("ranged_meta_data", function()
 
 			RangedMetaData.inject(templates)
 
-			assert.is_nil(templates.autopistol.attack_meta_data)
+			assert.is_nil(templates.shotgun.attack_meta_data)
 		end)
 
 		it("injects weakspot aim nodes for allowlisted ranged families", function()

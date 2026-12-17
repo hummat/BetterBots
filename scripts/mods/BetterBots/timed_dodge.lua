@@ -1,0 +1,443 @@
+-- timed_dodge.lua — bots dodge the enemy melee swings they cannot block, timed to the swing.
+--
+-- Vanilla bots dodge at random: while an enemy swings at them, every 0.5-2 s a check may
+-- start a dodge at a random moment of the next 0.5 s (bt_bot_melee_action.lua:509-579).
+-- Unblockable oobb/broadphase swings and swings with aoe_threat_timing also raise an aoe
+-- threat that starts a dodge at a random moment up to 0.5 s after it is created
+-- (bt_melee_attack_action.lua:322-331, bot_group.lua:150-178). A dodge already running when
+-- the dodge window opens counts as too early and does not count
+-- (bt_melee_attack_action.lua:644-662).
+--
+-- With the feature on, each swing aimed at a bot is planned when its hit time is set: the
+-- bot dodges LEAD_MIN_S..LEAD_MAX_S before the hit and never before the dodge window opens,
+-- when the swing is unblockable for it (block.lua:103-138), its weapon has no block input or
+-- cannot block from that angle (block.lua:84-96), or the block would break its stamina
+-- (block.lua:162-178, 236-238; stamina.lua:14-27). A swing the bot's parry special takes
+-- stays with the parry (melee_attack_choice.lua, #33). The dodge goes through the bot's aoe
+-- threat, the channel vanilla dodges use: BotUnitInput dodges and steers along
+-- escape_direction while dodge_t < t < expires (bot_unit_input.lua:303-311). Vanilla's
+-- random dodge and its aoe threat for the targeted bot are switched off; other bots near
+-- the swing still get vanilla's threat.
+--
+-- A dodge in the window shortens the attacker's reach and cone for weapon-reach swings
+-- (minion_attack.lua:1384-1395); sweeps check Dodge.is_dodging on every hit
+-- (minion_attack.lua:1024-1046). A dodge runs 0.35-0.4 s plus 0-0.25 s linger
+-- (archetype_dodge_templates.lua:5, 79, 153-218), so a start at most LEAD_MAX_S before
+-- the hit still covers it.
+
+local M = {}
+
+local _mod
+local _debug_log
+local _unit_label
+local _debug_enabled
+local _is_enabled
+local _defense_special_covers
+local _random = math.random
+
+local MINION_HOOK_SENTINEL = "__bb_timed_dodge_minion_installed"
+local BOT_MELEE_HOOK_SENTINEL = "__bb_timed_dodge_bot_melee_installed"
+
+local LEAD_MIN_S = 0.12
+local LEAD_MAX_S = 0.28
+-- Start the dodge this long after the window opens, so the window opens before the dodge.
+local WINDOW_MARGIN_S = 0.1
+-- Long enough for BotUnitInput to see the threat on the next frames; short enough that the
+-- bot neither dodges twice nor keeps steering after the dodge.
+local DODGE_HOLD_S = 0.2
+-- Vanilla's escape test distance (bt_bot_melee_action.lua:506).
+local ESCAPE_TEST_DISTANCE = 2.25
+-- Dodge.check refuses a move that points forward (dodge.lua:62-70); the margin covers the
+-- look rotation turning between this check and the dodge input.
+local MAX_FORWARD_DOT = -0.2
+-- block.lua:26-29
+local DEFAULT_BLOCK_ANGLES = { inner = 0.33 * math.pi, outer = math.pi }
+local BLOCK_ANGLE_DISTANCE_SQUARED_EPSILON = 0.01
+
+local ENGINE_PATHS = {
+	block = "scripts/utilities/attack/block",
+	stamina = "scripts/utilities/attack/stamina",
+	weapon_template = "scripts/utilities/weapon/weapon_template",
+	nav_queries = "scripts/utilities/nav_queries",
+}
+local _engine_modules = {}
+
+-- The attacker whose run() is in progress, so the aoe threat hook knows the swing.
+local _running_unit
+local _running_target
+
+local function _engine(name)
+	local module = _engine_modules[name]
+	if not module then
+		module = require(ENGINE_PATHS[name])
+		_engine_modules[name] = module
+	end
+
+	return module
+end
+
+local function _is_bot(unit)
+	local player_unit_spawn = Managers.state.player_unit_spawn
+	local player = unit and player_unit_spawn and player_unit_spawn:owner(unit)
+
+	return player ~= nil and not player:is_human_controlled()
+end
+
+local function _bot_threat(bot_unit)
+	local group_extension = ScriptUnit.has_extension(bot_unit, "group_system")
+	local bot_group_data = group_extension and group_extension:bot_group_data()
+
+	return bot_group_data and bot_group_data.aoe_threat
+end
+
+local function _flat_normalized(x, y)
+	local length = math.sqrt(x * x + y * y)
+	if length < 0.0001 then
+		return nil
+	end
+
+	return x / length, y / length
+end
+
+-- block.lua:355-389 (_calculate_block_angle), on flat x/y.
+local function _block_angle(bot_position, attacker_position, forward_x, forward_y)
+	local x = attacker_position.x - bot_position.x
+	local y = attacker_position.y - bot_position.y
+	if x * x + y * y < BLOCK_ANGLE_DISTANCE_SQUARED_EPSILON then
+		return 0
+	end
+
+	local to_x, to_y = _flat_normalized(x, y)
+	local dot = math.max(-1, math.min(1, to_x * forward_x + to_y * forward_y))
+
+	return math.acos(dot)
+end
+
+-- Stamina one block of this swing costs, mirroring Block.attempt_block_break
+-- (block.lua:162-178, 307-345) and Stamina.drain (stamina.lua:20-23). nil when the weapon
+-- cannot block the swing from this angle (Block.is_blocking, block.lua:84-96).
+local function _block_cost(weapon_template, stamina_template, buff_extension, damage_profile, angle)
+	local cost_group = stamina_template and (stamina_template.block_cost_melee or stamina_template.block_cost_default)
+	if not cost_group then
+		return nil
+	end
+
+	local weapon_angles = weapon_template.block_angles
+	local angles = weapon_angles and (weapon_angles.melee or weapon_angles.default) or DEFAULT_BLOCK_ANGLES
+	local inner = angles.inner and angle <= angles.inner
+	if not inner and not (angles.outer and angle <= angles.outer) then
+		return nil
+	end
+
+	local cost = inner and cost_group.inner or cost_group.outer
+	if not cost then
+		return nil
+	end
+
+	local multiplier = damage_profile.block_cost_multiplier or 1
+	if buff_extension then
+		local stat_buffs = buff_extension:stat_buffs()
+		multiplier = multiplier
+			* (stat_buffs.block_cost_multiplier or 1)
+			* (damage_profile.unblockable and stat_buffs.block_unblockable_cost_multiplier or 1)
+			* (stat_buffs.block_cost_modifier or 1)
+			* (stat_buffs.stamina_cost_multiplier or 1)
+	end
+
+	return cost * multiplier
+end
+
+-- Why the bot must dodge this swing, or nil when blocking it is fine.
+local function _dodge_reason(bot_unit, attacker_position, bot_position, forward_x, forward_y, breed, damage_profile)
+	local WeaponTemplate, Block, Stamina = _engine("weapon_template"), _engine("block"), _engine("stamina")
+	local unit_data_extension = ScriptUnit.has_extension(bot_unit, "unit_data_system")
+	local weapon_action_component = unit_data_extension:read_component("weapon_action")
+	local weapon_template = WeaponTemplate.current_weapon_template(weapon_action_component)
+	if not weapon_template or _defense_special_covers(weapon_template, breed) then
+		return nil
+	end
+
+	local buff_extension = ScriptUnit.has_extension(bot_unit, "buff_system")
+	if not Block.attack_is_blockable(damage_profile, "melee", bot_unit, weapon_template, buff_extension) then
+		return "unblockable"
+	end
+
+	-- Bots block through the weapon's block input (bt_bot_melee_action.lua:107).
+	if not (weapon_template.action_inputs and weapon_template.action_inputs.block) then
+		return "no_block"
+	end
+
+	-- Braced slab shields block for free and warp-charge blocks cost peril, not stamina
+	-- (block.lua:191-196).
+	local actions = weapon_template.actions
+	local current_action = actions and actions[weapon_action_component.current_action_name]
+	if
+		(current_action and current_action.block_goes_brrr)
+		or (buff_extension and buff_extension:has_keyword("block_gives_warp_charge"))
+	then
+		return nil
+	end
+
+	local weapon_extension = ScriptUnit.has_extension(bot_unit, "weapon_system")
+	local angle = _block_angle(bot_position, attacker_position, forward_x, forward_y)
+	local cost =
+		_block_cost(weapon_template, weapon_extension:stamina_template(), buff_extension, damage_profile, angle)
+	if not cost then
+		return "no_block"
+	end
+
+	local current_stamina = Stamina.current_and_max_value(
+		bot_unit,
+		unit_data_extension:read_component("stamina"),
+		unit_data_extension:archetype().stamina
+	)
+	if current_stamina <= cost then
+		return "block_break"
+	end
+
+	return nil
+end
+
+local function _escape_clear(nav_world, traverse_logic, bot_position, x, y)
+	local to =
+		Vector3(bot_position.x + x * ESCAPE_TEST_DISTANCE, bot_position.y + y * ESCAPE_TEST_DISTANCE, bot_position.z)
+
+	return _engine("nav_queries").ray_can_go(nav_world, bot_position, to, traverse_logic, 1, 1)
+end
+
+-- Back-diagonal to either side of the attacker, then straight away, then back-diagonal and
+-- straight back in the bot's look frame. Returns the flat direction and its label.
+local function _escape_direction(bot_unit, bot_position, attacker_position, forward_x, forward_y)
+	local navigation_extension = ScriptUnit.has_extension(bot_unit, "navigation_system")
+	local nav_world, traverse_logic = navigation_extension:nav_world(), navigation_extension:traverse_logic()
+	local away_x, away_y = _flat_normalized(bot_position.x - attacker_position.x, bot_position.y - attacker_position.y)
+	away_x, away_y = away_x or -forward_x, away_y or -forward_y
+	local side = _random() < 0.5 and 1 or -1
+	local right_x, right_y = forward_y, -forward_x
+
+	for i = 1, 6 do
+		local x, y, label
+		if i <= 2 then
+			local s = i == 1 and side or -side
+			x, y = _flat_normalized(away_x - s * away_y, away_y + s * away_x)
+			label = "side"
+		elseif i == 3 then
+			x, y, label = away_x, away_y, "away"
+		elseif i <= 5 then
+			local s = i == 4 and side or -side
+			x, y = _flat_normalized(s * right_x - forward_x, s * right_y - forward_y)
+			label = "back_side"
+		else
+			x, y, label = -forward_x, -forward_y, "back"
+		end
+
+		if
+			x * forward_x + y * forward_y <= MAX_FORWARD_DOT
+			and _escape_clear(nav_world, traverse_logic, bot_position, x, y)
+		then
+			return x, y, label
+		end
+	end
+
+	return nil
+end
+
+local function _try_dodge(self, attacker_unit, breed, scratchpad, action_data, bot_unit, t)
+	local threat = _bot_threat(bot_unit)
+	if not threat or t < threat.expires then
+		return
+	end
+
+	local bot_position = POSITION_LOOKUP[bot_unit]
+	local attacker_position = POSITION_LOOKUP[attacker_unit]
+	local unit_data_extension = ScriptUnit.has_extension(bot_unit, "unit_data_system")
+	local forward = Quaternion.forward(unit_data_extension:read_component("first_person").rotation)
+	local forward_x, forward_y = _flat_normalized(forward.x, forward.y)
+	if not forward_x then
+		return
+	end
+
+	local damage_profile = self:_extract_override_damage_data(scratchpad, action_data) or action_data.damage_profile
+	local reason = _dodge_reason(bot_unit, attacker_position, bot_position, forward_x, forward_y, breed, damage_profile)
+	if not reason then
+		return
+	end
+
+	local x, y, label = _escape_direction(bot_unit, bot_position, attacker_position, forward_x, forward_y)
+	if not x then
+		if _debug_enabled() then
+			_debug_log(
+				"timed_dodge_blocked:" .. _unit_label(bot_unit),
+				t,
+				"timed dodge skipped: no clear escape (reason="
+					.. reason
+					.. ", attacker="
+					.. tostring(breed.name)
+					.. ", bot="
+					.. _unit_label(bot_unit)
+					.. ")"
+			)
+		end
+		return
+	end
+
+	threat.expires = t + DODGE_HOLD_S
+	threat.dodge_t = t
+	threat.escape_direction:store(Vector3(x, y, 0))
+	scratchpad.__bb_td_dodged = true
+	scratchpad.__bb_td_evaded_before = scratchpad.successful_dodge == true
+
+	if _debug_enabled() then
+		_debug_log(
+			"timed_dodge:" .. _unit_label(bot_unit),
+			t,
+			string.format(
+				"timed dodge (reason=%s, attacker=%s, lead=%.2f, dir=%s, bot=%s)",
+				reason,
+				tostring(breed.name),
+				scratchpad.__bb_td_hit_t - t,
+				label,
+				_unit_label(bot_unit)
+			)
+		)
+	end
+end
+
+-- Confirmation: the attack recorded the dodge (minion_attack.lua:1042-1046, 1442-1452).
+local function _log_outcome(scratchpad, breed, t)
+	scratchpad.__bb_td_dodged = nil
+	if scratchpad.__bb_td_evaded_before or not _debug_enabled() then
+		return
+	end
+
+	local target_unit = scratchpad.perception_component.target_unit
+	local outcome = scratchpad.successful_dodge and "evaded" or "not evaded"
+	_debug_log(
+		"timed_dodge_outcome:" .. outcome .. ":" .. _unit_label(target_unit),
+		t,
+		"timed dodge "
+			.. outcome
+			.. " (attacker="
+			.. tostring(breed.name)
+			.. ", bot="
+			.. _unit_label(target_unit)
+			.. ")"
+	)
+end
+
+function M.on_attack_run(self, unit, breed, scratchpad, action_data, t)
+	if action_data.ignore_dodge then
+		return
+	end
+
+	local planned_hit_t = scratchpad.__bb_td_hit_t
+	if scratchpad.__bb_td_dodged and t >= scratchpad.__bb_td_outcome_t then
+		_log_outcome(scratchpad, breed, t)
+	end
+
+	local is_sweep = action_data.attack_type == "sweep"
+	local hit_t = is_sweep and scratchpad.start_sweep_t or scratchpad.attack_timing
+	if not hit_t then
+		return
+	end
+
+	if hit_t ~= planned_hit_t then
+		local dodge_t = hit_t - (LEAD_MIN_S + _random() * (LEAD_MAX_S - LEAD_MIN_S))
+		local dodge_window = scratchpad.dodge_window
+		if dodge_window and not scratchpad.entered_dodge_window then
+			dodge_t = math.max(dodge_t, dodge_window + WINDOW_MARGIN_S)
+		end
+
+		scratchpad.__bb_td_hit_t = hit_t
+		scratchpad.__bb_td_dodge_t = dodge_t
+		scratchpad.__bb_td_outcome_t = is_sweep and scratchpad.stop_sweep_t or hit_t
+		scratchpad.__bb_td_decided = nil
+	end
+
+	if scratchpad.__bb_td_decided or t < scratchpad.__bb_td_dodge_t then
+		return
+	end
+
+	scratchpad.__bb_td_decided = true
+	local target_unit = scratchpad.perception_component.target_unit
+	if _is_bot(target_unit) then
+		_try_dodge(self, unit, breed, scratchpad, action_data, target_unit, t)
+	end
+end
+
+function M.init(deps)
+	_mod = deps.mod
+	_debug_log = deps.debug_log
+	_unit_label = deps.unit_label
+	_debug_enabled = deps.debug_enabled
+	_is_enabled = deps.is_enabled
+	_defense_special_covers = deps.defense_special_covers
+	_random = deps.random or math.random
+	_engine_modules = {
+		block = deps.block,
+		stamina = deps.stamina,
+		weapon_template = deps.weapon_template,
+		nav_queries = deps.nav_queries,
+	}
+end
+
+-- Called from the bt_melee_attack_action hook_require in BetterBots.lua.
+function M.install_minion_attack_hooks(BtMeleeAttackAction)
+	if not BtMeleeAttackAction or rawget(BtMeleeAttackAction, MINION_HOOK_SENTINEL) == M then
+		return
+	end
+
+	BtMeleeAttackAction[MINION_HOOK_SENTINEL] = M
+
+	_mod:hook(BtMeleeAttackAction, "run", function(func, self, unit, breed, blackboard, scratchpad, action_data, dt, t)
+		if not _is_enabled() then
+			return func(self, unit, breed, blackboard, scratchpad, action_data, dt, t)
+		end
+
+		_running_unit = unit
+		_running_target = scratchpad.perception_component.target_unit
+		local result, extra = func(self, unit, breed, blackboard, scratchpad, action_data, dt, t)
+		_running_unit, _running_target = nil, nil
+		M.on_attack_run(self, unit, breed, scratchpad, action_data, t)
+
+		return result, extra
+	end)
+
+	-- The swing's own target gets the timed dodge instead of vanilla's random-timed one.
+	_mod:hook(BtMeleeAttackAction, "_create_bot_aoe_threat", function(func, self, unit, action_data, duration)
+		local threat = unit == _running_unit
+			and not action_data.ignore_dodge
+			and _is_bot(_running_target)
+			and _bot_threat(_running_target)
+		if not threat then
+			return func(self, unit, action_data, duration)
+		end
+
+		local expires = threat.expires
+		threat.expires = math.huge
+		local ok, err = pcall(func, self, unit, action_data, duration)
+		threat.expires = expires
+		if not ok then
+			error(err, 0)
+		end
+	end)
+end
+
+-- Called from the consolidated bt_bot_melee_action hook_require in BetterBots.lua (#67).
+function M.install_bot_melee_hooks(BtBotMeleeAction)
+	if not BtBotMeleeAction or rawget(BtBotMeleeAction, BOT_MELEE_HOOK_SENTINEL) == M then
+		return
+	end
+
+	BtBotMeleeAction[BOT_MELEE_HOOK_SENTINEL] = M
+
+	_mod:hook(BtBotMeleeAction, "_update_dodge", function(func, self, unit, scratchpad, target_unit, t)
+		if _is_enabled() then
+			return
+		end
+
+		return func(self, unit, scratchpad, target_unit, t)
+	end)
+end
+
+return M

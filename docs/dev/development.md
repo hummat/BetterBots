@@ -242,7 +242,7 @@ scripts/mods/BetterBots/          # Mod source
   sprint.lua                      #   Bot sprint injection (catch-up, rescue, traversal)
   target_selection.lua            #   Player tag boost, special chase penalty, boss engagement
   target_type_hysteresis.lua     #   Perception-layer melee/ranged type stabilization
-  weakspot_aim.lua                #   Per-breed ranged aim-node override (#92)
+  weakspot_aim.lua                #   Per-breed ranged aim-node override (#92), head-aim chance, melee head aim
   ranged_engagement.lua           #   Combat utility floor that keeps long guns shooting at range (#115)
   melee_meta_data.lua             #   Armor-aware melee attack_meta_data injection
   melee_attack_choice.lua         #   Melee attack-choice: light bias into unarmored hordes
@@ -268,6 +268,7 @@ scripts/mods/BetterBots/          # Mod source
   skill_dashboard_view.lua        #   Skill dashboard BaseView subclass
   skill_dashboard_definitions.lua #   Skill dashboard widget/scenegraph definitions
   engagement_leash.lua            #   Coherency-anchored melee engagement range
+  timed_dodge.lua                 #   Timed dodges against enemy swings a bot cannot block
   friendly_zones.lua              #   Bot follow-point override API + friendly zone seeking (#120)
   formation_spacing.lua           #   Wider idle follow fan around the leader (#117)
   cover_seeking.lua               #   Cover from shooters: fills vanilla's empty threat list + fallback search

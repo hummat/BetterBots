@@ -425,6 +425,7 @@ local SkillHistory = Modules.SkillHistory
 local WeakspotAim = Modules.WeakspotAim
 local RangedEngagement = Modules.RangedEngagement
 local EngagementLeash, ReviveAbility = Modules.EngagementLeash, Modules.ReviveAbility
+local TimedDodge = Modules.TimedDodge
 local SistersAbilities = Modules.SistersAbilities
 local SkillDashboard = Modules.SkillDashboard
 local AreaPlacement = Modules.AreaPlacement
@@ -812,7 +813,7 @@ mod:hook_require_now(
 	_install_bot_perception_extension_hooks
 )
 
--- Consolidated bt_bot_melee_action hook_require: three modules hook this path.
+-- Consolidated bt_bot_melee_action hook_require: five modules hook this path.
 -- DMF hook_require is keyed by (path, mod_name) — multiple calls from the same mod
 -- on the same path silently clobber each other (#67). Single callback installs all hooks.
 local BT_BOT_MELEE_ACTION_PATH = "scripts/extension_systems/behavior/nodes/actions/bot/bt_bot_melee_action"
@@ -834,11 +835,20 @@ local function _install_bt_bot_melee_action_hooks(BtBotMeleeAction)
 	if not ok then
 		mod:warning("BetterBots: engagement_leash hook install failed: " .. tostring(err))
 	end
+	ok, err = pcall(TimedDodge.install_bot_melee_hooks, BtBotMeleeAction)
+	if not ok then
+		mod:warning("BetterBots: timed_dodge bot melee hook install failed: " .. tostring(err))
+	end
+	ok, err = pcall(WeakspotAim.install_melee_hooks, BtBotMeleeAction)
+	if not ok then
+		mod:warning("BetterBots: weakspot_aim melee hook install failed: " .. tostring(err))
+	end
 	if _debug_enabled() then
 		_debug_log(
 			"hook_require:bt_bot_melee_action",
 			0,
-			"installed consolidated bt_bot_melee_action hooks (melee_attack_choice, poxburster, engagement_leash)",
+			"installed consolidated bt_bot_melee_action hooks "
+				.. "(melee_attack_choice, poxburster, engagement_leash, timed_dodge, weakspot_aim)",
 			nil,
 			"info"
 		)
@@ -846,6 +856,23 @@ local function _install_bt_bot_melee_action_hooks(BtBotMeleeAction)
 end
 
 mod:hook_require_now(BT_BOT_MELEE_ACTION_PATH, _install_bt_bot_melee_action_hooks)
+
+-- Enemy melee attacks: timed_dodge plans the dodge of the bot each swing targets.
+mod:hook_require_now(
+	"scripts/extension_systems/behavior/nodes/actions/bt_melee_attack_action",
+	function(BtMeleeAttackAction)
+		TimedDodge.install_minion_attack_hooks(BtMeleeAttackAction)
+		if _debug_enabled() then
+			_debug_log(
+				"hook_require:bt_melee_attack_action",
+				0,
+				"installed bt_melee_attack_action hooks (timed_dodge)",
+				nil,
+				"info"
+			)
+		end
+	end
+)
 
 -- Hooks that remain in main: template injection, sprint, charge consume,
 -- state change retry, ADS gestalt, update tick.

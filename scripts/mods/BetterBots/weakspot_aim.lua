@@ -8,15 +8,27 @@
 -- Per-target cost: one breed lookup on acquisition for static breeds, plus a
 -- live re-check for the Bulwark while the target stays locked so shield/facing
 -- changes do not go stale mid-burst.
+--
+-- Where no breed pin applies, the head is picked per target with the head-aim
+-- chance (human timing profile, or the player's measured weakspot rate in skill
+-- match mode) on guns that list it, and the same chance moves melee swings from
+-- the spine to the head.
 
 local _mod -- luacheck: ignore 231
 local _debug_log
 local _unit_label
 local _debug_enabled
 local _is_enabled
+local _is_melee_enabled
+local _head_aim_chance
+local _random = math.random
 
 local M = {}
 
+local HEAD_NODE = "j_head"
+-- Hit-zone weakspot types that get the full finesse boost (weakspot_settings.lua:6-11);
+-- breeds list theirs in hit_zone_weakspot_types (e.g. chaos_poxwalker_breed.lua:473-475).
+local FULL_WEAKSPOT_TYPES = { headshot = true, weakspot = true }
 local BULWARK_BREED_NAME = "chaos_ogryn_bulwark"
 local BULWARK_WEAKSPOT_NODE = "j_head"
 -- chaos_ogryn_bulwark_shield_template.lua:13. Ranged hits are only absorbed when
@@ -35,6 +47,9 @@ function M.init(deps)
 	_unit_label = deps.unit_label
 	_debug_enabled = deps.debug_enabled
 	_is_enabled = deps.is_enabled
+	_is_melee_enabled = deps.is_melee_enabled
+	_head_aim_chance = deps.head_aim_chance
+	_random = deps.random or math.random
 end
 
 -- Static breed → override node map (#92). Vanilla weakspot-capable weapons pick
@@ -306,7 +321,7 @@ local function capture_baseline_once(scratchpad)
 	scratchpad.__bb_weakspot_baseline_aim_at_node_charged = scratchpad.aim_at_node_charged
 end
 
-local function resolve_breed_name(target_unit)
+local function resolve_breed(target_unit)
 	if not target_unit or not ScriptUnit or not ScriptUnit.has_extension then
 		return nil
 	end
@@ -314,17 +329,81 @@ local function resolve_breed_name(target_unit)
 	if not data_ext then
 		return nil
 	end
-	local breed = data_ext:breed()
-	return breed and breed.name or nil
+	return data_ext:breed()
 end
 
-local function current_breed_name(target_unit, scratchpad)
+local function current_breed(target_unit, scratchpad)
 	local target_breed = scratchpad and scratchpad.target_breed
 	if target_breed and target_breed.name then
-		return target_breed.name
+		return target_breed
 	end
 
-	return resolve_breed_name(target_unit)
+	return resolve_breed(target_unit)
+end
+
+local function head_is_weakspot(breed)
+	local weakspot_types = breed and breed.hit_zone_weakspot_types
+
+	return weakspot_types ~= nil and FULL_WEAKSPOT_TYPES[weakspot_types.head] == true
+end
+
+local function roll_head(breed, kind)
+	return head_is_weakspot(breed) and _random() < _head_aim_chance(kind)
+end
+
+-- Vanilla shoots the head or the spine at random per target on guns whose
+-- aim_at_node lists both (bt_bot_shoot_action.lua:53-60, set before
+-- _set_new_aim_target at :115). The head is picked with the head-aim chance
+-- instead, once per target so the Bulwark's live refresh does not re-roll it.
+local function apply_head_chance(target_unit, scratchpad, breed, shooter_unit)
+	local attack_meta_data = scratchpad.attack_meta_data
+	local nodes = attack_meta_data and attack_meta_data.aim_at_node
+	if type(nodes) ~= "table" then
+		return
+	end
+
+	local node = scratchpad.__bb_head_aim_target == target_unit
+			and scratchpad.__bb_head_aim_meta == attack_meta_data
+			and scratchpad.__bb_head_aim_node
+		or nil
+	if not node then
+		local lists_head, body_node = false, nil
+		for i = 1, #nodes do
+			if nodes[i] == HEAD_NODE then
+				lists_head = true
+			elseif not body_node then
+				body_node = nodes[i]
+			end
+		end
+		if not lists_head or not body_node then
+			return
+		end
+
+		node = roll_head(breed, "ranged") and HEAD_NODE or body_node
+		scratchpad.__bb_head_aim_target = target_unit
+		scratchpad.__bb_head_aim_meta = attack_meta_data
+		scratchpad.__bb_head_aim_node = node
+		if _debug_enabled and _debug_enabled() and _debug_log then
+			_debug_log(
+				"weakspot_head_chance:" .. _unit_label(shooter_unit),
+				0,
+				"ranged aim node "
+					.. node
+					.. " (breed="
+					.. tostring(breed and breed.name)
+					.. ", chance="
+					.. string.format("%.2f", _head_aim_chance("ranged"))
+					.. ", bot="
+					.. _unit_label(shooter_unit)
+					.. ")"
+			)
+		end
+	end
+
+	scratchpad.aim_at_node = node
+	if attack_meta_data.aim_at_node_charged == nil then
+		scratchpad.aim_at_node_charged = node
+	end
 end
 
 local function restore_baseline(scratchpad)
@@ -352,7 +431,8 @@ function M.apply_override(target_unit, scratchpad, self_unit)
 		restore_baseline(scratchpad)
 		return nil
 	end
-	local breed_name = current_breed_name(target_unit, scratchpad)
+	local breed = current_breed(target_unit, scratchpad)
+	local breed_name = breed and breed.name or nil
 	local override = resolve_override(target_unit, scratchpad, breed_name)
 	if override and Unit and Unit.alive and not Unit.alive(target_unit) then
 		override = nil
@@ -364,6 +444,7 @@ function M.apply_override(target_unit, scratchpad, self_unit)
 
 	if not override then
 		restore_baseline(scratchpad)
+		apply_head_chance(target_unit, scratchpad, breed, self_unit or scratchpad.__bb_weakspot_self_unit)
 		return nil
 	end
 
@@ -385,12 +466,72 @@ function M.refresh_live_override(target_unit, scratchpad, self_unit)
 		return nil
 	end
 
-	local breed_name = current_breed_name(target_unit, scratchpad)
-	if not requires_live_refresh(breed_name) then
+	local breed = current_breed(target_unit, scratchpad)
+	if not requires_live_refresh(breed and breed.name) then
 		return nil
 	end
 
 	return M.apply_override(target_unit, scratchpad, self_unit)
+end
+
+-- Vanilla bots swing at breed.bot_melee_aim_node or j_spine
+-- (bt_bot_melee_action.lua:249-262); no breed sets bot_melee_aim_node. A head
+-- pin above always aims at the head, a spine pin keeps vanilla, the Bulwark
+-- keeps vanilla (its shield covers the front), and other breeds get the head
+-- with the head-aim chance when it is a full weakspot. Chosen once per target.
+local function choose_melee_node(target_unit)
+	local breed = resolve_breed(target_unit)
+	local breed_name = breed and breed.name
+	if not breed_name or breed_name == BULWARK_BREED_NAME then
+		return false
+	end
+
+	local pin = BREED_WEAKSPOT_OVERRIDE[breed_name]
+	local head = pin == HEAD_NODE or (pin == nil and roll_head(breed, "melee"))
+
+	return head and Unit.has_node(target_unit, HEAD_NODE) and HEAD_NODE or false
+end
+
+function M.apply_melee_aim(unit, scratchpad)
+	local target_unit = scratchpad.perception_component.target_enemy
+	if scratchpad.__bb_melee_aim_target ~= target_unit then
+		local node = choose_melee_node(target_unit)
+		scratchpad.__bb_melee_aim_target = target_unit
+		scratchpad.__bb_melee_aim_node = node
+		if node and _debug_enabled() then
+			_debug_log(
+				"melee_head_aim:" .. _unit_label(unit),
+				0,
+				"melee head aim (target=" .. _unit_label(target_unit) .. ", bot=" .. _unit_label(unit) .. ")"
+			)
+		end
+	end
+
+	local node = scratchpad.__bb_melee_aim_node
+	if node then
+		scratchpad.bot_unit_input:set_aim_position(Unit.world_position(target_unit, Unit.node(target_unit, node)))
+	end
+end
+
+local MELEE_SENTINEL = "__bb_weakspot_aim_melee_installed"
+
+-- Called from the consolidated bt_bot_melee_action hook_require in BetterBots.lua (#67).
+-- _update_melee aims at the spine, then returns true when the target is dead
+-- (bt_bot_melee_action.lua:111-130, 203); the head aim overrides that aim position.
+function M.install_melee_hooks(BtBotMeleeAction)
+	if not BtBotMeleeAction or rawget(BtBotMeleeAction, MELEE_SENTINEL) == M then
+		return
+	end
+	BtBotMeleeAction[MELEE_SENTINEL] = M
+
+	_mod:hook(BtBotMeleeAction, "_update_melee", function(func, self, unit, scratchpad, action_data, t)
+		local done, evaluate = func(self, unit, scratchpad, action_data, t)
+		if not done and _is_melee_enabled() then
+			M.apply_melee_aim(unit, scratchpad)
+		end
+
+		return done, evaluate
+	end)
 end
 
 local SENTINEL = "__bb_weakspot_aim_installed"
