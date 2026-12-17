@@ -30,7 +30,7 @@ local DEBUG_SKIP_RELIC_LOG_INTERVAL_S = 20
 local EVENT_LOG_SETTING_ID = "enable_event_log"
 -- Release version, stamped on mission records. scripts/release.sh refuses a tag
 -- that does not match it.
-local MOD_VERSION = "2.1.0"
+local MOD_VERSION = "2.1.1"
 local META_PATCH_VERSION = "2026-11-11-tier2-v4"
 local CONDITIONS_PATCH_VERSION = "2026-11-11-conditions-v5"
 local _last_debug_log_t_by_key = {}
