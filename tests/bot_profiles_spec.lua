@@ -373,7 +373,7 @@ describe("bot_profiles", function()
 			assert.is_not_nil(profiles.zealot.talents.zealot_martyrdom)
 			assert.is_not_nil(profiles.psyker.talents.psyker_elite_kills_add_warpfire)
 			assert.is_not_nil(profiles.veteran.talents.veteran_grenade_apply_bleed)
-			assert.is_nil(profiles.veteran.talents.veteran_dodging_grants_crit)
+			assert.is_not_nil(profiles.veteran.talents.veteran_dodging_grants_crit)
 		end)
 
 		it("puts every driven combat ability, blitz and keystone on a template", function()
@@ -452,13 +452,15 @@ describe("bot_profiles", function()
 				assert.is_nil(profiles.cryptic_hack.talents[blitz], "cryptic_hack must keep the hacking skull")
 			end
 
-			-- Bot swaps: talents a bot cannot trigger are replaced, not kept.
-			assert.is_nil(profiles.veteran_infiltrate.talents.veteran_dodging_grants_crit)
-			assert.is_nil(profiles.broker_desperado.talents.broker_passive_improved_dodges)
-			assert.is_nil(profiles.dauntless_syringe.talents.dauntless_passive_dodge_toughness)
-			assert.is_nil(profiles.cryptic_arc_grenade.talents.cryptic_successful_dodge_stamina)
-			assert.is_nil(profiles.cryptic_hack.talents.cryptic_weakspot_kills_grant_power)
-			assert.is_nil(profiles.dauntless_drone.talents.dauntless_passive_dodge_toughness)
+			-- Dodge and weakspot talents stay as published: timed dodge and head aim trigger them.
+			assert.is_not_nil(profiles.veteran_infiltrate.talents.veteran_dodging_grants_crit)
+			assert.is_not_nil(profiles.broker_desperado.talents.broker_passive_improved_dodges)
+			assert.is_not_nil(profiles.dauntless_syringe.talents.dauntless_passive_dodge_toughness)
+			assert.is_not_nil(profiles.cryptic_arc_grenade.talents.cryptic_successful_dodge_stamina)
+			assert.is_not_nil(profiles.cryptic_hack.talents.cryptic_weakspot_kills_grant_power)
+			assert.is_not_nil(profiles.dauntless_drone.talents.dauntless_passive_dodge_toughness)
+			-- Slides stay swapped: bots do not slide.
+			assert.is_nil(profiles.broker_desperado.talents.broker_passive_dodge_melee_on_slide)
 		end)
 
 		it("keeps the non-veteran profiles aligned with the latest build dumps", function()
@@ -472,16 +474,16 @@ describe("bot_profiles", function()
 					"zealot_resist_death",
 					"zealot_multi_hits_increase_damage",
 					"zealot_increased_damage_vs_resilient",
-					"zealot_ally_damage_taken_reduced",
+					"zealot_toughness_on_dodge",
 					"zealot_heal_part_of_damage_taken",
 					"zealot_reduced_damage_on_wound",
-					"zealot_offensive_vs_many",
+					"zealot_reduced_damage_after_dodge",
 					"zealot_toughness_in_melee",
 					"zealot_attack_speed",
 					"zealot_additional_wounds",
 					"zealot_hits_grant_stacking_damage",
-					"zealot_restore_stealth_cd_on_damage",
-					"zealot_uninterruptible_no_slow_heavies",
+					"zealot_backstab_kills_restore_cd",
+					"zealot_stacking_melee_damage_after_dodge",
 					"zealot_revive_speed",
 					"zealot_damage_vs_elites",
 					"zealot_elite_kills_empowers",
