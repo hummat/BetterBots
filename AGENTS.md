@@ -397,15 +397,16 @@ Do not jump to web search first for Darktide mechanics or patch-impact questions
 
 Do not write trigger heuristics without first reading the tactics doc for that class.
 
-### No unsourced game knowledge claims
+### No unsourced claims
 
-Every factual claim about Darktide mechanics — talent effects, ability interactions, buff values, tree structure, weapon behavior, bot capabilities — must be sourced from a specific file before you state it. If you haven't read the source, you don't know the answer. Say so and go read it.
+Every assumption behind a claim, a design or a code change needs at least one source you have read: the decompiled source, in-repo docs, the mod source, another project (`../hadrons-blessing`, `../darktide-devkit`, other mods' code), or a web page. This covers Darktide mechanics (talent effects, ability interactions, buff values, tree structure, weapon behavior, bot capabilities) and the judgments built on them, such as "bots cannot trigger this talent", "dodging hordes is a poor fit for bots" or "blocking beats dodging here". Cite the source (`file:line` or URL) next to the claim. If you haven't read a source, you don't know the answer; say so and go read it. When no source can settle a claim (how a behavior plays out in a mission, say), it is a hypothesis: label it unverified and name the measurement that would settle it.
 
 **Verification chain (in priority order):**
 1. Decompiled source (`../Darktide-Source-Code/`) — ground truth for mechanics, tree structure, buff values
 2. In-repo docs (`docs/knowledge/`, `docs/classes/`) — curated summaries, cross-reference with (1) when uncertain
 3. Mod source (`scripts/mods/BetterBots/`) — ground truth for what BetterBots actually does
-4. Online sources (Games Lantern, wiki, Reddit) — community knowledge, may be wrong or outdated
+4. Other local projects (`../hadrons-blessing` builds, ground-truth entities and scorer `BOT:` flags; `../darktide-devkit`): scraped or generated data, so cross-check it against (1)
+5. Online sources (Games Lantern, wiki, Reddit) — community knowledge, may be wrong or outdated
 
 **Concrete rules:**
 - When analyzing a build: read the class doc, tactics doc, and relevant `buff_templates.md` / `class-talents.md` entries BEFORE writing any assessment. Not after. Not "I'll verify later." Before.
@@ -414,7 +415,7 @@ Every factual claim about Darktide mechanics — talent effects, ability interac
 - When stating a talent is a keystone, modifier, or regular node: verify against the decompiled tree layout file (node `type` field), not against display names or frame shapes.
 - If you haven't verified a claim and can't verify it right now, mark it explicitly: "(unverified)" or "I haven't read the source for this." Never present an unverified guess as fact.
 
-**Why this matters:** Wrong game knowledge propagates. It gets written into docs, shapes heuristic design, and wastes hours of debugging when the assumed behavior doesn't match reality. Reading one file takes seconds. Correcting a cascade of wrong assumptions takes sessions.
+**Why this matters:** Wrong assumptions propagate. They get written into docs, shape heuristic design, and waste hours of debugging when the assumed behavior doesn't match reality. Reading one file takes seconds. Correcting a cascade of wrong assumptions takes sessions.
 
 ### Full doc listing
 
