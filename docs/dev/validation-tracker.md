@@ -68,7 +68,7 @@ Not reachable by autopilot: #114 objective hacking needs `cryptic_servo_skull_or
 
 11. Bots as teammates (`bot_teammates.lua`). Run 2026-12-17-tower-fullsolo-mortis-boons covered the Mortis Trials family choice and the wave 1 boons. Still open:
 
-- capture zones: no run has reached one yet. The Mortis Trials void and rooftop zones come between waves (`psykhanium_objective_template.lua`), after the point where the FullSolo autopilot's `--horde-first-wave` quits, so a human has to play a trial past wave 1, or an expedition has to reach a capture zone (`exp_wastes_objective_template.lua:108-135`). Expect `capture zone <objective> counts <n> players (<b> bots, needed <m>)` when bots step in, a HUD counter that includes them, and a faster fill.
+- capture zones: no run has reached one yet. The Mortis Trials void and rooftop islands have zone objectives that the level flow starts (`psykhanium_objective_template.lua:283-304`); the run above drew `island_machine` and quit after wave 1. `cm_archives` ends in the zone objective `objective_cm_archives_control_end_event` (`cm_archives_objective_template.lua:70`), and the devkit's `run_through` holds the player in an active capture zone (`autopilot.lua:2412-2431`); the level data, not the Lua, decides whether that zone is a capture zone. Expect `capture zone <objective> counts <n> players (<b> bots, needed <m>)` when bots step in, a HUD counter that includes them, and a faster fill.
 - legendary boons for bots at waves 3, 6 and 9 (`hordes_mode_settings.lua:12-16`): expect `mortis boons: <bot> got <buff>` for each bot and no bot choice card on the human's screen.
 - a bot that dies and respawns during a trial gets its boons back.
 
