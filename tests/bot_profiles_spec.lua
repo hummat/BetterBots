@@ -455,7 +455,6 @@ describe("bot_profiles", function()
 			-- Bot swaps: talents a bot cannot trigger are replaced, not kept.
 			assert.is_nil(profiles.veteran_infiltrate.talents.veteran_dodging_grants_crit)
 			assert.is_nil(profiles.broker_desperado.talents.broker_passive_improved_dodges)
-			assert.is_nil(profiles.cryptic_precision.talents.cryptic_weakspot_damage)
 			assert.is_nil(profiles.dauntless_syringe.talents.dauntless_passive_dodge_toughness)
 			assert.is_nil(profiles.cryptic_arc_grenade.talents.cryptic_successful_dodge_stamina)
 			assert.is_nil(profiles.cryptic_hack.talents.cryptic_weakspot_kills_grant_power)
@@ -508,7 +507,7 @@ describe("bot_profiles", function()
 					"ogryn_grenade_frag",
 					"ogryn_damage_taken_by_all_increases_strength_tdr",
 					"ogryn_fully_charged_attacks_gain_damage_and_stagger",
-					"ogryn_heavy_bleeds",
+					"ogryn_blocking_reduces_push_cost",
 					"ogryn_ranged_damage_immunity",
 					"ogryn_passive_heavy_hitter",
 					"base_toughness_damage_reduction_node_buff_medium_1",

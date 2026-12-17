@@ -3,7 +3,7 @@
 > Sources: community guides, Steam discussions, decompiled source v1.14.2 (`Darktide-Source-Code` `7c1725139`). See bottom for links.
 
 **Shipped bot templates** (`scripts/mods/BetterBots/bot_profile_templates.lua`; build sources and bot swaps are in the comment above each entry's `talents`):
-- `ogryn`: Loyal Protector with No Pain! and Go Again!, Demolition Frag (`ogryn_grenade_frag`), Heavy Hitter, Branx pickaxe and Ripper Gun Mk V. Based on the Games Lantern build "BONKtide Havoc 40 by NRGaa"; bot swap No Pushover → Batter.
+- `ogryn`: Loyal Protector with No Pain! and Go Again!, Demolition Frag (`ogryn_grenade_frag`), Heavy Hitter, Branx pickaxe and Ripper Gun Mk V. Based on the Games Lantern build "BONKtide Havoc 40 by NRGaa", with no bot swaps.
 - `ogryn_gunlugger`: Point-Blank Barrage (`ogryn_special_ammo` with `ogryn_special_ammo_fire_shots` and `ogryn_ranged_stance_toughness_regen`), Bombs Away! cluster box (`ogryn_box_explodes`), Leadbelcher, Bully Club and Twin-Linked Heavy Stubber. Based on "UNIVERSAL SCREEN MULCH - DotD" by Vittsul, as published.
 - `ogryn_indomitable` (v2.0): Indomitable (`ogryn_longer_charge`), Big Friendly Rock (`ogryn_grenade_friend_rock`), Heavy Hitter. Based on "Speedy Stabby Rippy" by Negis.
 - `ogryn_carapace` (v2.0): Loyal Protector (`ogryn_taunt_shout`), Demolition Frag, Heavy Plating (`ogryn_carapace_armor`). Based on "Hamdol's Shield Ogryn for New Havoc 40" by Hamdolsun. It keeps a pick flagged as bad for bots, because it is the only published build with that pick.

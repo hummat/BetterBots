@@ -194,7 +194,6 @@ M.DEFAULT_PROFILE_TEMPLATES = {
 		-- as published. Bot swaps:
 		--   Brutal Momentum (infinite cleave on weakspot kill) -> Slaughterer (power on any kill)
 		--   Reciprocity (crit on successful dodge) -> Focused Fire!
-		--   Precision Strikes (weakspot damage; bot aim is head or spine at random) -> Grenadier
 		talents = {
 			-- Combat ability, blitz, aura, keystone
 			veteran_combat_ability_stagger_nearby_enemies = 1,
@@ -208,7 +207,7 @@ M.DEFAULT_PROFILE_TEMPLATES = {
 			veteran_all_kills_replenish_toughness = 1,
 			veteran_increase_damage_after_sprinting = 1,
 			veteran_increased_melee_crit_chance_and_melee_finesse = 1,
-			veteran_extra_grenade = 1,
+			veteran_increased_weakspot_damage = 1,
 			veteran_kill_grants_damage_to_other_slot = 1,
 			veteran_attack_speed = 1,
 			veteran_replenish_toughness_outside_melee = 1,
@@ -434,10 +433,9 @@ M.DEFAULT_PROFILE_TEMPLATES = {
 		-- https://darktide.gameslantern.com/builds/a1297069-4ca7-4b84-a8b0-f78378bdc91e/veteran-sharpshooter-in-2026
 		-- Catachan Mk VII "Devil's Claw" Sword (Wrath, Skullcrusher), Kantrael Mk IX Infantry Lasgun
 		-- (Deadly Accurate, Headhunter), perks and curios as published.
-		-- Bot swaps (replacement keeps the tree linked):
-		--   Precision Strikes (weakspot talent, bots only aim at weakspots for a few breeds) -> Desperado
-		-- Marksman stay: dropping it unlinks later published picks, and the engine bot still dodges and
-		-- blocks in melee (bt_bot_melee_action.lua:497-546).
+		-- No bot swaps. Marksman (weakspot power after the combat ability,
+		-- veteran_buff_templates.lua:1986-2011, :2045-2056) and Precision Strikes stay: BetterBots aims the
+		-- lasgun at head or spine (ranged_meta_data.lua:636-647).
 		-- The hadrons-blessing scrape names stat nodes by kind only and omits path nodes; placed to link the published
 		-- picks: base_toughness_damage_reduction_node_buff_medium_1, Tactical Awareness,
 		-- base_toughness_node_buff_medium_2.
@@ -463,7 +461,7 @@ M.DEFAULT_PROFILE_TEMPLATES = {
 			veteran_ammo_increase = 1,
 			veteran_tdr_on_high_toughness = 1,
 			veteran_increased_ranged_cleave = 1,
-			veteran_increased_melee_crit_chance_and_melee_finesse = 1,
+			veteran_increased_weakspot_damage = 1,
 			-- Ability, blitz and keystone modifiers
 			veteran_extra_grenade = 1,
 			veteran_replenish_grenades = 1,
@@ -556,9 +554,8 @@ M.DEFAULT_PROFILE_TEMPLATES = {
 		-- https://darktide.gameslantern.com/builds/a152d63f-19f9-470c-a6cb-983a4c0c3410/expedition-smokestealth-vet
 		-- Catachan Mk VI Combat Blade (Mercy Killer, Uncanny Strike), Lucius MK IIIa Helbore Lasgun
 		-- (Armourbane, Surgical), perks and curios as published.
-		-- Bot swaps (replacement keeps the tree linked):
-		--   Precision Strikes (weakspot talent, bots only aim at weakspots for a few breeds) -> Born
-		--   Leader
+		-- No bot swaps: BetterBots aims the Helbore at head or spine, so Precision Strikes procs
+		-- (ranged_meta_data.lua:636-647).
 		-- The hadrons-blessing scrape names stat nodes by kind only and omits path nodes; placed to link the published
 		-- picks: Kill Zone, base_toughness_node_buff_medium_2, base_melee_damage_node_buff_high_2.
 		talents = {
@@ -582,7 +579,7 @@ M.DEFAULT_PROFILE_TEMPLATES = {
 			veteran_ammo_increase = 1,
 			veteran_tdr_on_high_toughness = 1,
 			veteran_ranged_power_out_of_melee = 1,
-			veteran_allies_in_coherency_share_toughness_gain = 1,
+			veteran_increased_weakspot_damage = 1,
 			-- Ability, blitz and keystone modifiers
 			veteran_reduced_threat_after_combat_ability = 1,
 			veteran_improved_grenades = 1,
@@ -928,7 +925,6 @@ M.DEFAULT_PROFILE_TEMPLATES = {
 		-- Crucis Mk II Thunder Hammer (Thrust, Slaughterer), Locke Mk IIb Spearhead Boltgun (Pinning
 		-- Fire, Shattering Impact), perks and curios as published.
 		-- Bot swaps (replacement keeps the tree linked):
-		--   Hubris (weakspot talent, bots only aim at weakspots for a few breeds) -> Retaliatory Defence
 		--   Time to Kill (backstab talent, bots do not flank) -> Disdain
 		-- Backstabber, Duellist, Good Balance stay: dropping them unlinks later published picks, and the
 		-- engine bot still dodges and blocks in melee (bt_bot_melee_action.lua:497-546).
@@ -957,7 +953,7 @@ M.DEFAULT_PROFILE_TEMPLATES = {
 			zealot_offensive_vs_many = 1,
 			zealot_attack_speed = 1,
 			zealot_elite_kills_empowers = 1,
-			zealot_stamina_on_block_break = 1,
+			zealot_weakspot_damage_reduction = 1,
 			zealot_multi_hits_increase_damage = 1,
 			-- Ability, blitz and keystone modifiers
 			zealot_resist_death_heal = 1,
@@ -1648,9 +1644,7 @@ M.DEFAULT_PROFILE_TEMPLATES = {
 		-- https://darktide.gameslantern.com/builds/a0d305e9-3fb2-4179-b298-3b170bfdba76/ep-brain-burst-gun-psyker
 		-- Turtolsky Mk VI Heavy Sword (Deathblow, Headtaker), Ius Mk IV Shredder Autopistol (Cavalcade,
 		-- Inspiring Barrage), perks and curios as published.
-		-- Bot swaps (replacement keeps the tree linked):
-		--   Empathic Evasion (dodge talent a bot cannot time) -> Warp Splitting
-		-- Precognition stay: dropping it unlinks later published picks, and the engine bot still dodges
+		-- No bot swaps. Precognition stays: dropping it unlinks later published picks, and the engine bot still dodges
 		-- and blocks in melee (bt_bot_melee_action.lua:497-546).
 		-- The hadrons-blessing scrape names stat nodes by kind only and omits path nodes; placed to link the published
 		-- picks: Peril Equilibrium, Anticipation, base_toughness_damage_reduction_node_buff_medium_1,
@@ -1675,7 +1669,7 @@ M.DEFAULT_PROFILE_TEMPLATES = {
 			psyker_stat_mix = 1,
 			psyker_weapon_attacks_peril_equilibrium = 1,
 			psyker_improved_dodge = 1,
-			psyker_cleave_from_peril = 1,
+			psyker_dodge_after_crits = 1,
 			-- Ability, blitz and keystone modifiers
 			psyker_smite_on_hit = 1,
 			psyker_ability_increase_brain_burst_speed = 1,
@@ -1772,8 +1766,7 @@ M.DEFAULT_PROFILE_TEMPLATES = {
 		-- Games Lantern "BONKtide Havoc 40 by NRGaa" by Nrgaa, modified 2026-10-09 (1.13):
 		-- https://darktide.gameslantern.com/builds/9db0be3e-de16-4f01-909c-bac073ae5dec/bonktide-havoc-40-by-nrgaa
 		-- Branx pickaxe (Thrust, Headtaker), Ripper Gun Mk V (Blaze Away, Inspiring Barrage), perks and
-		-- curios as published. Bot swap, a push-and-block talent:
-		--   No Pushover (block/push stamina) -> Batter, NRGaa's own pick for this slot in his Cruncher variant
+		-- curios as published. No bot swaps.
 		-- Strike True stays as the only path to Bonebreaker's Aura (ogryn_tree.lua).
 		talents = {
 			-- Combat ability, blitz, aura, keystone
@@ -1788,7 +1781,7 @@ M.DEFAULT_PROFILE_TEMPLATES = {
 			ogryn_melee_stagger = 1,
 			ogryn_targets_recieve_damage_taken_increase_debuff = 1,
 			ogryn_fully_charged_attacks_gain_damage_and_stagger = 1,
-			ogryn_heavy_bleeds = 1,
+			ogryn_blocking_reduces_push_cost = 1,
 			ogryn_windup_reduces_damage_taken = 1,
 			ogryn_windup_is_uninterruptible = 1,
 			ogryn_revenge_damage = 1,
@@ -2665,10 +2658,7 @@ M.DEFAULT_PROFILE_TEMPLATES = {
 		-- https://darktide.gameslantern.com/builds/9f3381c6-8cc1-4cdf-a124-65eb0b9fd71e/h40-crusher-btl-forceful
 		-- Indignatus Mk IVe Crusher (Skullcrusher, Slaughterer), Godwyn-Branx Mk IV Bolt Pistol
 		-- (Puncture, Surgical), perks and curios as published.
-		-- Bot swaps (replacement keeps the tree linked):
-		--   Soulguilt Scan (weakspot talent, bots only aim at weakspots for a few breeds) -> Prosecution
-		--   Blow
-		-- Arbites Revelatum, Concussive stay: dropping them unlinks later published picks, and the engine
+		-- No bot swaps. Arbites Revelatum, Concussive stay: dropping them unlinks later published picks, and the engine
 		-- bot still dodges and blocks in melee (bt_bot_melee_action.lua:497-546).
 		-- The hadrons-blessing scrape names stat nodes by kind only and omits path nodes; placed to link the published
 		-- picks: base_impact_node_buff_medium_1, base_toughness_damage_reduction_node_buff_medium_1.
@@ -2697,7 +2687,7 @@ M.DEFAULT_PROFILE_TEMPLATES = {
 			adamant_stacking_damage = 1,
 			adamant_melee_weakspot_hits_count_as_stagger = 1,
 			adamant_staggering_enemies_take_more_damage = 1,
-			adamant_crits_rend = 1,
+			adamant_stacking_weakspot_strength = 1,
 			-- Ability, blitz and keystone modifiers
 			adamant_forceful_toughness_regen_per_stack = 1,
 			adamant_forceful_stun_immune_and_block_all = 1,
@@ -3211,10 +3201,8 @@ M.DEFAULT_PROFILE_TEMPLATES = {
 		-- Stimm Lab picks as published; any Stimm Lab talent grants the cartel syringe
 		-- (broker_archetype.lua:72-90).
 		-- Bot swaps (replacement keeps the tree linked):
-		--   Precision Violence (weakspot talent, bots only aim at weakspots for a few breeds) -> Voice of
-		--   Tertium
 		--   Jittery (dodge talent a bot cannot time) -> In Your Face
-		--   The Sweet Spot (weakspot talent, bots only aim at weakspots for a few breeds) -> Unload
+		--   The Sweet Spot (weakspot damage; BetterBots does not aim the needle pistol at weakspots) -> Unload
 		-- Float Like a Butterfly stay: dropping it unlinks later published picks, and the engine bot
 		-- still dodges and blocks in melee (bt_bot_melee_action.lua:497-546).
 		-- The hadrons-blessing scrape names stat nodes by kind only and omits path nodes; placed to link the published
@@ -3241,7 +3229,7 @@ M.DEFAULT_PROFILE_TEMPLATES = {
 			broker_passive_stimm_increased_duration = 1,
 			broker_passive_stun_immunity_on_toughness_broken = 1,
 			broker_passive_crit_grants_damage = 1,
-			broker_passive_restore_toughness_on_close_ranged_kill = 1,
+			broker_passive_restore_toughness_on_weakspot_kill = 1,
 			broker_passive_close_ranged_damage = 1,
 			broker_passive_damage_on_reload = 1,
 			-- Ability, blitz and keystone modifiers
@@ -3358,14 +3346,9 @@ M.DEFAULT_PROFILE_TEMPLATES = {
 		-- Stimm Lab picks as published; any Stimm Lab talent grants the cartel syringe
 		-- (broker_archetype.lua:72-90).
 		-- Bot swaps (replacement keeps the tree linked):
-		--   Precision Violence (weakspot talent, bots only aim at weakspots for a few breeds) -> A
-		--   Tertium Welcome
 		--   Float Like a Butterfly (dodge talent a bot cannot time) -> Calling for a Time Out
 		--   Nimble (dodge talent a bot cannot time) -> Channelled Devastation
 		--   Jittery (dodge talent a bot cannot time) -> Hyper Violence
-		--   The Sweet Spot (weakspot talent, bots only aim at weakspots for a few breeds) -> Hyper
-		--   Critical
-		--   Vultures Dodge (dodge talent a bot cannot time) -> Ammo Jack
 		-- The hadrons-blessing scrape names stat nodes by kind only and omits path nodes; placed to link the published
 		-- picks: base_melee_damage_node_buff_medium_1, base_toughness_node_buff_medium_1,
 		-- base_crit_chance_node_buff_low_1.
@@ -3391,13 +3374,13 @@ M.DEFAULT_PROFILE_TEMPLATES = {
 			broker_passive_stun_immunity_on_toughness_broken = 1,
 			broker_passive_low_ammo_regen = 1,
 			broker_passive_knockback_on_taking_melee_damage = 1,
-			broker_passive_first_target_damage = 1,
+			broker_passive_restore_toughness_on_weakspot_kill = 1,
 			broker_passive_reduced_toughness_damage_during_reload = 1,
 			broker_passive_crit_grants_damage = 1,
 			broker_passive_melee_damage_carry_over = 1,
-			broker_passive_melee_crit_instakill = 1,
-			broker_passive_extended_mag = 1,
+			broker_passive_increased_weakspot_damage = 1,
 			-- Ability, blitz and keystone modifiers
+			broker_keystone_vultures_mark_dodge_on_ranged_crit = 1,
 			broker_ability_focus_sub_3 = 1,
 			broker_ability_focus_sub_2 = 1,
 			-- Stat nodes
@@ -3515,7 +3498,7 @@ M.DEFAULT_PROFILE_TEMPLATES = {
 		-- Games Lantern "META Voltaic Mauler" by Wolfnacht, modified 2026-09-30 (1.13):
 		-- https://darktide.gameslantern.com/builds/a2118fdf-ca77-4118-b1da-50a382e9c59f/meta-voltaic-mauler
 		-- Arc Maul (Enhanced Voltaic Arcs, Execution), Arc Rifle (Enhanced Voltaic Arcs, Dumdum), perks
-		-- and curios as published. Bot swaps, weakspot talents (bots only aim at weakspots for a few breeds):
+		-- and curios as published. Bot swaps, weakspot talents (BetterBots does not aim the arc rifle at weakspots):
 		--   Sureshot Cogitator Sync (weakspot damage) -> Weakness Analysis Doctrine
 		--   Reactor Coil Recharge (weakspot kills) -> Binary Ballistics Protocol, which also links the
 		--   start node to the Ammo-Cell Augury / Power Overload branch that Reactor Coil Recharge linked.
@@ -3629,7 +3612,7 @@ M.DEFAULT_PROFILE_TEMPLATES = {
 			},
 			slot_secondary = {
 				traits = {
-					_trait_override(_trait_id("phosphor_pistol_p1", "burninating_on_crit")),
+					_trait_override(_trait_id("phosphor_pistol_p1", "cleave_on_crit")),
 					_trait_override(_trait_id("phosphor_pistol_p1", "crit_chance_based_on_ammo_left")),
 				},
 				perks = {
@@ -3667,7 +3650,7 @@ M.DEFAULT_PROFILE_TEMPLATES = {
 		-- Wolfnacht's CHUDCLAW (modified 2026-10-18), the same skeleton without dodge, aim and skull orders:
 		-- https://darktide.gameslantern.com/builds/a211a234-8612-430d-b331-3c4cf03b0e8b/chudclaw
 		--   Riposte (crit on Dodge) -> Superiority; Shred kept
-		--   Man-Stopper + Surgical (crit while aiming) -> Infernus + Crucian Roulette
+		--   Surgical (crit chance while aiming) -> Crucian Roulette; Man-Stopper kept (infinite cleave on crit)
 		--   Noospheric Command (manual skull attack orders) -> Surge-Extension
 		--   Sureshot Cogitator Sync (weakspot damage) -> Weakness Analysis Doctrine
 		--   Reactor Coil Recharge (weakspot kills) -> Shockline Breach Protocol
@@ -3815,12 +3798,7 @@ M.DEFAULT_PROFILE_TEMPLATES = {
 		-- https://darktide.gameslantern.com/builds/a279dc19-7337-4250-bca9-7f8898ed7def/the-sunfire-fusilier-plasma-build
 		-- Lawbringer Mk IIb Power Falchion (Cranial Grounding, Wrath), M35 Magnacore Mk II Plasma Gun
 		-- (Blaze Away, Gets Hot!), perks and curios as published.
-		-- Bot swaps (replacement keeps the tree linked):
-		--   Sureshot Cogitator Sync (weakspot talent, bots only aim at weakspots for a few breeds) ->
-		--   Binary Ballistics Protocol
-		--   Reactor Coil Recharge (weakspot talent, bots only aim at weakspots for a few breeds) ->
-		--   Weakness Analysis Doctrine
-		-- Servo Core Recharge Engine stay: dropping it unlinks later published picks, and the engine bot
+		-- No bot swaps. Servo Core Recharge Engine stays: dropping it unlinks later published picks, and the engine bot
 		-- still dodges and blocks in melee (bt_bot_melee_action.lua:497-546).
 		talents = {
 			-- Combat ability, blitz, aura, keystone
@@ -3846,8 +3824,8 @@ M.DEFAULT_PROFILE_TEMPLATES = {
 			cryptic_damage_on_ability = 1,
 			cryptic_weakspot_kills_restore_toughness = 1,
 			cryptic_ranged_kills_tdr = 1,
-			cryptic_elite_kills_toughness = 1,
-			cryptic_afflicted_increased_damage = 1,
+			cryptic_weakspot_damage = 1,
+			cryptic_weakspot_kills_grant_power = 1,
 			-- Ability, blitz and keystone modifiers
 			cryptic_precision_stance_toughness_suppression = 1,
 			cryptic_dissector_crit_attack_speed = 1,

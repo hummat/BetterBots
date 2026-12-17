@@ -55,8 +55,8 @@ explicitly in other slots count as taken. Custom profiles are never picked.
 | --- | --- | --- | --- |
 | `veteran` | Voice of Command, Focus Target, Shredder Frag | Power Sword, Plasma Gun | "Veteran: Squad Leader" by seventhcodex |
 | `veteran_infiltrate` | Infiltrate, Krak Grenade, Weapons Specialist | Power Sword, Combat Shotgun | "havoc stealth" by metro |
-| `veteran_executioner` | Executioner's Stance, Shredder Frag Grenade, Marksman's Focus | Devil's Claw Sword, Infantry Lasgun | "Veteran Sharpshooter in 2026" by Alexandria38 |
-| `veteran_smoke` | Infiltrate, Smoke Grenade, Marksman's Focus | Combat Blade, Helbore Lasgun | "Expedition Smoke/Stealth Vet" by Dizzy |
+| `veteran_executioner` | Executioner's Stance, Shredder Frag Grenade, Marksman's Focus | Devil's Claw Sword, Infantry Lasgun | "Veteran Sharpshooter in 2026" by Alexandria38, no swaps |
+| `veteran_smoke` | Infiltrate, Smoke Grenade, Marksman's Focus | Combat Blade, Helbore Lasgun | "Expedition Smoke/Stealth Vet" by Dizzy, no swaps |
 | `zealot` | Fury of the Faithful (Redoubled Zeal), Martyrdom, Stunstorm Grenade | Heavy Eviscerator, Bolt Pistol | "Holy Gains - Havoc 40" by charname |
 | `zealot_chorus` | Chorus of Spiritual Fortitude, Blazing Piety, Blades of Faith | Relic Blade, Purgation Flamer | "SPICY'S META HAVOC 40 ZEALOT" by randomspicy |
 | `zealot_shroudfield` | Shroudfield, Immolation Grenade, Martyrdom, Until Death | Thunder Hammer, Boltgun | "Go Go Gadget Daemonhost Impregnator" by Harelike abhuman |
@@ -65,19 +65,19 @@ explicitly in other slots count as taken. Custom profiles are never picked.
 | `psyker_shriek` | Venting Shriek, Warp Siphon, Brain Rupture | Force Greatsword, Electrokinetic Staff | "Electro Shriek! Big Damage!" by Mizumelon |
 | `psyker_assail` | Venting Shriek, Warp Siphon, Assail | Duelling Sword, Voidstrike Force Staff | "Karen Mode Psyker Havoc 40" by ScottZi115, no swaps |
 | `psyker_voidblast` | Telekine Shield, Warp Siphon, Brain Rupture | Blaze Force Sword, Voidblast Force Staff | "Meta Trauma/Voidblast Havoc 40" by casualfield, no swaps |
-| `psyker_smite` | Scrier's Gaze, Empowered Psionics, Brain Rupture | Heavy Sword, Shredder Autopistol | "EP Brain Burst Gun Psyker" by dopeslinker |
-| `ogryn` | Loyal Protector, Heavy Hitter | Delver's Pickaxe, Ripper Gun | "BONKtide Havoc 40 by NRGaa" by Nrgaa |
+| `psyker_smite` | Scrier's Gaze, Empowered Psionics, Brain Rupture | Heavy Sword, Shredder Autopistol | "EP Brain Burst Gun Psyker" by dopeslinker, no swaps |
+| `ogryn` | Loyal Protector, Heavy Hitter | Delver's Pickaxe, Ripper Gun | "BONKtide Havoc 40 by NRGaa" by Nrgaa, no swaps |
 | `ogryn_gunlugger` | Point-Blank Barrage, Burst Limiter Override | Bully Club, Twin-Linked Heavy Stubber | "UNIVERSAL SCREEN MULCH - DotD" by Vittsul, no swaps |
 | `ogryn_indomitable` | Indomitable, Heavy Hitter, Big Friendly Rock | Cleaver, Ripper Gun | "Speedy Stabby Rippy" by Negis, no swaps |
 | `ogryn_carapace` | Loyal Protector, Feel No Pain, Frag Bomb | Battle Maul & Slab Shield, Grenadier Gauntlet | "Hamdol's Shield Ogryn for New Havoc 40" by Hamdolsun, no swaps |
 | `adamant_charge` | Break the Line, Forceful, Lone Wolf (no Cyber-Mastiff), Voltaic Shock Mine | Arbites Shock Maul, Exterminator Shotgun | "Arby's OP Melee Meta Havoc-40" by B-To-The-Ryan |
 | `adamant_stance` | Castigator's Stance, Execution Order, Whistle, Cyber-Mastiff | Arbites Shock Maul, Exterminator Shotgun | "BUSTED - Havoc 40" by charname |
 | `adamant_nuncio` | Nuncio-Aquila, Execution Order, Unleashed Brutality, Voltaic Shock Mine, Cyber-Mastiff | Shock Maul and Suppression Shield, Subductor Shotpistol and Riot Shield | "[EXECUTION ORDER] Nuncio-Aquila Arbites" by fatherlyfigure, no swaps |
-| `adamant_grenade` | Break the Line, Forceful, Lone Wolf (no Cyber-Mastiff), Arbites Grenade | Crusher, Bolt Pistol | "H40 - Crusher BTL + Forceful" by Arthiio0 |
+| `adamant_grenade` | Break the Line, Forceful, Lone Wolf (no Cyber-Mastiff), Arbites Grenade | Crusher, Bolt Pistol | "H40 - Crusher BTL + Forceful" by Arthiio0, no swaps |
 | `broker_desperado` | Desperado, Chemical Dependency, Blinder | Assault Chainaxe, Double-Barrelled Shotgun | "Doom Slayer (Double Barrel Build) [Beyond the Hive Updated]" by jayalriik |
 | `broker_adrenaline` | Rampage, Adrenaline Frenzy, Chem Grenade | Devil's Claw Sword, Needle Pistol | "Stim Melee" by merphistopheles |
 | `broker_vulture` | Desperado, Vulture's Mark, Boom Bringer | Shivs, Dual Stub Pistols | "Crackhead John Wick build" by Sanloms |
-| `cryptic_precision` | Precision Stance, Dissector, Force Field | Power Falchion, Plasma Gun | "The Sunfire Fusilier - Plasma Build" by Migstar117 |
+| `cryptic_precision` | Precision Stance, Dissector, Force Field | Power Falchion, Plasma Gun | "The Sunfire Fusilier - Plasma Build" by Migstar117, no swaps |
 | `cryptic_arc_grenade` | Voltaic Emitter, Arc Grenades, Flensing Protocols | Arc Maul, Galvanic Rifle | "Arc Maul" by ZDO |
 | `cryptic_hack` | Chordclaw Strike, base servo-skull (hacks decoders), Redline | Devil's Claw Sword, Phosphor Blast Pistol | "Dual Claw Skitarius" by Effigy |
 | `dauntless_syringe` | Syringe (combat slot), Banner (blitz slot), Sainted Reliquae | Mace of the Righteous, Stakethrower | "The Immortality Provider" by Randomkils666 |
