@@ -1,6 +1,20 @@
 local OutfitTiers = dofile("scripts/mods/BetterBots/outfit_tiers.lua")
 
-local ARCHETYPES = { "veteran", "zealot", "psyker", "ogryn", "adamant", "broker", "cryptic" }
+-- Every class a built-in template uses, so no class ships without tier outfits.
+local ARCHETYPES = {}
+do
+	local templates = dofile("scripts/mods/BetterBots/bot_profile_templates.lua").load(function(filename)
+		return dofile("scripts/mods/BetterBots/" .. filename .. ".lua")
+	end)
+	local seen = {}
+	for _, template in pairs(templates.DEFAULT_PROFILE_TEMPLATES) do
+		if not seen[template.archetype] then
+			seen[template.archetype] = true
+			ARCHETYPES[#ARCHETYPES + 1] = template.archetype
+		end
+	end
+	table.sort(ARCHETYPES)
+end
 
 describe("outfit_tiers", function()
 	describe("tier_for_level", function()
@@ -30,7 +44,7 @@ describe("outfit_tiers", function()
 			assert.is_nil(overrides)
 			assert.equals("endgame", tier)
 
-			overrides, tier = OutfitTiers.overrides_for("dauntless", "male", 1)
+			overrides, tier = OutfitTiers.overrides_for("no_such_class", "male", 1)
 			assert.is_nil(overrides)
 			assert.equals("endgame", tier)
 		end)
@@ -115,7 +129,12 @@ describe("outfit_tiers", function()
 			assert.is_nil(OutfitTiers.body_overrides_for("veteran", "male", "endgame"))
 			assert.is_nil(OutfitTiers.body_overrides_for("veteran", "male", nil))
 			assert.is_nil(OutfitTiers.body_overrides_for(nil, "male", "starter"))
-			assert.is_nil(OutfitTiers.body_overrides_for("dauntless", "male", "mid"))
+			assert.is_nil(OutfitTiers.body_overrides_for("no_such_class", "male", "mid"))
+		end)
+
+		it("leaves the Sister body to the template, since her tier gear hides arms and legs", function()
+			assert.is_string(OutfitTiers.overrides_for("dauntless", "female", 1).slot_gear_upperbody)
+			assert.is_nil(OutfitTiers.body_overrides_for("dauntless", "female", "starter"))
 		end)
 
 		it("pairs human tier gear with gendered arms and empty legs", function()
@@ -155,7 +174,7 @@ describe("outfit_tiers", function()
 		it("returns only body slots", function()
 			for _, archetype in ipairs(ARCHETYPES) do
 				local body = OutfitTiers.body_overrides_for(archetype, "male", "starter")
-				for slot_name in pairs(body) do
+				for slot_name in pairs(body or {}) do
 					assert.is_truthy(string.find(slot_name, "^slot_body_"), archetype .. " " .. slot_name)
 				end
 			end

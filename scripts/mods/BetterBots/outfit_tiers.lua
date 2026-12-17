@@ -13,9 +13,10 @@
 -- the tier's slot in `slots`, the archetype in `archetypes`, the class breed in
 -- `breeds` (human / ogryn / cryptic), workflow_state RELEASABLE, a non-premium
 -- `source`, and `genders` either empty or {female, male}, so one outfit serves
--- both genders. empty_headgear and empty_backpack list every archetype except
--- cryptic; empty_backpack is also the engine's release fallback for
--- slot_gear_extra_cosmetic (fallback_items.lua:57).
+-- both genders. The Sister (dauntless) ids, from catalog version 143716, are
+-- {female}-only, as is the class (dauntless_archetype.lua:52-53). empty_headgear
+-- and empty_backpack list every archetype except cryptic; empty_backpack is also
+-- the engine's release fallback for slot_gear_extra_cosmetic (fallback_items.lua:57).
 --
 -- starter: what a new operative wears out of character creation (1.13.4
 --   source). Crime/precinct/gang/forge-world option 1 of each class:
@@ -25,6 +26,8 @@
 --   adamant:         crimes_adamant.lua:15-20 (adamant_*_a_var_01; the precinct decal slot is left alone)
 --   broker:          home_planets_broker.lua:23-27 (gang 01, *_progression_a_var_04 + headgear_15_var_04)
 --   cryptic:         home_planets_cryptic.lua:24-29 (forge world 01, *_b_var_01 + backpack_d_var_01)
+--   dauntless:       no backstory option carries slot_items (crimes_dauntless.lua); the
+--                    catalog flags headgear_01_var_01 + *_a_var_01 is_starting_gear
 --   Head empty and no backpack, as in the vanilla prisoner bots
 --   (ingame_bot_profiles.lua:27-29).
 -- mid: the lowest-rarity non-premium class uniform above the starter set.
@@ -37,6 +40,8 @@
 --     progression a -> b -> c -> d ladder; headgear_04_var_01 (penance, rarity 3).
 --   cryptic: the vanilla Skitarii bot outfit (ingame_bot_profiles.lua
 --     bot_cryptic_a: headgear_01_var_01, *_a_var_01, backpack_d_var_01; penance, rarity 3).
+--   dauntless: *_b_var_01 + headgear_02_var_01 (penance, rarity 3), the next step of
+--     the a -> b -> c -> d (headgear 01 -> 04) penance ladder above the starter set.
 local M = {}
 
 -- Tier boundaries (true level, 1-30). Starter covers the levels where a new
@@ -187,6 +192,24 @@ M.TIERS = {
 			},
 		},
 	},
+	dauntless = {
+		starter = {
+			default = {
+				slot_gear_head = _human_item("gear_head", "dauntless_headgear_01_var_01"),
+				slot_gear_upperbody = _human_item("gear_upperbody", "dauntless_upperbody_a_var_01"),
+				slot_gear_lowerbody = _human_item("gear_lowerbody", "dauntless_lowerbody_a_var_01"),
+				slot_gear_extra_cosmetic = EMPTY_BACKPACK,
+			},
+		},
+		mid = {
+			default = {
+				slot_gear_head = _human_item("gear_head", "dauntless_headgear_02_var_01"),
+				slot_gear_upperbody = _human_item("gear_upperbody", "dauntless_upperbody_b_var_01"),
+				slot_gear_lowerbody = _human_item("gear_lowerbody", "dauntless_lowerbody_b_var_01"),
+				slot_gear_extra_cosmetic = EMPTY_BACKPACK,
+			},
+		},
+	},
 }
 
 -- Body parts the starter/mid gear needs, layered over the template's slot_body_*
@@ -210,6 +233,8 @@ M.TIERS = {
 -- catalog slot is slot_gear_legs, yet vanilla bots put it in slot_body_legs.
 -- slot_body_torso stays with the template: the human tier upperbodies hide it,
 -- and the ogryn and broker templates already carry the vanilla torso.
+-- dauntless has no entry: its tier upperbodies hide arms and torso and its
+-- lowerbodies hide legs (catalog hide_slots), so the template's body stays.
 -- M.BODY[archetype] = { default = slots, [gender] = slots }; the gender entry
 -- adds to `default`.
 local EMPTY_LEGS = _human_item("gear_legs", "empty_legs")

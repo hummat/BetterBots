@@ -90,6 +90,13 @@ describe("bot_profiles", function()
 				},
 			},
 		}
+		-- The same build on a DLC class, for the random slot gate.
+		local dlc_template = {}
+		for key, value in pairs(TEMPLATES.DEFAULT_PROFILE_TEMPLATES.adapt_test) do
+			dlc_template[key] = value
+		end
+		dlc_template.archetype = "cryptic"
+		TEMPLATES.DEFAULT_PROFILE_TEMPLATES.adapt_test_dlc = dlc_template
 
 		-- A level 3 human with a power 360 primary (1 blessing rank 2, 2 perks up to rank 3),
 		-- a power 300 secondary (no blessing, 1 perk rank 2) and no curios. Item shapes from
@@ -133,7 +140,11 @@ describe("bot_profiles", function()
 			local ok, err = pcall(function()
 				local zealot = fake_archetype("zealot", "human")
 				zealot.talent_layout_file_path = LAYOUT_PATH
-				local fake_archetypes = { zealot = zealot }
+				-- cryptic_archetype.lua:26 breed, :45 requires_dlc.
+				local cryptic = fake_archetype("cryptic", "cryptic")
+				cryptic.talent_layout_file_path = LAYOUT_PATH
+				cryptic.requires_dlc = "cryptic"
+				local fake_archetypes = { zealot = zealot, cryptic = cryptic }
 				local definitions = all_expected_curio_defs()
 				for _, overrides in pairs(TEMPLATES.DEFAULT_PROFILE_TEMPLATES.adapt_test.weapon_overrides) do
 					for _, entry in ipairs(overrides.traits) do
@@ -212,8 +223,11 @@ describe("bot_profiles", function()
 						return features[name] == true
 					end
 					-- outfit_tiers.lua contract: overrides_for(archetype, gender, level) -> table|nil, tier;
-					-- body_overrides_for(archetype, gender, tier) -> table|nil.
+					-- body_overrides_for(archetype, gender, tier) -> table|nil; tier_for_level(level) -> tier.
 					deps.outfit_tiers = {
+						tier_for_level = function(level)
+							return level < 10 and "starter" or "endgame"
+						end,
 						overrides_for = function(archetype_name, gender, level)
 							result.outfit_calls[#result.outfit_calls + 1] = { archetype_name, gender, level }
 							if level < 10 then
@@ -231,7 +245,7 @@ describe("bot_profiles", function()
 				local Profiles = dofile("scripts/mods/BetterBots/bot_profiles.lua")
 				Profiles.init(deps)
 				Profiles.reset()
-				S.mock_settings.bot_slot_1_profile = "adapt_test"
+				S.mock_settings.bot_slot_1_profile = opts.slot or "adapt_test"
 				S.mock_settings.bot_weapon_quality = opts.quality
 
 				local profile, swapped = Profiles.resolve_profile({ archetype = "veteran", loadout = {}, talents = {} })
@@ -367,6 +381,25 @@ describe("bot_profiles", function()
 
 			assert.equals("endgame_head", result.profile.loadout.slot_gear_head.name)
 			assert.equals("template_arms", result.profile.loadout.slot_body_arms.name)
+		end)
+
+		it("draws DLC classes for random slots only from the endgame outfit tier", function()
+			math.randomseed(7)
+			local function drawn_classes(level, features)
+				local human = low_level_human()
+				human.current_level = level
+				local seen = {}
+				for _ = 1, 16 do
+					local result = resolve({ human = human, features = features, slot = "random" })
+					seen[result.profile.archetype.name] = true
+				end
+				return seen
+			end
+			local outfit = { adapt_player_outfit = true }
+
+			assert.same({ zealot = true }, drawn_classes(3, outfit), "a starter-tier player gets no DLC class")
+			assert.is_true(drawn_classes(30, outfit).cryptic, "an endgame-tier player can get the DLC class")
+			assert.is_true(drawn_classes(3, {}).cryptic, "without outfit adaptation the DLC class stays in the pool")
 		end)
 
 		it("resolves unadapted when the local player has no profile", function()

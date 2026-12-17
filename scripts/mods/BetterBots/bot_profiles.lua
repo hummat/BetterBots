@@ -23,6 +23,7 @@ local _user_profiles
 -- One human snapshot per mission (reset()), so the per-class resolved cache stays valid.
 local _player_snapshot
 local _player_snapshot_missing_logged = false
+local _random_dlc_gate_logged = false
 
 -- Spawn counter: incremented per add_bot call within a mission, maps to slot 1-5.
 -- Reset on GameplayStateRun enter.
@@ -200,29 +201,6 @@ local function _get_slot_profile_choice(slot_index)
 	return RETIRED_PROFILE_CHOICES[choice] or choice
 end
 
-local function _pick_random_template()
-	local unused_by_class, classes = {}, {}
-	for key, template in pairs(_profile_templates.DEFAULT_PROFILE_TEMPLATES) do
-		if not _used_templates[key] then
-			local class_name = template.archetype
-			local keys = unused_by_class[class_name]
-			if not keys then
-				keys = {}
-				unused_by_class[class_name] = keys
-				classes[#classes + 1] = class_name
-			end
-			keys[#keys + 1] = key
-		end
-	end
-
-	-- Five slots never use up the built-in templates. Sorted so a seeded math.random gives
-	-- the same pick whatever the table order.
-	table.sort(classes)
-	local keys = unused_by_class[classes[math.random(#classes)]]
-	table.sort(keys)
-	return keys[math.random(#keys)]
-end
-
 local function _deep_copy_profile(source)
 	local copy = {}
 	for k, v in pairs(source) do
@@ -353,6 +331,70 @@ local function _mission_player_snapshot()
 		end
 	end
 	return _player_snapshot
+end
+
+-- With outfit adaptation on, random slots skip the DLC classes (archetype.requires_dlc,
+-- adamant_archetype.lua:41, broker_archetype.lua:43, cryptic_archetype.lua:45,
+-- dauntless_archetype.lua:46) until the player reaches the endgame outfit tier, where bots
+-- wear their templates' curated looks. Returns the archetype table to filter with, or nil.
+local function _random_dlc_filter()
+	if not (_outfit_tiers and _feature_enabled("adapt_player_outfit")) then
+		return nil
+	end
+	local snapshot = _mission_player_snapshot()
+	if not snapshot then
+		return nil
+	end
+	local tier = _outfit_tiers.tier_for_level(snapshot.level)
+	if tier == "endgame" then
+		return nil
+	end
+	local ok, Archetypes = pcall(require, "scripts/settings/archetype/archetypes")
+	if not (ok and Archetypes) then
+		return nil
+	end
+
+	if not _random_dlc_gate_logged and _debug_enabled() then
+		_random_dlc_gate_logged = true
+		_debug_log(
+			"bot_profiles:random_dlc_gate",
+			0,
+			"random slots skip DLC classes at player level "
+				.. tostring(snapshot.level)
+				.. " (outfit tier "
+				.. tostring(tier)
+				.. ")",
+			nil,
+			"info"
+		)
+	end
+
+	return Archetypes
+end
+
+local function _pick_random_template()
+	local dlc_archetypes = _random_dlc_filter()
+	local unused_by_class, classes = {}, {}
+	for key, template in pairs(_profile_templates.DEFAULT_PROFILE_TEMPLATES) do
+		local class_name = template.archetype
+		local archetype = dlc_archetypes and dlc_archetypes[class_name]
+		if not _used_templates[key] and not (archetype and archetype.requires_dlc) then
+			local keys = unused_by_class[class_name]
+			if not keys then
+				keys = {}
+				unused_by_class[class_name] = keys
+				classes[#classes + 1] = class_name
+			end
+			keys[#keys + 1] = key
+		end
+	end
+
+	-- Five slots never use up the built-in templates, nor the four base classes' ones. Sorted
+	-- so a seeded math.random gives the same pick whatever the table order.
+	table.sort(classes)
+	local keys = unused_by_class[classes[math.random(#classes)]]
+	table.sort(keys)
+	return keys[math.random(#keys)]
 end
 
 local function _log_adaptation(class_name, snapshot, adapted)
@@ -1207,6 +1249,7 @@ local function reset()
 	end
 	_player_snapshot = nil
 	_player_snapshot_missing_logged = false
+	_random_dlc_gate_logged = false
 end
 
 return {

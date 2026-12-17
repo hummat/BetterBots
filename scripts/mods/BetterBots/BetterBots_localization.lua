@@ -975,7 +975,9 @@ return {
 		en = "Match player outfit tier",
 	},
 	enable_adapt_player_outfit_description = {
-		en = "Bots wear starter outfits at low player level and curated outfits at high player level.",
+		en = "Bots wear starter outfits at low player level and curated outfits at high player level. "
+			.. "Random slots pick the DLC classes (Arbites, Hive Scum, Skitarius, Sister) only from "
+			.. "player level 25, when bots wear their curated outfits.",
 	},
 	enable_skill_tracking = {
 		en = "Track player skill",

@@ -51,7 +51,9 @@ talents that pay off on dodges, backstabs, weakspot hits or block timing, which 
 
 The slot value `random`, every slot's default, picks a built-in template no other bot has that mission: first a class
 with such a template, then one of those templates, each equally likely. Classes can repeat. Templates chosen
-explicitly in other slots count as taken. Custom profiles are never picked.
+explicitly in other slots count as taken. Custom profiles are never picked. While outfit matching is on, the DLC
+classes (Arbites, Hive Scum, Skitarius, Sister) join the draw only from player level 25, when bots wear their
+templates' own cosmetics.
 
 | Key | Ability, blitz, keystone | Weapons | Source build |
 | --- | --- | --- | --- |
@@ -192,7 +194,7 @@ matching are on by default; skill mode is off.
 | --- | --- |
 | Match player level (`enable_adapt_player_level`, on) | The bot takes your character level, and its main talent tree is trimmed to your talent points. Off-path picks go first, then ordinary talents before the combat ability, blitz and aura, starting with the picks farthest from the start of the tree. Every kept talent stays connected. The Stimm Lab tree keeps its picks. |
 | Match player gear (`enable_adapt_player_gear`, on) | Each bot weapon takes the power of your weapon in the same slot. Blessings and perks on each weapon and curio are cut to the number you have in that slot and lowered to your best rank there. If your slot is empty, the bot keeps the template's blessings and perks and the weapon uses the Bot weapon quality setting. With this off, Bot weapon quality sets the power of every bot weapon. |
-| Match player outfit tier (`enable_adapt_player_outfit`, on) | Below level 11 the bot wears the class's starter outfit, from 11 to 24 a low-rarity class outfit, and from 25 the template's own cosmetics. The tier outfits are listed in `scripts/mods/BetterBots/outfit_tiers.lua`. |
+| Match player outfit tier (`enable_adapt_player_outfit`, on) | Below level 11 the bot wears the class's starter outfit, from 11 to 24 a low-rarity class outfit, and from 25 the template's own cosmetics. The tier outfits are listed in `scripts/mods/BetterBots/outfit_tiers.lua`. Below level 25, random slots skip the DLC classes. |
 | Adapt bot skill to player (`adapt_player_skill_mode`, off) | Changes reaction time and ability timing, and leaves the profile alone. See `docs/dev/architecture.md` (skill adaptation). It only scales the human-likeness timing profile, so it does nothing while that profile is off. |
 | Track player skill (`enable_skill_tracking`, on) | Records a skill score for each real mission you play, whatever the skill mode, plus your aim, melee hit rate, dodges, blocks, toughness breaks and special clear time. `/bb_skill` (or the Skill dashboard keybind) shows it in game, and `/bb_skill_report` opens the full HTML report in your browser. It does not change the bots. |
 
