@@ -611,7 +611,7 @@ hooked `game_modes/game_mode_coop_complete_objective`, and BetterBots failed on 
 Fix: one dispatcher in `BetterBots.lua` registers the shared path and calls each module's
 installer (here `BotCompensation.install_game_mode_hooks` and
 `SkillAdaptation.install_game_mode_hooks`); the modules no longer register that path
-themselves. `startup_regressions_spec.lua` boots `BetterBots.lua` with the real module files
+themselves. `startup_regressions_source_guards_spec.lua` boots `BetterBots.lua` with the real module files
 through the real guard, and its static scan fails on a `hook_require` path it cannot resolve.
 
 ### Engine stubs
