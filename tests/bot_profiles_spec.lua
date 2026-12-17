@@ -993,7 +993,7 @@ describe("bot_profiles", function()
 	end)
 
 	describe("random slot choice", function()
-		it("gives each bot a built-in template of a class no other bot has", function()
+		it("gives each bot a built-in template no other bot has", function()
 			local templates = BotProfiles._get_profiles()
 			_debug_enabled_result = true
 			for _ = 1, 20 do
@@ -1015,10 +1015,9 @@ describe("bot_profiles", function()
 				assert.equals(5, #drawn, "every slot must draw a template")
 				local seen = {}
 				for _, key in ipairs(drawn) do
-					local template = templates[key]
-					assert.is_table(template, key .. " is not a built-in template")
-					assert.is_nil(seen[template.archetype], "two bots got class " .. template.archetype)
-					seen[template.archetype] = true
+					assert.is_table(templates[key], key .. " is not a built-in template")
+					assert.is_nil(seen[key], "two bots got template " .. key)
+					seen[key] = true
 				end
 			end
 		end)

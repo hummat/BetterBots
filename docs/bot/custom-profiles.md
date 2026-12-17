@@ -47,9 +47,9 @@ Every built-in template follows a published [Games Lantern](https://darktide.gam
 source build and lists every talent the bot swaps out, in the comment above its `talents` table. Most swaps replace
 talents that pay off on dodges, backstabs, weakspot hits or block timing, which bots rarely trigger.
 
-The slot value `random`, every slot's default, picks a built-in template for each bot at the start of a mission: a
-class no other bot has that mission (any class once all eight are taken), then one of that class's templates, each
-equally likely. Templates chosen explicitly in other slots count as taken. Custom profiles are never picked.
+The slot value `random`, every slot's default, picks a built-in template no other bot has that mission: first a class
+with such a template, then one of those templates, each equally likely. Classes can repeat. Templates chosen
+explicitly in other slots count as taken. Custom profiles are never picked.
 
 | Key | Ability, blitz, keystone | Weapons | Source build |
 | --- | --- | --- | --- |

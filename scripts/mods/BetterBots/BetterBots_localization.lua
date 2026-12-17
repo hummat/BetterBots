@@ -720,7 +720,7 @@ return {
 	bot_slot_1_profile_description = {
 		en = "Chooses the class for this slot. "
 			.. "If a Tertium bot fills it, that takes priority. "
-			.. "Random picks a built-in build of a class no other bot has. "
+			.. "Random picks a built-in build no other bot has. "
 			.. "None keeps the base-game Veteran bot.",
 	},
 	bot_slot_2_profile = {
@@ -729,7 +729,7 @@ return {
 	bot_slot_2_profile_description = {
 		en = "Chooses the class for this slot. "
 			.. "If a Tertium bot fills it, that takes priority. "
-			.. "Random picks a built-in build of a class no other bot has. "
+			.. "Random picks a built-in build no other bot has. "
 			.. "None keeps the base-game Veteran bot.",
 	},
 	bot_slot_3_profile = {
@@ -738,7 +738,7 @@ return {
 	bot_slot_3_profile_description = {
 		en = "Chooses the class for this slot. "
 			.. "If a Tertium bot fills it, that takes priority. "
-			.. "Random picks a built-in build of a class no other bot has. "
+			.. "Random picks a built-in build no other bot has. "
 			.. "None keeps the base-game Veteran bot.",
 	},
 	bot_slot_4_profile = {
@@ -746,7 +746,7 @@ return {
 	},
 	bot_slot_4_profile_description = {
 		en = "Only used when a Tertium mod adds a fourth bot. "
-			.. "Random picks a built-in build of a class no other bot has. "
+			.. "Random picks a built-in build no other bot has. "
 			.. "None keeps the base-game Veteran bot.",
 	},
 	bot_slot_5_profile = {
@@ -754,11 +754,11 @@ return {
 	},
 	bot_slot_5_profile_description = {
 		en = "Only used when a Tertium mod adds a fifth bot. "
-			.. "Random picks a built-in build of a class no other bot has. "
+			.. "Random picks a built-in build no other bot has. "
 			.. "None keeps the base-game Veteran bot.",
 	},
 	bot_profile_random = {
-		en = "Random (each bot a different class)",
+		en = "Random (each bot a different build)",
 	},
 	bot_profile_none = {
 		en = "None (base-game Veteran)",

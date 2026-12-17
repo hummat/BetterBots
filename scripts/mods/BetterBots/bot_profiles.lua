@@ -46,11 +46,11 @@ local RETIRED_PROFILE_CHOICES = {
 	adamant_drone = "adamant_stance",
 }
 
--- Slot value "random": a built-in template of a class no bot has had this mission (any class
--- once every class has one), each such class and then each of its templates equally likely.
+-- Slot value "random": a built-in template no bot has had this mission. Each class with such a
+-- template is equally likely, then each of its unused templates; classes may repeat.
 local RANDOM_CHOICE = "random"
--- Classes of the built-in templates handed out this mission, random or chosen.
-local _used_classes = {}
+-- Templates handed out this mission, random or chosen.
+local _used_templates = {}
 
 local ATTACHMENT_SLOT_NAMES = {
 	"slot_attachment_1",
@@ -201,25 +201,24 @@ local function _get_slot_profile_choice(slot_index)
 end
 
 local function _pick_random_template()
-	local keys_by_class, fresh_classes, all_classes = {}, {}, {}
+	local unused_by_class, classes = {}, {}
 	for key, template in pairs(_profile_templates.DEFAULT_PROFILE_TEMPLATES) do
-		local class_name = template.archetype
-		local keys = keys_by_class[class_name]
-		if not keys then
-			keys = {}
-			keys_by_class[class_name] = keys
-			all_classes[#all_classes + 1] = class_name
-			if not _used_classes[class_name] then
-				fresh_classes[#fresh_classes + 1] = class_name
+		if not _used_templates[key] then
+			local class_name = template.archetype
+			local keys = unused_by_class[class_name]
+			if not keys then
+				keys = {}
+				unused_by_class[class_name] = keys
+				classes[#classes + 1] = class_name
 			end
+			keys[#keys + 1] = key
 		end
-		keys[#keys + 1] = key
 	end
 
-	-- Sorted so a seeded math.random gives the same pick whatever the table order.
-	local classes = #fresh_classes > 0 and fresh_classes or all_classes
+	-- Five slots never use up the built-in templates. Sorted so a seeded math.random gives
+	-- the same pick whatever the table order.
 	table.sort(classes)
-	local keys = keys_by_class[classes[math.random(#classes)]]
+	local keys = unused_by_class[classes[math.random(#classes)]]
 	table.sort(keys)
 	return keys[math.random(#keys)]
 end
@@ -897,10 +896,7 @@ local function resolve_profile(profile)
 	if is_random then
 		choice = _pick_random_template()
 	end
-	local builtin_template = _profile_templates.DEFAULT_PROFILE_TEMPLATES[choice]
-	if builtin_template then
-		_used_classes[builtin_template.archetype] = true
-	end
+	_used_templates[choice] = true
 
 	local resolved = _resolve_profile_template(choice)
 	if not resolved then
@@ -1201,8 +1197,8 @@ local function reset()
 	for k in pairs(_used_fallback_names) do
 		_used_fallback_names[k] = nil
 	end
-	for k in pairs(_used_classes) do
-		_used_classes[k] = nil
+	for k in pairs(_used_templates) do
+		_used_templates[k] = nil
 	end
 	-- Let resolution warnings fire again after a reset so a fresh mission surfaces
 	-- regressions that appeared between mission loads.
