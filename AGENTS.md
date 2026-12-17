@@ -334,6 +334,7 @@ Do not jump to web search first for Darktide mechanics or patch-impact questions
 - `require()` returns cached singletons — mutating the returned table affects the game globally
 - BetterBots-local modules must be loaded in `scripts/mods/BetterBots/BetterBots.lua` via `mod:io_dofile("BetterBots/scripts/mods/BetterBots/<name>")`
 - Leaf modules must not `require("scripts/mods/BetterBots/...")` or `dofile("scripts/mods/BetterBots/...")` other BetterBots files; pass shared helpers through `init({...})` / `wire({...})` instead
+- Aim for source and test files under 1,000 lines. Split a file that approaches 2,000 lines, unless every split would be brittle, painful or arbitrary. Between the two, split only where a clean seam exists, such as a feature, a data table or a group of specs with their own fixtures. LuaJIT caps a function at 200 locals and 60 upvalues, and a file's top level counts as one function; a large module can hit these limits first.
 
 ## MANDATORY: Read relevant docs before acting, update them after
 
