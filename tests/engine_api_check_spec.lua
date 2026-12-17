@@ -435,6 +435,7 @@ return system:member()
 				'_mod:hook("PlayerUnitAbilityExtension", "remaining_ability_charges", function(func, self) end)',
 				'_mod:hook(self._target, "anything", function(func, self) end)',
 				'-- _mod:hook(PlayerUnitAbilityExtension, "commented_out", function(func, self) end)',
+				"function mod:hook(obj, method, handler) end",
 			}, "\n"),
 			["suppression_guard.lua"] = table.concat({
 				"local function _wrap(target, key, make_wrapper)",

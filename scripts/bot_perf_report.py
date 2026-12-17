@@ -8,6 +8,9 @@ count. Each bot entry holds its counters, and per ability slot (combat,
 grenade) the queued inputs, spent charges, seconds ready, the kills and damage
 in the window after each charge per activation rule, and the decision blocks
 per rule (hold episodes and held seconds, record v3+).
+
+The combat table compares the bots' combat counters (record v4+) with the
+player's, which the same mission record carries at its top level.
 """
 
 from __future__ import annotations
@@ -33,6 +36,35 @@ DEFAULT_PATHS = (
 )
 SLOTS = ("combat", "grenade")
 UNKNOWN = "unknown"
+PLAYER_ROW = "player"
+# combat_stats.lua counters the combat table sums, plus bot_performance.lua's bot-only ones.
+COMBAT_FIELDS = (
+    "shots",
+    "shots_hit",
+    "shots_weakspot",
+    "swings",
+    "swings_hit",
+    "swings_weakspot",
+    "damage_dealt",
+    "damage_dealt_melee",
+    "damage_dealt_ranged",
+    "damage_taken",
+    "knockdowns",
+    "dodges",
+    "blocks",
+    "perfect_blocks",
+    "hits_taken_melee",
+    "hits_taken_ranged",
+    "toughness_damage_taken",
+    "disabled_s",
+    "coherency_s",
+    "timed_dodges",
+    "timed_dodges_evaded",
+    "timed_blocks",
+    "timed_blocks_perfect",
+)
+# First recorded with bot performance record v4; older records lack the combat counters.
+COMBAT_MARKER = "hits_taken_melee"
 
 
 def _num(value: object) -> float:
@@ -94,6 +126,22 @@ class Totals:
         self.damage += _num(bot.get("damage_dealt"))
         for slot in SLOTS:
             self.add_ability(_obj(bot.get(slot)))
+
+
+@dataclass
+class CombatTotals:
+    """Combat counter sums over every mission (bot or player) that falls in one row."""
+
+    is_bot: bool
+    missions: set[int] = field(default_factory=set)
+    seconds: float = 0.0
+    sums: dict[str, float] = field(default_factory=dict)
+
+    def add(self, mission: int, seconds: float, counters: JsonObject) -> None:
+        self.missions.add(mission)
+        self.seconds += seconds
+        for name in COMBAT_FIELDS:
+            self.sums[name] = self.sums.get(name, 0.0) + _num(counters.get(name))
 
 
 @dataclass(frozen=True)
@@ -174,12 +222,33 @@ def group_rules(missions: list[tuple[JsonObject, JsonObject]], filters: Filters)
     return groups
 
 
+def group_combat(missions: list[tuple[JsonObject, JsonObject]], filters: Filters) -> dict[str, CombatTotals]:
+    """The player's row plus one row per bot template; missions without the combat counters are skipped."""
+    groups: dict[str, CombatTotals] = {}
+    for index, (record, _) in enumerate(missions):
+        if COMBAT_MARKER in record:
+            groups.setdefault(PLAYER_ROW, CombatTotals(is_bot=False)).add(index, _num(record.get("duration_s")), record)
+    for index, bot in iter_bots(missions, filters):
+        if COMBAT_MARKER in bot:
+            seconds = _num(missions[index][0].get("duration_s"))
+            groups.setdefault(_bot_key(bot), CombatTotals(is_bot=True)).add(index, seconds, bot)
+    return groups
+
+
 def _fmt(value: float) -> str:
     return f"{value:.0f}"
 
 
 def _ratio(numerator: float, denominator: float) -> str:
     return f"{numerator / denominator:.1f}" if denominator > 0 else "-"
+
+
+def _pct(numerator: float, denominator: float) -> str:
+    return f"{100 * numerator / denominator:.0f}%" if denominator > 0 else "-"
+
+
+def _per_min(value: float, seconds: float) -> str:
+    return f"{60 * value / seconds:.1f}" if seconds > 0 else "-"
 
 
 HEADERS = (
@@ -214,14 +283,62 @@ def row_cells(totals: Totals) -> list[str]:
     ]
 
 
-def render_table(title: str, label: str, groups: dict[str, Totals], out: Callable[[str], None]) -> None:
+COMBAT_HEADERS = (
+    "missions",
+    "min",
+    "rng acc",
+    "rng ws",
+    "mel hit",
+    "mel ws",
+    "mel dmg",
+    "dmg/min",
+    "avoid",
+    "perfect",
+    "hits/min",
+    "tgh/min",
+    "hp/min",
+    "downs",
+    "disabled",
+    "coherent",
+    "td evaded",
+    "tb perfect",
+)
+
+
+def combat_cells(totals: CombatTotals) -> list[str]:
+    s = totals.sums
+    seconds = totals.seconds
+    damage = s["damage_dealt"]
+    avoided = s["dodges"] + s["blocks"]
+    hits = s["hits_taken_melee"] + s["hits_taken_ranged"]
+    return [
+        str(len(totals.missions)),
+        _fmt(seconds / 60),
+        _pct(s["shots_hit"], s["shots"]),
+        _pct(s["shots_weakspot"], s["shots_hit"]),
+        _pct(s["swings_hit"], s["swings"]),
+        _pct(s["swings_weakspot"], s["swings_hit"]),
+        _pct(s["damage_dealt_melee"], damage),
+        _per_min(damage, seconds),
+        _pct(avoided, avoided + hits),
+        _pct(s["perfect_blocks"], s["blocks"]),
+        _per_min(hits, seconds),
+        _per_min(s["toughness_damage_taken"], seconds),
+        _per_min(s["damage_taken"], seconds),
+        _fmt(s["knockdowns"]),
+        _pct(s["disabled_s"], seconds),
+        _pct(s["coherency_s"], seconds),
+        _pct(s["timed_dodges_evaded"], s["timed_dodges"]) if totals.is_bot else "-",
+        _pct(s["timed_blocks_perfect"], s["timed_blocks"]) if totals.is_bot else "-",
+    ]
+
+
+def _render(title: str, headers: list[str], rows: list[list[str]], out: Callable[[str], None]) -> None:
     out(f"=== {title} ===")
-    if not groups:
+    if not rows:
         out("(no data)")
         out("")
         return
-    rows = [[name, *row_cells(groups[name])] for name in sorted(groups, key=lambda n: (-groups[n].spent, n))]
-    headers = [label, *HEADERS]
     widths = [max(len(cells[i]) for cells in [headers, *rows]) for i in range(len(headers))]
 
     def line(cells: list[str]) -> str:
@@ -233,6 +350,16 @@ def render_table(title: str, label: str, groups: dict[str, Totals], out: Callabl
     for cells in rows:
         out(line(cells))
     out("")
+
+
+def render_table(title: str, label: str, groups: dict[str, Totals], out: Callable[[str], None]) -> None:
+    rows = [[name, *row_cells(groups[name])] for name in sorted(groups, key=lambda n: (-groups[n].spent, n))]
+    _render(title, [label, *HEADERS], rows, out)
+
+
+def render_combat(groups: dict[str, CombatTotals], out: Callable[[str], None]) -> None:
+    names = sorted(groups, key=lambda n: (n != PLAYER_ROW, n))
+    _render("Combat per template", ["template", *COMBAT_HEADERS], [[n, *combat_cells(groups[n])] for n in names], out)
 
 
 def _counts(values: Iterable[str]) -> str:
@@ -261,6 +388,14 @@ def report(records: list[JsonObject], filters: Filters, tables: frozenset[str], 
         render_table("Per class", "class", group_bots(missions, filters, lambda bot: _text(bot.get("archetype"))), out)
     if "rule" in tables:
         render_table("Per rule", "slot ability rule", group_rules(missions, filters), out)
+    if "combat" in tables:
+        out(
+            "combat (record v4+): rng/mel = ranged shots and melee swings hit, ws = weakspot share of hits; "
+            "mel dmg: melee share of damage dealt; avoid: (dodged + blocked) / (those + hits taken); perfect: "
+            "perfect blocks / blocks; tgh/hp: toughness and health damage taken; disabled, coherent: share of "
+            "tracked time; td evaded: timed dodges that evaded; tb perfect: timed blocks that were perfect"
+        )
+        render_combat(group_combat(missions, filters), out)
     return len(missions)
 
 
@@ -305,7 +440,7 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
         "--table",
         dest="tables",
         action="append",
-        choices=("template", "class", "rule"),
+        choices=("template", "class", "rule", "combat"),
         default=[],
         help="tables to print; repeatable (default: all)",
     )
@@ -329,7 +464,7 @@ def main(argv: list[str] | None = None) -> int:
         autopilot=_autopilot_flag(args.autopilot),
         last=args.last,
     )
-    tables = frozenset(args.tables or ("template", "class", "rule"))
+    tables = frozenset(args.tables or ("template", "class", "rule", "combat"))
     print(f"History: {path}")
     report(records, filters, tables, print)
     return 0

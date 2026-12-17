@@ -10,6 +10,13 @@
 - New templates `cryptic_arc_grenade` (Arc Grenade), `cryptic_hack` (no blitz node, so the base
   servo skull hacks decoders, #114) and `dauntless_drone` (Auto-Broadcaster), 36 keys in all.
   None has run in game yet.
+- Diagnostics: perf timing covers every BetterBots hook, engine wrap and `mod.update`
+  without the hooked engine functions, so totals are not comparable with v2.0.0 and older; the
+  v1.0 band needs a new baseline. Skill tracking and `bot_performance` (record v4, via
+  `combat_stats.lua`) add avoidance, perfect and broken blocks, dodges started, hits and
+  toughness taken by attack type, melee/ranged damage and kills, ammo used, coherency and
+  disabled seconds, plus the bots' timed dodge and timed block outcomes; `bb-log perf
+  --table combat` puts the player next to each bot template. None of it has run in game yet.
 
 ### December 2026: v2.0.0 (released 2026-12-16)
 

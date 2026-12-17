@@ -551,28 +551,11 @@ describe("ability_queue", function()
 			AbilityQueue.try_queue("bot_unit", {})
 
 			assert.same({
-				ability_queue_template_setup = true,
-				ability_queue_input_validation = true,
-				ability_queue_decision = true,
-				ability_queue_queue = true,
-			}, {
-				ability_queue_template_setup = perf.calls[1]
-						and perf.calls[1].tag == "ability_queue.template_setup"
-						and perf.calls[1].include_total == false
-					or false,
-				ability_queue_input_validation = perf.calls[2]
-						and perf.calls[2].tag == "ability_queue.input_validation"
-						and perf.calls[2].include_total == false
-					or false,
-				ability_queue_decision = perf.calls[3]
-						and perf.calls[3].tag == "ability_queue.decision"
-						and perf.calls[3].include_total == false
-					or false,
-				ability_queue_queue = perf.calls[4]
-						and perf.calls[4].tag == "ability_queue.queue"
-						and perf.calls[4].include_total == false
-					or false,
-			})
+				"ability_queue.template_setup",
+				"ability_queue.input_validation",
+				"ability_queue.decision",
+				"ability_queue.queue",
+			}, perf.calls)
 		end)
 
 		it("records a separate breakdown bucket for delegated item fallback", function()
@@ -665,10 +648,7 @@ describe("ability_queue", function()
 			AbilityQueue.try_queue("bot_unit", {})
 
 			assert.equals(1, delegated)
-			assert.same({
-				tag = "ability_queue.item_fallback",
-				include_total = false,
-			}, perf.calls[1])
+			assert.same({ "ability_queue.item_fallback" }, perf.calls)
 		end)
 	end)
 end)

@@ -94,7 +94,7 @@ end
 
 local function _finish_child_perf(tag, start_clock)
 	if start_clock and _perf then
-		_perf.finish(tag, start_clock, nil, { include_total = false })
+		_perf.finish(tag, start_clock)
 	end
 end
 

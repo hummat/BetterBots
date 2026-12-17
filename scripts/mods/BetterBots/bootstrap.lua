@@ -131,6 +131,7 @@ function M.load_and_init(ctx)
 	modules.BotProfiles = load_module(mod, "bot_profiles")
 	modules.BotCompensation = load_module(mod, "bot_compensation")
 	modules.HumanLikeness = load_module(mod, "human_likeness")
+	modules.CombatStats = load_module(mod, "combat_stats")
 	modules.SkillAdaptation = load_module(mod, "skill_adaptation")
 	modules.BotPerformance = load_module(mod, "bot_performance")
 	modules.SkillReportTemplate = load_module(mod, "skill_report_template")
@@ -310,7 +311,7 @@ function M.load_and_init(ctx)
 		is_enabled = function()
 			return Settings.is_feature_enabled("bot_performance_tracking")
 		end,
-		counter_names = SkillAdaptation.PLAYER_COUNTERS,
+		counter_names = modules.CombatStats.COUNTERS,
 		defaults = Settings.DEFAULTS,
 		resolve_preset = Settings.resolve_preset,
 		autopilot_active = function()
@@ -331,6 +332,7 @@ function M.load_and_init(ctx)
 		is_tracking_enabled = mission_tracking_enabled,
 		is_host_singleplay = local_solo_session,
 		bot_performance = modules.BotPerformance,
+		combat_stats = modules.CombatStats,
 		versions = record_versions,
 	})
 
@@ -733,6 +735,7 @@ function M.load_and_init(ctx)
 			return Settings.is_feature_enabled("timed_dodge") or Settings.is_feature_enabled("perfect_block_timing")
 		end,
 		defense_special_covers = MeleeAttackChoice.defense_special_covers,
+		bot_performance = modules.BotPerformance,
 	})
 
 	PerfectBlock.init({
@@ -746,6 +749,7 @@ function M.load_and_init(ctx)
 		next_incoming_hit_t = TimedDodge.next_incoming_hit_t,
 		precision_chance = Settings.precision_chance,
 		is_bot = TimedDodge.is_bot,
+		bot_performance = modules.BotPerformance,
 	})
 
 	RangedMetaData.init({

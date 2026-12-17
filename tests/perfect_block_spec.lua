@@ -22,6 +22,8 @@ local function setup(opts)
 		hit_t = 10,
 		attacker = ATTACKER,
 		logs = {},
+		debug = true,
+		counted = {},
 	}
 
 	_G.Managers = {
@@ -57,11 +59,16 @@ local function setup(opts)
 			return unit._test_id
 		end,
 		debug_enabled = function()
-			return true
+			return state.debug
 		end,
 		is_enabled = function()
 			return state.enabled
 		end,
+		bot_performance = {
+			count = function(unit, name)
+				state.counted[#state.counted + 1] = unit._test_id .. ":" .. name
+			end,
+		},
 		next_incoming_hit_t = function(unit, t)
 			assert.equals(BOT, unit)
 			assert.equals(state.t, t)
@@ -137,6 +144,33 @@ describe("perfect_block", function()
 			"melee blocks perfect: timed 1/1, other 0/1 (bot=bot)",
 			last_log("perfect_block_stats:bot"),
 			"only the swing the block was timed for counts as timed; ranged blocks are left out"
+		)
+	end)
+
+	it("counts timed blocks for bot performance with debug logging off, during the timed swing only", function()
+		setup()
+		state.debug = false
+		local scratchpad = {}
+		assert.is_true(hold_at(scratchpad, 9.5))
+		assert.is_false(hold_at(scratchpad, 9.81))
+
+		state.t = 10
+		PerfectBlock.on_blocked_attack(BOT, OTHER_ATTACKER, "melee", true)
+		PerfectBlock.on_blocked_attack(BOT, ATTACKER, "melee", true)
+		PerfectBlock.on_blocked_attack(BOT, ATTACKER, "melee", true)
+
+		-- The next timed swing misses; the attacker's later swing is blocked the vanilla way.
+		state.hit_t, state.rolls = 20, { 0 }
+		scratchpad = {}
+		assert.is_true(hold_at(scratchpad, 19.5))
+		assert.is_false(hold_at(scratchpad, 19.81))
+		state.t = 23
+		PerfectBlock.on_blocked_attack(BOT, ATTACKER, "melee", true)
+
+		assert.same(
+			{ "bot:timed_blocks", "bot:timed_blocks_perfect" },
+			state.counted,
+			"only the first block against the timed attacker during its swing counts as timed"
 		)
 	end)
 

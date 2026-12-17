@@ -120,9 +120,26 @@ local function _pristine_engine_value(target, key)
 	return captured[key]
 end
 
+-- perf.lua. Bootstrap loads it before any hook or engine wrap installs.
+local Perf
+
+-- Perf tag for BetterBots code installed over obj[method]: "<file>:<Class>.<method>",
+-- <file> being the installer `level` frames up the stack.
+local function _perf_tag(obj, method, level)
+	local info = debug.getinfo(level, "S")
+	local file = info and info.source and info.source:match("([%w_]+)%.lua$") or "?"
+	local owner = type(obj) == "string" and obj or (type(obj) == "table" and rawget(obj, "__class_name"))
+	if owner then
+		return file .. ":" .. owner .. "." .. tostring(method)
+	end
+
+	return file .. ":" .. tostring(method)
+end
+
 -- Install `make_wrapper(original)` over `target[key]`, unwrapping any wrapper a
 -- previous BetterBots load left behind first. Returns the wrapped original, or
--- nil when there was nothing to wrap.
+-- nil when there was nothing to wrap. The wrapper runs as a perf boundary and
+-- gets the original timed as engine time.
 local function _wrap_engine_field(target, key, make_wrapper)
 	if type(target) ~= "table" then
 		return nil
@@ -137,8 +154,9 @@ local function _wrap_engine_field(target, key, make_wrapper)
 		return nil
 	end
 
-	local wrapper = make_wrapper(original)
+	local wrapper = make_wrapper(Perf.engine_call(original))
 	if type(wrapper) == "function" then
+		wrapper = Perf.timed(_perf_tag(target, key, 3), wrapper)
 		target[key] = wrapper
 		_bb_engine_wrappers[wrapper] = original
 	end
@@ -215,6 +233,31 @@ function mod:hook_require_now(path, callback, caller_level)
 	end
 
 	return result
+end
+
+-- Every hook handler runs as a perf boundary, so perf timing covers all of
+-- BetterBots' hooks. The raw DMF methods are kept once so a hot reload does not
+-- time the timer.
+if not mod._raw_hook then
+	mod._raw_hook = mod.hook
+	mod._raw_hook_safe = mod.hook_safe
+end
+local _original_hook, _original_hook_safe = mod._raw_hook, mod._raw_hook_safe
+
+function mod:hook(obj, method, handler)
+	if type(handler) == "function" then
+		handler = Perf.timed_hook(_perf_tag(obj, method, 3), handler)
+	end
+
+	return _original_hook(self, obj, method, handler)
+end
+
+function mod:hook_safe(obj, method, handler)
+	if type(handler) == "function" then
+		handler = Perf.timed(_perf_tag(obj, method, 3), handler)
+	end
+
+	return _original_hook_safe(self, obj, method, handler)
 end
 
 local function _refresh_debug_log_level()
@@ -404,7 +447,8 @@ Settings = Modules.Settings
 Sprint = Modules.Sprint
 local MetaData, Heuristics, ItemFallback = Modules.MetaData, Modules.Heuristics, Modules.ItemFallback
 local ChargeTracker, GestaltInjector = Modules.ChargeTracker, Modules.GestaltInjector
-local UpdateDispatcher, Debug, EventLog, Perf = Modules.UpdateDispatcher, Modules.Debug, Modules.EventLog, Modules.Perf
+local UpdateDispatcher, Debug, EventLog = Modules.UpdateDispatcher, Modules.Debug, Modules.EventLog
+Perf = Modules.Perf
 local ScenarioHarness, Autopilot = Modules.ScenarioHarness, Modules.Autopilot
 local MeleeMetaData, MeleeAttackChoice = Modules.MeleeMetaData, Modules.MeleeAttackChoice
 local RangedMetaData, TargetSelection, Poxburster = Modules.RangedMetaData, Modules.TargetSelection, Modules.Poxburster
@@ -878,6 +922,11 @@ mod:hook_require_now(
 	end
 )
 
+-- Hits that land: timed_dodge checks whether a dodged swing still hit its bot.
+mod:hook_require_now("scripts/utilities/attack/damage", function(Damage)
+	TimedDodge.install_damage_hooks(Damage)
+end)
+
 -- Hooks that remain in main: template injection, sprint, charge consume,
 -- state change retry, ADS gestalt, update tick.
 
@@ -1073,13 +1122,14 @@ mod:hook_require_now(
 				self,
 				attacking_unit,
 				_hit_world_position,
-				_block_broken,
+				block_broken,
 				_weapon_template,
 				attack_type,
 				_block_cost,
 				is_perfect_block
 			)
 				PerfectBlock.on_blocked_attack(self._unit, attacking_unit, attack_type, is_perfect_block)
+				SkillAdaptation.on_blocked_attack(self._unit, block_broken, is_perfect_block)
 			end
 		)
 	end
@@ -1327,12 +1377,12 @@ mod:command("bb_reset", "Reset all BetterBots settings to their default values",
 	end
 end)
 
-function mod.update()
+mod.update = Perf.timed("BetterBots:update", function()
 	Autopilot.update()
 	if SkillAdaptation.update() then
 		HumanLikeness.patch_bot_settings(_bot_settings)
 	end
-end
+end)
 
 function mod.on_game_state_changed(status, state)
 	if status == "enter" and state == "GameplayStateRun" then
@@ -1390,6 +1440,11 @@ function mod.on_setting_changed(setting_id)
 
 	if TIMING_SETTING_IDS[setting_id] then
 		HumanLikeness.patch_bot_settings(_bot_settings)
+	end
+
+	-- Outside every timed boundary, so a toggle starts or stops timing cleanly.
+	if setting_id == PERF_SETTING_ID then
+		Perf.sync_setting()
 	end
 
 	if setting_id == "enable_bot_grimoire_pickup" then

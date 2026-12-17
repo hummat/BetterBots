@@ -58,10 +58,10 @@ describe("grenade_fallback", function()
 			GrenadeFallback.try_queue(unit, S.blackboard)
 
 			assert.same({
-				"grenade_fallback.build_context:false",
-				"grenade_fallback.heuristic:false",
-				"grenade_fallback.profile_resolution:false",
-				"grenade_fallback.launch:false",
+				"grenade_fallback.build_context",
+				"grenade_fallback.heuristic",
+				"grenade_fallback.profile_resolution",
+				"grenade_fallback.launch",
 			}, perf_tags())
 		end)
 
@@ -74,7 +74,7 @@ describe("grenade_fallback", function()
 			GrenadeFallback.try_queue(unit, S.blackboard)
 
 			assert.same({
-				"grenade_fallback.stage_machine:false",
+				"grenade_fallback.stage_machine",
 			}, perf_tags())
 		end)
 

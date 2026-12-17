@@ -713,7 +713,7 @@ local function try_queue(unit, blackboard)
 		context.grenade_monster_alive = decision.monster_alive
 	end
 	if ctx_t0 and _perf then
-		_perf.finish("grenade_fallback.build_context", ctx_t0, nil, { include_total = false })
+		_perf.finish("grenade_fallback.build_context", ctx_t0)
 	end
 	local heur_t0 = _perf and _perf.begin() or nil
 	local should_throw, rule = _evaluate_grenade_heuristic(grenade_name, context)
@@ -721,7 +721,7 @@ local function try_queue(unit, blackboard)
 		should_throw, rule = _grenade_tactics.decide(unit, decision, should_throw, rule, context, fixed_t)
 	end
 	if heur_t0 and _perf then
-		_perf.finish("grenade_fallback.heuristic", heur_t0, nil, { include_total = false })
+		_perf.finish("grenade_fallback.heuristic", heur_t0)
 	end
 	_grenade_runtime.emit_decision(unit, grenade_name, should_throw, rule, context, fixed_t)
 	if not should_throw then

@@ -237,7 +237,7 @@ case "$cmd" in
         echo "Unknown command: $cmd"
         echo "Usage: bb-log [activations|rules|holds|summary|errors|warnings|tail|list|raw|events|perf] [log-index]"
         echo "       bb-log raw <pattern> [log-index]"
-        echo "       bb-log perf [--version X] [--game-version G] [--preset P] [--autopilot on|off|any] [--template T] [--table template|class|rule] [--last N] [--file PATH]"
+        echo "       bb-log perf [--version X] [--game-version G] [--preset P] [--autopilot on|off|any] [--template T] [--table template|class|rule|combat] [--last N] [--file PATH]"
         echo "       bb-log events [summary|rules|trace|holds|items|scenarios|raw] [file-index]"
         exit 1
         ;;

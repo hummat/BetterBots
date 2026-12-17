@@ -46,6 +46,7 @@ local _debug_enabled
 local _is_enabled
 local _is_tracking_enabled
 local _defense_special_covers
+local _bot_performance
 local _random = math.random
 
 local MINION_HOOK_SENTINEL = "__bb_timed_dodge_minion_installed"
@@ -88,6 +89,10 @@ local _incoming = setmetatable({}, { __mode = "k" })
 local IN_PROGRESS_S = 1
 -- Evaded and total timed dodges per bot, for the outcome log.
 local _outcomes = setmetatable({}, { __mode = "k" })
+-- bot unit -> { [attacker unit] = attacker scratchpad } for each planned dodge whose
+-- outcome is still open; Damage.deal_damage marks the swing as having hit the bot.
+local _open_dodges = setmetatable({}, { __mode = "k" })
+local DAMAGE_HOOK_SENTINEL = "__bb_timed_dodge_damage_installed"
 
 local function _engine(name)
 	local module = _engine_modules[name]
@@ -308,7 +313,14 @@ local function _try_dodge(self, attacker_unit, breed, scratchpad, action_data, b
 	threat.dodge_t = t
 	threat.escape_direction:store(Vector3(x, y, 0))
 	scratchpad.__bb_td_dodged = true
-	scratchpad.__bb_td_evaded_before = scratchpad.successful_dodge == true
+	scratchpad.__bb_td_bot = bot_unit
+	scratchpad.__bb_td_hit = nil
+	local open = _open_dodges[bot_unit]
+	if not open then
+		open = setmetatable({}, { __mode = "k" })
+		_open_dodges[bot_unit] = open
+	end
+	open[attacker_unit] = scratchpad
 
 	if _debug_enabled() then
 		_debug_log(
@@ -326,17 +338,44 @@ local function _try_dodge(self, attacker_unit, breed, scratchpad, action_data, b
 	end
 end
 
--- Confirmation: the attack recorded the dodge (minion_attack.lua:1042-1046, 1442-1452). The
+local function _close_dodge(attacker_unit, scratchpad)
+	local open = _open_dodges[scratchpad.__bb_td_bot]
+	if open then
+		open[attacker_unit] = nil
+	end
+	scratchpad.__bb_td_dodged, scratchpad.__bb_td_bot, scratchpad.__bb_td_hit = nil, nil, nil
+end
+
+-- Damage the planned attacker deals the bot while its dodge is open (attack.lua:545 calls
+-- Damage.deal_damage for every hit past block and dodge). The swing's successful_dodge flag
+-- cannot tell: a sweep sets it for whichever unit dodges first (minion_attack.lua:1045-1049,
+-- 1524-1527), and a multi-hit attack keeps it set for its later swings
+-- (bt_melee_attack_action.lua:553-566, 613-616).
+function M.on_damage_dealt(unit, attacking_unit)
+	local open = _open_dodges[unit]
+	local scratchpad = open and attacking_unit and open[attacking_unit]
+	if scratchpad then
+		scratchpad.__bb_td_hit = true
+	end
+end
+
+-- Confirmation: a swing evaded when it dealt the planned bot no damage by its end. The
 -- distance at the hit tells a dodge that fell short (inside the 2.4 m dodge reach) from one
--- the swing never counted.
-local function _log_outcome(attacker_unit, scratchpad, breed, t)
-	scratchpad.__bb_td_dodged = nil
-	if scratchpad.__bb_td_evaded_before or not _debug_enabled() then
+-- the swing never reached. Bot performance tracking counts every outcome.
+local function _record_outcome(attacker_unit, scratchpad, breed, t)
+	local target_unit = scratchpad.__bb_td_bot
+	local evaded = not scratchpad.__bb_td_hit
+	_close_dodge(attacker_unit, scratchpad)
+	if _bot_performance then
+		_bot_performance.count(target_unit, "timed_dodges")
+		if evaded then
+			_bot_performance.count(target_unit, "timed_dodges_evaded")
+		end
+	end
+	if not _debug_enabled() then
 		return
 	end
 
-	local target_unit = scratchpad.perception_component.target_unit
-	local evaded = scratchpad.successful_dodge
 	local outcome = evaded and "evaded" or "not evaded"
 	local attacker_position, bot_position = POSITION_LOOKUP[attacker_unit], POSITION_LOOKUP[target_unit]
 	local distance = attacker_position
@@ -412,8 +451,12 @@ function M.next_incoming_hit_t(bot_unit, t)
 	return best_t, best_attacker
 end
 
+-- A swing cut short (stagger, death) has no outcome.
 function M.on_attack_leave(attacker_unit, scratchpad)
 	_track_incoming(attacker_unit, scratchpad, nil, nil)
+	if scratchpad.__bb_td_dodged then
+		_close_dodge(attacker_unit, scratchpad)
+	end
 end
 
 M.is_bot = _is_bot
@@ -432,7 +475,7 @@ function M.on_attack_run(self, unit, breed, scratchpad, action_data, t)
 
 	local planned_hit_t = scratchpad.__bb_td_hit_t
 	if scratchpad.__bb_td_dodged and t >= scratchpad.__bb_td_outcome_t then
-		_log_outcome(unit, scratchpad, breed, t)
+		_record_outcome(unit, scratchpad, breed, t)
 	end
 
 	if not hit_t then
@@ -474,6 +517,7 @@ function M.init(deps)
 	_is_enabled = deps.is_enabled
 	_is_tracking_enabled = deps.is_tracking_enabled or deps.is_enabled
 	_defense_special_covers = deps.defense_special_covers
+	_bot_performance = deps.bot_performance
 	_random = deps.random or math.random
 	_engine_modules = {
 		block = deps.block,
@@ -528,6 +572,19 @@ function M.install_minion_attack_hooks(BtMeleeAttackAction)
 		if not ok then
 			error(err, 0)
 		end
+	end)
+end
+
+-- Called from the scripts/utilities/attack/damage hook_require in BetterBots.lua.
+function M.install_damage_hooks(Damage)
+	if not Damage or rawget(Damage, DAMAGE_HOOK_SENTINEL) == M then
+		return
+	end
+
+	Damage[DAMAGE_HOOK_SENTINEL] = M
+
+	_mod:hook_safe(Damage, "deal_damage", function(unit, _breed, attacking_unit)
+		M.on_damage_dealt(unit, attacking_unit)
 	end)
 end
 

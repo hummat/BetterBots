@@ -247,7 +247,7 @@ bb-log warnings       # BetterBots warning breakdown (rehook, install failures)
 bb-log perf           # per-bot performance tables from the skill history (scripts/bot_perf_report.py)
 ```
 
-`bb-log perf [options]` runs `scripts/bot_perf_report.py` over the `bot_performance` tables in `betterbots_skill_history.json` (`--file PATH`, else `$BB_SKILL_HISTORY`, else the Proton `AppData` path, else `binaries/dump/`). Records without a `bot_performance` table are skipped. Filters, each repeatable: `--version X` (`unknown` selects records from before the version stamps), `--game-version X`, `--preset P`, `--template T` (template or source); plus `--autopilot on|off|any` (default `any`) and `--last N`. `--table template|class|rule` (repeatable, default all three) picks the `Per template`, `Per class` and `Per rule` tables. Columns: missions, kills, damage, activations, spent, kills and damage in the 10 s windows after each spent charge (total and per charge), ready seconds, blocks and blocked seconds; rule rows merge a rule's activations with its blocks. An unreadable file exits 1 with `bot_perf_report: cannot read <path>: ...`.
+`bb-log perf [options]` runs `scripts/bot_perf_report.py` over the `bot_performance` tables in `betterbots_skill_history.json` (`--file PATH`, else `$BB_SKILL_HISTORY`, else the Proton `AppData` path, else `binaries/dump/`). Records without a `bot_performance` table are skipped. Filters, each repeatable: `--version X` (`unknown` selects records from before the version stamps), `--game-version X`, `--preset P`, `--template T` (template or source); plus `--autopilot on|off|any` (default `any`) and `--last N`. `--table template|class|rule|combat` (repeatable, default all four) picks the `Per template`, `Per class`, `Per rule` and `Combat` tables; the combat table puts the player's row next to each bot template and reads only records with the v4 combat counters. Columns: missions, kills, damage, activations, spent, kills and damage in the 10 s windows after each spent charge (total and per charge), ready seconds, blocks and blocked seconds; rule rows merge a rule's activations with its blocks. An unreadable file exits 1 with `bot_perf_report: cannot read <path>: ...`.
 
 For recurring "check for regressions" requests and major-release log reviews,
 use `docs/dev/core-regression-checks.md` as the checklist.
@@ -302,11 +302,9 @@ These are implemented and intended for targeted diagnostics, not constant spam.
    - Use only when `/bb_state` + logs are insufficient.
 4. `/bb_perf`
    - Shows and resets the current runtime timing window when `Performance timings` is on.
-   - Reports total `µs/bot/frame` plus a per-hook breakdown for instrumented BetterBots callbacks.
+   - Reports total `µs/bot/frame` over every BetterBots hook handler, engine field wrapper and `mod.update` (each boundary's own time without the hooked or wrapped engine function; engine functions BetterBots calls on its own count), one row per boundary (`<file>:<Owner>.<method>`), then the breakdown rows marked `inside`.
    - `GameplayStateRun` exit also auto-emits the same report to the console log with `bb-perf:auto:` prefixes, but only when the recording window contains at least one sampled bot frame. Hub-only `GameplayStateRun` transitions are intentionally suppressed so starting a mission does not produce meaningless `0 bot frames` dumps.
-   - `ability_queue` now exposes breakdown-only rows for `item_fallback`, `template_setup`, `input_validation`, `decision`, and `queue`; `grenade_fallback` now exposes `stage_machine`, `profile_resolution`, and `launch` in addition to the existing `build_context` and `heuristic` rows.
-   - `grenade_fallback` has two breakdown-only sub-tags that partition its idle-path cost: `grenade_fallback.build_context` (the `heuristics.build_context` call in `grenade_fallback.lua`) and `grenade_fallback.heuristic` (the subsequent `evaluate_grenade_heuristic` call). They appear as rows in the tag breakdown but do not contribute to the headline `µs/bot/frame` total because the parent `grenade_fallback` timer already includes them.
-   - `target_type_hysteresis.post_process` now appears as a breakdown-only row for the post-vanilla melee/ranged stabilization pass.
+   - Every `Perf.begin` / `Perf.finish` row is breakdown-only: it shows where a boundary's time goes, never adds to the total, and includes any engine calls inside it. `ability_queue` has `ability_queue`, `item_fallback`, `template_setup`, `input_validation`, `decision` and `queue`; `grenade_fallback` has `grenade_fallback`, `stage_machine`, `profile_resolution`, `launch`, `build_context` (the `heuristics.build_context` call) and `heuristic` (the `evaluate_grenade_heuristic` call); `target_type_hysteresis.post_process` covers the post-vanilla melee/ranged stabilization pass.
    - Do not compare arbitrary mid-mission `/bb_perf` dumps across branches. The command resets the window. For release/perf decisions, compare only mission-end `bb-perf:auto:` totals captured from real missions under the same protocol.
 5. `/bb_reset`
    - Resets all BetterBots settings to their defaults and saves them when the DMF save hook is available.
@@ -405,7 +403,8 @@ Use this protocol for any claim that BetterBots got faster, slower, or is "good 
 
 v1.0.0 acceptance bar:
 
-- Current validated reference band: `104.9`, `113.8`, and `124.5 µs/bot/frame total`
+- **Stale since full boundary coverage.** The band below summed only a hand-picked set of hot hooks, including the engine work inside them; current totals time every BetterBots boundary and exclude engine calls, so they are not comparable. Re-measure three runs under this protocol to set a new band before using it as a gate.
+- Old reference band: `104.9`, `113.8`, and `124.5 µs/bot/frame total`
 - Acceptable for release: **median <= `125 µs/bot/frame`** and **no single run > `140 µs/bot/frame`**
 - The old `<80 µs/bot/frame` target is retired. It was never tied to a stable mission protocol and is not a credible release gate.
 

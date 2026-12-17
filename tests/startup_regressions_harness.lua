@@ -294,24 +294,8 @@ local function make_bootstrap_harness(module_overrides)
 		end,
 		on_bot_input_movement_updated = function() end,
 	})
-	modules.Perf = make_runtime_module("Perf", install_calls, {
-		begin = function()
-			return 0
-		end,
-		finish = function() end,
-		sync_setting = function() end,
-		enter_run = function() end,
-		mark_bot_frame = function() end,
-		report_and_reset = function()
-			return nil
-		end,
-		format_report_lines = function()
-			return {}
-		end,
-		is_enabled = function()
-			return false
-		end,
-	})
+	-- The real module: BetterBots.lua installs every hook and engine wrap through its timers.
+	modules.Perf = make_runtime_module("Perf", install_calls, dofile("scripts/mods/BetterBots/perf.lua"))
 	modules.Sprint = make_runtime_module("Sprint", install_calls, {
 		DAEMONHOST_COMBAT_RANGE_SQ = 9,
 		is_near_daemonhost = function()
@@ -530,6 +514,7 @@ local function make_bootstrap_harness(module_overrides)
 			record_install("HumanLikeness", "patch_bot_settings", target)
 		end,
 	})
+	modules.CombatStats = dofile("scripts/mods/BetterBots/combat_stats.lua")
 	modules.SkillAdaptation = make_runtime_module("SkillAdaptation", install_calls, {
 		reaction_factor = function()
 			return 1
@@ -750,6 +735,7 @@ local function make_bootstrap_harness(module_overrides)
 		["BetterBots/scripts/mods/BetterBots/bot_profiles"] = modules.BotProfiles,
 		["BetterBots/scripts/mods/BetterBots/bot_compensation"] = modules.BotCompensation,
 		["BetterBots/scripts/mods/BetterBots/human_likeness"] = modules.HumanLikeness,
+		["BetterBots/scripts/mods/BetterBots/combat_stats"] = modules.CombatStats,
 		["BetterBots/scripts/mods/BetterBots/skill_adaptation"] = modules.SkillAdaptation,
 		["BetterBots/scripts/mods/BetterBots/bot_performance"] = modules.BotPerformance,
 		["BetterBots/scripts/mods/BetterBots/skill_report_template"] = modules.SkillReportTemplate,

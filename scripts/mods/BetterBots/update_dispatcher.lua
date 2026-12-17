@@ -48,7 +48,6 @@ function M.dispatch(self, unit)
 		return
 	end
 
-	_perf.sync_setting()
 	_perf.mark_bot_frame()
 
 	local brain = self._brain

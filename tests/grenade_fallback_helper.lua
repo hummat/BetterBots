@@ -267,11 +267,8 @@ local function reset()
 			begin = function()
 				return {}
 			end,
-			finish = function(tag, _start_clock, _elapsed_s, opts)
-				S.perf_calls[#S.perf_calls + 1] = {
-					tag = tag,
-					include_total = not (opts and opts.include_total == false),
-				}
+			finish = function(tag)
+				S.perf_calls[#S.perf_calls + 1] = tag
 			end,
 		},
 		grenade_profiles = GrenadeProfiles,
@@ -336,12 +333,7 @@ local function advance_to_stage(target_stage)
 end
 
 local function perf_tags()
-	local tags = {}
-	for i = 1, #S.perf_calls do
-		local call = S.perf_calls[i]
-		tags[#tags + 1] = call.tag .. ":" .. tostring(call.include_total)
-	end
-	return tags
+	return S.perf_calls
 end
 
 return {

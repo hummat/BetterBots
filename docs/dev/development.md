@@ -204,6 +204,7 @@ scripts/mods/BetterBots/          # Mod source
   ability_queue.lua               #   Fallback combat ability activation (Tier 1/2)
   charge_tracker.lua              #   consume_ability_usage_cost dispatch, team cooldown, fallback completion
   combat_ability_identity.lua     #   Semantic ability identity (shout vs stance, etc.)
+  combat_stats.lua                #   Per-player combat counters and their event counting (skill + bot records)
   heuristics.lua                  #   Thin public API + dispatcher for split heuristic modules
   heuristics_context.lua          #   Shared context builder + target/breed helpers
   heuristics_veteran.lua          #   Veteran ability heuristics

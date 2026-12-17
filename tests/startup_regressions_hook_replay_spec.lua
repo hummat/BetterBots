@@ -36,6 +36,7 @@ describe("startup regressions", function()
 			"scripts/settings/ability/ability_templates/ability_templates",
 			"scripts/settings/bot/bot_settings",
 			"scripts/settings/equipment/weapon_templates/weapon_templates",
+			"scripts/utilities/attack/damage",
 		}, sorted_keys(harness.hook_require_callbacks))
 	end)
 
@@ -392,6 +393,82 @@ describe("startup regressions", function()
 		assert.equals(1, dispatched.inject)
 		assert.equals("bot_unit_1", dispatched.inject_unit)
 		assert.equals("killshot", gestalts.ranged)
+	end)
+
+	it("times hooks and engine wraps without the engine functions they call", function()
+		local real_clock = os.clock
+		local now = 0
+		local function spend(us)
+			now = now + us * 1e-6
+		end
+		local function us(value)
+			return math.floor(value + 0.5)
+		end
+		os.clock = function() -- luacheck: ignore 122
+			return now
+		end
+
+		local ok, err = pcall(function()
+			local harness = make_bootstrap_harness({ __settings = { enable_perf_timing = true } })
+			harness:load()
+			local Perf = harness.modules.Perf
+			Perf.enter_run()
+			harness.modules.UpdateDispatcher.dispatch = function()
+				spend(40)
+			end
+			harness.modules.GestaltInjector.inject = function(gestalts_or_nil)
+				spend(7)
+				return gestalts_or_nil, false
+			end
+
+			local behavior_ext = {
+				__class_name = "BotBehaviorExtension",
+				update = function()
+					spend(500)
+				end,
+				_init_blackboard_components = function()
+					spend(300)
+				end,
+				_verify_target_ally_aid_destination = function() end,
+				_refresh_destination = function() end,
+			}
+			harness:invoke_hook_require("scripts/extension_systems/behavior/bot_behavior_extension", behavior_ext)
+			behavior_ext:update("bot_unit_1")
+			behavior_ext:_init_blackboard_components({}, nil, nil)
+
+			local wrap_engine_field
+			for _, call in ipairs(harness.init_calls) do
+				wrap_engine_field = wrap_engine_field or call.deps and call.deps.wrap_engine_field
+			end
+			local engine_table = {
+				apply = function(value)
+					spend(200)
+					return value
+				end,
+			}
+			wrap_engine_field(engine_table, "apply", function(original)
+				return function(value)
+					spend(3)
+					return original(value)
+				end
+			end)
+			assert.equals("x", engine_table.apply("x"))
+
+			local tags = Perf.report_and_reset().tags
+			assert.equals(40, us(tags["BetterBots:BotBehaviorExtension.update"].total_us), "hook_safe handler")
+			assert.equals(
+				7,
+				us(tags["BetterBots:BotBehaviorExtension._init_blackboard_components"].total_us),
+				"hook handler without the engine function"
+			)
+			assert.equals(
+				3,
+				us(tags["startup_regressions_hook_replay_spec:apply"].total_us),
+				"engine wrap without its original, tagged with the installer's file"
+			)
+		end)
+		os.clock = real_clock -- luacheck: ignore 122
+		assert(ok, err)
 	end)
 
 	it("registers a single hook on BotBehaviorExtension._refresh_destination from BetterBots.lua", function()

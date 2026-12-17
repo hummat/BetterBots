@@ -99,6 +99,8 @@ local function setup(opts)
 		human_threat = make_threat(),
 		enabled = true,
 		tracking = true,
+		debug = true,
+		counted = {},
 		parry_covers = opts.parry_covers or false,
 		nav_blocked = opts.nav_blocked or function()
 			return false
@@ -172,7 +174,7 @@ local function setup(opts)
 			return unit._test_id
 		end,
 		debug_enabled = function()
-			return true
+			return state.debug
 		end,
 		is_enabled = function()
 			return state.enabled
@@ -180,6 +182,11 @@ local function setup(opts)
 		is_tracking_enabled = function()
 			return state.tracking
 		end,
+		bot_performance = {
+			count = function(unit, name)
+				state.counted[#state.counted + 1] = unit._test_id .. ":" .. name
+			end,
+		},
 		defense_special_covers = function()
 			return state.parry_covers
 		end,
@@ -298,6 +305,44 @@ describe("timed_dodge", function()
 		assert.equals(9.71, state.threat.dodge_t, "second hit not dodged early")
 		run_at(action, scratchpad, UNBLOCKABLE, 10.31)
 		assert.equals(10.31, state.threat.dodge_t, "second hit gets its own dodge")
+	end)
+
+	it("counts a dodged swing as evaded unless its attacker damaged that bot, with debug logging off", function()
+		setup()
+		state.debug = false
+		local action = make_attack_action()
+		-- Damage.deal_damage(unit, breed_or_nil, attacking_unit, ...) (damage.lua:30).
+		local Damage = { deal_damage = function(_unit, _breed, _attacking_unit) end }
+		TimedDodge.install_damage_hooks(Damage)
+		local scratchpad = make_scratchpad(BOT)
+
+		run_at(action, scratchpad, UNBLOCKABLE, 9.71)
+		assert.equals(9.71, state.threat.dodge_t)
+		-- Another unit dodged the swing first and set its flag (minion_attack.lua:1045-1049),
+		-- yet the swing still hit the bot.
+		scratchpad.successful_dodge = true
+		Damage.deal_damage(OTHER_BOT, nil, ATTACKER)
+		Damage.deal_damage(BOT, nil, OTHER_ATTACKER)
+		Damage.deal_damage(BOT, nil, ATTACKER)
+		run_at(action, scratchpad, UNBLOCKABLE, 10.0)
+
+		-- The attack's next hit keeps the flag set (bt_melee_attack_action.lua:613-616).
+		scratchpad.attack_timing = 10.6
+		run_at(action, scratchpad, UNBLOCKABLE, 10.31)
+		assert.equals(10.31, state.threat.dodge_t)
+		run_at(action, scratchpad, UNBLOCKABLE, 10.6)
+
+		-- A swing cut short before its hit has no outcome.
+		local interrupted = make_scratchpad(BOT, { attack_timing = 12 })
+		run_at(action, interrupted, UNBLOCKABLE, 11.71)
+		action:leave(ATTACKER, {}, {}, interrupted)
+		run_at(action, interrupted, UNBLOCKABLE, 12.0)
+
+		assert.same(
+			{ "bot:timed_dodges", "bot:timed_dodges", "bot:timed_dodges_evaded" },
+			state.counted,
+			"one outcome per dodged swing, judged by the planned bot's own hits"
+		)
 	end)
 
 	it("dodges a sweep late enough to still be dodging when it sweeps", function()

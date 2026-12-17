@@ -22,12 +22,23 @@
 -- The ability modules also report each heuristic decision that held a ready
 -- ability (record_blocked); per slot and rule the record keeps how many hold
 -- episodes there were and how long they lasted.
+--
+-- timed_dodge.lua and perfect_block.lua count their outcomes into BOT_COUNTERS
+-- (count).
 local M = {}
 
 -- 2: free blitzes (Smite, Chain Lightning) count confirmed casts as spent and
 -- carry no ready_s.
 -- 3: per-slot `decision_blocks` and the BetterBots and game version stamps.
-local RECORD_VERSION = 3
+-- 4: combat_stats.lua's new counters (hits taken, perfect blocks, coherency,
+-- ...) and BOT_COUNTERS.
+local RECORD_VERSION = 4
+-- Bot-only counters:
+--   timed_dodges, timed_dodges_evaded: swings timed_dodge.lua dodged that reached
+--     their hit, and how many of those the dodge evaded
+--   timed_blocks, timed_blocks_perfect: melee blocks perfect_block.lua timed, and
+--     how many landed as perfect blocks
+local BOT_COUNTERS = { "timed_dodges", "timed_dodges_evaded", "timed_blocks", "timed_blocks_perfect" }
 -- Seconds after a spent charge whose kills and damage count toward its rule.
 -- Windows close on the first 1 s tick past this.
 local WINDOW_S = 10
@@ -220,6 +231,9 @@ local function _entry(player)
 	entry = { counters = counters }
 	_players[player] = entry
 	if not player:is_human_controlled() then
+		for i = 1, #BOT_COUNTERS do
+			counters[BOT_COUNTERS[i]] = 0
+		end
 		entry.combat = _new_ability()
 		entry.grenade = _new_ability()
 		_bots[#_bots + 1] = entry
@@ -246,6 +260,21 @@ function M.counters_for(player)
 	end
 
 	return _entry(player).counters
+end
+
+-- Adds 1 to a bot's BOT_COUNTERS entry `name`; the human's units are ignored.
+function M.count(unit, name)
+	if not _active then
+		return
+	end
+
+	local player = _owner(unit)
+	if not player or player:is_human_controlled() then
+		return
+	end
+
+	local counters = _entry(player).counters
+	counters[name] = counters[name] + 1
 end
 
 -- kind: "combat" or "grenade"; rule: the activation rule that allowed the input.
@@ -504,6 +533,10 @@ local function _bot_record(entry)
 		local name = _counter_names[i]
 		record[name] = _round(entry.counters[name])
 	end
+	for i = 1, #BOT_COUNTERS do
+		local name = BOT_COUNTERS[i]
+		record[name] = entry.counters[name]
+	end
 	for _, ability in ipairs({ record.combat, record.grenade }) do
 		for _, rule_entry in pairs(ability.rules) do
 			local after = rule_entry.after
@@ -568,6 +601,33 @@ local function _log_bot_record(record)
 			record.grenade.consumed,
 			record.grenade.queued,
 			_ready_text(record.grenade.ready_s)
+		),
+		0,
+		"info"
+	)
+	local avoided = record.dodges + record.blocks
+	local attacks = avoided + record.hits_taken_melee + record.hits_taken_ranged
+	_debug_log(
+		key .. ":combat",
+		_fixed_time(),
+		string.format(
+			"bot performance combat bot%s: avoidance %s (dodged %d, blocked %d, hits taken %d), perfect blocks %d, "
+				.. "timed dodges evaded %d/%d, timed blocks perfect %d/%d, toughness dmg taken %d, disabled %d s, "
+				.. "coherency %d s, ammo used %d",
+			tostring(record.slot),
+			attacks > 0 and string.format("%.2f", avoided / attacks) or "-",
+			record.dodges,
+			record.blocks,
+			record.hits_taken_melee + record.hits_taken_ranged,
+			record.perfect_blocks,
+			record.timed_dodges_evaded,
+			record.timed_dodges,
+			record.timed_blocks_perfect,
+			record.timed_blocks,
+			record.toughness_damage_taken,
+			record.disabled_s,
+			record.coherency_s,
+			record.ammo_used
 		),
 		0,
 		"info"

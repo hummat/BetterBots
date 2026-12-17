@@ -1,5 +1,6 @@
 local SkillAdaptation = dofile("scripts/mods/BetterBots/skill_adaptation.lua")
 local BotPerformance = dofile("scripts/mods/BetterBots/bot_performance.lua")
+local CombatStats = dofile("scripts/mods/BetterBots/combat_stats.lua")
 local SkillReport = dofile("scripts/mods/BetterBots/skill_report.lua")
 
 -- Doubles carry only members of the real engine classes: HumanPlayer /
@@ -230,6 +231,7 @@ describe("bot_performance", function()
 		local fixed_time = function()
 			return now
 		end
+		CombatStats.init({ breeds = BREEDS })
 		BotPerformance.init({
 			mod = {
 				get = function(_, setting_id)
@@ -245,7 +247,7 @@ describe("bot_performance", function()
 			is_enabled = function()
 				return perf_enabled
 			end,
-			counter_names = SkillAdaptation.PLAYER_COUNTERS,
+			counter_names = CombatStats.COUNTERS,
 			defaults = DEFAULTS,
 			resolve_preset = function()
 				return "balanced"
@@ -271,7 +273,7 @@ describe("bot_performance", function()
 			end,
 			bot_performance = BotPerformance,
 			versions = versions,
-			breeds = BREEDS,
+			combat_stats = CombatStats,
 			os = {
 				time = function()
 					return 1733312345
@@ -302,6 +304,10 @@ describe("bot_performance", function()
 		stat(human, "hook_damage_taken", 10, "melee")
 		stat(bot_a, "hook_damage_dealt", { damage_dealt = 150.4 })
 		stat(bot_a, "hook_damage_taken", 20, "melee")
+		stat(bot_a, "bb_hit_taken", 12, "ranged")
+		BotPerformance.count(BOT_A_UNIT, "timed_dodges")
+		BotPerformance.count(BOT_A_UNIT, "timed_dodges_evaded")
+		BotPerformance.count(HUMAN_UNIT, "timed_dodges")
 		BotPerformance.record_queued(BOT_A_UNIT, "combat", "zealot_dash_ally_aid")
 		BotPerformance.record_queued(BOT_A_UNIT, "grenade", "zealot_knife_priority")
 		BotPerformance.record_consumed(bot_a, "combat")
@@ -345,6 +351,11 @@ describe("bot_performance", function()
 		assert.equals(1, a.kills_elite)
 		assert.equals(150, a.damage_dealt)
 		assert.equals(20, a.damage_taken_melee)
+		assert.equals(1, a.hits_taken_ranged)
+		assert.equals(12, a.toughness_damage_taken_ranged)
+		assert.equals(1, a.timed_dodges)
+		assert.equals(1, a.timed_dodges_evaded)
+		assert.equals(0, a.timed_blocks)
 
 		assert.equals("zealot_targeted_dash", a.combat.name)
 		assert.equals(1, a.combat.queued)
@@ -367,6 +378,7 @@ describe("bot_performance", function()
 		assert.same({ "veteran_a", "veteran_b" }, b.talent_names, "player characters keep their talent names")
 		assert.equals(0, b.kills)
 		assert.equals(0, b.damage_taken, "the player's damage stays out of bot counters")
+		assert.is_nil(record.timed_dodges, "bot-only counters stay out of the player's record")
 		assert.equals(1, b.combat.rules.none.consumed)
 		assert.equals(0, b.combat.rules.none.queued)
 
@@ -483,8 +495,8 @@ describe("bot_performance", function()
 		local short = mission(4)
 		local long = mission(1000)
 
-		-- The history keeps 500 records: with three bots that bounds bot data near 4 MB.
-		assert.is_true(#long < 2500 * 2, "two bots encode to " .. #long .. " bytes")
+		-- The history keeps 500 records: with three bots that bounds bot data near 4.5 MB.
+		assert.is_true(#long < 3000 * 2, "two bots encode to " .. #long .. " bytes")
 		-- 250 times the events adds digits only (a per-event list would grow 250-fold).
 		assert.is_true(#long < #short * 1.2, "grows only by digits: " .. #short .. " -> " .. #long)
 	end)
@@ -499,7 +511,7 @@ describe("bot_performance", function()
 			assert.equals("1.14.3", stamped.game_version)
 			assert.equals("312345", stamped.game_content_revision)
 		end
-		assert.equals(3, record.bot_performance.v)
+		assert.equals(4, record.bot_performance.v)
 
 		local start_log
 		for i = 1, #logs do

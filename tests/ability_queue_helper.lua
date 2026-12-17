@@ -19,11 +19,8 @@ local function make_perf_stub()
 		begin = function()
 			return {}
 		end,
-		finish = function(tag, _start_clock, _elapsed_s, opts)
-			calls[#calls + 1] = {
-				tag = tag,
-				include_total = not (opts and opts.include_total == false),
-			}
+		finish = function(tag)
+			calls[#calls + 1] = tag
 		end,
 	}
 end

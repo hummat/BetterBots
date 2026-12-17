@@ -42,9 +42,6 @@ describe("update_dispatcher", function()
 		opts = opts or {}
 		return {
 			perf = {
-				sync_setting = function()
-					call_log[#call_log + 1] = "perf_sync"
-				end,
 				mark_bot_frame = function()
 					call_log[#call_log + 1] = "perf_mark_bot_frame"
 				end,

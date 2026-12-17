@@ -1,4 +1,6 @@
+local test_helper = require("tests.test_helper")
 local SkillAdaptation = dofile("scripts/mods/BetterBots/skill_adaptation.lua")
+local CombatStats = dofile("scripts/mods/BetterBots/combat_stats.lua")
 
 -- Doubles carry only members of the real engine classes:
 -- PlayerManager.local_player (player_manager.lua:490); HumanPlayer.profile /
@@ -19,7 +21,12 @@ local SkillAdaptation = dofile("scripts/mods/BetterBots/skill_adaptation.lua")
 -- (player_unit_toughness_extension.lua:498), hook_damage_taken (attack.lua:897);
 -- attack types (attack_settings.lua:20), dodge types (dodge_settings.lua:5);
 -- MinionSpawnManager.spawn_minion / replacement_breed (minion_spawn_manager.lua:36,121);
--- the BLACKBOARDS global (global_tables.lua:5, filled by blackboard_extension.lua:10).
+-- the BLACKBOARDS global (global_tables.lua:5, filled by blackboard_extension.lua:10);
+-- PlayerUnitToughnessExtension.add_damage / _unit (player_unit_toughness_extension.lua:
+-- 363-405), PlayerCharacterStateDodging.on_enter (player_character_state_dodging.lua:178),
+-- PlayerUnitSpawnManager.owner (player_unit_spawn_manager.lua:304) and
+-- PlayerUnitDataExtension.read_component("character_state").state_name
+-- (player_unit_status.lua:94-98).
 local HUMAN_UNIT = { name = "human_unit" }
 local MAX_HEALTH = 200
 local BREEDS = {
@@ -27,6 +34,13 @@ local BREEDS = {
 	chaos_hound = { tags = { special = true } },
 	chaos_spawn = { tags = { monster = true } },
 	chaos_poxwalker = { tags = { horde = true } },
+}
+-- PlayerUnitStatus.is_disabled (player_unit_status.lua:94-100), two of its DISABLED_STATES.
+local PLAYER_UNIT_STATUS = {
+	is_disabled = function(character_state_component)
+		local disabled = ({ knocked_down = true, netted = true })[character_state_component.state_name]
+		return disabled, disabled
+	end,
 }
 
 describe("skill_adaptation", function()
@@ -80,7 +94,7 @@ describe("skill_adaptation", function()
 			is_host_singleplay = function()
 				return host_singleplay
 			end,
-			breeds = BREEDS,
+			combat_stats = CombatStats,
 			os = {
 				time = function()
 					return 1733312345
@@ -95,6 +109,7 @@ describe("skill_adaptation", function()
 	end
 
 	local function init(extra)
+		CombatStats.init({ breeds = BREEDS, player_unit_status = PLAYER_UNIT_STATUS })
 		SkillAdaptation.init(deps(extra))
 	end
 
@@ -706,9 +721,14 @@ describe("skill_adaptation", function()
 	describe("hooks", function()
 		local StatsManager
 		local MinionSpawnManager
+		local ToughnessExtension
+		local DodgingState
 		local replacements
 		local last_spawned
 		local hook_count
+
+		local DODGING_PATH = "scripts/extension_systems/character_state_machine/character_states/"
+			.. "player_character_state_dodging"
 
 		local function hook_mod()
 			return {
@@ -716,6 +736,8 @@ describe("skill_adaptation", function()
 					local targets = {
 						["scripts/managers/stats/stats_manager"] = StatsManager,
 						["scripts/managers/minion/minion_spawn_manager"] = MinionSpawnManager,
+						["scripts/extension_systems/toughness/player_unit_toughness_extension"] = ToughnessExtension,
+						[DODGING_PATH] = DodgingState,
 					}
 					local target = targets[path]
 					assert.is_not_nil(target, "unexpected hook path " .. path)
@@ -742,6 +764,13 @@ describe("skill_adaptation", function()
 
 		local function init_with_hooks()
 			StatsManager = { record_private = function() end }
+			-- Returns the toughness the hit took, which is what the real one returns.
+			ToughnessExtension = {
+				add_damage = function(_, damage_amount)
+					return damage_amount
+				end,
+			}
+			DodgingState = { on_enter = function() end }
 			replacements = {}
 			MinionSpawnManager = {
 				replacement_breed = function(_, breed_name)
@@ -762,7 +791,7 @@ describe("skill_adaptation", function()
 
 		it("installs each hook once and routes record_private into the tracker", function()
 			init_with_hooks()
-			assert.equals(2, hook_count)
+			assert.equals(4, hook_count)
 
 			SkillAdaptation.start_mission()
 			run_ticks(1)
@@ -835,6 +864,58 @@ describe("skill_adaptation", function()
 			assert.equals(3, record.special_clear_n)
 			-- Clear times 4, 6 and 11 s.
 			assert.equals(6, record.special_clear_s)
+		end)
+
+		it("counts hits past block and dodge, perfect blocks and dodges into the mission record", function()
+			init_with_hooks()
+			tracking_enabled = true
+			local character_state = { state_name = "walking" }
+			_G.Managers.state.player_unit_spawn = {
+				owner = function(_, unit)
+					return unit == HUMAN_UNIT and human or nil
+				end,
+			}
+			local has_extension = _G.ScriptUnit.has_extension
+			_G.ScriptUnit.has_extension = function(unit, system_name)
+				if unit == HUMAN_UNIT and system_name == "unit_data_system" then
+					return test_helper.make_player_unit_data_extension({ character_state = character_state })
+				end
+
+				return has_extension(unit, system_name)
+			end
+			local toughness = setmetatable({ _unit = HUMAN_UNIT }, { __index = ToughnessExtension })
+			SkillAdaptation.start_mission()
+			run_ticks(1)
+
+			run_ticks(2, function(i)
+				if i == 1 then
+					-- self, damage_amount, attack_result, hit_actor, damage_profile, attack_type
+					assert.equals(15, toughness:add_damage(15, "toughness_absorbed", nil, {}, "melee"))
+					toughness:add_damage(10, nil, nil, {}, "melee") -- break_toughness: not a hit
+					for _ = 1, 5 do
+						StatsManager:record_private("hook_dodged_attack", human, "renegade_berzerker", "melee")
+					end
+					for _ = 1, 4 do
+						StatsManager:record_private("hook_blocked_damage", human)
+					end
+					SkillAdaptation.on_blocked_attack(HUMAN_UNIT, false, true)
+					-- self, unit, dt, t, previous_state, params
+					DodgingState.on_enter(DodgingState, HUMAN_UNIT, 0.016, 1, "walking", {})
+				else
+					character_state.state_name = "knocked_down"
+					toughness:add_damage(30, "toughness_absorbed", nil, {}, "ranged")
+				end
+			end)
+			run_ticks(30) -- MIN_RECORD_S
+
+			local record = SkillAdaptation.end_mission()
+			assert.equals(1, record.hits_taken_melee)
+			assert.equals(0, record.hits_taken_ranged, "a hit while knocked down does not count")
+			assert.equals(15, record.toughness_damage_taken)
+			assert.equals(1, record.perfect_blocks)
+			assert.equals(1, record.dodges_started)
+			assert.equals(0.9, record.avoidance_rate, "9 avoided of 10 attacks")
+			assert.is_truthy(find_log("skill_tracking:record_defense"))
 		end)
 
 		it("does not time specials spawned while tracking is off", function()

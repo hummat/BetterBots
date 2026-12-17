@@ -645,7 +645,7 @@ end
 -- Returns { { helper, receiver, receiver_text, method, method_text, line }, ... } for
 -- every DMF hook call and wrap helper call. `receiver` is set when the first
 -- argument is an identifier or a string literal (a global name), `method` when the
--- second is a string literal. Wrap helper definitions are not calls.
+-- second is a string literal. Hook and wrap helper definitions are not calls.
 function M.collect_hooks(source)
 	local code, masked = blank_comments(source)
 	local hooks = {}
@@ -664,7 +664,9 @@ function M.collect_hooks(source)
 	end
 
 	for position, helper, open in masked:gmatch("()[%a_][%w_]*%s*:%s*([%a_][%w_]*)%s*()%(") do
-		if M.HOOK_HELPERS[helper] then
+		if
+			M.HOOK_HELPERS[helper] and not masked:sub(math.max(1, position - 64), position - 1):match("function%s+$")
+		then
 			add(position, helper, open)
 		end
 	end

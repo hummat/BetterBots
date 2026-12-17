@@ -22,6 +22,7 @@ local _is_enabled
 local _next_incoming_hit_t
 local _precision_chance
 local _is_bot
+local _bot_performance
 local _random = math.random
 
 local BOT_MELEE_HOOK_SENTINEL = "__bb_perfect_block_bot_melee_installed"
@@ -36,8 +37,14 @@ local STATS_LOG_INTERVAL_S = 5
 -- poxburster.lua pushes an approaching Poxburster out of a raised block; that block never waits.
 local POXBURSTER_BREED_NAME = "chaos_poxwalker_bomber"
 
--- bot unit -> attacker unit whose swing the last held block was timed for.
+-- A block counts for its timed swing until this long after the swing's hit time; a swing
+-- missed or cut short leaves no attribution for a later block. Sweeps keep start_sweep_t
+-- while they sweep (bt_melee_attack_action.lua:534-578), the window timed_dodge.lua uses.
+local TIMED_SWING_S = 1
+
+-- bot unit -> attacker unit whose swing the last held block was timed for, and its hit time.
 local _timed_attacker = setmetatable({}, { __mode = "k" })
+local _timed_hit_t = setmetatable({}, { __mode = "k" })
 -- bot unit -> { timed, timed_perfect, other, other_perfect } melee block counts.
 local _stats = setmetatable({}, { __mode = "k" })
 
@@ -100,6 +107,7 @@ function M.should_hold_defend(_self, unit, target_unit, scratchpad)
 	if scratchpad.__bb_pb_held then
 		scratchpad.__bb_pb_held = nil
 		_timed_attacker[unit] = attacker_unit
+		_timed_hit_t[unit] = hit_t
 		if _debug_enabled() then
 			_debug_log(
 				"perfect_block_timed:" .. _unit_label(unit),
@@ -113,15 +121,33 @@ function M.should_hold_defend(_self, unit, target_unit, scratchpad)
 end
 
 -- Confirmation: counts the bot's melee blocks and how many were perfect, split by whether
--- this module timed them.
+-- this module timed them. Bot performance tracking counts every timed block.
 function M.on_blocked_attack(unit, attacking_unit, attack_type, is_perfect_block)
-	if attack_type ~= "melee" or not _debug_enabled() or not _is_bot(unit) then
+	if attack_type ~= "melee" then
 		return
 	end
 
-	local timed = _timed_attacker[unit] == attacking_unit
+	local timed = false
+	local timed_attacker = _timed_attacker[unit]
+	if timed_attacker then
+		local t = _gameplay_time()
+		if not t or t > _timed_hit_t[unit] + TIMED_SWING_S then
+			_timed_attacker[unit] = nil
+		elseif timed_attacker == attacking_unit then
+			timed = true
+			_timed_attacker[unit] = nil
+		end
+	end
 	if timed then
-		_timed_attacker[unit] = nil
+		if _bot_performance then
+			_bot_performance.count(unit, "timed_blocks")
+			if is_perfect_block then
+				_bot_performance.count(unit, "timed_blocks_perfect")
+			end
+		end
+	end
+	if not _debug_enabled() or not _is_bot(unit) then
+		return
 	end
 
 	local stats = _stats[unit]
@@ -159,6 +185,7 @@ function M.init(deps)
 	_next_incoming_hit_t = deps.next_incoming_hit_t
 	_precision_chance = deps.precision_chance
 	_is_bot = deps.is_bot
+	_bot_performance = deps.bot_performance
 	_random = deps.random or math.random
 end
 
