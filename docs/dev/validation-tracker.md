@@ -259,6 +259,31 @@ Conclusion:
 
 ## Recorded Runs
 
+### Run 2026-12-17-tower-autopilot-file-splits
+
+Tower, branch `refactor/file-splits` at `de4f690` (the file splits on `47a33d1`),
+`scripts/autopilot.sh --bb-set enable_debug_logs=debug`, installed load order without
+FullSoloOffline. Checks that the split modules load and behave as before.
+
+- Run 1, bots zealot, veteran, ogryn, scenarios down_ally, hogtie_ally, close_horde, crusher_close
+  at 60 s intervals for 300 s. Log: `console-2026-12-17-11.09.25-ab5ecbc3-4a57-433d-9581-f498d09ed06a.log`.
+  - All four scenarios spawned. Rescue priority lines for the downed ally (`need_type=knocked_down`)
+    and the hogtied one (`need_type=hogtied mode=non_urgent_interaction ... cap=30`).
+  - `melee special prelude queued` for ogryn_pickaxe, powersword_1h and chain; 7 consumes, 13
+    combat holds.
+- Run 2, `cm_archives`, `--mission-end run_through --invulnerable --duration 30`, the default bot
+  lineup. Log: `console-2026-12-17-11.15.46-0834193d-4448-463a-a987-a9df40297829.log`.
+  - The run-through reached the end of the main path; the autopilot ended six stalled objectives
+    and forced the win.
+  - 121 consumes: dauntless_whip 45, cryptic_chordclaw 31, adamant_charge 30, adamant_shock_mine
+    12, dauntless_holy_grenade 3. Rescue priority lines for netted, mutant_charged and pounced
+    allies; `melee special prelude queued` for powermaul and chainsword_2h_rip.
+  - No capture zone. The end event `objective_cm_archives_control_end_event` ran as servo-skull
+    and scan stages, which the autopilot finished, and no `capture zone` line appeared. The
+    capture-zone check of Active Scope item 11 stays open.
+- Both runs: `BetterBots loaded`, no Lua error, crash, rehook or BetterBots warning line, and no
+  `failed to load` or profile-template count line.
+
 ### Run 2026-12-17-tower-autopilot-dodge-weakspot
 
 Tower, `scripts/autopilot.sh --invulnerable` with the user's settings (debug logs at `trace`),
