@@ -273,6 +273,7 @@ scripts/mods/BetterBots/          # Mod source
   bot_performance.lua             #   Per-bot mission records: build, stats, ability use per rule (#125)
   skill_history.lua               #   Mission skill history JSON (load, cap, save, report refresh)
   skill_report.lua                #   Self-contained HTML skill report + /bb_skill_report
+  skill_report_template.lua       #   HTML/CSS/JS page the skill report embeds its JSON into
   skill_dashboard.lua             #   In-game skill dashboard open/close, data shaping, view registration
   skill_dashboard_view.lua        #   Skill dashboard BaseView subclass
   skill_dashboard_definitions.lua #   Skill dashboard widget/scenegraph definitions

@@ -3,6 +3,7 @@
 -- Usage (repo root): lua scripts/render_skill_report.lua [record_count] [out_path] [combat]
 -- combat: "partial" (default; the oldest ~30% predate combat tracking), "full" or "none".
 local SkillReport = dofile("scripts/mods/BetterBots/skill_report.lua")
+SkillReport.init({ template = dofile("scripts/mods/BetterBots/skill_report_template.lua") })
 
 local count = tonumber(arg and arg[1]) or 40
 local out_path = arg and arg[2] or "/tmp/bb-skill-report.html"

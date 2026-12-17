@@ -132,6 +132,7 @@ function M.load_and_init(ctx)
 	modules.HumanLikeness = load_module(mod, "human_likeness")
 	modules.SkillAdaptation = load_module(mod, "skill_adaptation")
 	modules.BotPerformance = load_module(mod, "bot_performance")
+	modules.SkillReportTemplate = load_module(mod, "skill_report_template")
 	modules.SkillReport = load_module(mod, "skill_report")
 	modules.SkillHistory = load_module(mod, "skill_history")
 	modules.TargetTypeHysteresis = load_module(mod, "target_type_hysteresis")
@@ -345,6 +346,7 @@ function M.load_and_init(ctx)
 		echo = function(message)
 			mod:echo(message)
 		end,
+		template = modules.SkillReportTemplate,
 	})
 	modules.SkillHistory.init({
 		mod = mod,

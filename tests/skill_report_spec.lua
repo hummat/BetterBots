@@ -127,6 +127,7 @@ describe("skill_report", function()
 			echo = function(message)
 				echoes[#echoes + 1] = message
 			end,
+			template = dofile("scripts/mods/BetterBots/skill_report_template.lua"),
 		}
 		for key, value in pairs(overrides or {}) do
 			deps[key] = value

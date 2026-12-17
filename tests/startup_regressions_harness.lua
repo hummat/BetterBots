@@ -548,6 +548,7 @@ local function make_bootstrap_harness(module_overrides)
 		end,
 	})
 	modules.BotPerformance = make_runtime_module("BotPerformance", install_calls)
+	modules.SkillReportTemplate = { HTML_HEAD = "", HTML_TAIL = "" }
 	modules.SkillReport = make_runtime_module("SkillReport", install_calls, {
 		render = function()
 			return ""
@@ -748,6 +749,7 @@ local function make_bootstrap_harness(module_overrides)
 		["BetterBots/scripts/mods/BetterBots/human_likeness"] = modules.HumanLikeness,
 		["BetterBots/scripts/mods/BetterBots/skill_adaptation"] = modules.SkillAdaptation,
 		["BetterBots/scripts/mods/BetterBots/bot_performance"] = modules.BotPerformance,
+		["BetterBots/scripts/mods/BetterBots/skill_report_template"] = modules.SkillReportTemplate,
 		["BetterBots/scripts/mods/BetterBots/skill_report"] = modules.SkillReport,
 		["BetterBots/scripts/mods/BetterBots/skill_history"] = modules.SkillHistory,
 		["BetterBots/scripts/mods/BetterBots/target_type_hysteresis"] = modules.TargetTypeHysteresis,
