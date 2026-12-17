@@ -259,6 +259,31 @@ Conclusion:
 
 ## Recorded Runs
 
+### Run 2026-12-17-tower-autopilot-dodge-weakspot
+
+Tower, `scripts/autopilot.sh --invulnerable` with the user's settings (debug logs at `trace`),
+installed load order without FullSoloOffline. Checks timed dodges, perfect-block timing, melee
+head aim and the ranged head-aim roll.
+
+- Run 1, `ab941f1`, bots zealot, broker_rage, cryptic_chordclaw, scenarios crusher_close,
+  mixed_horde_pressure, close_horde, mauler_weakspot, crusher_pack, ranged_mix at 75 s intervals
+  for 480 s. Log: `console-2026-12-17-10.29.37-37117799-3528-4bac-a681-5b53a22a2c9c.log`.
+  - One timed dodge (`reason=unblockable`, Crusher, `lead=0.13`, bot4); `grenade blocked:
+    suppressed (dodging)` 0.15 s later shows the dodge started. No outcome line, so the swing
+    ended before its hit time.
+  - Four `perfect block timed` lines (lead 0.19-0.20 s); every counted timed block was perfect
+    (`timed 1/1` for bot2 and bot3).
+  - Three `melee head aim` and four `ranged aim node` lines.
+- Run 2, `47a33d1`, bots ogryn, veteran, dauntless_banner, scenarios poxburster_push,
+  crusher_close, close_horde, mixed_horde_pressure, crusher_pack, bulwark_pack at 70 s intervals
+  for 450 s. Log: `console-2026-12-17-10.39.59-59c4a510-09cd-47ec-99d5-2bc4f435628f.log`.
+  - The Ogryn (bot2, pickaxe) dodged four Mauler swings 0.19-0.22 s before the hit and evaded one
+    (`evaded 1/4`). A dodge that starts that late covers about half its distance by the hit,
+    and a Mauler swing still lands inside 2.4 m (`minion_attack.lua:1358-1399`), so the lead
+    for weapon-reach and oobb swings moved to 0.3-0.4 s.
+  - The Ogryn's blocks: timed 3/3 perfect, other 3/4.
+- Both runs: no Lua error, crash, rehook or BetterBots warning line.
+
 ### Run 2026-12-17-tower-fullsolo-mortis-boons
 
 Tower, BetterBots `530d3f0`, the first commit with `bot_teammates.lua`. The FullSolo autopilot

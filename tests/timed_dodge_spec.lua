@@ -183,7 +183,7 @@ local function setup(opts)
 		defense_special_covers = function()
 			return state.parry_covers
 		end,
-		-- Shortest lead (LEAD_MIN_S = 0.12 s), escape to the right first.
+		-- Shortest lead (LEAD_MIN_S = 0.3 s, sweeps 0.12 s), escape to the right first.
 		random = function()
 			return 0
 		end,
@@ -274,30 +274,44 @@ describe("timed_dodge", function()
 		end
 	end)
 
-	it("dodges each hit of an unblockable swing just before it lands, backwards and to the side", function()
+	it("dodges each hit of an unblockable swing early enough to clear its reach, backwards and to the side", function()
 		setup()
 		local action = make_attack_action()
 		local scratchpad = make_scratchpad(BOT)
 
-		-- The hit lands at t = 10; the dodge is due 0.12 s before.
+		-- The hit lands at t = 10; the dodge is due 0.3 s before, so it covers its distance.
 		run_at(action, scratchpad, UNBLOCKABLE, 9.0)
-		run_at(action, scratchpad, UNBLOCKABLE, 9.87)
+		run_at(action, scratchpad, UNBLOCKABLE, 9.69)
 		assert.equals(-math.huge, state.threat.expires, "no dodge before the planned moment")
 
-		run_at(action, scratchpad, UNBLOCKABLE, 9.89)
-		assert.equals(9.89, state.threat.dodge_t)
-		assert.is_true(state.threat.expires > 9.89)
+		run_at(action, scratchpad, UNBLOCKABLE, 9.71)
+		assert.equals(9.71, state.threat.dodge_t)
+		assert.is_true(state.threat.expires > 9.71)
 		local dir = state.threat.escape_direction.stored
 		assert.is_true(dir.y < -0.2, "a forward move cancels the dodge (dodge.lua:62-70)")
 		assert.is_true(math.abs(dir.x) > 0.5, "diagonal escape, not straight back")
 
 		-- Next hit of a multi-hit attack.
 		scratchpad.attack_timing = 10.6
-		run_at(action, scratchpad, UNBLOCKABLE, 10.3)
-		run_at(action, scratchpad, UNBLOCKABLE, 10.47)
-		assert.equals(9.89, state.threat.dodge_t, "second hit not dodged early")
-		run_at(action, scratchpad, UNBLOCKABLE, 10.49)
-		assert.equals(10.49, state.threat.dodge_t, "second hit gets its own dodge")
+		run_at(action, scratchpad, UNBLOCKABLE, 10.2)
+		run_at(action, scratchpad, UNBLOCKABLE, 10.29)
+		assert.equals(9.71, state.threat.dodge_t, "second hit not dodged early")
+		run_at(action, scratchpad, UNBLOCKABLE, 10.31)
+		assert.equals(10.31, state.threat.dodge_t, "second hit gets its own dodge")
+	end)
+
+	it("dodges a sweep late enough to still be dodging when it sweeps", function()
+		setup()
+		local action = make_attack_action()
+		local sweep = { damage_profile = { unblockable = true }, attack_type = "sweep" }
+		local scratchpad = make_scratchpad(BOT, { attack_timing = false, start_sweep_t = 10 })
+
+		run_at(action, scratchpad, sweep, 9.0)
+		run_at(action, scratchpad, sweep, 9.87)
+		assert.equals(-math.huge, state.threat.expires, "a sweep is not dodged at the early lead")
+
+		run_at(action, scratchpad, sweep, 9.89)
+		assert.equals(9.89, state.threat.dodge_t)
 	end)
 
 	it("never dodges before the dodge window opens", function()

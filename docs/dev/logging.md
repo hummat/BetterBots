@@ -326,7 +326,7 @@ v2.0 lines (all debug level with the default 2 s throttle unless noted; `<U>` is
 - Timed dodge (`timed_dodge.lua`, `enable_timed_dodge`):
   - `timed dodge (reason=<unblockable|no_block|block_break>, attacker=<breed>, lead=<s>, dir=<side|away|back_side|back>, bot=<U>)` (key `timed_dodge:<U>`)
   - `timed dodge skipped: no clear escape (reason=<r>, attacker=<breed>, bot=<U>)` (key `timed_dodge_blocked:<U>`)
-  - `timed dodge <evaded|not evaded> (attacker=<breed>, bot=<U>, evaded <n>/<total>)`, from the attack's `successful_dodge` after the hit (key `timed_dodge_outcome:<outcome>:<U>`)
+  - `timed dodge <evaded|not evaded> (attacker=<breed>, bot=<U>, dist=<m>, evaded <n>/<total>)`, from the attack's `successful_dodge` after the hit; `dist` is the flat attacker distance at the hit; for a weapon-reach swing (default dodge reach 2.4 m) a miss inside that reach means the dodge fell short (key `timed_dodge_outcome:<outcome>:<U>`)
 - Perfect-block timing (`perfect_block.lua`, `enable_perfect_block_timing`):
   - `perfect block timed (lead=<s>, bot=<U>)` when a held block goes up (key `perfect_block_timed:<U>`)
   - `melee blocks perfect: timed <p>/<n>, other <p>/<n> (bot=<U>)`, running counts of the bot's melee blocks and perfect ones (key `perfect_block_stats:<U>`, every 5 s at most)

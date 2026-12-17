@@ -9,7 +9,8 @@
 -- (bt_melee_attack_action.lua:644-662).
 --
 -- With the feature on, each swing aimed at a bot is planned when its hit time is set: the
--- bot dodges LEAD_MIN_S..LEAD_MAX_S before the hit and never before the dodge window opens,
+-- bot dodges LEAD_MIN_S..LEAD_MAX_S before the hit (sweeps: SWEEP_LEAD_MIN_S..SWEEP_LEAD_MAX_S)
+-- and never before the dodge window opens,
 -- when the swing is unblockable for it (block.lua:103-138), its weapon has no block input or
 -- cannot block from that angle (block.lua:84-96), or the block would break its stamina
 -- (block.lua:162-178, 236-238; stamina.lua:14-27). A swing the bot's parry special takes
@@ -24,11 +25,17 @@
 -- (bt_melee_attack_action.lua:524-528, attack_intensity.lua:45), so every attacker a bot
 -- blocks against has a recorded hit time.
 --
--- A dodge in the window shortens the attacker's reach and cone for weapon-reach swings
--- (minion_attack.lua:1384-1395); sweeps check Dodge.is_dodging on every hit
--- (minion_attack.lua:1024-1046). A dodge runs 0.35-0.4 s plus 0-0.25 s linger
--- (archetype_dodge_templates.lua:5, 79, 153-218), so a start at most LEAD_MAX_S before
--- the hit still covers it.
+-- A dodge that runs inside the window counts for the whole swing (target_dodged_during_attack,
+-- bt_melee_attack_action.lua:644-658): weapon-reach swings then shrink their reach to 2.4 m and
+-- their cone to 0.94 (minion_attack.lua:1358-1360, 1384-1399), oobb swings shrink their box
+-- (minion_attack.lua:1442-1450), and the attacker stops turning after the bot
+-- (bt_melee_attack_action.lua:638-639). Whether the swing misses then depends on how far the
+-- bot got by the hit. A dodge covers 2.25-2.75 m in 0.35-0.4 s
+-- (archetype_dodge_templates.lua:4-5, 41-42, 78-79, 115-116), so these swings get the earliest
+-- start the window allows. Sweeps check Dodge.is_dodging on every hit instead
+-- (minion_attack.lua:1024-1046); a dodge runs 0.35-0.4 s plus 0-0.25 s linger
+-- (archetype_dodge_templates.lua:153-218), so a start at most SWEEP_LEAD_MAX_S before the
+-- sweep still covers it.
 
 local M = {}
 
@@ -44,8 +51,10 @@ local _random = math.random
 local MINION_HOOK_SENTINEL = "__bb_timed_dodge_minion_installed"
 local BOT_MELEE_HOOK_SENTINEL = "__bb_timed_dodge_bot_melee_installed"
 
-local LEAD_MIN_S = 0.12
-local LEAD_MAX_S = 0.28
+local LEAD_MIN_S = 0.3
+local LEAD_MAX_S = 0.4
+local SWEEP_LEAD_MIN_S = 0.12
+local SWEEP_LEAD_MAX_S = 0.28
 -- Start the dodge this long after the window opens, so the window opens before the dodge.
 local WINDOW_MARGIN_S = 0.1
 -- Long enough for BotUnitInput to see the threat on the next frames; short enough that the
@@ -317,8 +326,10 @@ local function _try_dodge(self, attacker_unit, breed, scratchpad, action_data, b
 	end
 end
 
--- Confirmation: the attack recorded the dodge (minion_attack.lua:1042-1046, 1442-1452).
-local function _log_outcome(scratchpad, breed, t)
+-- Confirmation: the attack recorded the dodge (minion_attack.lua:1042-1046, 1442-1452). The
+-- distance at the hit tells a dodge that fell short (inside the 2.4 m dodge reach) from one
+-- the swing never counted.
+local function _log_outcome(attacker_unit, scratchpad, breed, t)
 	scratchpad.__bb_td_dodged = nil
 	if scratchpad.__bb_td_evaded_before or not _debug_enabled() then
 		return
@@ -327,6 +338,11 @@ local function _log_outcome(scratchpad, breed, t)
 	local target_unit = scratchpad.perception_component.target_unit
 	local evaded = scratchpad.successful_dodge
 	local outcome = evaded and "evaded" or "not evaded"
+	local attacker_position, bot_position = POSITION_LOOKUP[attacker_unit], POSITION_LOOKUP[target_unit]
+	local distance = attacker_position
+			and bot_position
+			and math.sqrt((attacker_position.x - bot_position.x) ^ 2 + (attacker_position.y - bot_position.y) ^ 2)
+		or -1
 	local counts = _outcomes[target_unit]
 	if not counts then
 		counts = { evaded = 0, total = 0 }
@@ -346,6 +362,7 @@ local function _log_outcome(scratchpad, breed, t)
 			.. tostring(breed.name)
 			.. ", bot="
 			.. _unit_label(target_unit)
+			.. string.format(", dist=%.1f", distance)
 			.. ", evaded "
 			.. counts.evaded
 			.. "/"
@@ -415,7 +432,7 @@ function M.on_attack_run(self, unit, breed, scratchpad, action_data, t)
 
 	local planned_hit_t = scratchpad.__bb_td_hit_t
 	if scratchpad.__bb_td_dodged and t >= scratchpad.__bb_td_outcome_t then
-		_log_outcome(scratchpad, breed, t)
+		_log_outcome(unit, scratchpad, breed, t)
 	end
 
 	if not hit_t then
@@ -423,7 +440,11 @@ function M.on_attack_run(self, unit, breed, scratchpad, action_data, t)
 	end
 
 	if hit_t ~= planned_hit_t then
-		local dodge_t = hit_t - (LEAD_MIN_S + _random() * (LEAD_MAX_S - LEAD_MIN_S))
+		local lead_min, lead_max = LEAD_MIN_S, LEAD_MAX_S
+		if is_sweep then
+			lead_min, lead_max = SWEEP_LEAD_MIN_S, SWEEP_LEAD_MAX_S
+		end
+		local dodge_t = hit_t - (lead_min + _random() * (lead_max - lead_min))
 		local dodge_window = scratchpad.dodge_window
 		if dodge_window and not scratchpad.entered_dodge_window then
 			dodge_t = math.max(dodge_t, dodge_window + WINDOW_MARGIN_S)
