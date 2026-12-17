@@ -16,7 +16,9 @@
   `combat_stats.lua`) add avoidance, perfect and broken blocks, dodges started, hits and
   toughness taken by attack type, melee/ranged damage and kills, ammo used, coherency and
   disabled seconds, plus the bots' timed dodge and timed block outcomes; `bb-log perf
-  --table combat` puts the player next to each bot template. None of it has run in game yet.
+  --table combat` puts the player next to each bot template. An autopilot run on 2026-12-17
+  exercised the bot counters and timed-dodge outcomes; timed-block counting and the player's
+  own attack counters still need a played mission.
 
 ### December 2026: v2.0.0 (released 2026-12-16)
 

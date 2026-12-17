@@ -403,10 +403,12 @@ Use this protocol for any claim that BetterBots got faster, slower, or is "good 
 
 v1.0.0 acceptance bar:
 
-- **Stale since full boundary coverage.** The band below summed only a hand-picked set of hot hooks, including the engine work inside them; current totals time every BetterBots boundary and exclude engine calls, so they are not comparable. Re-measure three runs under this protocol to set a new band before using it as a gate.
+- **Stale since full boundary coverage.** The band below summed only a hand-picked set of hot hooks, including the engine work inside them; current totals time every BetterBots boundary without the hooked engine functions, so they are not comparable. Re-measure three runs under this protocol to set a new band before using it as a gate.
 - Old reference band: `104.9`, `113.8`, and `124.5 µs/bot/frame total`
 - Acceptable for release: **median <= `125 µs/bot/frame`** and **no single run > `140 µs/bot/frame`**
 - The old `<80 µs/bot/frame` target is retired. It was never tied to a stable mission protocol and is not a credible release gate.
+
+**Every `bb-perf` total is a whole number of milliseconds.** LuaJIT's `os.clock` wraps the C runtime's `clock()`, which ticks in 1 ms under Proton (`CLOCKS_PER_SEC` is 1000 on Windows), so each timed call reads 0 or a whole tick. The sums stay unbiased over many calls, but a row with few calls (`weapon_action.wield_slot`, 78 calls, `615.4 µs/call` in the 2026-12-17 perf-skill run) is noise; read per-call figures only for rows with thousands of calls.
 
 If a future branch misses that bar or produces a real user-visible perf complaint, inspect the dominant buckets first: `ability_queue.decision`, `grenade_fallback`, `sprint.update_movement`, and `ammo_policy.update_ammo`.
 

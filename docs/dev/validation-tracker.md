@@ -259,6 +259,36 @@ Conclusion:
 
 ## Recorded Runs
 
+### Run 2026-12-17-tower-autopilot-perf-skill
+
+Tower, `32eeb34` (full-boundary perf timing, `combat_stats.lua`, timed-dodge outcome by damage),
+`scripts/autopilot.sh --invulnerable --duration 600 --interval 90 --bb-set enable_debug_logs=debug
+--bb-set enable_perf_timing=true --bb-set enable_skill_tracking=true
+--bb-set enable_bot_performance_tracking=true`, installed load order without FullSoloOffline,
+`dm_rise`, the default lineup (bot2 adamant_charge, bot3 cryptic_chordclaw, bot4 dauntless_whip),
+scenarios crusher_close, mixed_horde_pressure, fight_then_calm, close_horde, ranged_mix, down_ally.
+Log: `console-2026-12-17-12.40.39-d9a053ff-f28c-44c5-9b71-2d002fa3e68a.log`.
+
+- All six scenarios spawned. No Lua error, crash, rehook or BetterBots warning line; `[Log end]`
+  present.
+- `bb-perf:auto: 145.0 µs/bot/frame total (132936 bot frames, 2305741 calls)`, one row per
+  boundary, then the `inside` rows. Debug logging was on and the player stood at the spawn, so
+  this is no baseline. Every total is a whole number of milliseconds: `os.clock` ticks in 1 ms
+  under Proton.
+- `bot performance combat` lines for all three bots and `skill tracking combat` / `defense` for
+  the player; the history saved (46 records) and `bb-log perf --table combat --last 1` printed
+  the player row and the three templates. The down_ally scenario shows as bot2 `downs 1`,
+  `disabled 3 s`. The invulnerable player still counts toughness hits (5 melee hits, 556
+  toughness damage); its shots and swings stay 0, as it never attacks.
+- Four timed dodges, all `reason=no_block`; three reached their hit and all evaded (bot2 against
+  a renegade_melee at 3.1 m, bot4 against a Poxwalker at 3.3 m and a renegade_melee at 4.2 m).
+  No `not evaded` outcome, so the damage-hook path that marks a hit is unexercised in game.
+- No bot blocked anything: the engine's `hook_blocked_damage` (`attack.lua:897`) counted 0 blocks
+  for every bot, and no `perfect block timed` line appeared. The three bots spent about a minute
+  in `BtBotMeleeAction` together over the 10 minutes (3967 `_should_defend` calls at about 70 bot
+  frames per second) and bot4 took no hit.
+  Timed-block counting and its 1 s window stay unvalidated in game.
+
 ### Run 2026-12-17-tower-autopilot-file-splits
 
 Tower, branch `refactor/file-splits` at `de4f690` (the file splits on `47a33d1`),
