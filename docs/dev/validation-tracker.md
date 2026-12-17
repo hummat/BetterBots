@@ -259,6 +259,35 @@ Conclusion:
 
 ## Recorded Runs
 
+### Run 2026-12-17-tower-played-random-slots
+
+Tower, the `32eeb34` tree, two missions played by the user on a fresh level 1 character, Solo Play,
+all three slots `random`, player adaptation (level, gear, outfit) on, skill mode `match`,
+`material_pickup_radius = 20`, `enable_debug_logs = trace`.
+Log: `console-2026-12-17-13.02.46-88aa88d5-249c-4a17-9ab3-2bf51d621ed7.log`.
+
+- `km_station` at level 1 (bots cryptic_arc_grenade, cryptic_hack, dauntless_prayer) and
+  `dm_stockpile` at level 3 (adamant_nuncio, cryptic_precision, veteran_infiltrate), both won.
+  The player made 185 of 757 and 185 of 705 kills. "Bot survivability: Auto" on Uprising gives
+  vanilla `low`, which adds no buff (`bot_spawning.lua:60-69`), so the bots' strength came from
+  their behavior. dauntless_prayer logged `outfit tier endgame` at level 1: `outfit_tiers.lua`
+  had no Sister tiers (added afterwards).
+- Melee trash drew about 395 of roughly 740 shoot decisions (newly_infected 157, poxwalker 131,
+  renegade_melee 95), many beyond 20 m. Vanilla ranged scoring picks them and
+  `ranged_engagement.lua`'s utility floor keeps the bot shooting. Fixed afterwards by the trash
+  ammo rule (`enable_conserve_ammo_on_trash`).
+- Material pickup made 43 assignments: 10 collected, 12 cleared by combat, and about 21 dropped
+  without a BetterBots line, because vanilla `BotGroup._update_mule_pickups` clears a mule pickup
+  more than 20 m from the follow position (`bot_group.lua:1370`, `1411-1433`) once the team
+  walks on. 35 of the 43 lay 10-20 m away. This was the backtracking the user saw: bots walked
+  back, then turned around. Fixed afterwards: scans assign within 10 m of the follow position
+  and skip materials more than 5 m behind the leading human on the main path.
+- Timed blocks stayed `0/0` for five of six bot records (one `1/1`) despite 10
+  `perfect block timed` lines. Vanilla `BtBotMeleeAction._should_push`
+  (`bt_bot_melee_action.lua:465-497`) pushes right after the block starts when the bot is
+  outnumbered, so the raised block rarely meets the swing. Engine perfect blocks still counted
+  0-6 per bot.
+
 ### Run 2026-12-17-tower-autopilot-perf-skill
 
 Tower, `32eeb34` (full-boundary perf timing, `combat_stats.lua`, timed-dodge outcome by damage),
