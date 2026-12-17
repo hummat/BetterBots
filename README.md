@@ -6,9 +6,9 @@
 
 [Darktide](https://store.steampowered.com/app/1361210/)'s [Solo Play](https://www.nexusmods.com/warhammer40kdarktide/mods/176) bots never use their combat abilities, grenades or blitzes, because the game's code for that is switched off. BetterBots decides when each bot should use them and triggers them, based on the bot's talents, health, toughness and peril, the enemies around it and how the rest of the team is doing. A Zealot with Chorus, for example, pulls out the relic when a monster gets close, even while it is busy fighting something else.
 
-The bots also use weapon specials, untie teammates who respawn tied up and hand you a crate when you call for health or ammo. BetterBots comes with 33 builds across all eight classes, each based on a published Games Lantern build, and you can add your own.
+The bots also use weapon specials, untie teammates who respawn tied up and hand you a crate when you call for health or ammo. BetterBots comes with 36 builds across all eight classes, each based on a published Games Lantern build, and you can add your own.
 
-All of this applies only to missions you host through Solo Play. Public matches run their bots on Fatshark's servers, where no mod on your PC can change them. Solo Play pays no rewards; [FullSolo](https://github.com/hummat/FullSolo) is a separate mod that adds them.
+All of this applies only to missions you host through Solo Play. Public matches run their bots on Fatshark's servers, where no mod on your PC can change them. Solo Play pays no rewards; [FullSolo](https://www.nexusmods.com/warhammer40kdarktide/mods/1835) is a separate mod that adds them.
 
 ## Get it running
 
