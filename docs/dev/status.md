@@ -1,4 +1,4 @@
-# Status Snapshot (December 16, 2026)
+# Status Snapshot (December 22, 2026)
 
 ## Current work
 
@@ -9,10 +9,14 @@
   DMF keeps a saved slot value, so existing installs keep their old picks.
 - New templates `cryptic_arc_grenade` (Arc Grenade), `cryptic_hack` (no blitz node, so the base
   servo skull hacks decoders, #114) and `dauntless_drone` (Auto-Broadcaster), 36 keys in all.
-  None has run in game yet.
+  All three have run in game since.
+- Bot progression (#126): Bot level, Bot outfit and Bot gear replace the player-matching
+  checkboxes and Bot weapon quality. Seen in game at a fixed level 5 on 2026-12-22.
+- Performance: held abilities, the ammo policy and the mule pickup search no longer run every
+  frame. The overall saving still needs played missions under the perf protocol.
 - Diagnostics: perf timing covers every BetterBots hook, engine wrap and `mod.update`
   without the hooked engine functions, so totals are not comparable with v2.0.0 and older; the
-  v1.0 band needs a new baseline. Skill tracking and `bot_performance` (record v4, via
+  acceptance bar was reset from the missions of 2026-12-21. Skill tracking and `bot_performance` (record v4, via
   `combat_stats.lua`) add avoidance, perfect and broken blocks, dodges started, hits and
   toughness taken by attack type, melee/ranged damage and kills, ammo used, coherency and
   disabled seconds, plus the bots' timed dodge and timed block outcomes; `bb-log perf
@@ -150,8 +154,8 @@
 
 ### December 2026: Hive Scum, Skitarii and base-class profiles (v1.4.0)
 
-- Tracked under #8 (Hive Scum, `broker`) and #113 (Skitarii, `cryptic`). Both issues stay
-  open until the remaining gaps below are closed.
+- Tracked under #8 (Hive Scum, `broker`) and #113 (Skitarii, `cryptic`), both closed
+  2026-12-22 (`validation-tracker.md`, Run 2026-12-22-tower-autopilot-validation-gaps).
 - New bot templates: `broker_rage` (Rampage! + Chem Grenade), `broker_stimm` (Stimm Supply
   + Boom Bringer), `cryptic_discharge` and `cryptic_chordclaw` (both with the targeted
   servo-skull order). Desperado and Precision Stance have no template; BetterBots still
@@ -170,9 +174,8 @@
   (044d3f4); an orphaned skull-order aim is cancelled and the aim decal stays hidden
   from the host (0a74474). The see-through Hive Scum template torsos are fixed in
   524b751 (not called out in the run reports).
-- Not yet seen in game: the inject-ally skull order (no ally went down), Arc Grenade
-  and Force Field (in no template). Stimm Supply and Precision Stance have fired only
-  through testing-preset overrides, so their balanced-preset rules are unconfirmed.
+- Not seen in these runs, but validated on 2026-12-22: the inject-ally skull order, Arc
+  Grenade, Force Field, and Stimm Supply and Precision Stance on the balanced preset.
 - #114 servo-skull objective hacking was not supported in v1.4.0; v2.0 adds it (see above).
 - Base-class templates rebased on Games Lantern builds for patch 1.13 (08820ff):
   `veteran`, `zealot`, `psyker`, `psyker_dome`, `ogryn` and `adamant_charge` follow
@@ -426,8 +429,7 @@ All post-v1.0 validation items are closed with live evidence:
 
 - **Post-1.0 "Intelligence Architecture" (milestone `Architecture backlog`)**: #80, #84 and #86 are implemented in v2.0 and validated in the 2026-12-16 runs; #22 and #28 were decided against (see the v2.0 section).
 - **Broad-scope cuts** (scope-exited under parent issues): v2.0 covers the ally pocketable part of #24, the extended specials of #33, ADS and burst fire of #41 and the static Crusher pin of #92; the dropped specials (flashlights, forcestaff stab, `ogryn_gauntlet`, transonic sword stance, stub pistol twirl, needle pistol chem cycle) stay out.
-- **Validation open**: #8 (Hive Scum) and #113 (Skitarii): core abilities validated 2026-12-03; open for the gaps listed under Current work.
-- **`needs-testing`**: #8, #101 — implemented but awaiting further in-game proof. #13 closed 2026-12-16 on balanced-preset Ogryn charges (`validation-tracker.md`, Run 2026-12-12-tower-autopilot-release-fixes).
+- **`needs-testing`**: none open. #8, #101, #113 and #114 closed 2026-12-22, #13 closed 2026-12-16 on balanced-preset Ogryn charges (`validation-tracker.md`, Run 2026-12-12-tower-autopilot-release-fixes).
 - **Closed from focused non-game evidence**: #98 sparse metadata hardening, because the acceptance criteria are boundary guards plus sparse-shape regressions rather than a naturally reproducible gameplay trigger.
 
 See `docs/dev/roadmap.md` for the milestone plan (v2.0, Validation, Architecture backlog) and batch details.

@@ -259,6 +259,35 @@ Conclusion:
 
 ## Recorded Runs
 
+### Run 2026-12-22-tower-autopilot-validation-gaps
+
+Tower, `18c4d8d`, `dm_rise`, balanced preset, `enable_debug_logs = debug`, installed load order
+without FullSoloOffline and FullSoloControl. All three runs ended with `[Log end]`, no BetterBots
+error or warning and no crash.
+
+| Run | Log | Setup |
+| --- | --- | --- |
+| 1 | `console-2026-12-22-13.59.34-23f7729c-2afc-4dd5-82f4-7bc944d2ae2c.log` | veteran, broker_stimm, cryptic_chordclaw, cryptic_arc_grenade, cryptic_precision; level and gear max; invulnerable player; 11 scenarios, 45 s apart |
+| 2 | `console-2026-12-22-14.10.10-c540822d-b8ce-443d-85bd-89e5f330dcd8.log` | three random slots, `bot_level_mode = fixed`, `bot_fixed_level = 5`, `bot_gear_mode = low` |
+| 3 | `console-2026-12-22-14.14.26-604e5a9a-c175-4658-8ec3-f6c506137a5c.log` | veteran, cryptic_chordclaw; down_ally and down_player in turn, 3 s apart |
+
+- #8: Stimm Supply spent 10 of 10 charges on balanced rules (`stimm_protect_interactor`,
+  `stimm_lab_team_buff`, `stimm_corruption_heal` among them).
+- #113: Arc Grenade 3 charges (`arc_grenade_horde` the first), Force Field 4, Precision Stance 3 of 3
+  on `cryptic_precision_stance_ranged_priority`. In run 3 the inject-ally order was aimed, released
+  and spent 5 times, on a bot and on the player. Run 1 never gave it: the engine refuses an ally
+  someone is already reviving (`companion_servo_skull_ability.lua`,
+  `validate_target_func_inject_ally_ability`), and a bot 1-2 m away started each revive at once.
+- #126, run 2: all three bots resolved at `bot level 5 (fixed)` with 5 talents, weapon power 200,
+  one trait and one perk per weapon, and the starter outfit; random slots skipped the DLC classes.
+- #101: no slot-lock abort in 31 BetterBots logs from 2026-12-17 to run 2, with about 890 queued
+  wields. Four of them hit the plain wield timeout. The fast retry stays covered by specs only.
+- Perf after `18c4d8d`, run 1 against `console-2026-12-17-12.40.39` (same mission, but three bots
+  with other builds), in µs per bot and frame: ammo check 12.1 to 4.1, mule pickups 10.6 to 4.7,
+  ability queue 52.7 to 29.5. Ability decisions ran on 9% of bot frames instead of 29%. The total
+  did not move (145.0 to 147.5): pocketable and grenade checks cost more with this lineup (2.6 to
+  14.8 and 5.8 to 14.5). The builds differ, so this does not measure the overall saving.
+
 ### Run 2026-12-17-tower-autopilot-op-train-nav-join
 
 Tower, the `616fd5e` tree (dodge ledge check joins gwnav's async update first), `op_train`,

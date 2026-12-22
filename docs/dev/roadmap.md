@@ -18,12 +18,7 @@ Decided against in v2.0: #22 (utility scoring; converting the validated heuristi
 
 Shipped code that still needs in-game evidence. Close an issue from a run log, or move it to a version milestone when a run shows a bug.
 
-| # | Issue | Missing evidence |
-|---|-------|------------------|
-| 8 | Hive Scum ability support | Stimm Supply on the balanced preset. |
-| 113 | Skitarii ability support | Inject-ally skull order, Arc Grenade, Force Field, Precision Stance on the balanced preset. |
-| 114 | Skitarii servo-skull objective hacking | A decoder mission (`--mission km_station` or `dm_rise`) with a Skitarii bot that has `cryptic_servo_skull_order`; no built-in template takes it, so a user profile or Tertium character. |
-| 101 | Wield timeout on a BetterBots slot lock | A `slot_locked` fast retry in a run log. |
+Empty: #8, #101, #113 and #114 closed on 2026-12-22 (`validation-tracker.md`, Run 2026-12-22-tower-autopilot-validation-gaps, and Run 2026-12-17-tower-played-random-slots for the hacking). Never seen in game: a skull hack ordered by a player's tag, a cancelled hack, and the slot-lock fast retry.
 
 ### Architecture backlog
 
