@@ -251,7 +251,7 @@ Sprint 4 stopped being "invent a missing primitive" once the decompiled source w
 | 56 | Communication wheel response | **Closed 2026-12-12.** Narrow Solo Play MVP in `com_wheel_response.lua`: hook `Vo.on_demand_vo_event` so vanilla + ForTheEmperor wheel events share one detection path, temporarily force `aggressive` after `com_cheer`, treat `com_need_ammo` / `com_need_health` as short-lived human-priority overrides in `ammo_policy.lua` / `healing_deferral.lua`, and use those same requests as immediate deploy commands for matching carried crates in `pocketable_pickup.lua`. All three seen live on 2026-12-12 (`validation-tracker.md`, run 2026-12-12-tower-autopilot-release-fixes, and the played 17.13 run). `Need Help` convergence and location-directed movement stay out of scope because BetterBots still has no movement-order layer. |
 | 96 | Smart-tag item interaction bridge | **Closed 2026-05-02; direct `set_tag` pickup routing repaired 2026-05-15.** `smart_tag_orders.lua` hooks direct `SmartTagSystem.set_tag`, `set_contextual_unit_tag` first-time item pings, and `trigger_tag_interaction` already-tagged item interactions; marker interactions that omit `target_unit` resolve it from `tag_by_id(...)` before routing. Explicit item-tag interactions for ammo, books, and supported pocketables route back into `BotOrder.pickup(...)`; world grenade-refill tags reserve the target through `ammo_policy.lua`'s grenade lane. Existing `MulePickup`/`PocketablePickup` policy gates still apply where relevant, and the bridge chooses the nearest eligible bot. Live proof: repeated `smart-tag pickup routed ... to bot ... (family=slot_order)` lines in `console-2026-05-02-14.33.58...`; the grenade tag path is unit-covered and pending live validation. Health-station tags are recorded only as optional healing permission; location-style interactions stay out of scope for the MVP. |
 | 97 | Non-book resource arbitration | **Closed in v2.0.0.** Partially validated 2026-05-03 from May 2-3 logs. Ammo top-off is confirmed at tiny deficits (`98%->102%`, `98%->110%`, `96%->100%`, `93%->100%`), and world grenade pickup is confirmed via `grenade pickup success: small_grenade` at `2->4/4`, `2->3/3`, `1->4/4`, and `3->4/4`. Medicae is practically confirmed by `health station permitted: humans above reserve and bot not full` followed by `shield (health_station)` and then `deferred health station because bot is already full`. Remaining gaps: med-crate / health-deployable use completion was not observed, and no log gives a clean ammo-driven grenade-refill-via-ammo-pickup marker. |
-| 101 | Weapon-slot wield timeout on BB-locked swap | **Code-complete 2026-04-18; in-game validation pending.** Grenade + item fallbacks now query shared BetterBots slot-lock state and fast-retry with `reason = "slot_locked"` instead of waiting out the full wield timeout when another BB sequence is holding a different slot. Fits coordination-polish neighborhood; not load-bearing. |
+| 101 | Weapon-slot wield timeout on BB-locked swap | **Closed 2026-12-22, covered by specs only.** Grenade + item fallbacks now query shared BetterBots slot-lock state and fast-retry with `reason = "slot_locked"` instead of waiting out the full wield timeout when another BB sequence is holding a different slot. Fits coordination-polish neighborhood; not load-bearing. |
 
 #### Sprint 6 — Validation, hardening, release
 
@@ -311,8 +311,8 @@ Lower ROI for now: `#80` and `#22` are architectural follow-ups; `#86` is cool b
 
 | # | Issue | Remaining |
 |---|-------|-----------|
-| 8 | Hive Scum ability support | Shipped in v1.4.0. All abilities, blitzes and the Cartel Special validated 2026-12-03, including the Boom Bringer charge line and the Stimm Lab-scaled recharge. Open: Stimm Supply on the balanced preset (every cast so far was a testing-preset override). |
-| 113 | Dedicated Skitarii support | Shipped in v1.4.0. Voltaic Emitter, Precision Stance, Chordclaw Strike, the flamer servo-skull order and the base skull order validated 2026-12-03. Open: inject-ally skull order, Arc Grenade, Force Field, Precision Stance on the balanced preset. |
+| 8 | Hive Scum ability support | Shipped in v1.4.0. All abilities, blitzes and the Cartel Special validated 2026-12-03, including the Boom Bringer charge line and the Stimm Lab-scaled recharge. **Closed 2026-12-22:** Stimm Supply seen on the balanced preset. |
+| 113 | Dedicated Skitarii support | Shipped in v1.4.0. Voltaic Emitter, Precision Stance, Chordclaw Strike, the flamer servo-skull order and the base skull order validated 2026-12-03. **Closed 2026-12-22:** inject-ally skull order, Arc Grenade, Force Field and Precision Stance seen on the balanced preset. |
 
 ## September 2026 Nexus follow-ups
 
@@ -322,8 +322,8 @@ not shipped behavior changes.
 | # | Scope | Next evidence |
 |---|-------|---------------|
 | 13 | Arbites charge report | Fresh mission log, versions, Break the Line build and settings; distinguish heuristic holds from nav rejection and failed execution. |
-| 113 | Dedicated Skitarii support | Shipped in v1.4.0; remaining validation under "Validation open" above. |
-| 114 | Servo-skull objective hacking | Implemented in v2.0 (`servo_skull_hack.lua`); needs a decoder-mission run. |
+| 113 | Dedicated Skitarii support | **Closed 2026-12-22.** Shipped in v1.4.0. |
+| 114 | Servo-skull objective hacking | **Closed 2026-12-22.** Shipped in v2.0.0 (`servo_skull_hack.lua`); a hack ordered by a player's tag is still unseen in game. |
 | 115 | Longer ranged engagements | Closed in v2.0.0: the blocker was the `in_combat` utility roll (combat utility 0 at 30 m); `ranged_engagement_distance` floors it. |
 
 ## Design principles

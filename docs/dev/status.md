@@ -2,7 +2,7 @@
 
 ## Current work
 
-### Unreleased (after v2.0.0)
+### v2.1.0 to v2.2.0 (released 2026-12-17 to 2026-12-22)
 
 - Bot slots: the new slot value `random` is every slot's default. Each bot gets a built-in
   template no other bot has that mission; classes can repeat (`bot_profiles.lua` `_pick_random_template`).
@@ -13,7 +13,8 @@
 - Bot progression (#126): Bot level, Bot outfit and Bot gear replace the player-matching
   checkboxes and Bot weapon quality. Seen in game at a fixed level 5 on 2026-12-22.
 - Performance: held abilities, the ammo policy and the mule pickup search no longer run every
-  frame. The overall saving still needs played missions under the perf protocol.
+  frame. The overall saving still needs played missions under the perf protocol; the first one
+  measured 215.0 µs/bot/frame.
 - Diagnostics: perf timing covers every BetterBots hook, engine wrap and `mod.update`
   without the hooked engine functions, so totals are not comparable with v2.0.0 and older; the
   acceptance bar was reset from the missions of 2026-12-21. Skill tracking and `bot_performance` (record v4, via

@@ -259,6 +259,20 @@ Conclusion:
 
 ## Recorded Runs
 
+### Run 2026-12-22-tower-played-v2.2.0
+
+Played mission on `d7a58d8` before the v2.2.0 release, FullSolo offline, level 11 character,
+default Bot Progression settings, random slots (psyker_voidblast, zealot, ogryn_gunlugger).
+Log: `console-2026-12-22-19.02.19*.log`, ended with `[Log end]`, no Lua error, crash or BetterBots
+warning. The user reported that everything seemed to work.
+
+- All three bots resolved at `bot level 11 (player)` with 11 talents and the mid outfit.
+- Perf: 215.0 µs/bot/frame over 143673 bot frames, with 755 debug lines in the log. That is under the
+  275 single-run limit and inside the 187.0 to 272.1 of the four missions on 2026-12-20 and
+  2026-12-21. One run says nothing about the 210 median.
+- Against those four missions, the mule pickup hook fell from 12.2-15.3 to 7.8 µs per bot and frame,
+  and `ability_queue` from 41.7-59.3 to 34.6. Builds and missions differ.
+
 ### Run 2026-12-22-tower-autopilot-validation-gaps
 
 Tower, `18c4d8d`, `dm_rise`, balanced preset, `enable_debug_logs = debug`, installed load order
