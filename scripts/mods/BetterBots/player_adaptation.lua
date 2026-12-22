@@ -128,7 +128,7 @@ function M.snapshot()
 end
 
 -- Target power for one bot weapon slot: the human's same slot, else nil (the caller
--- falls back to the bot_weapon_quality dropdown).
+-- falls back to the difficulty's power).
 function M.weapon_power_for_slot(snapshot, slot_name)
 	local own = snapshot and snapshot.slots and snapshot.slots[slot_name]
 	return own and own.power or nil

@@ -95,7 +95,6 @@ describe("bot_profiles", function()
 				Profiles.reset()
 
 				S.mock_settings.bot_slot_1_profile = "zealot"
-				S.mock_settings.bot_weapon_quality = "max"
 
 				local _, swapped = Profiles.resolve_profile({
 					archetype = "veteran",
@@ -190,7 +189,6 @@ describe("bot_profiles", function()
 				Profiles.reset()
 
 				S.mock_settings.bot_slot_1_profile = "zealot"
-				S.mock_settings.bot_weapon_quality = "max"
 
 				local vanilla = {
 					archetype = "veteran",
@@ -297,7 +295,6 @@ describe("bot_profiles", function()
 				profiles_table.zealot.curios[2].master_item_id = nil
 
 				S.mock_settings.bot_slot_1_profile = "zealot"
-				S.mock_settings.bot_weapon_quality = "max"
 
 				local vanilla = {
 					archetype = "veteran",

@@ -168,18 +168,6 @@ return {
 					make_slot_dropdown(4, DEFAULTS.bot_slot_4_profile),
 					make_slot_dropdown(5, DEFAULTS.bot_slot_5_profile),
 					{
-						setting_id = "bot_weapon_quality",
-						type = "dropdown",
-						default_value = DEFAULTS.bot_weapon_quality,
-						options = {
-							{ text = "bot_weapon_quality_auto", value = "auto" },
-							{ text = "bot_weapon_quality_low", value = "low" },
-							{ text = "bot_weapon_quality_medium", value = "medium" },
-							{ text = "bot_weapon_quality_high", value = "high" },
-							{ text = "bot_weapon_quality_max", value = "max" },
-						},
-					},
-					{
 						setting_id = "bot_survivability_profile",
 						type = "dropdown",
 						default_value = DEFAULTS.bot_survivability_profile,
@@ -196,11 +184,49 @@ return {
 				},
 			},
 			{
-				setting_id = "player_adaptation_group",
+				setting_id = "bot_progression_group",
 				type = "group",
 				sub_widgets = {
-					make_checkbox("enable_adapt_player_level"),
-					make_checkbox("enable_adapt_player_gear"),
+					{
+						setting_id = "bot_level_mode",
+						type = "dropdown",
+						default_value = DEFAULTS.bot_level_mode,
+						tooltip = "bot_level_mode_description",
+						options = {
+							{ text = "bot_level_mode_match", value = "match" },
+							{ text = "bot_level_mode_fixed", value = "fixed", show_widgets = { 1 } },
+							{ text = "bot_level_mode_max", value = "max" },
+						},
+						sub_widgets = {
+							make_numeric("bot_fixed_level", { 1, 30 }, 1),
+						},
+					},
+					{
+						setting_id = "bot_outfit_mode",
+						type = "dropdown",
+						default_value = DEFAULTS.bot_outfit_mode,
+						tooltip = "bot_outfit_mode_description",
+						options = {
+							{ text = "bot_outfit_mode_level", value = "level" },
+							{ text = "bot_outfit_mode_starter", value = "starter" },
+							{ text = "bot_outfit_mode_mid", value = "mid" },
+							{ text = "bot_outfit_mode_endgame", value = "endgame" },
+						},
+					},
+					{
+						setting_id = "bot_gear_mode",
+						type = "dropdown",
+						default_value = DEFAULTS.bot_gear_mode,
+						tooltip = "bot_gear_mode_description",
+						options = {
+							{ text = "bot_gear_mode_match", value = "match" },
+							{ text = "bot_gear_mode_auto", value = "auto" },
+							{ text = "bot_gear_mode_low", value = "low" },
+							{ text = "bot_gear_mode_medium", value = "medium" },
+							{ text = "bot_gear_mode_high", value = "high" },
+							{ text = "bot_gear_mode_max", value = "max" },
+						},
+					},
 					{
 						setting_id = "adapt_player_skill_mode",
 						type = "dropdown",
@@ -212,7 +238,6 @@ return {
 							{ text = "adapt_player_skill_mode_compensate", value = "compensate" },
 						},
 					},
-					make_checkbox("enable_adapt_player_outfit"),
 					make_checkbox("enable_skill_tracking"),
 					{
 						setting_id = "skill_dashboard_keybind",

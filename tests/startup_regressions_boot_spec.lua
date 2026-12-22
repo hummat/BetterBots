@@ -392,7 +392,7 @@ describe("startup regressions", function()
 		assert.equals(harness.modules.BotProfileTemplates, bot_profiles_init.deps.profile_templates)
 		assert.equals(harness.modules.PlayerAdaptation, bot_profiles_init.deps.player_adaptation)
 		assert.equals(harness.modules.OutfitTiers, bot_profiles_init.deps.outfit_tiers)
-		assert.equals(harness.modules.Settings.is_feature_enabled, bot_profiles_init.deps.is_feature_enabled)
+		assert.equals(harness.modules.Settings.bot_progression, bot_profiles_init.deps.bot_progression)
 
 		local item_fallback_init = find_named_call(harness.init_calls, "ItemFallback")
 		assert.equals(harness.modules.ItemProfiles, item_fallback_init.deps.item_profiles)

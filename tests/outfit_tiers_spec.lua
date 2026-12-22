@@ -34,26 +34,18 @@ describe("outfit_tiers", function()
 
 	describe("overrides_for", function()
 		it("returns nil for the endgame tier so the template look stays", function()
-			local overrides, tier = OutfitTiers.overrides_for("veteran", "male", 30)
-			assert.is_nil(overrides)
-			assert.equals("endgame", tier)
+			assert.is_nil(OutfitTiers.overrides_for("veteran", "male", "endgame"))
 		end)
 
-		it("returns nil, endgame for nil or unknown archetypes", function()
-			local overrides, tier = OutfitTiers.overrides_for(nil, "male", 1)
-			assert.is_nil(overrides)
-			assert.equals("endgame", tier)
-
-			overrides, tier = OutfitTiers.overrides_for("no_such_class", "male", 1)
-			assert.is_nil(overrides)
-			assert.equals("endgame", tier)
+		it("returns nil for nil or unknown archetypes", function()
+			assert.is_nil(OutfitTiers.overrides_for(nil, "male", "starter"))
+			assert.is_nil(OutfitTiers.overrides_for("no_such_class", "male", "starter"))
 		end)
 
 		it("covers starter and mid gear for every shipped archetype", function()
 			for _, archetype in ipairs(ARCHETYPES) do
-				for _, case in ipairs({ { level = 1, tier = "starter" }, { level = 15, tier = "mid" } }) do
-					local overrides, tier = OutfitTiers.overrides_for(archetype, "male", case.level)
-					assert.equals(case.tier, tier, archetype)
+				for _, tier in ipairs({ "starter", "mid" }) do
+					local overrides = OutfitTiers.overrides_for(archetype, "male", tier)
 					assert.is_string(overrides.slot_gear_head, archetype)
 					assert.is_string(overrides.slot_gear_upperbody, archetype)
 					assert.is_string(overrides.slot_gear_lowerbody, archetype)
@@ -63,8 +55,8 @@ describe("outfit_tiers", function()
 
 		it("never returns body slots", function()
 			for _, archetype in ipairs(ARCHETYPES) do
-				for _, level in ipairs({ 1, 15 }) do
-					local overrides = OutfitTiers.overrides_for(archetype, "female", level)
+				for _, tier in ipairs({ "starter", "mid" }) do
+					local overrides = OutfitTiers.overrides_for(archetype, "female", tier)
 					for slot_name in pairs(overrides) do
 						assert.is_nil(string.find(slot_name, "^slot_body_"), archetype .. " " .. slot_name)
 						assert.is_truthy(string.find(slot_name, "^slot_gear_"), archetype .. " " .. slot_name)
@@ -75,8 +67,8 @@ describe("outfit_tiers", function()
 
 		it("gives ogryn breed gear only to ogryn", function()
 			for _, archetype in ipairs(ARCHETYPES) do
-				for _, level in ipairs({ 1, 15 }) do
-					local overrides = OutfitTiers.overrides_for(archetype, "male", level)
+				for _, tier in ipairs({ "starter", "mid" }) do
+					local overrides = OutfitTiers.overrides_for(archetype, "male", tier)
 					for slot_name, item_id in pairs(overrides) do
 						local is_ogryn_item = string.find(item_id, "/player/ogryn/", 1, true) ~= nil
 						if archetype ~= "ogryn" then
@@ -88,12 +80,12 @@ describe("outfit_tiers", function()
 		end)
 
 		it("returns a fresh copy the caller may mutate", function()
-			local first = OutfitTiers.overrides_for("zealot", "female", 5)
+			local first = OutfitTiers.overrides_for("zealot", "female", "starter")
 			local original_upperbody = first.slot_gear_upperbody
 			first.slot_gear_upperbody = "mutated"
 			first.slot_body_torso = "mutated"
 
-			local second = OutfitTiers.overrides_for("zealot", "female", 5)
+			local second = OutfitTiers.overrides_for("zealot", "female", "starter")
 			assert.are_not.equal(first, second)
 			assert.equals(original_upperbody, second.slot_gear_upperbody)
 			assert.is_nil(second.slot_body_torso)
@@ -101,9 +93,9 @@ describe("outfit_tiers", function()
 		end)
 
 		it("serves both genders and falls back to the shared outfit for nil gender", function()
-			local male = OutfitTiers.overrides_for("broker", "male", 3)
-			local female = OutfitTiers.overrides_for("broker", "female", 3)
-			local unknown = OutfitTiers.overrides_for("broker", nil, 3)
+			local male = OutfitTiers.overrides_for("broker", "male", "starter")
+			local female = OutfitTiers.overrides_for("broker", "female", "starter")
+			local unknown = OutfitTiers.overrides_for("broker", nil, "starter")
 			assert.same(male, female)
 			assert.same(male, unknown)
 		end)
@@ -112,8 +104,8 @@ describe("outfit_tiers", function()
 			local mid = OutfitTiers.TIERS.psyker.mid
 			mid.female = { slot_gear_head = "female_head" }
 			local ok, err = pcall(function()
-				local female = OutfitTiers.overrides_for("psyker", "female", 20)
-				local male = OutfitTiers.overrides_for("psyker", "male", 20)
+				local female = OutfitTiers.overrides_for("psyker", "female", "mid")
+				local male = OutfitTiers.overrides_for("psyker", "male", "mid")
 				assert.same({ slot_gear_head = "female_head" }, female)
 				assert.equals(mid.default.slot_gear_head, male.slot_gear_head)
 			end)
@@ -133,7 +125,7 @@ describe("outfit_tiers", function()
 		end)
 
 		it("leaves the Sister body to the template, since her tier gear hides arms and legs", function()
-			assert.is_string(OutfitTiers.overrides_for("dauntless", "female", 1).slot_gear_upperbody)
+			assert.is_string(OutfitTiers.overrides_for("dauntless", "female", "starter").slot_gear_upperbody)
 			assert.is_nil(OutfitTiers.body_overrides_for("dauntless", "female", "starter"))
 		end)
 

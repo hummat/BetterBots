@@ -217,24 +217,27 @@ describe("bot_profiles", function()
 					profile_templates = TEMPLATES,
 				}
 				if not opts.without_adaptation_deps then
-					local features = opts.features or {}
+					local progression = opts.progression or {}
 					deps.player_adaptation = dofile("scripts/mods/BetterBots/player_adaptation.lua")
-					deps.is_feature_enabled = function(name)
-						return features[name] == true
+					deps.bot_progression = function()
+						return {
+							level = progression.level or "max",
+							fixed_level = progression.fixed_level,
+							outfit = progression.outfit or "endgame",
+							gear = progression.gear or "auto",
+						}
 					end
-					-- outfit_tiers.lua contract: overrides_for(archetype, gender, level) -> table|nil, tier;
-					-- body_overrides_for(archetype, gender, tier) -> table|nil; tier_for_level(level) -> tier.
+					-- outfit_tiers.lua contract: overrides_for and body_overrides_for
+					-- (archetype, gender, tier) -> table|nil; tier_for_level(level|nil) -> tier.
 					deps.outfit_tiers = {
 						tier_for_level = function(level)
-							return level < 10 and "starter" or "endgame"
+							return level and level < 10 and "starter" or "endgame"
 						end,
-						overrides_for = function(archetype_name, gender, level)
-							result.outfit_calls[#result.outfit_calls + 1] = { archetype_name, gender, level }
-							if level < 10 then
-								return { slot_gear_head = "starter_head", slot_gear_upperbody = "starter_upperbody" },
-									"starter"
-							end
-							return nil, "endgame"
+						overrides_for = function(archetype_name, gender, tier)
+							result.outfit_calls[#result.outfit_calls + 1] = { archetype_name, gender, tier }
+							return tier == "starter"
+									and { slot_gear_head = "starter_head", slot_gear_upperbody = "starter_upperbody" }
+								or nil
 						end,
 						body_overrides_for = function(_, _, tier)
 							return tier == "starter" and { slot_body_arms = "starter_arms" } or nil
@@ -246,7 +249,6 @@ describe("bot_profiles", function()
 				Profiles.init(deps)
 				Profiles.reset()
 				S.mock_settings.bot_slot_1_profile = opts.slot or "adapt_test"
-				S.mock_settings.bot_weapon_quality = opts.quality
 
 				local profile, swapped = Profiles.resolve_profile({ archetype = "veteran", loadout = {}, talents = {} })
 				assert.is_true(swapped)
@@ -269,7 +271,7 @@ describe("bot_profiles", function()
 
 		it("leaves the resolved profile unchanged with every adaptation off", function()
 			local baseline = resolve({ human = low_level_human(), without_adaptation_deps = true })
-			local off = resolve({ human = low_level_human(), features = {}, quality = "auto" })
+			local off = resolve({ human = low_level_human() })
 
 			assert.same(baseline.profile, off.profile)
 			assert.same(baseline.instances, off.instances)
@@ -282,18 +284,15 @@ describe("bot_profiles", function()
 			local human = low_level_human()
 			human.current_level = 30
 			human.talent_points = 30
-			local baseline = resolve({ human = human, features = {} })
-			local adapted = resolve({
-				human = human,
-				features = { adapt_player_level = true, adapt_player_outfit = true },
-			})
+			local baseline = resolve({ human = human })
+			local adapted = resolve({ human = human, progression = { level = "match", outfit = "level" } })
 
 			assert.same(baseline.profile, adapted.profile)
 		end)
 
 		it("takes the player's level and prunes talents to its points", function()
 			S.debug_enabled_result = true
-			local result = resolve({ human = low_level_human(), features = { adapt_player_level = true } })
+			local result = resolve({ human = low_level_human(), progression = { level = "match" } })
 			local profile = result.profile
 
 			assert.equals(3, profile.current_level)
@@ -316,12 +315,72 @@ describe("bot_profiles", function()
 			end
 			assert.is_truthy(line, "one adaptation line per resolved template")
 			assert.equals("info", line.level)
-			assert.equals("adapted adapt_test to player level 3: talents kept 3/4 (points 3)", line.message)
+			assert.equals(
+				"adapted adapt_test to bot level 3 (player): talents kept 3/4 (points 3), outfit tier endgame",
+				line.message
+			)
+		end)
+
+		it("puts bots of a level 30 player at a fixed level in the matching outfit", function()
+			S.debug_enabled_result = true
+			local human = low_level_human()
+			human.current_level = 30
+			human.talent_points = 30
+			local result =
+				resolve({ human = human, progression = { level = "fixed", fixed_level = 2, outfit = "level" } })
+			local profile = result.profile
+
+			assert.equals(0, result.local_player_calls, "a fixed level does not depend on the player")
+			assert.equals(2, profile.current_level)
+			assert.equals(2, profile.talent_points)
+			assert.is_truthy(profile.talents.adapt_a)
+			assert.is_truthy(profile.talents.adapt_c)
+			assert.is_nil(profile.talents.adapt_e)
+			assert.is_nil(profile.talents.adapt_f)
+			assert.equals("starter_head", profile.loadout.slot_gear_head.name)
+			local message
+			for _, entry in ipairs(S.debug_logs) do
+				message = entry.key == "bot_profiles:adapted:adapt_test" and entry.message or message
+			end
+			assert.equals(
+				"adapted adapt_test to bot level 2 (fixed): talents kept 2/4 (points 2), outfit tier starter",
+				message
+			)
+		end)
+
+		it("dresses full-level bots in a chosen outfit tier", function()
+			local result = resolve({ human = low_level_human(), progression = { outfit = "starter" } })
+
+			assert.equals(30, result.profile.current_level)
+			assert.equals("starter_head", result.profile.loadout.slot_gear_head.name)
+		end)
+
+		it("caps blessings and perks on low and medium gear only", function()
+			local cases = {
+				low = { level = 200, traits = { "primary_trait_1@2" }, curio_perks = { "curio_perk_1@2" } },
+				medium = {
+					level = 290,
+					traits = { "primary_trait_1@3", "primary_trait_2@3" },
+					curio_perks = { "curio_perk_1@3", "curio_perk_2@3" },
+				},
+				high = {
+					level = 350,
+					traits = { "primary_trait_1@4", "primary_trait_2@4" },
+					curio_perks = { "curio_perk_1@4", "curio_perk_2@4" },
+				},
+			}
+			for gear, expected in pairs(cases) do
+				local result = resolve({ human = low_level_human(), progression = { gear = gear } })
+				-- power / 10 * 6 + 80
+				assert.equals(expected.level, result.instances.slot_primary.baseItemLevel, gear)
+				assert.same(expected.traits, ids(result.instances.slot_primary.traits), gear)
+				assert.same(expected.curio_perks, ids(result.instances.slot_attachment_1.perks), gear)
+			end
 		end)
 
 		it("player gear sets weapon power and trims blessings and perks to the player's slots", function()
 			S.debug_enabled_result = true
-			local result = resolve({ human = low_level_human(), features = { adapt_player_gear = true } })
+			local result = resolve({ human = low_level_human(), progression = { gear = "match" } })
 			local primary = result.instances.slot_primary
 			local secondary = result.instances.slot_secondary
 			local curio = result.instances.slot_attachment_1
@@ -346,29 +405,30 @@ describe("bot_profiles", function()
 			end
 			assert.is_truthy(line)
 			assert.equals(
-				"adapted adapt_test to player level 3: weapon power 360/300, traits/perks kept 7/11",
+				"adapted adapt_test to bot level max: weapon power 360/300, traits/perks kept 7/11, outfit tier endgame",
 				line.message
 			)
 		end)
 
-		it("player gear falls back to the bot_weapon_quality power for an empty player slot", function()
+		it("player gear falls back to the difficulty's power for an empty player slot", function()
 			local human = low_level_human()
 			human.loadout.slot_secondary = nil
-			local result = resolve({ human = human, features = { adapt_player_gear = true }, quality = "high" })
+			local result = resolve({ human = human, progression = { gear = "match" } })
 			local secondary = result.instances.slot_secondary
 
-			-- high = power 450 -> 450 / 10 * 6 + 80 = 350; the primary still follows the player.
-			assert.equals(350, secondary.baseItemLevel)
+			-- No difficulty manager here: malice, power 380 -> 380 / 10 * 6 + 80 = 308; the primary
+			-- still follows the player.
+			assert.equals(308, secondary.baseItemLevel)
 			assert.equals(296, result.instances.slot_primary.baseItemLevel)
 			assert.same({ "secondary_trait_1@4", "secondary_trait_2@4" }, ids(secondary.traits))
 			assert.same({ "secondary_perk_1@4", "secondary_perk_2@4" }, ids(secondary.perks))
 		end)
 
 		it("swaps gear and body slots to the player's level tier", function()
-			local result = resolve({ human = low_level_human(), features = { adapt_player_outfit = true } })
+			local result = resolve({ human = low_level_human(), progression = { level = "match", outfit = "level" } })
 			local loadout = result.profile.loadout
 
-			assert.same({ { "zealot", "male", 3 } }, result.outfit_calls)
+			assert.same({ { "zealot", "male", "starter" } }, result.outfit_calls)
 			assert.equals("starter_head", loadout.slot_gear_head.name)
 			assert.equals("starter_upperbody", loadout.slot_gear_upperbody.name)
 			assert.equals("starter_arms", loadout.slot_body_arms.name)
@@ -377,7 +437,7 @@ describe("bot_profiles", function()
 		it("keeps the template outfit when the tier has no overrides", function()
 			local human = low_level_human()
 			human.current_level = 25
-			local result = resolve({ human = human, features = { adapt_player_outfit = true } })
+			local result = resolve({ human = human, progression = { level = "match", outfit = "level" } })
 
 			assert.equals("endgame_head", result.profile.loadout.slot_gear_head.name)
 			assert.equals("template_arms", result.profile.loadout.slot_body_arms.name)
@@ -385,26 +445,28 @@ describe("bot_profiles", function()
 
 		it("draws DLC classes for random slots only from the endgame outfit tier", function()
 			math.randomseed(7)
-			local function drawn_classes(level, features)
+			local function drawn_classes(level, progression)
 				local human = low_level_human()
 				human.current_level = level
 				local seen = {}
 				for _ = 1, 16 do
-					local result = resolve({ human = human, features = features, slot = "random" })
+					local result = resolve({ human = human, progression = progression, slot = "random" })
 					seen[result.profile.archetype.name] = true
 				end
 				return seen
 			end
-			local outfit = { adapt_player_outfit = true }
+			local matched = { level = "match", outfit = "level" }
+			local fixed = { level = "fixed", fixed_level = 5, outfit = "level" }
 
-			assert.same({ zealot = true }, drawn_classes(3, outfit), "a starter-tier player gets no DLC class")
-			assert.is_true(drawn_classes(30, outfit).cryptic, "an endgame-tier player can get the DLC class")
-			assert.is_true(drawn_classes(3, {}).cryptic, "without outfit adaptation the DLC class stays in the pool")
+			assert.same({ zealot = true }, drawn_classes(3, matched), "a starter-tier player gets no DLC class")
+			assert.same({ zealot = true }, drawn_classes(30, fixed), "nor do bots fixed at a starter level")
+			assert.is_true(drawn_classes(30, matched).cryptic, "an endgame-tier player can get the DLC class")
+			assert.is_true(drawn_classes(3, {}).cryptic, "curated outfits keep the DLC class in the pool")
 		end)
 
 		it("resolves unadapted when the local player has no profile", function()
 			S.debug_enabled_result = true
-			local result = resolve({ human = nil, features = { adapt_player_level = true } })
+			local result = resolve({ human = nil, progression = { level = "match", outfit = "level" } })
 
 			assert.equals(30, result.profile.current_level)
 			assert.equals(30, result.profile.talent_points)

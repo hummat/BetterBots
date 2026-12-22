@@ -130,6 +130,10 @@ local function make_bootstrap_harness(module_overrides)
 		migrate_legacy_slot_defaults = function()
 			return false
 		end,
+		migrate_bot_progression = function() end,
+		bot_progression = function()
+			return { level = "max", outfit = "endgame", gear = "auto" }
+		end,
 		resolve_human_timing_config = function()
 			return {}
 		end,

@@ -597,6 +597,67 @@ describe("settings", function()
 			assert.equals("zealot", stored.bot_slot_1_profile)
 		end)
 
+		it("carries a 2.1 adaptation config into the bot progression settings once", function()
+			-- DMF has already stored the new defaults when the migration runs.
+			local function migrate(stored)
+				for _, id in ipairs({ "bot_level_mode", "bot_fixed_level", "bot_outfit_mode", "bot_gear_mode" }) do
+					if stored[id] == nil then
+						stored[id] = Settings.DEFAULTS[id]
+					end
+				end
+				local mod = mock_mod(stored)
+				mod.mod.set = function(_, setting_id, value)
+					stored[setting_id] = value
+				end
+				Settings.init(mod)
+				Settings.migrate_bot_progression()
+				return Settings.bot_progression()
+			end
+			local function old(level, outfit, gear, quality)
+				return {
+					enable_adapt_player_level = level,
+					enable_adapt_player_outfit = outfit,
+					enable_adapt_player_gear = gear,
+					bot_weapon_quality = quality,
+				}
+			end
+			local untouched = { level = "match", fixed_level = 1, outfit = "level", gear = "match" }
+
+			assert.same(untouched, migrate({}), "new install")
+			assert.same(untouched, migrate(old(true, true, true, "high")), "2.1 defaults, gear matching wins")
+			assert.same(
+				{ level = "max", fixed_level = 1, outfit = "endgame", gear = "auto" },
+				migrate(old(false, false, false, "auto"))
+			)
+			assert.equals("medium", migrate(old(true, true, false, "medium")).gear)
+
+			local stored = old(false, true, true, "auto")
+			assert.equals("max", migrate(stored).level)
+			stored.bot_level_mode = "match"
+			assert.equals("match", migrate(stored).level, "a later pick survives the next load")
+		end)
+
+		it("reads the bot progression settings and rejects unknown values", function()
+			Settings.init(mock_mod({
+				bot_level_mode = "fixed",
+				bot_fixed_level = 5,
+				bot_outfit_mode = "mid",
+				bot_gear_mode = "low",
+			}))
+			assert.same({ level = "fixed", fixed_level = 5, outfit = "mid", gear = "low" }, Settings.bot_progression())
+
+			Settings.init(mock_mod({
+				bot_level_mode = "x",
+				bot_fixed_level = 31,
+				bot_outfit_mode = "x",
+				bot_gear_mode = "x",
+			}))
+			assert.same(
+				{ level = "match", fixed_level = 1, outfit = "level", gear = "match" },
+				Settings.bot_progression()
+			)
+		end)
+
 		it("scales the precision chance with the timing profile", function()
 			local cases = {
 				{ settings = { human_timing_profile = "off" }, expected = 1 },
@@ -961,28 +1022,19 @@ describe("settings", function()
 			assert.is_true(Settings.is_feature_enabled("charge_nav_validation"))
 		end)
 
-		it("enables adaptation, material and skill tracking gates when unset under every preset", function()
+		it("enables material and skill tracking gates when unset under every preset", function()
 			for _, preset in ipairs({ "testing", "aggressive", "balanced", "conservative" }) do
 				Settings.init(mock_mod({ behavior_profile = preset }))
 				assert.is_true(Settings.is_feature_enabled("material_pickup"), preset)
-				assert.is_true(Settings.is_feature_enabled("adapt_player_level"), preset)
-				assert.is_true(Settings.is_feature_enabled("adapt_player_gear"), preset)
-				assert.is_true(Settings.is_feature_enabled("adapt_player_outfit"), preset)
 				assert.is_true(Settings.is_feature_enabled("skill_tracking"), preset)
 				assert.equals("off", Settings.adapt_player_skill_mode(), preset)
 			end
 
 			Settings.init(mock_mod({
 				enable_material_pickup = false,
-				enable_adapt_player_level = false,
-				enable_adapt_player_gear = false,
-				enable_adapt_player_outfit = false,
 				enable_skill_tracking = false,
 			}))
 			assert.is_false(Settings.is_feature_enabled("material_pickup"))
-			assert.is_false(Settings.is_feature_enabled("adapt_player_level"))
-			assert.is_false(Settings.is_feature_enabled("adapt_player_gear"))
-			assert.is_false(Settings.is_feature_enabled("adapt_player_outfit"))
 			assert.is_false(Settings.is_feature_enabled("skill_tracking"))
 		end)
 

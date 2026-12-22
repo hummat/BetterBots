@@ -246,6 +246,7 @@ function M.load_and_init(ctx)
 	if Settings.migrate_legacy_slot_defaults() then
 		mod:echo("BetterBots: bot slots now pick random builds. Choose fixed builds in the mod options.")
 	end
+	Settings.migrate_bot_progression()
 
 	-- User-authored bot profiles (#84): read and checked once at load, warnings for invalid ones.
 	local user_profiles_mods_lua = rawget(_G, "Mods")
@@ -268,7 +269,7 @@ function M.load_and_init(ctx)
 		profile_templates = BotProfileTemplates,
 		player_adaptation = modules.PlayerAdaptation,
 		outfit_tiers = modules.OutfitTiers,
-		is_feature_enabled = Settings.is_feature_enabled,
+		bot_progression = Settings.bot_progression,
 		user_profiles = modules.UserProfiles,
 	})
 

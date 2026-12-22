@@ -276,12 +276,13 @@ function M.tier_for_level(level)
 	return "endgame"
 end
 
-function M.overrides_for(archetype_name, gender, level)
-	local tier = M.tier_for_level(level)
+-- Returns a fresh table of slot_gear_* items for a starter/mid tier, or nil for endgame and
+-- unknown archetypes.
+function M.overrides_for(archetype_name, gender, tier)
 	local tiers = archetype_name and M.TIERS[archetype_name]
 	local entry = tiers and tiers[tier]
 	if not entry then
-		return nil, "endgame"
+		return nil
 	end
 
 	local slots = (gender and entry[gender]) or entry.default
@@ -290,7 +291,7 @@ function M.overrides_for(archetype_name, gender, level)
 		overrides[slot_name] = item_id
 	end
 
-	return overrides, tier
+	return overrides
 end
 
 -- Returns a fresh table of slot_body_* items for a starter/mid tier, or nil for

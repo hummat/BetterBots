@@ -185,20 +185,20 @@ talents = {
 Use keys from the matching class section only. Do not copy a zealot key into a veteran profile, and do not invent a
 key from an in-game display name.
 
-## Player Adaptation
+## Bot Progression
 
-The settings under "Player Adaptation" let the templates scale with your own character. Level, gear and outfit
-matching are on by default; skill mode is off.
+The settings under "Bot Progression" set how far the templates have progressed. By default the bots match your own
+character; a fixed level starts them small whatever level you are.
 
 | Setting | What changes |
 | --- | --- |
-| Match player level (`enable_adapt_player_level`, on) | The bot takes your character level, and its main talent tree is trimmed to your talent points. Off-path picks go first, then ordinary talents before the combat ability, blitz and aura, starting with the picks farthest from the start of the tree. Every kept talent stays connected. The Stimm Lab tree keeps its picks. |
-| Match player gear (`enable_adapt_player_gear`, on) | Each bot weapon takes the power of your weapon in the same slot. Blessings and perks on each weapon and curio are cut to the number you have in that slot and lowered to your best rank there. If your slot is empty, the bot keeps the template's blessings and perks and the weapon uses the Bot weapon quality setting. With this off, Bot weapon quality sets the power of every bot weapon. |
-| Match player outfit tier (`enable_adapt_player_outfit`, on) | Below level 11 the bot wears the class's starter outfit, from 11 to 24 a low-rarity class outfit, and from 25 the template's own cosmetics. The tier outfits are listed in `scripts/mods/BetterBots/outfit_tiers.lua`. Below level 25, random slots skip the DLC classes. |
+| Bot level (`bot_level_mode`, Match my character) | Match my character gives the bot your level and trims its main talent tree to your talent points. Fixed uses the Fixed bot level slider (`bot_fixed_level`, 1 to 30) with one talent point per level. Max keeps the full level 30 build. Trimming drops off-path picks first, then ordinary talents before the combat ability, blitz and aura, starting with the picks farthest from the start of the tree. Every kept talent stays connected. The Stimm Lab tree keeps its picks. |
+| Bot outfit (`bot_outfit_mode`, Follow bot level) | Follow bot level dresses bots up to level 10 in the class's starter outfit, from 11 to 24 in a low-rarity class outfit (Mid), and from 25 in the template's own cosmetics (Curated). The other options pick one of the three. The tier outfits are listed in `scripts/mods/BetterBots/outfit_tiers.lua`. With starter or mid outfits, random slots skip the DLC classes. |
+| Bot gear (`bot_gear_mode`, Match my gear) | Match my gear gives each bot weapon the power of your weapon in the same slot, and cuts blessings and perks on each weapon and curio to the number and best rank you have there. If your slot is empty, the bot keeps the template's blessings and perks and the power goes by difficulty. By difficulty sets power 200 to 500 from Sedition to Damnation. Low, Medium, High and Max are power 200, 350, 450 and 500; Low also leaves one blessing and one perk per item at rank 2, and Medium lowers them to rank 3. |
 | Adapt bot skill to player (`adapt_player_skill_mode`, off) | Changes reaction time and ability timing, and leaves the profile alone. See `docs/dev/architecture.md` (skill adaptation). It only scales the human-likeness timing profile, so it does nothing while that profile is off. |
 | Track player skill (`enable_skill_tracking`, on) | Records a skill score for each real mission you play, whatever the skill mode, plus your aim, melee hit rate, dodges, blocks, toughness breaks and special clear time. `/bb_skill` (or the Skill dashboard keybind) shows it in game, and `/bb_skill_report` opens the full HTML report in your browser. It does not change the bots. |
 
-Adaptation only applies to the BetterBots templates in `bot_profile_templates_*.lua`. A slot that keeps a Tertium or
+Bot progression only applies to the BetterBots templates in `bot_profile_templates_*.lua`. A slot that keeps a Tertium or
 other real character profile is left as it is. BetterBots reads your character once per mission, when the first bot
 spawns, so a changed setting or a new loadout applies from the next mission. `make patch-check` validates the
 templates as written; BetterBots derives the trimmed builds from them at runtime.

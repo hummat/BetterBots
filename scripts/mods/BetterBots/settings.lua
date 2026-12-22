@@ -128,9 +128,6 @@ local FEATURE_GATES = {
 	material_pickup = "enable_material_pickup",
 	bot_capture_zones = "enable_bot_capture_zones",
 	bot_mortis_boons = "enable_bot_mortis_boons",
-	adapt_player_level = "enable_adapt_player_level",
-	adapt_player_gear = "enable_adapt_player_gear",
-	adapt_player_outfit = "enable_adapt_player_outfit",
 	skill_tracking = "enable_skill_tracking",
 	bot_performance_tracking = "enable_bot_performance_tracking",
 	peril_talent_vent_window = "enable_peril_talent_vent_window",
@@ -231,10 +228,11 @@ M.DEFAULTS = {
 	pickup_require_tag = false,
 	enable_material_pickup = true,
 	material_pickup_radius = 20,
-	enable_adapt_player_level = true,
-	enable_adapt_player_gear = true,
+	bot_level_mode = "match",
+	bot_fixed_level = 1,
+	bot_outfit_mode = "level",
+	bot_gear_mode = "match",
 	adapt_player_skill_mode = "off",
-	enable_adapt_player_outfit = true,
 	enable_skill_tracking = true,
 	skill_dashboard_keybind = {},
 	sprint_follow_distance = 12,
@@ -268,7 +266,6 @@ M.DEFAULTS = {
 	bot_slot_3_profile = "random",
 	bot_slot_4_profile = "random",
 	bot_slot_5_profile = "random",
-	bot_weapon_quality = "auto",
 	bot_survivability_profile = "auto",
 	enable_bot_incoming_damage_reduction = true,
 	enable_bot_capture_zones = true,
@@ -350,6 +347,33 @@ function M.migrate_legacy_slot_defaults()
 	_mod:set(SLOT_MIGRATION_MARKER, true)
 
 	return legacy
+end
+
+local BOT_LEVEL_MODES = { match = true, fixed = true, max = true }
+-- `level` follows the bot level; the others are outfit_tiers.lua tiers.
+local BOT_OUTFIT_MODES = { level = true, starter = true, mid = true, endgame = true }
+local BOT_GEAR_MODES = { match = true, auto = true, low = true, medium = true, high = true, max = true }
+
+local PROGRESSION_MIGRATION_MARKER = "bot_progression_migrated"
+
+-- The dropdowns replaced three checkboxes and "Bot weapon quality" (#126). Carry over what a
+-- 2.1 config turned off, once; the marker keeps later picks.
+function M.migrate_bot_progression()
+	if not _mod or _mod:get(PROGRESSION_MIGRATION_MARKER) then
+		return
+	end
+
+	if _mod:get("enable_adapt_player_level") == false then
+		_mod:set("bot_level_mode", "max")
+	end
+	if _mod:get("enable_adapt_player_outfit") == false then
+		_mod:set("bot_outfit_mode", "endgame")
+	end
+	if _mod:get("enable_adapt_player_gear") == false then
+		local quality = _mod:get("bot_weapon_quality")
+		_mod:set("bot_gear_mode", quality ~= "match" and BOT_GEAR_MODES[quality] and quality or "auto")
+	end
+	_mod:set(PROGRESSION_MIGRATION_MARKER, true)
 end
 
 function M.resolve_preset()
@@ -714,6 +738,20 @@ end
 
 function M.health_station_team_distance()
 	return _read_numeric_setting("health_station_team_distance", M.DEFAULTS.health_station_team_distance, 5, 30)
+end
+
+local function _read_choice(setting_id, valid_values)
+	local value = _mod and _mod:get(setting_id)
+	return valid_values[value] and value or M.DEFAULTS[setting_id]
+end
+
+function M.bot_progression()
+	return {
+		level = _read_choice("bot_level_mode", BOT_LEVEL_MODES),
+		fixed_level = _read_numeric_setting("bot_fixed_level", M.DEFAULTS.bot_fixed_level, 1, 30),
+		outfit = _read_choice("bot_outfit_mode", BOT_OUTFIT_MODES),
+		gear = _read_choice("bot_gear_mode", BOT_GEAR_MODES),
+	}
 end
 
 local ADAPT_PLAYER_SKILL_MODES = {

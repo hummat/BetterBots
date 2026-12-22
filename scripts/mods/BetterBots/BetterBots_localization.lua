@@ -36,8 +36,8 @@ return {
 	bot_profiles_group = {
 		en = title("Bot Team Setup"),
 	},
-	player_adaptation_group = {
-		en = title("Player Adaptation"),
+	bot_progression_group = {
+		en = title("Bot Progression"),
 	},
 	diagnostics_group = {
 		en = title("Diagnostics"),
@@ -926,40 +926,73 @@ return {
 	bot_profile_user = {
 		en = "Custom: ",
 	},
-	bot_weapon_quality = {
-		en = "Bot weapon quality",
+	bot_level_mode = {
+		en = "Bot level",
 	},
-	bot_weapon_quality_description = {
-		en = "Sets bot weapon power level for every configured bot slot. Auto scales with mission difficulty. "
-			.. "With Match player gear on, this only applies to slots where you have no weapon equipped.",
+	bot_level_mode_description = {
+		en = "Bots trim their talent build to the talent points of this level. "
+			.. "Match my character uses your level and your talent points.",
 	},
-	bot_weapon_quality_auto = {
-		en = "Auto (scales with difficulty)",
+	bot_level_mode_match = {
+		en = "Match my character",
 	},
-	bot_weapon_quality_low = {
-		en = "Low (Sedition/Uprising)",
+	bot_level_mode_fixed = {
+		en = "Fixed",
 	},
-	bot_weapon_quality_medium = {
-		en = "Medium (Malice/Heresy)",
+	bot_level_mode_max = {
+		en = "Max (level 30)",
 	},
-	bot_weapon_quality_high = {
-		en = "High (Damnation)",
+	bot_fixed_level = {
+		en = "Fixed bot level",
 	},
-	bot_weapon_quality_max = {
-		en = "Max (fully upgraded)",
+	bot_fixed_level_description = {
+		en = "The level of every bot, with one talent point per level.",
 	},
-	enable_adapt_player_level = {
-		en = "Match player level",
+	bot_outfit_mode = {
+		en = "Bot outfit",
 	},
-	enable_adapt_player_level_description = {
-		en = "Bots take your character level and trim their talent build to the talent points you have.",
+	bot_outfit_mode_description = {
+		en = "Follow bot level: starter outfits up to level 10, mid outfits up to 24, curated outfits from 25. "
+			.. "With starter or mid outfits, random slots leave out the DLC classes "
+			.. "(Arbites, Hive Scum, Skitarius, Sister).",
 	},
-	enable_adapt_player_gear = {
-		en = "Match player gear",
+	bot_outfit_mode_level = {
+		en = "Follow bot level",
 	},
-	enable_adapt_player_gear_description = {
-		en = "Bot weapons take the power, blessings and perks of the weapon in your same slot. "
-			.. "Slots where you have nothing equipped fall back to the Bot weapon quality setting.",
+	bot_outfit_mode_starter = {
+		en = "Starter",
+	},
+	bot_outfit_mode_mid = {
+		en = "Mid",
+	},
+	bot_outfit_mode_endgame = {
+		en = "Curated",
+	},
+	bot_gear_mode = {
+		en = "Bot gear",
+	},
+	bot_gear_mode_description = {
+		en = "Match my gear: bot weapons take the power, blessings and perks of the weapon in your same slot; "
+			.. "where you have none, power goes by difficulty. By difficulty, High and Max keep every blessing and perk. "
+			.. "Medium lowers them to rank 3, Low leaves one of each at rank 2.",
+	},
+	bot_gear_mode_match = {
+		en = "Match my gear",
+	},
+	bot_gear_mode_auto = {
+		en = "By difficulty",
+	},
+	bot_gear_mode_low = {
+		en = "Low (power 200)",
+	},
+	bot_gear_mode_medium = {
+		en = "Medium (power 350)",
+	},
+	bot_gear_mode_high = {
+		en = "High (power 450)",
+	},
+	bot_gear_mode_max = {
+		en = "Max (power 500)",
 	},
 	adapt_player_skill_mode = {
 		en = "Adapt bot skill to player",
@@ -978,14 +1011,6 @@ return {
 	},
 	adapt_player_skill_mode_compensate = {
 		en = "Compensate",
-	},
-	enable_adapt_player_outfit = {
-		en = "Match player outfit tier",
-	},
-	enable_adapt_player_outfit_description = {
-		en = "Bots wear starter outfits at low player level and curated outfits at high player level. "
-			.. "Random slots pick the DLC classes (Arbites, Hive Scum, Skitarius, Sister) only from "
-			.. "player level 25, when bots wear their curated outfits.",
 	},
 	enable_skill_tracking = {
 		en = "Track player skill",

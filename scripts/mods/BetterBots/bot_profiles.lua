@@ -13,11 +13,19 @@
 local _mod
 local _debug_log
 local _debug_enabled
--- Player adaptation (#122): player_adaptation.lua, outfit_tiers.lua and the settings gate,
--- all through init deps. Every adaptation is opt-in; with all off nothing here runs.
+-- Bot progression (#122, #126): player_adaptation.lua, outfit_tiers.lua and
+-- Settings.bot_progression, all through init deps.
 local _player_adaptation
 local _outfit_tiers
-local _is_feature_enabled
+local _bot_progression
+-- Full level 30 builds in curated outfits, weapon power by difficulty.
+local FULL_PROGRESSION = { level = "max", outfit = "endgame", gear = "auto" }
+-- Blessing and perk caps of the two lower gear settings, for weapons and curios alike;
+-- high and max keep the template's.
+local GEAR_CAPS = {
+	low = { count = 1, max_rank = 2 },
+	medium = { count = 2, max_rank = 3 },
+}
 -- User-authored profiles (#84, user_profiles.lua): templates for "user_<id>" slot values.
 local _user_profiles
 -- One human snapshot per mission (reset()), so the per-class resolved cache stays valid.
@@ -308,10 +316,6 @@ local function _talents_from_template(class_name, archetype, template_talents, t
 	return talents, selected_nodes, points
 end
 
-local function _feature_enabled(feature_name)
-	return _is_feature_enabled ~= nil and _is_feature_enabled(feature_name) == true
-end
-
 -- Retries until the local player has a profile; logs the miss once per mission.
 local function _mission_player_snapshot()
 	if _player_snapshot then
@@ -324,7 +328,7 @@ local function _mission_player_snapshot()
 			_debug_log(
 				"bot_profiles:adapt_no_player",
 				0,
-				"player adaptation enabled but the local player has no profile yet; resolving bots unadapted",
+				"bots match the player but the local player has no profile yet; resolving bots unadapted",
 				nil,
 				"info"
 			)
@@ -333,19 +337,31 @@ local function _mission_player_snapshot()
 	return _player_snapshot
 end
 
--- With outfit adaptation on, random slots skip the DLC classes (archetype.requires_dlc,
+-- The level and talent points every bot takes, or nil for the template's full build: Bot level
+-- Max, or a player without a profile. A fixed level grants that many points, the backend's rule
+-- (player_adaptation.lua snapshot_from_profile).
+local function _bot_level(progression)
+	if progression.level == "fixed" then
+		return { level = progression.fixed_level, talent_points = progression.fixed_level, source = "fixed" }
+	end
+	local snapshot = progression.level == "match" and _mission_player_snapshot()
+	return snapshot and { level = snapshot.level, talent_points = snapshot.talent_points, source = "player" } or nil
+end
+
+local function _outfit_tier(progression, bot_level)
+	if progression.outfit ~= "level" then
+		return progression.outfit
+	end
+	return _outfit_tiers.tier_for_level(bot_level and bot_level.level)
+end
+
+-- Below the endgame outfit tier, random slots skip the DLC classes (archetype.requires_dlc,
 -- adamant_archetype.lua:41, broker_archetype.lua:43, cryptic_archetype.lua:45,
--- dauntless_archetype.lua:46) until the player reaches the endgame outfit tier, where bots
--- wear their templates' curated looks. Returns the archetype table to filter with, or nil.
+-- dauntless_archetype.lua:46). Returns the archetype table to filter with, or nil.
 local function _random_dlc_filter()
-	if not (_outfit_tiers and _feature_enabled("adapt_player_outfit")) then
-		return nil
-	end
-	local snapshot = _mission_player_snapshot()
-	if not snapshot then
-		return nil
-	end
-	local tier = _outfit_tiers.tier_for_level(snapshot.level)
+	local progression = _bot_progression()
+	local bot_level = _bot_level(progression)
+	local tier = _outfit_tier(progression, bot_level)
 	if tier == "endgame" then
 		return nil
 	end
@@ -359,8 +375,8 @@ local function _random_dlc_filter()
 		_debug_log(
 			"bot_profiles:random_dlc_gate",
 			0,
-			"random slots skip DLC classes at player level "
-				.. tostring(snapshot.level)
+			"random slots skip DLC classes at bot level "
+				.. tostring(bot_level and bot_level.level or "max")
 				.. " (outfit tier "
 				.. tostring(tier)
 				.. ")",
@@ -397,7 +413,7 @@ local function _pick_random_template()
 	return keys[math.random(#keys)]
 end
 
-local function _log_adaptation(class_name, snapshot, adapted)
+local function _log_adaptation(class_name, bot_level, adapted)
 	local parts = {}
 	local talents = adapted.talents
 	if talents then
@@ -419,13 +435,16 @@ local function _log_adaptation(class_name, snapshot, adapted)
 			.. "/"
 			.. tostring(adapted.overrides_total)
 	end
-	if adapted.outfit then
-		parts[#parts + 1] = "outfit tier " .. tostring(adapted.outfit_tier)
-	end
+	parts[#parts + 1] = "outfit tier " .. tostring(adapted.outfit_tier)
 	_debug_log(
 		"bot_profiles:adapted:" .. class_name,
 		0,
-		"adapted " .. class_name .. " to player level " .. tostring(snapshot.level) .. ": " .. table.concat(parts, ", "),
+		"adapted "
+			.. class_name
+			.. " to bot level "
+			.. (bot_level and tostring(bot_level.level) .. " (" .. bot_level.source .. ")" or "max")
+			.. ": "
+			.. table.concat(parts, ", "),
 		nil,
 		"info"
 	)
@@ -531,16 +550,17 @@ local function _resolve_profile_template(class_name)
 		end
 	end
 
-	-- Player adaptation (#122). The snapshot is only read when one of them is on.
-	local quality_setting = _mod and _mod:get("bot_weapon_quality") or "auto"
-	local adapt_level = _feature_enabled("adapt_player_level")
-	local adapt_outfit = _feature_enabled("adapt_player_outfit")
-	local adapt_gear = _feature_enabled("adapt_player_gear")
-	local snapshot = (adapt_level or adapt_outfit or adapt_gear) and _mission_player_snapshot() or nil
-	-- Parts applied to this template, for the one adaptation log line (only with a snapshot).
-	local adapted = {}
-	if snapshot and adapt_level then
-		profile.current_level = snapshot.level
+	-- Bot progression (#122, #126). The player is only read when level or gear matches them.
+	local progression = _bot_progression()
+	local bot_level = _bot_level(progression)
+	local outfit_tier = _outfit_tier(progression, bot_level)
+	local gear_setting = progression.gear
+	local gear_snapshot = gear_setting == "match" and _mission_player_snapshot() or nil
+	local gear_caps = GEAR_CAPS[gear_setting]
+	-- Parts applied to this template, for the one adaptation log line.
+	local adapted = { outfit_tier = outfit_tier }
+	if bot_level then
+		profile.current_level = bot_level.level
 	end
 
 	-- Add cosmetic overrides (e.g. ogryn body meshes) to loadout for resolution
@@ -550,24 +570,20 @@ local function _resolve_profile_template(class_name)
 		end
 	end
 
-	-- Level-tier outfit: the tier's gear slots replace the template's; nil keeps it.
-	if snapshot and adapt_outfit and _outfit_tiers then
-		local outfit, tier = _outfit_tiers.overrides_for(template.archetype, template.gender, snapshot.level)
-		if type(outfit) == "table" and next(outfit) then
-			for slot_name, item_id in pairs(outfit) do
-				profile.loadout[slot_name] = item_id
-			end
-			-- Starter and mid tops hide less of the body than the curated gear, so the tier
-			-- names the body slots (arms, legs) it needs; nil keeps the template's.
-			local body = _outfit_tiers.body_overrides_for(template.archetype, template.gender, tier)
-			if type(body) == "table" then
-				for slot_name, item_id in pairs(body) do
-					profile.loadout[slot_name] = item_id
-				end
-			end
+	-- The outfit tier's gear slots replace the template's; endgame keeps it.
+	if outfit_tier ~= "endgame" then
+		for slot_name, item_id in
+			pairs(_outfit_tiers.overrides_for(template.archetype, template.gender, outfit_tier) or {})
+		do
+			profile.loadout[slot_name] = item_id
 		end
-		adapted.outfit = true
-		adapted.outfit_tier = tier
+		-- Starter and mid tops hide less of the body than the curated gear, so the tier
+		-- names the body slots (arms, legs) it needs; nil keeps the template's.
+		for slot_name, item_id in
+			pairs(_outfit_tiers.body_overrides_for(template.archetype, template.gender, outfit_tier) or {})
+		do
+			profile.loadout[slot_name] = item_id
+		end
 	end
 
 	local item_overrides = {}
@@ -620,16 +636,18 @@ local function _resolve_profile_template(class_name)
 		end
 	end
 
-	-- Player gear: cap blessing/perk count and rank at the player's same slot; an empty
-	-- player slot keeps the template's.
-	if snapshot and adapt_gear then
+	-- Cap blessing/perk count and rank at the player's same slot, or at the gear setting's caps;
+	-- an empty player slot keeps the template's.
+	if gear_snapshot or gear_caps then
 		local kept, total = 0, 0
 		for slot_name, overrides in pairs(item_overrides) do
-			local caps = _player_adaptation.override_caps_for_slot(snapshot, slot_name)
+			local slot_caps = gear_snapshot and _player_adaptation.override_caps_for_slot(gear_snapshot, slot_name)
+			local trait_caps = slot_caps and slot_caps.traits or gear_caps
+			local perk_caps = slot_caps and slot_caps.perks or gear_caps
 			total = total + #overrides.traits + #overrides.perks
-			if caps then
-				overrides.traits = _player_adaptation.trim_entries(overrides.traits, caps.traits)
-				overrides.perks = _player_adaptation.trim_entries(overrides.perks, caps.perks)
+			if trait_caps then
+				overrides.traits = _player_adaptation.trim_entries(overrides.traits, trait_caps)
+				overrides.perks = _player_adaptation.trim_entries(overrides.perks, perk_caps)
 			end
 			kept = kept + #overrides.traits + #overrides.perks
 		end
@@ -643,7 +661,7 @@ local function _resolve_profile_template(class_name)
 	-- synthetic gear table so overrides are merged onto the base item via the proxy metatable.
 	-- For everything else (cosmetics, trinkets), use get_item_or_fallback (bare definition).
 	--
-	-- Weapon stat quality: configurable via "Bot Weapon Quality" setting.
+	-- Weapon stat quality: configurable via the "Bot gear" setting.
 	-- In-game, players empower weapons at the Omnissiah in steps of 10, up to power 500.
 	-- Power level drives how far each stat bar fills. In-game, bars range ~60% (basic)
 	-- to ~80% (perfect/max). A real perfect weapon has one dump stat (~60%) and the
@@ -658,7 +676,8 @@ local function _resolve_profile_template(class_name)
 	-- Reversing: stat_value_per_stat = (power/10 * 6 + 80) / num_stats / 100
 	-- For a 5-stat weapon at power 500: (50*6+80)/5/100 = 380/500 = 0.76
 	--
-	-- "Auto" scales with difficulty to match what a player at that tier would have.
+	-- "By difficulty" (auto) matches what a player at that tier would have; it also covers the
+	-- slots where a matched player has no weapon.
 	local QUALITY_POWER_LEVELS = { low = 200, medium = 350, high = 450, max = 500 }
 	local AUTO_POWER_BY_CHALLENGE = {
 		[1] = 200, -- sedition
@@ -668,9 +687,8 @@ local function _resolve_profile_template(class_name)
 		[5] = 500, -- damnation/havoc
 	}
 
-	local target_power = QUALITY_POWER_LEVELS[quality_setting]
+	local target_power = QUALITY_POWER_LEVELS[gear_setting]
 	if not target_power then
-		-- Auto: read difficulty
 		local difficulty_manager = Managers and Managers.state and Managers.state.difficulty
 		local challenge = difficulty_manager and difficulty_manager:get_challenge() or 3
 		target_power = AUTO_POWER_BY_CHALLENGE[challenge] or 380
@@ -688,8 +706,7 @@ local function _resolve_profile_template(class_name)
 			local slot_power = target_power
 			local adapted_power = is_weapon_slot and adapted.power
 			if adapted_power then
-				-- An empty player slot keeps the bot_weapon_quality power.
-				slot_power = _player_adaptation.weapon_power_for_slot(snapshot, slot_name) or target_power
+				slot_power = _player_adaptation.weapon_power_for_slot(gear_snapshot, slot_name) or target_power
 				adapted_power[slot_name] = slot_power
 			end
 
@@ -774,7 +791,7 @@ local function _resolve_profile_template(class_name)
 						0,
 						slot_name
 							.. " quality="
-							.. tostring(quality_setting)
+							.. tostring(gear_setting)
 							.. " power="
 							.. tostring(slot_power)
 							.. " stat_value="
@@ -827,7 +844,7 @@ local function _resolve_profile_template(class_name)
 
 	local template_talents = template.talents
 	local talent_budget
-	if snapshot and adapt_level then
+	if bot_level then
 		-- Budget applies to the main tree only; the specialization tree keeps its picks.
 		local layout_path = archetype_table.talent_layout_file_path
 		local ok_layout, layout = false, nil
@@ -836,7 +853,7 @@ local function _resolve_profile_template(class_name)
 		end
 		if ok_layout and type(layout) == "table" and layout.nodes then
 			local tree_points = layout.talent_points or layout.node_points
-			talent_budget = tree_points and math.min(snapshot.talent_points, tree_points) or snapshot.talent_points
+			talent_budget = tree_points and math.min(bot_level.talent_points, tree_points) or bot_level.talent_points
 			local info
 			template_talents, info = _player_adaptation.prune_talents(layout, template_talents, talent_budget)
 			adapted.talents = info
@@ -878,8 +895,8 @@ local function _resolve_profile_template(class_name)
 			"resolved profile for " .. class_name .. " (archetype=" .. tostring(profile.archetype) .. ")"
 		)
 	end
-	if snapshot and _debug_enabled() then
-		_log_adaptation(class_name, snapshot, adapted)
+	if (bot_level or adapted.power or outfit_tier ~= "endgame") and _debug_enabled() then
+		_log_adaptation(class_name, bot_level, adapted)
 	end
 
 	return profile
@@ -1260,7 +1277,9 @@ return {
 		_profile_templates = deps.profile_templates
 		_player_adaptation = deps.player_adaptation
 		_outfit_tiers = deps.outfit_tiers
-		_is_feature_enabled = deps.is_feature_enabled
+		_bot_progression = deps.bot_progression or function()
+			return FULL_PROGRESSION
+		end
 		_user_profiles = deps.user_profiles
 		assert(_profile_templates, "BetterBots: bot_profiles requires profile_templates")
 	end,

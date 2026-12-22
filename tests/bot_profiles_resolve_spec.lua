@@ -548,7 +548,6 @@ describe("bot_profiles", function()
 				Profiles.reset()
 
 				S.mock_settings.bot_slot_1_profile = "zealot"
-				S.mock_settings.bot_weapon_quality = "max"
 
 				local profile = {
 					archetype = "veteran",
