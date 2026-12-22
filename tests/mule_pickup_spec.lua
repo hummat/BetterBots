@@ -497,6 +497,58 @@ describe("mule_pickup", function()
 		assert.is_truthy(find_debug_log("cleared stale mule pickup ref (source=pickup_orders.slot_pocketable_small)"))
 	end)
 
+	it("restores ordered pickups every frame and searches for new ones at an interval", function()
+		local ordered, tome = { pickup_type = "tome" }, { pickup_type = "tome" }
+		local component = {}
+		local data = { pickup_component = component, pickup_orders = {}, behavior_component = {} }
+		local bot_data = { bot_1 = data }
+		local los_checks = 0
+		local vector3_before = rawget(_G, "Vector3")
+		local positions_before = rawget(_G, "POSITION_LOOKUP")
+		_G.Vector3 = {
+			distance_squared = function(a, b)
+				return (a - b) ^ 2
+			end,
+		}
+		_G.POSITION_LOOKUP = { bot_1 = 0, [ordered] = 1, [tome] = 2 }
+		init_deps.has_line_of_sight = function()
+			los_checks = los_checks + 1
+			return false
+		end
+		MulePickup.init(init_deps)
+
+		local BotGroup = {
+			_available_mule_pickups = { slot_pocketable = { [tome] = 20 } },
+			data = function()
+				return bot_data
+			end,
+			-- The engine clears an ordered mule pickup on every update (bot_group.lua).
+			_update_mule_pickups = function()
+				component.mule_pickup = nil
+			end,
+			init = function() end,
+		}
+		MulePickup.install_bot_group_hooks(BotGroup)
+
+		local ok, err = pcall(function()
+			BotGroup:_update_mule_pickups(bot_data, {}, 10)
+			BotGroup:_update_mule_pickups(bot_data, {}, 10.1)
+			assert.equals(1, los_checks, "one search per interval")
+			BotGroup:_update_mule_pickups(bot_data, {}, 10.25)
+			assert.equals(2, los_checks)
+
+			data.pickup_orders.slot_pocketable = { unit = ordered, pickup_name = "tome" }
+			BotGroup:_update_mule_pickups(bot_data, {}, 10.26)
+			assert.equals(ordered, component.mule_pickup)
+			BotGroup:_update_mule_pickups(bot_data, {}, 10.27)
+			assert.equals(ordered, component.mule_pickup)
+		end)
+		_G.Vector3 = vector3_before
+		_G.POSITION_LOOKUP = positions_before
+		init_deps.has_line_of_sight = nil
+		assert.is_true(ok, err)
+	end)
+
 	it("installs BotGroup hooks only once per shared class table", function()
 		local hook_calls = {}
 		local hook_safe_calls = {}

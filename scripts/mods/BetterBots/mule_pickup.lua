@@ -46,6 +46,10 @@ local BOT_ORDER_PATCH_SENTINEL = "__bb_mule_pickup_bot_order_installed"
 local TOME_PICKUP_NAME = "tome"
 local GRIMOIRE_PICKUP_NAME = "grimoire"
 local MULE_PICKUP_MAX_DISTANCE_SQ = 400
+-- Matches the engine's pickup scan, which finds new pickups every 0.15-0.25 s (bot_group.lua:1178).
+local PROACTIVE_ASSIGN_INTERVAL_S = 0.2
+-- Bumped when a pickup's bots_mule_pickup may have changed, so groups backfill slots only then.
+local _slot_revision = 0
 local PICKUP_LOS_HEIGHT = 0.5
 local PICKUP_LOS_FILTER = "filter_player_character_shooting_raycast_statics"
 local _pickup_has_required_tag
@@ -357,6 +361,7 @@ function M.patch_pickups()
 
 	if _last_tome_patch_enabled ~= tome_enabled then
 		_last_tome_patch_enabled = tome_enabled
+		_slot_revision = _slot_revision + 1
 		_log(
 			"mule_pickup_patch:" .. TOME_PICKUP_NAME,
 			"patched mule pickup metadata for tome (enabled=" .. tostring(tome_enabled) .. ")"
@@ -365,6 +370,7 @@ function M.patch_pickups()
 
 	if _last_grimoire_patch_enabled ~= grimoire_enabled then
 		_last_grimoire_patch_enabled = grimoire_enabled
+		_slot_revision = _slot_revision + 1
 		_log(
 			"mule_pickup_patch:" .. GRIMOIRE_PICKUP_NAME,
 			"patched mule pickup metadata for grimoire (enabled=" .. tostring(grimoire_enabled) .. ")"
@@ -384,9 +390,7 @@ function M.is_grimoire_pickup_unit(pickup_unit)
 	return _unit_get_data(pickup_unit, "pickup_type") == GRIMOIRE_PICKUP_NAME
 end
 
-function M.sanitize_mule_pickup(pickup_component, unit, bot_group, data)
-	M.patch_pickups()
-
+local function _sanitize_mule_pickup(pickup_component, unit, bot_group, data)
 	if not pickup_component or not pickup_component.mule_pickup then
 		return false
 	end
@@ -424,6 +428,12 @@ function M.sanitize_mule_pickup(pickup_component, unit, bot_group, data)
 	end
 
 	return true
+end
+
+function M.sanitize_mule_pickup(pickup_component, unit, bot_group, data)
+	M.patch_pickups()
+
+	return _sanitize_mule_pickup(pickup_component, unit, bot_group, data)
 end
 
 local function _mark_destination_refresh(unit)
@@ -700,13 +710,29 @@ local function _clear_behavior_targets(behavior_component, unit, bot_group, data
 	return changed
 end
 
+local function _pickup_order_blocked(pickup_unit)
+	local should_clear, reason = _should_clear_mule_unit(pickup_unit)
+	if should_clear then
+		return true, reason
+	end
+
+	if _should_block_pickup_order then
+		local blocked, policy_reason = _should_block_pickup_order(pickup_unit)
+		if blocked == true then
+			return true, policy_reason
+		end
+	end
+
+	return false, nil
+end
+
 local function _clear_blocked_pickup_order(pickup_orders, slot_name, unit)
 	local order = pickup_orders and pickup_orders[slot_name]
 	if not order then
 		return nil
 	end
 
-	local blocked, reason = M.should_block_pickup_order(order.unit)
+	local blocked, reason = _pickup_order_blocked(order.unit)
 	if not blocked then
 		return nil
 	end
@@ -752,7 +778,11 @@ function M.sanitize_live_bot_group(bot_group)
 		return false, nil
 	end
 
-	local changed = _ensure_mule_pickup_slots(bot_group)
+	local changed = false
+	if bot_group._bb_mule_slot_revision ~= _slot_revision then
+		changed = _ensure_mule_pickup_slots(bot_group)
+		bot_group._bb_mule_slot_revision = _slot_revision
+	end
 	if _clear_cached_mule_pickups(bot_group) then
 		changed = true
 	end
@@ -777,7 +807,7 @@ function M.sanitize_live_bot_group(bot_group)
 			end
 		end
 
-		if M.sanitize_mule_pickup(data.pickup_component, unit, bot_group, data) then
+		if _sanitize_mule_pickup(data.pickup_component, unit, bot_group, data) then
 			unit_changed = true
 			changed = true
 		end
@@ -812,8 +842,28 @@ function M.sync_live_bot_group(bot_group)
 	return changed
 end
 
+-- The engine update assigns mule pickups without the BetterBots policy and drops ordered ones
+-- each frame, so both are corrected right after it. Everything else it leaves as
+-- sanitize_live_bot_group set it. New assignments cost raycasts and wait for their interval.
+local function _finish_engine_update(bot_group, bot_data, t)
+	for unit, data in pairs(bot_data) do
+		if _sanitize_mule_pickup(data.pickup_component, unit, bot_group, data) then
+			_mark_destination_refresh(unit)
+		end
+	end
+
+	_assign_ordered_mule_pickups(bot_group, bot_data)
+
+	local next_t = bot_group._bb_mule_proactive_t
+	if not (t and next_t and t < next_t) then
+		bot_group._bb_mule_proactive_t = t and t + PROACTIVE_ASSIGN_INTERVAL_S
+		_assign_proactive_mule_pickups(bot_group, bot_data)
+	end
+end
+
 function M.sync_live_bot_groups()
 	M.patch_pickups()
+	_slot_revision = _slot_revision + 1
 
 	if not _get_live_bot_groups then
 		return false
@@ -837,19 +887,7 @@ end
 function M.should_block_pickup_order(pickup_unit)
 	M.patch_pickups()
 
-	local should_clear, reason = _should_clear_mule_unit(pickup_unit)
-	if should_clear then
-		return true, reason
-	end
-
-	if _should_block_pickup_order then
-		local blocked, policy_reason = _should_block_pickup_order(pickup_unit)
-		if blocked == true then
-			return true, policy_reason
-		end
-	end
-
-	return false, nil
+	return _pickup_order_blocked(pickup_unit)
 end
 
 local function _refresh_destination_context(self)
@@ -904,10 +942,12 @@ function M.install_bot_group_hooks(BotGroup)
 		_ensure_mule_pickup_slots(self)
 	end)
 
-	_mod:hook(BotGroup, "_update_mule_pickups", function(func, self, ...)
-		M.sanitize_live_bot_group(self)
-		local result = func(self, ...)
-		M.sync_live_bot_group(self)
+	_mod:hook(BotGroup, "_update_mule_pickups", function(func, self, bot_data, side, t)
+		local _, live_bot_data = M.sanitize_live_bot_group(self)
+		local result = func(self, bot_data, side, t)
+		if live_bot_data then
+			_finish_engine_update(self, live_bot_data, t)
+		end
 		return result
 	end)
 end

@@ -45,6 +45,8 @@ local PICKUP_BROADPHASE_CATEGORY = {
 local PICKUP_QUERY_RESULTS = {}
 local PICKUP_MAX_DISTANCE = 5
 local PICKUP_MAX_FOLLOW_DISTANCE = 15
+-- Matches the engine's own pickup scan (bot_group.lua:1178, 0.15-0.25 s).
+local AMMO_CHECK_INTERVAL_S = 0.2
 local NON_PICKUP_GRENADE_ABILITIES = {
 	adamant_whistle = true,
 	ogryn_grenade_friend_rock = true,
@@ -731,6 +733,186 @@ function M.register_hooks()
 	)
 end
 
+local function _evaluate_ammo_policy(self, unit, pickup_component, bot_group)
+	local reserved_grenade_pickup = _reserved_grenade_pickup(bot_group, unit)
+	local reserved_grenade_pickup_explicit = _reserved_grenade_pickup_is_explicit(bot_group, unit)
+	local pickup_order_unit = bot_group and bot_group:ammo_pickup_order_unit(unit) or nil
+	local has_external_ammo_pickup_order = pickup_order_unit ~= nil and pickup_order_unit ~= reserved_grenade_pickup
+
+	if has_external_ammo_pickup_order then
+		_clear_ammo_pickup_log_state(unit)
+		_clear_grenade_skip_log_state(unit)
+		_clear_grenade_pickup_log_state(unit)
+		pickup_component.needs_ammo = true
+		_log("ammo_pickup_order:" .. _unit_label(unit), "ammo pickup preserved due to explicit order")
+		return
+	end
+
+	local human_units = self._side and self._side.valid_human_units
+	local human_request_active = _com_wheel
+			and _com_wheel.has_recent_ammo_request
+			and _com_wheel.has_recent_ammo_request(human_units)
+		or false
+	local bot_ammo_percentage = _current_ammo_percentage(unit)
+	local bot_needs_grenade_refill = _needs_ammo_pickup_for_grenade_refill(unit)
+	local bot_needs_regular_ammo = bot_ammo_percentage ~= nil and bot_ammo_percentage < 1
+	if bot_needs_regular_ammo and not _pickup_has_required_tag(pickup_component.ammo_pickup) then
+		bot_needs_regular_ammo = false
+		pickup_component.needs_ammo = false
+		_clear_ammo_pickup_target(pickup_component)
+		if _ammo_pickup_log_state_changed(unit, "tag_required") then
+			_log("ammo_pickup_tag_required:" .. _unit_label(unit), "ammo pickup deferred until a human smart-tags it")
+		end
+	end
+	local bot_needs_ammo = bot_needs_regular_ammo or bot_needs_grenade_refill
+	local humans_ok = not human_request_active and _all_eligible_humans_above_threshold(human_units, _human_threshold())
+
+	if not bot_needs_ammo then
+		pickup_component.needs_ammo = false
+		_clear_ammo_pickup_log_state(unit)
+	elseif humans_ok then
+		pickup_component.needs_ammo = true
+		if _ammo_pickup_log_state_changed(unit, "allow") then
+			_log("ammo_pickup_allow:" .. _unit_label(unit), "ammo pickup permitted: all eligible humans above reserve")
+		end
+	else
+		local bot_threshold = _bot_threshold()
+		local bot_desperate = bot_ammo_percentage ~= nil and bot_ammo_percentage <= bot_threshold
+		pickup_component.needs_ammo = bot_desperate
+		if bot_desperate and _ammo_pickup_log_state_changed(unit, "desperate") then
+			if human_request_active then
+				_log(
+					"ammo_pickup_desperate:" .. _unit_label(unit),
+					"ammo pickup permitted: bot desperate despite human request"
+				)
+			else
+				_log(
+					"ammo_pickup_desperate:" .. _unit_label(unit),
+					"ammo pickup permitted: bot desperate ("
+						.. string.format("%.0f%% <= %.0f%%", bot_ammo_percentage * 100, bot_threshold * 100)
+						.. ") despite human reserve low"
+				)
+			end
+		elseif not bot_desperate and _ammo_pickup_log_state_changed(unit, "defer") then
+			if human_request_active then
+				_log("ammo_pickup_defer:" .. _unit_label(unit), "ammo pickup deferred to human request")
+			else
+				_log(
+					"ammo_pickup_defer:" .. _unit_label(unit),
+					"ammo pickup deferred to human ("
+						.. string.format("bot %.0f%% > %.0f%%", bot_ammo_percentage * 100, bot_threshold * 100)
+						.. ")"
+				)
+			end
+		end
+	end
+
+	local grenade_eligible, grenade_current, grenade_max, grenade_reason = _eligible_for_grenade_pickup(unit)
+	if grenade_eligible and grenade_current < grenade_max then
+		local grenade_pickup, grenade_distance = _best_nearby_grenade_pickup(bot_group, unit)
+		if reserved_grenade_pickup_explicit and reserved_grenade_pickup then
+			grenade_pickup = reserved_grenade_pickup
+			grenade_distance = _distance_between_units(unit, reserved_grenade_pickup)
+				or pickup_component.ammo_pickup_distance
+		elseif not grenade_pickup and reserved_grenade_pickup then
+			if _reserved_grenade_pickup_still_in_range(bot_group, unit, pickup_component) then
+				grenade_pickup = reserved_grenade_pickup
+				grenade_distance = _distance_between_units(unit, reserved_grenade_pickup)
+					or pickup_component.ammo_pickup_distance
+			elseif _clear_reserved_grenade_pickup(bot_group, unit, pickup_component, reserved_grenade_pickup) then
+				_clear_grenade_pickup_log_state(unit)
+				_log(
+					"grenade_pickup_release_range:" .. _unit_label(unit),
+					"released reserved grenade pickup after leaving range"
+				)
+			end
+		end
+
+		if grenade_pickup then
+			if not (reserved_grenade_pickup_explicit or _pickup_has_required_tag(grenade_pickup)) then
+				if _clear_reserved_grenade_pickup(bot_group, unit, pickup_component, grenade_pickup) then
+					_clear_grenade_pickup_log_state(unit)
+				end
+				if not bot_needs_regular_ammo then
+					pickup_component.needs_ammo = false
+				end
+				local pickup_state = "tag_required:" .. tostring(grenade_pickup)
+				if _grenade_pickup_log_state_changed(unit, pickup_state) then
+					_log(
+						"grenade_pickup_tag_required:" .. _unit_label(unit),
+						"grenade pickup deferred until a human smart-tags it"
+					)
+				end
+			elseif reserved_grenade_pickup_explicit then
+				_reserve_grenade_pickup(bot_group, unit, pickup_component, grenade_pickup, grenade_distance, true)
+				pickup_component.needs_ammo = true
+				local pickup_state = "reserved_explicit:" .. tostring(grenade_pickup)
+				if _grenade_pickup_log_state_changed(unit, pickup_state) then
+					_log(
+						"grenade_pickup_allow:" .. _unit_label(unit),
+						"grenade pickup permitted: human smart-tag order"
+					)
+					_log(
+						"grenade_pickup_bind:" .. _unit_label(unit),
+						"grenade pickup bound into ammo slot from human smart-tag"
+					)
+				end
+			elseif
+				not human_request_active
+				and not _grenade_pickup_reserved_by_other_bot(bot_group, unit, grenade_pickup)
+				and _all_eligible_humans_above_grenade_threshold(human_units, _human_grenade_threshold())
+			then
+				_reserve_grenade_pickup(bot_group, unit, pickup_component, grenade_pickup, grenade_distance)
+				pickup_component.needs_ammo = true
+				local pickup_state = "reserved:" .. tostring(grenade_pickup)
+				if _grenade_pickup_log_state_changed(unit, pickup_state) then
+					_log(
+						"grenade_pickup_allow:" .. _unit_label(unit),
+						"grenade pickup permitted: all eligible humans above reserve"
+							.. _debug_grenade_reserve_detail(human_units, _human_grenade_threshold())
+					)
+					_log("grenade_pickup_bind:" .. _unit_label(unit), "grenade pickup bound into ammo slot")
+				end
+			else
+				if _clear_reserved_grenade_pickup(bot_group, unit, pickup_component, grenade_pickup) then
+					_clear_grenade_pickup_log_state(unit)
+					_log(
+						"grenade_pickup_release:" .. _unit_label(unit),
+						"released reserved grenade pickup to human reserve"
+					)
+				end
+				local pickup_state = "deferred:" .. tostring(grenade_pickup)
+				if _grenade_pickup_log_state_changed(unit, pickup_state) then
+					if human_request_active then
+						_log("grenade_pickup_defer:" .. _unit_label(unit), "grenade pickup deferred to human request")
+					else
+						_log(
+							"grenade_pickup_defer:" .. _unit_label(unit),
+							"grenade pickup deferred to human reserve"
+								.. _debug_grenade_reserve_detail(human_units, _human_grenade_threshold())
+						)
+					end
+				end
+			end
+		end
+	else
+		if reserved_grenade_pickup then
+			_clear_reserved_grenade_pickup(bot_group, unit, pickup_component, reserved_grenade_pickup)
+		end
+		_clear_grenade_pickup_log_state(unit)
+	end
+
+	if grenade_reason == "no_ability" then
+		_log_grenade_skip_once(unit, "no_ability", "grenade pickup skipped: no ability extension")
+	elseif grenade_reason == "pickup_disabled" then
+		_log_grenade_skip_once(unit, "pickup_disabled", "grenade pickup skipped: ability does not use grenade pickups")
+	elseif grenade_reason == "cooldown_only" then
+		_log_grenade_skip_once(unit, "cooldown_only", "grenade pickup skipped: cooldown-based blitz")
+	else
+		_clear_grenade_skip_log_state(unit)
+	end
+end
+
 function M.install_behavior_ext_hooks(BotBehaviorExtension)
 	if not BotBehaviorExtension or rawget(BotBehaviorExtension, BEHAVIOR_EXT_PATCH_SENTINEL) == M then
 		return
@@ -742,6 +924,7 @@ function M.install_behavior_ext_hooks(BotBehaviorExtension)
 		local pickup_component = self._pickup_component
 		local bot_group = self._bot_group
 		if _is_enabled and not _is_enabled() then
+			self._bb_ammo_check = nil
 			_clear_ammo_pickup_log_state(unit)
 			_clear_grenade_skip_log_state(unit)
 			if _clear_reserved_grenade_pickup_if_present(bot_group, unit, pickup_component) then
@@ -754,213 +937,39 @@ function M.install_behavior_ext_hooks(BotBehaviorExtension)
 			return
 		end
 
-		local perf_t0 = _perf and _perf.begin()
 		if not pickup_component then
 			_clear_ammo_pickup_log_state(unit)
 			_clear_grenade_skip_log_state(unit)
 			_clear_grenade_pickup_log_state(unit)
 			_log("ammo_pickup_skip_no_component:" .. _unit_label(unit), "ammo policy skipped: no pickup_component")
-			if perf_t0 then
-				_perf.finish("ammo_policy.update_ammo", perf_t0)
-			end
 			return
 		end
 
-		local reserved_grenade_pickup = _reserved_grenade_pickup(bot_group, unit)
-		local reserved_grenade_pickup_explicit = _reserved_grenade_pickup_is_explicit(bot_group, unit)
-		local pickup_order_unit = bot_group and bot_group:ammo_pickup_order_unit(unit) or nil
-		local has_external_ammo_pickup_order = pickup_order_unit ~= nil and pickup_order_unit ~= reserved_grenade_pickup
-
-		if has_external_ammo_pickup_order then
-			_clear_ammo_pickup_log_state(unit)
-			_clear_grenade_skip_log_state(unit)
-			_clear_grenade_pickup_log_state(unit)
-			pickup_component.needs_ammo = true
-			_log("ammo_pickup_order:" .. _unit_label(unit), "ammo pickup preserved due to explicit order")
-			if perf_t0 then
-				_perf.finish("ammo_policy.update_ammo", perf_t0)
-			end
+		-- The engine writes needs_ammo every frame, so skipped frames restore the last answer. A
+		-- new order or a changed pickup is evaluated at once.
+		local fixed_t = _fixed_time and _fixed_time() or 0
+		local check = self._bb_ammo_check
+		if
+			check
+			and fixed_t < check.next_t
+			and pickup_component.ammo_pickup == check.ammo_pickup
+			and (bot_group and bot_group:ammo_pickup_order_unit(unit) or nil) == check.order_unit
+		then
+			pickup_component.needs_ammo = check.needs_ammo
 			return
 		end
 
-		local human_units = self._side and self._side.valid_human_units
-		local human_request_active = _com_wheel
-				and _com_wheel.has_recent_ammo_request
-				and _com_wheel.has_recent_ammo_request(human_units)
-			or false
-		local bot_ammo_percentage = _current_ammo_percentage(unit)
-		local bot_needs_grenade_refill = _needs_ammo_pickup_for_grenade_refill(unit)
-		local bot_needs_regular_ammo = bot_ammo_percentage ~= nil and bot_ammo_percentage < 1
-		if bot_needs_regular_ammo and not _pickup_has_required_tag(pickup_component.ammo_pickup) then
-			bot_needs_regular_ammo = false
-			pickup_component.needs_ammo = false
-			_clear_ammo_pickup_target(pickup_component)
-			if _ammo_pickup_log_state_changed(unit, "tag_required") then
-				_log(
-					"ammo_pickup_tag_required:" .. _unit_label(unit),
-					"ammo pickup deferred until a human smart-tags it"
-				)
-			end
+		local perf_t0 = _perf and _perf.begin()
+		_evaluate_ammo_policy(self, unit, pickup_component, bot_group)
+
+		if not check then
+			check = {}
+			self._bb_ammo_check = check
 		end
-		local bot_needs_ammo = bot_needs_regular_ammo or bot_needs_grenade_refill
-		local humans_ok = not human_request_active
-			and _all_eligible_humans_above_threshold(human_units, _human_threshold())
-
-		if not bot_needs_ammo then
-			pickup_component.needs_ammo = false
-			_clear_ammo_pickup_log_state(unit)
-		elseif humans_ok then
-			pickup_component.needs_ammo = true
-			if _ammo_pickup_log_state_changed(unit, "allow") then
-				_log(
-					"ammo_pickup_allow:" .. _unit_label(unit),
-					"ammo pickup permitted: all eligible humans above reserve"
-				)
-			end
-		else
-			local bot_threshold = _bot_threshold()
-			local bot_desperate = bot_ammo_percentage ~= nil and bot_ammo_percentage <= bot_threshold
-			pickup_component.needs_ammo = bot_desperate
-			if bot_desperate and _ammo_pickup_log_state_changed(unit, "desperate") then
-				if human_request_active then
-					_log(
-						"ammo_pickup_desperate:" .. _unit_label(unit),
-						"ammo pickup permitted: bot desperate despite human request"
-					)
-				else
-					_log(
-						"ammo_pickup_desperate:" .. _unit_label(unit),
-						"ammo pickup permitted: bot desperate ("
-							.. string.format("%.0f%% <= %.0f%%", bot_ammo_percentage * 100, bot_threshold * 100)
-							.. ") despite human reserve low"
-					)
-				end
-			elseif not bot_desperate and _ammo_pickup_log_state_changed(unit, "defer") then
-				if human_request_active then
-					_log("ammo_pickup_defer:" .. _unit_label(unit), "ammo pickup deferred to human request")
-				else
-					_log(
-						"ammo_pickup_defer:" .. _unit_label(unit),
-						"ammo pickup deferred to human ("
-							.. string.format("bot %.0f%% > %.0f%%", bot_ammo_percentage * 100, bot_threshold * 100)
-							.. ")"
-					)
-				end
-			end
-		end
-
-		local grenade_eligible, grenade_current, grenade_max, grenade_reason = _eligible_for_grenade_pickup(unit)
-		if grenade_eligible and grenade_current < grenade_max then
-			local grenade_pickup, grenade_distance = _best_nearby_grenade_pickup(bot_group, unit)
-			if reserved_grenade_pickup_explicit and reserved_grenade_pickup then
-				grenade_pickup = reserved_grenade_pickup
-				grenade_distance = _distance_between_units(unit, reserved_grenade_pickup)
-					or pickup_component.ammo_pickup_distance
-			elseif not grenade_pickup and reserved_grenade_pickup then
-				if _reserved_grenade_pickup_still_in_range(bot_group, unit, pickup_component) then
-					grenade_pickup = reserved_grenade_pickup
-					grenade_distance = _distance_between_units(unit, reserved_grenade_pickup)
-						or pickup_component.ammo_pickup_distance
-				elseif _clear_reserved_grenade_pickup(bot_group, unit, pickup_component, reserved_grenade_pickup) then
-					_clear_grenade_pickup_log_state(unit)
-					_log(
-						"grenade_pickup_release_range:" .. _unit_label(unit),
-						"released reserved grenade pickup after leaving range"
-					)
-				end
-			end
-
-			if grenade_pickup then
-				if not (reserved_grenade_pickup_explicit or _pickup_has_required_tag(grenade_pickup)) then
-					if _clear_reserved_grenade_pickup(bot_group, unit, pickup_component, grenade_pickup) then
-						_clear_grenade_pickup_log_state(unit)
-					end
-					if not bot_needs_regular_ammo then
-						pickup_component.needs_ammo = false
-					end
-					local pickup_state = "tag_required:" .. tostring(grenade_pickup)
-					if _grenade_pickup_log_state_changed(unit, pickup_state) then
-						_log(
-							"grenade_pickup_tag_required:" .. _unit_label(unit),
-							"grenade pickup deferred until a human smart-tags it"
-						)
-					end
-				elseif reserved_grenade_pickup_explicit then
-					_reserve_grenade_pickup(bot_group, unit, pickup_component, grenade_pickup, grenade_distance, true)
-					pickup_component.needs_ammo = true
-					local pickup_state = "reserved_explicit:" .. tostring(grenade_pickup)
-					if _grenade_pickup_log_state_changed(unit, pickup_state) then
-						_log(
-							"grenade_pickup_allow:" .. _unit_label(unit),
-							"grenade pickup permitted: human smart-tag order"
-						)
-						_log(
-							"grenade_pickup_bind:" .. _unit_label(unit),
-							"grenade pickup bound into ammo slot from human smart-tag"
-						)
-					end
-				elseif
-					not human_request_active
-					and not _grenade_pickup_reserved_by_other_bot(bot_group, unit, grenade_pickup)
-					and _all_eligible_humans_above_grenade_threshold(human_units, _human_grenade_threshold())
-				then
-					_reserve_grenade_pickup(bot_group, unit, pickup_component, grenade_pickup, grenade_distance)
-					pickup_component.needs_ammo = true
-					local pickup_state = "reserved:" .. tostring(grenade_pickup)
-					if _grenade_pickup_log_state_changed(unit, pickup_state) then
-						_log(
-							"grenade_pickup_allow:" .. _unit_label(unit),
-							"grenade pickup permitted: all eligible humans above reserve"
-								.. _debug_grenade_reserve_detail(human_units, _human_grenade_threshold())
-						)
-						_log("grenade_pickup_bind:" .. _unit_label(unit), "grenade pickup bound into ammo slot")
-					end
-				else
-					if _clear_reserved_grenade_pickup(bot_group, unit, pickup_component, grenade_pickup) then
-						_clear_grenade_pickup_log_state(unit)
-						_log(
-							"grenade_pickup_release:" .. _unit_label(unit),
-							"released reserved grenade pickup to human reserve"
-						)
-					end
-					local pickup_state = "deferred:" .. tostring(grenade_pickup)
-					if _grenade_pickup_log_state_changed(unit, pickup_state) then
-						if human_request_active then
-							_log(
-								"grenade_pickup_defer:" .. _unit_label(unit),
-								"grenade pickup deferred to human request"
-							)
-						else
-							_log(
-								"grenade_pickup_defer:" .. _unit_label(unit),
-								"grenade pickup deferred to human reserve"
-									.. _debug_grenade_reserve_detail(human_units, _human_grenade_threshold())
-							)
-						end
-					end
-				end
-			end
-		else
-			if reserved_grenade_pickup then
-				_clear_reserved_grenade_pickup(bot_group, unit, pickup_component, reserved_grenade_pickup)
-			end
-			_clear_grenade_pickup_log_state(unit)
-		end
-
-		if grenade_reason == "no_ability" then
-			_log_grenade_skip_once(unit, "no_ability", "grenade pickup skipped: no ability extension")
-		elseif grenade_reason == "pickup_disabled" then
-			_log_grenade_skip_once(
-				unit,
-				"pickup_disabled",
-				"grenade pickup skipped: ability does not use grenade pickups"
-			)
-		elseif grenade_reason == "cooldown_only" then
-			_log_grenade_skip_once(unit, "cooldown_only", "grenade pickup skipped: cooldown-based blitz")
-		else
-			_clear_grenade_skip_log_state(unit)
-		end
-
+		check.next_t = fixed_t + AMMO_CHECK_INTERVAL_S
+		check.needs_ammo = pickup_component.needs_ammo
+		check.ammo_pickup = pickup_component.ammo_pickup
+		check.order_unit = bot_group and bot_group:ammo_pickup_order_unit(unit) or nil
 		if perf_t0 then
 			_perf.finish("ammo_policy.update_ammo", perf_t0)
 		end

@@ -151,6 +151,59 @@ describe("ammo_policy", function()
 		assert.is_true(self._pickup_component.needs_ammo)
 	end)
 
+	it("keeps its answer between checks but reacts to orders and new pickups at once", function()
+		local now = 10
+		local human_ammo = 0.95
+		local order_unit
+		install_module({
+			fixed_time = function()
+				return now
+			end,
+			ammo_module = {
+				current_total_percentage = function(unit)
+					return unit == "bot1" and 0.50 or human_ammo
+				end,
+				uses_ammo = function()
+					return true
+				end,
+			},
+		})
+
+		AmmoPolicy.install_behavior_ext_hooks({})
+		local pickup = {}
+		local self = {
+			_side = { valid_human_units = { "human1" } },
+			_bot_group = {
+				ammo_pickup_order_unit = function()
+					return order_unit
+				end,
+			},
+			_pickup_component = pickup,
+		}
+		-- The engine's _update_ammo runs first and overwrites needs_ammo.
+		local function update(t)
+			now = t
+			pickup.needs_ammo = false
+			S.update_hook(self, "bot1")
+			return pickup.needs_ammo
+		end
+
+		assert.is_true(update(10))
+		human_ammo = 0.10
+		assert.is_true(update(10.1), "between checks the last answer is restored")
+		assert.is_false(update(10.25), "the next check sees the human's low ammo")
+
+		order_unit = "crate"
+		assert.is_true(update(10.3), "an order takes effect at once")
+		order_unit = nil
+		assert.is_false(update(10.35), "so does its end")
+
+		human_ammo = 0.95
+		assert.is_false(update(10.4))
+		pickup.ammo_pickup = "ammo_box"
+		assert.is_true(update(10.45), "a new pickup is evaluated at once")
+	end)
+
 	it("defers ammo to human when bot is above threshold and human is below reserve", function()
 		install_module({
 			ammo_module = {
@@ -516,6 +569,9 @@ describe("ammo_policy", function()
 	it("reuses human ammo scan for bots on the same side in the same frame", function()
 		local human_uses_ammo_calls = 0
 		install_module({
+			fixed_time = function()
+				return 100
+			end,
 			ammo_module = {
 				current_total_percentage = function()
 					return 0.95

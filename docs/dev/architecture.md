@@ -628,8 +628,10 @@ For release decisions, BetterBots treats perf as a mission-end benchmark problem
 |---|---|---|
 | `build_context()` | ~1 iteration over proximity list + coherency allies | Cached per unit per `fixed_t` — runs once per bot per frame regardless of how many call sites invoke it |
 | Heuristic evaluation | ~20 arithmetic comparisons | Pure comparisons on pre-built context table, no allocations, no engine calls |
-| `_fallback_try_queue_combat_ability` (update hook) | 1 `require` (cached) + `build_context` + heuristic + state machine checks | Most frames exit early (cooldown not ready, retry timer, `can_use_ability("combat_ability") == false`, or state guard) |
+| `_fallback_try_queue_combat_ability` (update hook) | 1 `require` (cached) + `build_context` + heuristic + state machine checks | A held ability is decided again after 0.1 s (`HELD_DECISION_INTERVAL_S`); an approved one is checked every frame until it is queued. Most frames exit early (cooldown not ready, retry timer, `can_use_ability("combat_ability") == false`, or state guard) |
 | `grenade_fallback.try_queue` idle path | Grenade/blitz availability + context + heuristic | Negative idle decisions are cadence-limited to 0.15s per bot so "no throw now" does not rebuild context every fixed frame; active throw stages still update every tick. |
+| Ammo policy (`BotBehaviorExtension._update_ammo` hook_safe) | Bot and human ammo, grenade charges, grenade pickup query | Evaluated every 0.2 s per bot, and at once when the pickup or its order changes. Frames in between restore the last `needs_ammo`, because the engine writes it every frame |
+| Mule pickups (`BotGroup._update_mule_pickups` hook) | Stale and policy checks per bot and known pickup | Once per frame per bot group. New assignments, which raycast, run every 0.2 s; ordered pickups are restored every frame because the engine clears them |
 | Event logging (`emit`) | 1 table append per event | Buffered; flush to disk every 15s or 500 events. Off by default. |
 | Debug logging (`_debug_log`) | 1 string concat for key + 1 table lookup | Message body only built when debug enabled, but key argument is always evaluated |
 | Material pickup (`BotGroup._update_pickups` hook_safe) | Assignment validation each call only while a bot holds a material; one `Broadphase.query` per living human every 1.5 s | Runs only in a local Solo Play host session with `enable_material_pickup` on |
@@ -657,6 +659,7 @@ This is intentionally "sum of instrumented BetterBots hook time", not total proc
 - No raycasts or line-of-sight checks
 - No pathfinding or navmesh queries
 - No duplicate per-bot daemonhost list scans in sprinting — non-aggroed daemonhost units are cached once per frame per `(side_system, enemy_side_names)` reference before per-bot distance checks (reference equality on `enemy_side_names` is safe because vanilla `Side:relation_side_names` returns a stable cached table per relation)
+- No repeated daemonhost name match: the scan remembers the answer per breed
 - No duplicate same-frame human ammo eligibility scan for each bot — ammo policy caches the all-humans-above-threshold result by frame, human unit table, and threshold
 - No repeated same-frame suppression component reads per bot — `_is_suppressed(unit)` caches its result by unit and `fixed_t`
 - No table allocations in the heuristic path (context is reused via cache)

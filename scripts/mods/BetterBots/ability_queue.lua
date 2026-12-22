@@ -41,6 +41,10 @@ local RESCUE_CHARGE_RULES = {
 	adamant_charge_ally_aid = true,
 }
 
+-- Building the decision context every frame while a ready ability is held was the mod's largest
+-- single cost. A held ability is decided again after this long; approvals stay per frame.
+local HELD_DECISION_INTERVAL_S = 0.1
+
 local TOGGLE_OFF_WHEN_ACTIVE_TEMPLATES = {
 	cryptic_precision_stance = true,
 }
@@ -323,6 +327,10 @@ local function _fallback_try_queue_combat_ability(unit, blackboard)
 		return
 	end
 
+	if state.next_decision_t and fixed_t < state.next_decision_t then
+		return
+	end
+
 	if not ability_extension or not ability_extension:can_use_ability("combat_ability") then
 		return
 	end
@@ -487,6 +495,7 @@ local function _fallback_try_queue_combat_ability(unit, blackboard)
 	_finish_child_perf("ability_queue.decision", decision_t0)
 
 	if not can_activate then
+		state.next_decision_t = fixed_t + HELD_DECISION_INTERVAL_S
 		_clear_pending_jitter(state)
 		if _bot_performance then
 			_bot_performance.record_blocked(unit, "combat", rule)

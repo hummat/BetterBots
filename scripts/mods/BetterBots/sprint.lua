@@ -77,9 +77,22 @@ local function _unit_is_alive(unit)
 	return unit ~= nil and not saw_dead
 end
 
+-- The scan asks this for every enemy each frame, so the name match runs once per breed.
+local _daemonhost_by_breed_name = {}
+
 local function _is_daemonhost_breed_name(breed_name)
-	return breed_name
-		and (DAEMONHOST_BREED_NAMES[breed_name] or tostring(breed_name):lower():find("daemonhost", 1, true) ~= nil)
+	if not breed_name then
+		return false
+	end
+
+	local is_daemonhost = _daemonhost_by_breed_name[breed_name]
+	if is_daemonhost == nil then
+		is_daemonhost = DAEMONHOST_BREED_NAMES[breed_name] == true
+			or tostring(breed_name):lower():find("daemonhost", 1, true) ~= nil
+		_daemonhost_by_breed_name[breed_name] = is_daemonhost
+	end
+
+	return is_daemonhost
 end
 
 local function _table_count(units)
@@ -238,12 +251,12 @@ local function _add_non_aggroed_daemonhost_units(source, units, seen)
 		local enemy_unit = units[i]
 		if enemy_unit and not seen[enemy_unit] then
 			seen[enemy_unit] = true
-			local alive = _unit_is_alive(enemy_unit)
 			local unit_data_ext = ScriptUnit.has_extension(enemy_unit, "unit_data_system")
 			if unit_data_ext then
 				local breed = unit_data_ext:breed()
 				local breed_name = breed and breed.name
 				if _is_daemonhost_breed_name(breed_name) then
+					local alive = _unit_is_alive(enemy_unit)
 					local is_non_aggroed = nil
 					local aggro_state = nil
 					local stage = nil

@@ -16,6 +16,7 @@ local function reset()
 	S.update_hook = nil
 	S.captured_hook_require = {}
 	S.debug_logs = {}
+	S.now = 100
 	saved_unit = rawget(_G, "Unit")
 	saved_script_unit = rawget(_G, "ScriptUnit")
 	saved_position_lookup = rawget(_G, "POSITION_LOOKUP")
@@ -35,7 +36,11 @@ local function install_module(overrides)
 	AmmoPolicy.init({
 		mod = {
 			hook_safe = function(_, _, _, fn)
-				S.update_hook = fn
+				-- One call per second, so each call is past the ammo check interval.
+				S.update_hook = function(...)
+					S.now = S.now + 1
+					return fn(...)
+				end
 			end,
 			hook = function(_, target, method_name, handler)
 				local original = target[method_name]
@@ -59,7 +64,7 @@ local function install_module(overrides)
 			return overrides and overrides.debug_enabled or false
 		end,
 		fixed_time = overrides and overrides.fixed_time or function()
-			return 100
+			return S.now
 		end,
 		perf = nil,
 		ammo_module = overrides and overrides.ammo_module,

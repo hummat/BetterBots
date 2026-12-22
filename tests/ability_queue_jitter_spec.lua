@@ -338,7 +338,13 @@ describe("ability_queue", function()
 			-- Switch heuristics back to approve
 			heuristics_approve = true
 
-			-- Third tick: should schedule NEW jitter (old pending was cleared)
+			-- A held ability is not decided again until its interval has passed.
+			fixed_t = 12.05
+			AbilityQueue.try_queue("bot_unit", {})
+			assert.is_nil(state_by_unit.bot_unit.pending_ready_t)
+
+			-- Third decision: should schedule NEW jitter (old pending was cleared)
+			fixed_t = 12.15
 			AbilityQueue.try_queue("bot_unit", {})
 			assert.equals(0, queued_inputs)
 			local new_pending_ready_t = state_by_unit.bot_unit.pending_ready_t
