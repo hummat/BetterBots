@@ -428,6 +428,7 @@ This mod targets bot ability activation in three paths:
 34a. Combat utility diagnostics (via `debug.lua`):
     - hook `BtRandomUtilityNode.evaluate` only for the bot tree's `in_combat` node and only performs expensive reads after `_debug_enabled()` passes; the same single `evaluate` hook serves the `ranged_engagement.lua` utility floor (31c)
     - logs the chosen branch/leaf, current utility scores, target type/distance, ally distance, and current weapon so close-range hesitation can be distinguished between utility choice (`follow` vs `combat`) and downstream action execution (`shoot`/`fight_melee`)
+34b. Log report (via `log_report.lua`, a copy of darktide-devkit `lua/log_report.lua`): `BetterBots.lua` creates it before the other modules load and wraps `mod.warning` and `mod.error` to record them; `/bb_log` copies the report.
 35. Shared rule tables (`shared_rules.lua`):
     - single source of truth for `DAEMONHOST_BREED_NAMES` and `RESCUE_CHARGE_RULES`
     - consumed by `ability_queue.lua` and `sprint.lua` to prevent cross-module drift

@@ -15,7 +15,9 @@ read_globals = {
 	"Vector3",
 	"Managers",
 	"Application",
+	"Clipboard",
 	"GwNavQueries",
+	"Mods",
 }
 
 files["tests/**"] = {

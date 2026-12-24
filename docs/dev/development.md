@@ -276,6 +276,7 @@ scripts/mods/BetterBots/          # Mod source
   skill_history.lua               #   Mission skill history JSON (load, cap, save, report refresh)
   skill_report.lua                #   Self-contained HTML skill report + /bb_skill_report
   skill_report_template.lua       #   HTML/CSS/JS page the skill report embeds its JSON into
+  log_report.lua                  #   /bb_log problem report (copy of darktide-devkit lua/log_report.lua)
   skill_dashboard.lua             #   In-game skill dashboard open/close, data shaping, view registration
   skill_dashboard_view.lua        #   Skill dashboard BaseView subclass
   skill_dashboard_definitions.lua #   Skill dashboard widget/scenegraph definitions

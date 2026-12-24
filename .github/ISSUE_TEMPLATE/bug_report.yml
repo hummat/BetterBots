@@ -63,8 +63,13 @@ body:
   - type: textarea
     id: logs
     attributes:
-      label: Error Logs
-      description: Paste relevant error messages from the game console or log file
+      label: Log report
+      description: >-
+        In versions after 2.2.0, type /bb_log in the game's chat and paste the report it copies. After a crash,
+        start the game again and do it then. In older versions, quit the game and open the file of the session with
+        the problem in %APPDATA%\Fatshark\Darktide\console_logs (on Linux under
+        steamapps/compatdata/1361210/pfx/drive_c/users/steamuser/AppData/Roaming/Fatshark/Darktide/console_logs).
+        Paste the lines with [BetterBots][ERROR] or [BetterBots][WARNING] and any crash block.
       render: shell
 
   - type: checkboxes

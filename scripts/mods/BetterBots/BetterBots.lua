@@ -31,6 +31,25 @@ local EVENT_LOG_SETTING_ID = "enable_event_log"
 -- Release version, stamped on mission records. scripts/release.sh refuses a tag
 -- that does not match it.
 local MOD_VERSION = "2.2.0"
+-- /bb_log. Set up before the other modules load, so it records their warnings and errors.
+local LogReport = mod:io_dofile("BetterBots/scripts/mods/BetterBots/log_report")
+local _log_report
+do
+	local app_settings = rawget(_G, "APPLICATION_SETTINGS")
+	local mods_global = rawget(_G, "Mods")
+	local os_lib = mods_global and mods_global.lua and mods_global.lua.os
+	local appdata = os_lib and os_lib.getenv and os_lib.getenv("APPDATA")
+	_log_report = LogReport.new({
+		name = "BetterBots",
+		tags = { "[BetterBots]" },
+		versions = {
+			"BetterBots " .. MOD_VERSION,
+			"Darktide " .. tostring(app_settings and app_settings.game_version),
+		},
+		state_path = appdata and appdata .. "/Fatshark/Darktide/betterbots_last_log",
+	})
+	_log_report:watch(mod)
+end
 local META_PATCH_VERSION = "2026-11-11-tier2-v4"
 local CONDITIONS_PATCH_VERSION = "2026-11-11-conditions-v5"
 local _last_debug_log_t_by_key = {}
@@ -1292,6 +1311,11 @@ mod:command("bb_skill_report", "Open the BetterBots skill report (HTML) in your 
 	end
 
 	SkillReport.open()
+end)
+
+mod:command("bb_log", "Copy a BetterBots log report to paste into a bug report", function()
+	local _, message = _log_report:share()
+	mod:echo(message)
 end)
 
 -- Custom bot profiles (#84): lists loaded profiles and every validation error.

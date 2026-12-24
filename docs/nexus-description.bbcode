@@ -101,7 +101,12 @@ No. BetterBots brings its own builds. They match your level by default, so set B
 
 [size=3][b]Bug reports and source[/b][/size]
 
-If something breaks, tell me what happened, your game and BetterBots versions, which bots you had and whether you were in Solo Play. For a crash, include the console log from that session. You'll find it in [font=Courier New]%APPDATA%\Fatshark\Darktide\console_logs[/font].
+If something breaks, tell me what happened, which bots you had and whether you were in Solo Play, and add the log:
+
+[list]
+[*]In versions after 2.2.0, type [font=Courier New]/bb_log[/font] in chat and paste the report it copies with Ctrl+V. It holds your BetterBots and game versions, the problems BetterBots logged and any crash, from this session and the one before it. After a crash, start the game again and do it then.
+[*]In older versions, tell me your game and BetterBots versions. Then quit the game, press Win+R and enter [font=Courier New]%APPDATA%\Fatshark\Darktide\console_logs[/font]. Each start of the game has its own file there, so open the one from the session with the problem. Copy the lines that contain "BetterBots" and "ERROR" or "WARNING" into your comment. For a crash, copy everything from [font=Courier New]<<Crash>>[/font] or [font=Courier New]<<Script Error>>[/font] to the end of [font=Courier New]<<Lua Stack>>[/font], if there is one.
+[/list]
 
 [url=https://github.com/hummat/BetterBots]Source on GitHub[/url] (MIT license)
 [url=https://github.com/hummat/BetterBots/issues]Issue tracker[/url] for bugs and feature requests

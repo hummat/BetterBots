@@ -653,6 +653,11 @@ local function make_bootstrap_harness(module_overrides)
 	local module_path_map = {
 		["BetterBots/scripts/mods/BetterBots/bootstrap"] = modules.Bootstrap,
 		["BetterBots/scripts/mods/BetterBots/log_levels"] = modules.LogLevels,
+		["BetterBots/scripts/mods/BetterBots/log_report"] = {
+			new = function()
+				return { watch = function() end }
+			end,
+		},
 		["BetterBots/scripts/mods/BetterBots/shared_rules"] = modules.SharedRules,
 		["BetterBots/scripts/mods/BetterBots/combat_ability_identity"] = modules.CombatAbilityIdentity,
 		["BetterBots/scripts/mods/BetterBots/bot_targeting"] = modules.BotTargeting,
