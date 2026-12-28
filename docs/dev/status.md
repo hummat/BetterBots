@@ -1,6 +1,12 @@
-# Status Snapshot (December 22, 2026)
+# Status Snapshot (December 28, 2026)
 
 ## Current work
+
+### v2.3.0 (released 2026-12-28)
+
+- Fixes the melee engage crash on hogtied rescues, seen working in game on 2026-12-28 (see
+  [known-issues.md](known-issues.md)).
+- `/bb_log` copies a log report for bug reports.
 
 ### v2.1.0 to v2.2.0 (released 2026-12-17 to 2026-12-22)
 

@@ -30,7 +30,7 @@ local DEBUG_SKIP_RELIC_LOG_INTERVAL_S = 20
 local EVENT_LOG_SETTING_ID = "enable_event_log"
 -- Release version, stamped on mission records. scripts/release.sh refuses a tag
 -- that does not match it.
-local MOD_VERSION = "2.2.0"
+local MOD_VERSION = "2.3.0"
 -- /bb_log. Set up before the other modules load, so it records their warnings and errors.
 local LogReport = mod:io_dofile("BetterBots/scripts/mods/BetterBots/log_report")
 local _log_report
