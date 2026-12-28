@@ -417,6 +417,97 @@ describe("engagement_leash", function()
 			assert.equals("test_breed", breed.name)
 		end)
 
+		-- Vanilla's follow-segment check (bt_bot_melee_action.lua:694-705). SideSystem drops
+		-- hogtied allies from valid_player_units, so the main path has no segment for them.
+		describe("follow segment check", function()
+			local bot, ally, leader, segments, enabled, allow_engage, scratchpad
+
+			local function vanilla_allow_engage(_, self_unit, _, _, _, pad)
+				local perception = pad.perception_component
+				local target_ally, needs_aid = perception.target_ally, perception.target_ally_needs_aid
+				local follow_unit = needs_aid and target_ally or pad.bot_group_data.follow_unit
+				local main_path = Managers.state.main_path
+
+				if follow_unit and main_path:is_main_path_ready() then
+					if main_path:segment_index_by_unit(self_unit) < main_path:segment_index_by_unit(follow_unit) then
+						return false
+					end
+				end
+
+				return pad.engaging
+			end
+
+			local function engage()
+				return allow_engage(vanilla_allow_engage, nil, bot, nil, nil, nil, scratchpad, {
+					override_engage_range_to_follow_position = 12,
+					override_engage_range_to_follow_position_challenge = 6,
+				}, true)
+			end
+
+			before_each(function()
+				bot, ally, leader = make_unit("bot"), make_unit("ally"), make_unit("leader")
+				segments = { [bot] = 2, [leader] = 2 }
+				enabled = true
+				_G.Managers.state = {
+					main_path = {
+						is_main_path_ready = function()
+							return true
+						end,
+						segment_index_by_unit = function(_, unit)
+							return segments[unit]
+						end,
+					},
+				}
+				scratchpad = {
+					engaging = true,
+					bot_group_data = { follow_unit = leader },
+					perception_component = { target_ally = ally, target_ally_needs_aid = true },
+				}
+				EngagementLeash.init({
+					mod = {
+						hook = function(_, _, method_name, handler)
+							if method_name == "_allow_engage" then
+								allow_engage = handler
+							end
+						end,
+					},
+					unit_label = tostring,
+					debug_log = function() end,
+					debug_enabled = function()
+						return false
+					end,
+					fixed_time = function()
+						return 0
+					end,
+					is_enabled = function()
+						return enabled
+					end,
+				})
+				EngagementLeash.install_melee_hooks({})
+			end)
+
+			it("lets a bot fight while its hogtied ally has no segment, leash on or off", function()
+				assert.is_true(engage())
+				enabled = false
+				assert.is_true(engage())
+				assert.equals(ally, scratchpad.perception_component.target_ally)
+				assert.equals(leader, scratchpad.bot_group_data.follow_unit)
+			end)
+
+			it("survives a missing segment for the leader or the bot itself", function()
+				scratchpad.perception_component.target_ally_needs_aid = false
+				segments[leader] = nil
+				assert.is_true(engage())
+				segments[leader], segments[bot] = 2, nil
+				assert.is_true(engage())
+			end)
+
+			it("keeps vanilla's refusal when the bot is a segment behind", function()
+				segments[ally] = 3
+				assert.is_false(engage())
+			end)
+		end)
+
 		it("restores shared override ranges when _allow_engage throws", function()
 			local hook_handlers = {}
 			local debug_logs = {}
@@ -461,9 +552,24 @@ describe("engagement_leash", function()
 			}
 
 			local ok = pcall(function()
-				hook_handlers._allow_engage(function()
-					error("boom")
-				end, nil, unit, target, nil, make_breed(), nil, action_data, false, nil, nil)
+				hook_handlers._allow_engage(
+					function()
+						error("boom")
+					end,
+					nil,
+					unit,
+					target,
+					nil,
+					make_breed(),
+					{
+						perception_component = {},
+						bot_group_data = {},
+					},
+					action_data,
+					false,
+					nil,
+					nil
+				)
 			end)
 
 			assert.is_false(ok)

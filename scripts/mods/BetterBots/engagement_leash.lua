@@ -139,6 +139,49 @@ function M.should_extend_approach(unit, target_unit, target_breed, already_engag
 	return reason ~= "base"
 end
 
+local NO_FOLLOW_UNIT = {}
+
+-- Vanilla _allow_engage compares the bot's main-path segment with that of the ally it aids
+-- or follows, without a nil check (bt_bot_melee_action.lua:694-705). A hogtied ally has no
+-- segment: SideSystem drops it from valid_player_units (side_system.lua:404-427), the list
+-- PathTypeLinear.update_progress_on_path indexes, and revive_priority.lua makes such allies
+-- aid targets. Returns a view of the scratchpad that hides the follow unit when either
+-- segment is missing, so vanilla skips that comparison as its other segment checks do
+-- (bt_bot_conditions.lua:505-507). Otherwise returns the scratchpad itself.
+local function _scratchpad_for_engage(scratchpad, self_unit)
+	local perception_component = scratchpad.perception_component
+	local target_ally = perception_component.target_ally_needs_aid and perception_component.target_ally
+	local follow_unit = target_ally or scratchpad.bot_group_data.follow_unit
+	if not follow_unit then
+		return scratchpad
+	end
+
+	local main_path_manager = Managers.state.main_path
+	if
+		not main_path_manager:is_main_path_ready()
+		or main_path_manager:segment_index_by_unit(self_unit)
+			and main_path_manager:segment_index_by_unit(follow_unit)
+	then
+		return scratchpad
+	end
+
+	if _debug_enabled() then
+		_debug_log(
+			"leash:no_segment:" .. _unit_label(self_unit),
+			_fixed_time(),
+			"engage check skipped main-path segments: none for "
+				.. _unit_label(self_unit)
+				.. " or "
+				.. _unit_label(follow_unit)
+		)
+	end
+
+	return setmetatable({
+		bot_group_data = NO_FOLLOW_UNIT,
+		perception_component = setmetatable({ target_ally = false }, { __index = perception_component }),
+	}, { __index = scratchpad })
+end
+
 function M.record_charge(unit, t)
 	local state = _get_or_create_state(unit)
 	state.charge_timestamp = t
@@ -194,6 +237,9 @@ function M.install_melee_hooks(BtBotMeleeAction)
 			aim_position,
 			follow_position
 		)
+			-- Crash guard, so it runs with the leash setting off too.
+			scratchpad = _scratchpad_for_engage(scratchpad, self_unit)
+
 			if _is_enabled and not _is_enabled() then
 				return func(
 					self,

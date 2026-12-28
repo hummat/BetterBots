@@ -100,6 +100,10 @@ check_anchor \
 	"scripts/extension_systems/behavior/nodes/actions/bot/bt_bot_melee_action.lua" \
 	'weapon_extension:stop_action("bot_left_node", STOP_ACTION_INTERRUPT_DATA, fixed_t)' \
 	"melee node exit stops the running weapon action"
+check_anchor_multiline \
+	"scripts/extension_systems/behavior/nodes/actions/bot/bt_bot_melee_action.lua" \
+	'local follow_unit = target_ally_needs_aid and target_ally or bot_group_data\.follow_unit\s+if follow_unit and main_path_manager:is_main_path_ready\(\) then\s+local self_segment = main_path_manager:segment_index_by_unit\(self_unit\)\s+local target_segment = main_path_manager:segment_index_by_unit\(follow_unit\)' \
+	"melee engage segment check reads the follow unit the missing-segment guard hides"
 check_anchor \
 	"scripts/extension_systems/behavior/nodes/actions/bot/bt_bot_shoot_action.lua" \
 	'weapon_extension:stop_action("bot_left_node", interrupt_data, fixed_t)' \

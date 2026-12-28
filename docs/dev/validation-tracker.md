@@ -259,6 +259,23 @@ Conclusion:
 
 ## Recorded Runs
 
+### Run 2026-12-28-tower-autopilot-hogtied-segment-guard
+
+Tower, working tree on `9fd0ada` with the `_allow_engage` main-path guard, `scripts/autopilot.sh
+--bots zealot,ogryn,veteran --bb-set enable_debug_logs=debug --invulnerable --interval 8
+--duration 180`, scenarios crusher_pack, close_horde and hogtie_ally mixed so that a bot fights on
+its way to a hogtied ally. Cold boot, installed load order without FullSoloOffline and
+FullSoloControl. Log: `console-2026-12-28-07.28.29-08be8428-fcee-4263-b9db-1548287dda00.log`.
+
+- `engage check skipped main-path segments: none for bot4 or bot2` nine times between 07:29:49 and
+  07:30:06, while bot4 fought next to the hogtied bot2, and once for `bot2 or player1` right after
+  the rescue. Unguarded, vanilla compares that missing segment, the reported error, unless the bot is
+  already too far from its follow position (`bt_bot_melee_action.lua:688-702`).
+- Four hogties of bot2 ended in three rescues (`rescue interaction succeeded`). The second hogtie
+  came before the first rescue had finished.
+- No Lua error, crash, rehook or BetterBots warning line; the log ends with `[Log end]`.
+- The build without the guard was not run, so the crash itself was not reproduced.
+
 ### Run 2026-12-22-tower-played-v2.2.0
 
 Played mission on `d7a58d8` before the v2.2.0 release, FullSolo offline, level 11 character,

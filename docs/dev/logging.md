@@ -115,6 +115,7 @@ tail -f "$LOG_DIR/$LATEST" | rg --line-buffered "BetterBots|\\[MOD\\]\\[BetterBo
 - `released weapon lock for forced slot_unarmed during <ability>` (an interaction or disruptive character state forced the bot unarmed, so BetterBots released its item/grenade lock before the engine emitted the state animation)
 - `smart targeting using bot perception target <unit> (already_seeded=<true|false>)` (bot smart-target hook ran and fed the precision-target module a concrete target; direct validation signal for `#61`)
 - `post-charge grace started (4s)` (engagement leash recorded a movement-ability charge and started the temporary 20m grace window for that bot)
+- `engage check skipped main-path segments: none for <bot> or <ally>` (the `_allow_engage` crash guard hid a follow unit without a main-path segment, usually a hogtied ally the bot is going to rescue)
 - `restored engagement leash overrides after vanilla error` (the `_allow_engage` hook restored shared singleton state before rethrowing; direct failure-path validation signal for `#73`)
 - `restored engagement range after vanilla error` (the `_is_in_engage_range` hook restored shared singleton state before rethrowing; direct failure-path validation signal for `#73`)
 - `ranged dead-zone override kept normal shot (ammo=<0.xx>, target=<breed>, weapon=<template>, action=<input>)` (bot fired a normal ranged shot while reserve ammo was in the old 20%-50% dead zone; direct validation signal for `#51`)

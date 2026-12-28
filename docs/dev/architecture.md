@@ -441,6 +441,7 @@ This mod targets bot ability activation in three paths:
     - talent trees: each resolved profile supplies `{ tier, target_slot, node_name }` talents, `{ tier, choice }` node selections, and the main and Stimm Lab point budgets. Since 1.14, BetterBots calls `PlayerTalents.add_archetype_base_talents` directly; the local parser no longer does it. Each bot starts with its own empty `runtime_talents` table. The Cartel Special reads selected node tiers and `expertise_points` to calculate its recharge.
 37. Coherency-anchored engagement leash (#47, via `engagement_leash.lua`):
     - hook `BtBotMeleeAction._allow_engage`: dynamically inflate `override_engage_range_to_follow_position` based on combat context (already engaged → 20m stickiness, post-charge grace → 20m for 4s, under melee attack → 20m, ranged foray → 20m when ranged enemy targets bot)
+    - the same hook is a crash guard that ignores the setting: when the bot or the ally it aids or follows has no main-path segment (hogtied allies never have one), it passes vanilla a scratchpad view without a follow unit, so vanilla skips its unguarded segment comparison
     - hook `BtBotMeleeAction._is_in_engage_range`: extend approach range from 6m to 10m when engagement extension conditions hold
     - coherency-scaled base leash: `max(12m, coherency_radius + 4m)` via `UnitCoherencyExtension:current_radius()`, hard cap 25m (30m with always-in-coherency talent)
     - per-bot state in weak-keyed table with 1s coherency cache refresh
