@@ -18,8 +18,9 @@ LogReport.__index = LogReport
 local PROBLEMS = { "%f[%a]errors?%f[%A]", "warning", "denied", "failed", "refused", "rejected", "could not", "cannot" }
 -- Blocks the engine writes for a crash or a Lua error, from any mod. Its crashify properties stay out: they hold
 -- the Steam id and the machine id.
-local BLOCKS = { "Crash", "Script Error", "Lua Stack" }
-local MAX_ENTRIES = 40
+local BLOCKS = { "Crash", "Callstack", "Script Error", "Lua Stack" }
+-- The longest crash seen takes 55 lines (7 crash, 24 callstack, 24 Lua stack); the report keeps the newest lines.
+local MAX_ENTRIES = 80
 local MAX_LENGTH = 300
 local HEX = "%x%x%x%x"
 local GUID = HEX .. HEX .. "%-" .. HEX .. "%-" .. HEX .. "%-" .. HEX .. "%-" .. HEX .. HEX .. HEX
